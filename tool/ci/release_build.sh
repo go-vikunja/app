@@ -11,7 +11,10 @@
 # failed checks become reasons in NOT_RELEASABLE. Outside GitHub Actions, only
 # --dry-run runs. VIKUNJA_APP_ALLOW_INCOMPLETE_GERMAN, the repository variable
 # of the same name in the job, names a patch release's tag that may go without
-# every German text (check_german in release_lib.sh). VIKUNJA_APP_SENTRY_DSN,
+# every German text (check_german in release_lib.sh). VIKUNJA_APP_SKIP_WEBSITE_CHECK,
+# the repository variable of the same name, is true for a release that goes
+# out without the check of the pages on vikunja.io (check_website_pages in
+# release_lib.sh). VIKUNJA_APP_SENTRY_DSN,
 # the repository variable of the same name, is the opt-in crash reports' Sentry
 # DSN; a build without it has none, and one on another host than sentry.io fails
 # (check_sentry_dsn in release_lib.sh; decision log: Diagnostics). The scripts

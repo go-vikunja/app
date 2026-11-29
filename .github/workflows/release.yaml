@@ -36,6 +36,7 @@ jobs:
       # (decision log: Diagnostics).
       - env:
           VIKUNJA_APP_ALLOW_INCOMPLETE_GERMAN: ${{ vars.VIKUNJA_APP_ALLOW_INCOMPLETE_GERMAN }}
+          VIKUNJA_APP_SKIP_WEBSITE_CHECK: ${{ vars.VIKUNJA_APP_SKIP_WEBSITE_CHECK }}
           VIKUNJA_APP_SENTRY_DSN: ${{ vars.VIKUNJA_APP_SENTRY_DSN }}
         run: tool/ci/release_build.sh --tag "$GITHUB_REF_NAME"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

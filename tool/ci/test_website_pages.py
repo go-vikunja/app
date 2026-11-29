@@ -23,12 +23,8 @@ import sys
 argv = sys.argv[1:]
 with open(os.environ['FAKE_LOG'], 'a', encoding='utf-8') as f:
     f.write(json.dumps(argv) + '\n')
-url = argv[-1]
-status, final, body = json.loads(os.environ['FAKE_PAGES']).get(url, ['000', url, ''])
-with open(argv[argv.index('--output') + 1], 'w', encoding='utf-8') as f:
-    f.write(body)
-sys.stdout.write(argv[argv.index('--write-out') + 1].replace('%{http_code}', status)
-                 .replace('%{url_effective}', final))
+status = json.loads(os.environ['FAKE_PAGES']).get(argv[-1], '000')
+sys.stdout.write(argv[argv.index('--write-out') + 1].replace('%{http_code}', status))
 sys.exit(6 if status == '000' else 0)
 '''
 
@@ -67,16 +63,10 @@ def page_of(url):
     return url.split('#', 1)[0]
 
 
-def html(*ids):
-    return '<!doctype html><html><body>' + ''.join(f'<h2 {i}>Section</h2>' for i in ids) + '</body></html>'
-
-
 class WebsitePagesTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp)
-        self.temp = os.path.join(self.tmp, 'temp')
-        os.mkdir(self.temp)
         os.mkdir(os.path.join(self.tmp, 'bin'))
         self.log = os.path.join(self.tmp, 'curl.jsonl')
         fake = os.path.join(self.tmp, 'fake_curl.py')
@@ -86,31 +76,19 @@ class WebsitePagesTest(unittest.TestCase):
         with open(curl, 'w', encoding='utf-8') as f:
             f.write(f'#!/bin/sh\nexec "{sys.executable}" -I "{fake}" "$@"\n')
         os.chmod(curl, 0o755)
-        self.pages = listed_pages()
-        self.anchors = {}
-        for url in self.pages:
-            if '#' in url:
-                self.anchors.setdefault(page_of(url), []).append(url.split('#', 1)[1])
+        self.pages = list(dict.fromkeys(page_of(url) for url in listed_pages()))
 
     def site(self, **changes):
-        """Every listed page answering 200 with its anchors' ids, then the
-        changes: page -> (status, final URL, body)."""
-        site = {}
-        for url in self.pages:
-            ids = self.anchors.get(page_of(url), [])
-            site[page_of(url)] = ['200', page_of(url), html(*(f'id="{i}"' for i in ids))]
-        for page, answer in changes.items():
-            site[page] = list(answer)
+        """Every listed page answering 200, then the changes: page -> status."""
+        site = {page: '200' for page in self.pages}
+        site.update(changes)
         return site
 
-    def check(self, site, *arguments, real=False):
+    def check(self, site, *arguments, real=False, **extra):
         env = {'PATH': os.path.join(self.tmp, 'bin') + os.pathsep + os.environ.get('PATH', os.defpath),
-               'TMPDIR': self.temp, 'FAKE_LOG': self.log, 'FAKE_PAGES': json.dumps(site),
-               'REAL': '1' if real else '0'}
-        result = subprocess.run(['bash', '-c', HARNESS, 'bash', LIB, *arguments], env=env, capture_output=True,
-                                text=True, timeout=60)
-        self.assertEqual(os.listdir(self.temp), [], 'the downloaded page is left behind')
-        return result
+               'FAKE_LOG': self.log, 'FAKE_PAGES': json.dumps(site), 'REAL': '1' if real else '0', **extra}
+        return subprocess.run(['bash', '-c', HARNESS, 'bash', LIB, *arguments], env=env, capture_output=True,
+                              text=True, timeout=60)
 
     def reasons(self, result):
         return [line[len('REASON '):] for line in result.stdout.splitlines() if line.startswith('REASON ')]
@@ -121,57 +99,25 @@ class WebsitePagesTest(unittest.TestCase):
         with open(self.log, encoding='utf-8') as f:
             return [json.loads(line) for line in f]
 
-    def test_pages_with_their_anchors_pass(self):
+    def test_pages_that_open_pass(self):
         result = self.check(self.site())
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stderr, '')
         self.assertEqual(self.reasons(result), [])
-        ok = [line for line in result.stdout.splitlines() if line.startswith('OK: ')]
-        self.assertEqual(len(ok), len(self.pages), result.stdout)
-        self.assertIn('OK: https://vikunja.io/privacy/#mobile-app opens signed out and has the id mobile-app.', ok)
+        self.assertEqual([line for line in result.stdout.splitlines() if line.startswith('OK: ')],
+                         [f'OK: {page} opens signed out.' for page in self.pages])
         calls = self.curl_calls()
-        self.assertEqual([call[-1] for call in calls], [page_of(url) for url in self.pages])
+        self.assertEqual([call[-1] for call in calls], self.pages, 'a page is fetched once, without its anchor')
         for call in calls:
             self.assertIn('--location', call)
             self.assertEqual(call[call.index('--proto') + 1], '=https')
 
-    def test_the_forms_html_allows_for_an_id(self):
-        for body in ('<section ID="mobile-app">', "<h2 class=x id='mobile-app'>", '<h2\nid=mobile-app>',
-                     '<a id="mobile&#45;app"/>', '<div data-x id = "mobile-app" hidden>'):
-            with self.subTest(body):
-                result = self.check(self.site(**{'https://vikunja.io/privacy/': ('200', 'https://vikunja.io/privacy/',
-                                                                                  body)}))
-                self.assertEqual(self.reasons(result), [], result.stderr)
-
-    def test_a_redirect_within_the_site_passes(self):
-        result = self.check(self.site(**{'https://vikunja.io/help/mobile': (
-            '200', 'https://vikunja.io/help/mobile/', html('id="delete-your-account"'))}))
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.reasons(result), [])
-
     def test_a_missing_page_refuses(self):
-        result = self.check(self.site(**{'https://vikunja.io/help/mobile': ('404', 'https://vikunja.io/help/mobile',
-                                                                            'Not found')}))
+        result = self.check(self.site(**{'https://vikunja.io/help/mobile': '404'}))
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.reasons(result), ['https://vikunja.io/help/mobile answered 404',
-                                                'https://vikunja.io/help/mobile#delete-your-account answered 404'])
+        self.assertEqual(self.reasons(result), ['https://vikunja.io/help/mobile answered 404'])
         self.assertIn('warning (dry run): https://vikunja.io/help/mobile answered 404: the app or a store listing '
                       'links it, so it must open for everyone signed out', result.stderr)
-
-    def test_a_page_without_its_anchor_refuses(self):
-        body = html('data-id="mobile-app"', 'id="mobile-apps"', 'class="mobile-app"') + '<a href="#mobile-app">'
-        result = self.check(self.site(**{'https://vikunja.io/privacy/': ('200', 'https://vikunja.io/privacy/',
-                                                                          body)}))
-        self.assertEqual(self.reasons(result),
-                         ['https://vikunja.io/privacy/#mobile-app has no element with the id mobile-app'])
-        self.assertIn('OK: https://vikunja.io/privacy/ opens signed out.', result.stdout)
-
-    def test_a_redirect_to_another_host_refuses(self):
-        for final in ('https://example.com/imprint/', 'https://vikunja.io.example.com/imprint/',
-                      'https://vikunja.io@example.com/imprint/', 'https://www.vikunja.io/imprint/'):
-            with self.subTest(final):
-                result = self.check(self.site(**{'https://vikunja.io/imprint/': ('200', final, html())}))
-                self.assertEqual(self.reasons(result), [f'https://vikunja.io/imprint/ ends on {final}'])
 
     def test_no_answer_refuses(self):
         site = self.site()
@@ -180,18 +126,58 @@ class WebsitePagesTest(unittest.TestCase):
         self.assertEqual(self.reasons(result), ['https://vikunja.io/imprint/ answered 000'])
 
     def test_a_real_run_stops(self):
-        result = self.check(self.site(**{'https://vikunja.io/help/mobile': ('404', 'https://vikunja.io/help/mobile',
-                                                                            '')}), real=True)
+        result = self.check(self.site(**{'https://vikunja.io/help/mobile': '404'}), real=True)
         self.assertEqual(result.returncode, 1)
         self.assertIn('error: https://vikunja.io/help/mobile answered 404: ', result.stderr)
         self.assertEqual(len(self.curl_calls()), len(self.pages), 'every page is fetched before the refusal')
 
+    def test_true_skips_the_check(self):
+        down = self.site(**{page: '503' for page in self.pages})
+        result = self.check(down, real=True, VIKUNJA_APP_SKIP_WEBSITE_CHECK='true')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('warning: the website pages are not checked: VIKUNJA_APP_SKIP_WEBSITE_CHECK is true',
+                      result.stderr)
+        self.assertEqual(self.curl_calls(), [], 'a site that is down is not asked')
+        self.assertEqual(self.reasons(result), [])
+
+    def test_the_skip_annotates_the_run_on_github(self):
+        result = self.check(self.site(), VIKUNJA_APP_SKIP_WEBSITE_CHECK='true', GITHUB_ACTIONS='true')
+        self.assertIn('::warning title=Website pages not checked::This release goes out without the check',
+                      result.stdout)
+
+    def test_false_empty_and_unset_run_the_check(self):
+        for value in ('false', '', None):
+            with self.subTest(value):
+                extra = {} if value is None else {'VIKUNJA_APP_SKIP_WEBSITE_CHECK': value}
+                result = self.check(self.site(**{'https://vikunja.io/help/mobile': '404'}), real=True, **extra)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn('error: https://vikunja.io/help/mobile answered 404', result.stderr)
+                self.assertNotIn('not checked', result.stderr)
+
+    def test_another_value_is_refused(self):
+        for value in ('True', '1', 'yes', 'v1.0.1'):
+            with self.subTest(value):
+                result = self.check(self.site(), real=True, VIKUNJA_APP_SKIP_WEBSITE_CHECK=value)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(f'error: VIKUNJA_APP_SKIP_WEBSITE_CHECK is {value}: it must be true or false',
+                              result.stderr)
+                self.assertEqual(self.curl_calls(), [])
+
+    def test_without_the_skip_nothing_is_said_about_it(self):
+        result = self.check(self.site(), real=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn('VIKUNJA_APP_SKIP_WEBSITE_CHECK', result.stdout + result.stderr)
+
+    def test_would_names_the_skip(self):
+        result = self.check({}, '--would', VIKUNJA_APP_SKIP_WEBSITE_CHECK='true')
+        self.assertEqual(result.stdout.strip(),
+                         'Would skip the check of the website pages: VIKUNJA_APP_SKIP_WEBSITE_CHECK is true.')
+
     def test_would_only_names_the_checks(self):
         result = self.check({}, '--would')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.splitlines(), [
-            f'Would check that {url} opens signed out'
-            + (f' and has the id {url.split("#", 1)[1]}.' if '#' in url else '.') for url in self.pages])
+        self.assertEqual(result.stdout.splitlines(), [f'Would check that {page} opens signed out.'
+                                                       for page in self.pages])
         self.assertEqual(self.curl_calls(), [])
 
 

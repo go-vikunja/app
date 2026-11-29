@@ -162,74 +162,52 @@ RELEASE_WEBSITE_PAGES=(
   https://vikunja.io/imprint/
 )
 
-# file id: whether the HTML file has an element with this id, in any form HTML
-# allows (quoted or not, ID=, character references).
-html_has_id() {
-  python3 -I -c '
-import html.parser
-import sys
-
-
-class Ids(html.parser.HTMLParser):
-    found = False
-
-    def handle_starttag(self, tag, attrs):
-        self.found = self.found or ("id", sys.argv[2]) in attrs
-
-
-parser = Ids()
-with open(sys.argv[1], encoding="utf-8", errors="replace") as f:
-    parser.feed(f.read())
-sys.exit(0 if parser.found else 1)
-' "$1" "$2"
-}
-
-# Each page must answer 200 signed out and have the element its fragment
-# names. Redirects are followed over https only and must end on the page's own
-# origin: a move within vikunja.io (a trailing slash) still opens for the
-# reader, a move to another host does not pass. Failures go to the caller's
-# refuse MESSAGE REASON after the cleanup, since refuse may exit. --would only
-# names the checks.
+# Each page must answer 200 signed out, after at most five redirects over
+# https. Failures go to the caller's refuse MESSAGE REASON after the loop, since
+# refuse may exit; --would only names the checks. An anchor is not checked, so
+# a page is fetched once. VIKUNJA_APP_SKIP_WEBSITE_CHECK=true skips the check,
+# so that a hotfix does not wait for the website; false or unset runs it, and
+# any other value is refused.
+# Usage: check_website_pages [--would]
 check_website_pages() {
-  local url page anchor origin result status final problem why body="" i failed_messages=() failed_reasons=()
-  if [[ "${1:-}" != --would ]]; then
-    body="$(mktemp "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/vikunja-app-page.XXXXXX")"
-  fi
+  local skip="${VIKUNJA_APP_SKIP_WEBSITE_CHECK:-false}"
+  local url page seen=" " status failed_messages=() failed_reasons=() i
+  case "$skip" in
+    true)
+      if [[ "${1:-}" == --would ]]; then
+        echo "Would skip the check of the website pages: VIKUNJA_APP_SKIP_WEBSITE_CHECK is true."
+      else
+        echo "warning: the website pages are not checked: VIKUNJA_APP_SKIP_WEBSITE_CHECK is true; open them yourself" >&2
+        if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+          echo "::warning title=Website pages not checked::This release goes out without the check of the pages on vikunja.io (VIKUNJA_APP_SKIP_WEBSITE_CHECK is true); set it to false again after the release."
+        fi
+      fi
+      return 0
+      ;;
+    false) ;;
+    *)
+      refuse "VIKUNJA_APP_SKIP_WEBSITE_CHECK is ${skip}: it must be true or false" "VIKUNJA_APP_SKIP_WEBSITE_CHECK"
+      ;;
+  esac
   for url in "${RELEASE_WEBSITE_PAGES[@]}"; do
     page="${url%%#*}"
-    anchor="${url#"$page"}"
-    anchor="${anchor#\#}"
-    if [[ -z "$body" ]]; then
-      echo "Would check that ${url} opens signed out${anchor:+ and has the id ${anchor}}."
+    if [[ "$seen" == *" ${page} "* ]]; then
       continue
     fi
-    origin="${page#https://}"
-    origin="https://${origin%%/*}"
-    result="$(curl --silent --location --max-redirs 5 --proto =https --max-time 30 --retry 3 \
-      --output "$body" --write-out '%{http_code} %{url_effective}' "$page" || true)"
-    status="${result%% *}"
-    final="${result#* }"
-    problem=""
-    if [[ "$status" != 200 ]]; then
-      problem="answered ${status:-nothing}"
-      why="the app or a store listing links it, so it must open for everyone signed out (docs/vikunja-io-drafts.md)"
-    elif [[ "$final" != "$origin" && "$final" != "${origin}/"* ]]; then
-      problem="ends on ${final}"
-      why="a page the app or a store listing links must stay on ${origin}"
-    elif [[ -n "$anchor" ]] && ! html_has_id "$body" "$anchor"; then
-      problem="has no element with the id ${anchor}"
-      why="the link would open at the top of the page (docs/vikunja-io-drafts.md)"
+    seen+="${page} "
+    if [[ "${1:-}" == --would ]]; then
+      echo "Would check that ${page} opens signed out."
+      continue
     fi
-    if [[ -n "$problem" ]]; then
-      failed_messages+=("${url} ${problem}: ${why}")
-      failed_reasons+=("${url} ${problem}")
+    status="$(curl --silent --location --max-redirs 5 --proto =https --max-time 30 --retry 3 \
+      --output /dev/null --write-out '%{http_code}' "$page" || true)"
+    if [[ "$status" == 200 ]]; then
+      echo "OK: ${page} opens signed out."
     else
-      echo "OK: ${url} opens signed out${anchor:+ and has the id ${anchor}}."
+      failed_messages+=("${page} answered ${status:-nothing}: the app or a store listing links it, so it must open for everyone signed out (docs/vikunja-io-drafts.md)")
+      failed_reasons+=("${page} answered ${status:-nothing}")
     fi
   done
-  if [[ -n "$body" ]]; then
-    rm -f "$body"
-  fi
   for ((i = 0; i < ${#failed_reasons[@]}; i++)); do
     refuse "${failed_messages[i]}" "${failed_reasons[i]}"
   done

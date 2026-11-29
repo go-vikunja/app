@@ -17,6 +17,8 @@
 # URL (default https://github.com/go-vikunja/app), whose tree at the tag the
 # build links as its source; VIKUNJA_APP_ALLOW_INCOMPLETE_GERMAN, a patch
 # release's tag that may go without every German text (release_lib.sh);
+# VIKUNJA_APP_SKIP_WEBSITE_CHECK, true for a release without the check of the
+# pages on vikunja.io (check_website_pages in release_lib.sh);
 # VIKUNJA_APP_SENTRY_DSN, the opt-in crash reports' Sentry DSN, without
 # which the build has none, on sentry.io (check_sentry_dsn in release_lib.sh),
 # never printed.

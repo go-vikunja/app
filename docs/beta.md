@@ -219,7 +219,7 @@ The app is the one in Vikunja's Play account, `io.vikunja.app` ([Identity and sc
 The About page and both listings link the app's pages on vikunja.io: the section "Mobile app" of the privacy policy, the help page `/help/mobile` with "Delete your account", and the imprint ([Releases], [store-listing.md](store-listing.md#the-website)).
 
 1. **kolaente publishes them** from the drafts in [vikunja-io-drafts.md](vikunja-io-drafts.md) ([what kolaente does](#3-outside-github) step 11), before the first rollout to testers. **Why:** until then the URLs compiled into every build lead to a policy without the app's section and to a missing page, so no build is distributed before.
-2. **Open each address** of that table signed out, each with its anchor (the maintainer, once they are published). **Why:** the release scripts check that each page answers with its anchor, but not that the imprint's scope sentence names the apps.
+2. **Open each address** of that table signed out, each with its anchor (the maintainer, once they are published). **Why:** the release scripts check only that each page answers 200, not that its anchor exists, that a redirect stays on vikunja.io, or that the imprint's scope sentence names the apps.
 
 ### 7. The first runs
 
