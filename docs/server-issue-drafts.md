@@ -555,7 +555,7 @@ The same happens with `POST /api/v1/tasks/T` when the client sends the task back
 
 ## Current behavior (references at v2.8.0)
 
-- `pkg/models/task_attachment.go:586-626` (`TaskAttachment.Delete`) deletes the attachment row (597-602) and the file. It never touches `tasks.cover_image_attachment_id` and does not bump the task's `updated`. The web UI's delete (`frontend/src/components/tasks/partials/Attachments.vue`, `deleteAttachment`) does not clear the cover either.
+- `pkg/models/task_attachment.go:586-626` (`TaskAttachment.Delete`) deletes the attachment row (597-602) and the file. It never touches `tasks.cover_image_attachment_id`, and it bumps the task's `updated` only through an asynchronous event, not at all when the file is already gone (607-609). The web UI's delete (`frontend/src/components/tasks/partials/Attachments.vue`, `deleteAttachment`) does not clear the cover either.
 - `pkg/models/tasks.go:1653-1668` rejects any non-zero cover that has no matching `task_attachments` row, even when the request does not change the cover. The error is defined in `pkg/models/error.go:1523-1549` (code 4020, HTTP 400).
 - v1 `POST /tasks/{id}` and v2 `PUT /tasks/{task}` (`pkg/routes/api/v2/tasks.go:275-294`) are full replaces (`Task.Update`, `tasks.go:1390-1392`, `fields == nil`). The v2 PATCH is synthesised by Huma AutoPatch (`pkg/routes/api/v2/huma.go:137-138`) as GET, merge, PUT. So the PUT gets the stored dangling id back, even when the patch only sets the title.
 - A bulk update keeps the stored cover when `fields` does not name it (`tasks.go:1501-1503`), and the same check then refuses it (`updateTasks`, `tasks.go:1796-1821`).

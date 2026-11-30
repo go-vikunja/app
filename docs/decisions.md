@@ -412,7 +412,7 @@ How the code carries this out: [architecture 3](architecture.md#3-inside-the-app
 - **No delete by swipe** (why: a swipe is easy to make by mistake).
 - In a list sorted by hand, a long press held still selects and one followed by a drag moves the row.
 - **On Android, Back ends a selection first,** also on the first tab (why: with predictive back, Android closed the app there). On iOS the edge swipe goes back and ends the selection (why: holding Back would turn the swipe off).
-- **Each action writes one queued change per task,** with Undo, never through the server's bulk endpoints (why: they replace whole sets).
+- **Each action writes one queued change per task,** with Undo, never through the server's bulk endpoints (why: one refused task fails them all).
 - **Reschedule** on the Overdue heading gives every overdue task the user may change a new due date, as the selection's Due date does.
 
 ### The trash (Vikunja 2.8.0)
@@ -463,7 +463,7 @@ How the code carries this out: [architecture 5.6](architecture.md#56-projects-an
 
 - **Lists sorted "Manually" are reordered through the outbox,** the position a field of its own in the task update (why: positions bump no `updated`, and their own field avoids the board's column rules).
 - **Projects are reordered and nested online;** without admin a project moves only among its siblings.
-- **No project position below 0.1** (why: below it the server renumbers every sibling, at the top level those of every user on the instance): such a move is refused with a message, and the app never moves the first project to make room (why: it would be a second online write). A stored project below 0.1 is lifted to at least 0.1 with its next update.
+- **No project position below 0.1** (why: below it the server renumbers siblings, before 2.8.0 every one, at the top level every user's): such a move is refused with a message, and the app never moves the first project to make room (why: it would be a second online write). A stored project below 0.1 is lifted to at least 0.1 with its next update.
 
 ### Table and Gantt
 
@@ -592,7 +592,7 @@ Limits:
 - *Server:* Before 2.7.1, an image a server cannot preview, such as WebP or HEIC, still comes whole in place of its preview, up to 25 MB, within the 10 per text.
 - *Server:* On v2 a web change that lands between the check and the write is still overwritten; the server offers no preconditions.
 - *App:* A misleading link whose text does not read like an address opens on a tap ([threat model](threat-model.md) R31).
-- *Server:* Attachment lists are not synced (why: an upload does not bump `updated`).
+- *Server:* Attachment lists are not synced (why: before 2.7.1 an upload does not bump `updated`).
 - *App:* Location removal misses some places, such as place names (on iOS those outside IPTC's location structures), maker notes, a video's GPS track, and the parts after a JPEG's first image; videos picked as files keep their location. On iOS, PNG text chunks named for GPS are removed without changing the other chunks.
 - *Platform:* An Android share provider that never answers keeps its thread until its process ends.
 - *Not built:* Image paste, Markdown paste, collaborative editing, images and attachments in comments.

@@ -20,8 +20,8 @@ import 'package:vikunja_mobile/core/sync/sync_engine.dart';
 
 final _log = Logger('AccountData');
 
-/// Below it the server renumbers every sibling of the project, at the top
-/// level those of every user on the instance.
+/// Below it the server renumbers siblings: before 2.8.0 every one, at the top
+/// level every user's.
 const _lowestPosition = 0.1;
 
 const _maxIdentifierLength = 10;

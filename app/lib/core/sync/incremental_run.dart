@@ -470,10 +470,10 @@ final class IncrementalRun {
   }
 
   /// Every change bumps a task's `updated` (asynchronously for comments,
-  /// attachments, relations and assignees, which the overlap re-reads), so
-  /// a row equal to the local one has nothing new. A relation change bumps
-  /// only the task it was made on; the upsert of that task corrects the
-  /// inverse edges of the other one. Reminders are compared
+  /// attachments from 2.7.1, relations and assignees, which the overlap
+  /// re-reads), so a row equal to the local one has nothing new. A relation
+  /// change bumps only the task it was made on; the upsert of that task
+  /// corrects the inverse edges of the other one. Reminders are compared
   /// too: a date change can make the server merge reminders without a
   /// newer `updated` than the answer the row took them from. In slices of
   /// [sqlChunkSize] tasks, as the full run stores a page (decision log:

@@ -5,8 +5,8 @@ import 'package:vikunja_mobile/core/text/title_order.dart';
 import 'package:vikunja_mobile/features/projects/application/project_access.dart';
 import 'package:vikunja_mobile/features/projects/application/project_tree.dart';
 
-/// Below it the server renumbers every sibling of the project, at the top
-/// level those of every user on the instance.
+/// Below it the server renumbers siblings: before 2.8.0 every one, at the top
+/// level every user's.
 const minProjectPosition = 0.1;
 
 /// What moving a project to a place in the tree comes to.
