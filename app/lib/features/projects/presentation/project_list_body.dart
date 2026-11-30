@@ -40,7 +40,7 @@ final class _RowDrag {
 /// was lifted, it is selected instead. Screen readers move it with the
 /// row's actions. The done part, nested rows and the tasks in [leavingIds]
 /// stay where they are; while the list selects ([selection]) no row
-/// lifts.
+/// lifts. A row with subtasks shows or hides them by [onToggleSubtasks].
 class ProjectListBody extends StatefulWidget {
   const new({
     required this.projectId,
@@ -63,6 +63,7 @@ class ProjectListBody extends StatefulWidget {
     this.onDueDate,
     this.onSelect,
     this.selection,
+    this.onToggleSubtasks,
     super.key,
   });
 
@@ -98,6 +99,7 @@ class ProjectListBody extends StatefulWidget {
 
   /// Each row's selection while the list selects; null otherwise.
   final TaskRowSelection? Function(Task task)? selection;
+  final void Function(Task task)? onToggleSubtasks;
 
   @override
   State<ProjectListBody> createState() => _ProjectListBodyState();
@@ -491,6 +493,7 @@ class _ProjectListBodyState extends State<ProjectListBody> {
         : projectsById[task.projectId];
     // The server refuses changes to the tasks of an archived project.
     final archived = isArchivedInTree(task.projectId, projectsById);
+    final onToggleSubtasks = widget.onToggleSubtasks;
     return TaskRow(
       key: key,
       task: task,
@@ -515,6 +518,10 @@ class _ProjectListBodyState extends State<ProjectListBody> {
       selectOnLongPress: selectOnLongPress,
       selection: widget.selection?.call(task),
       actions: actions,
+      subtasksExpanded: row.hasSubtasks ? !row.collapsed : null,
+      onToggleSubtasks: onToggleSubtasks == null
+          ? null
+          : () => onToggleSubtasks(task),
     );
   }
 }

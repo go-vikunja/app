@@ -229,10 +229,28 @@ void main() {
     final parentLeft = tester.getTopLeft(find.text('Work')).dx;
     final childLeft = tester.getTopLeft(find.text('Admin')).dx;
     expect(childLeft, greaterThan(parentLeft));
+    expect(
+      tester.getSemantics(find.byTooltip(en.projectCollapse('Work'))),
+      isSemantics(
+        tooltip: en.projectCollapse('Work'),
+        isButton: true,
+        hasExpandedState: true,
+        isExpanded: true,
+      ),
+    );
 
     await tester.tap(find.byTooltip(en.projectCollapse('Work')));
     await tester.pumpAndSettle();
     expect(rowTitles(tester), ['Home', 'Home', 'Work']);
+    expect(
+      tester.getSemantics(find.byTooltip(en.projectExpand('Work'))),
+      isSemantics(
+        tooltip: en.projectExpand('Work'),
+        isButton: true,
+        hasExpandedState: true,
+        isExpanded: false,
+      ),
+    );
 
     await tester.tap(find.byTooltip(en.projectExpand('Work')));
     await tester.pumpAndSettle();

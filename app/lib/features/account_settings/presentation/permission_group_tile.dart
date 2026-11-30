@@ -59,12 +59,17 @@ class PermissionGroupTile extends StatelessWidget {
                 onChanged: (_) => onGroupChanged(!all),
               ),
             ),
-            IconButton(
-              onPressed: () => onExpandedChanged(!expanded),
-              tooltip: expanded
-                  ? l10n.apiTokenFormHideGroup(name)
-                  : l10n.apiTokenFormShowGroup(name),
-              icon: Icon(expanded ? Icons.expand_less : Icons.expand_more),
+            MergeSemantics(
+              child: Semantics(
+                expanded: expanded,
+                child: IconButton(
+                  onPressed: () => onExpandedChanged(!expanded),
+                  tooltip: expanded
+                      ? l10n.apiTokenFormHideGroup(name)
+                      : l10n.apiTokenFormShowGroup(name),
+                  icon: Icon(expanded ? Icons.expand_less : Icons.expand_more),
+                ),
+              ),
             ),
             const SizedBox(width: 4),
           ],

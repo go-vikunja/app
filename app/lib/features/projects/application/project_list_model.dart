@@ -25,7 +25,13 @@ int resolveViewId(List<ProjectView> views, {ProjectViewKind? defaultKind}) {
 
 @immutable
 final class ProjectListRow {
-  const new(this.task, this.depth, {this.parent});
+  const new(
+    this.task,
+    this.depth, {
+    this.parent,
+    this.hasSubtasks = false,
+    this.collapsed = false,
+  });
 
   final Task task;
 
@@ -34,6 +40,10 @@ final class ProjectListRow {
 
   /// The row this one is nested under; null at the top level.
   final Task? parent;
+
+  /// Rows are nested under this one, which show unless [collapsed].
+  final bool hasSubtasks;
+  final bool collapsed;
 }
 
 @immutable
@@ -75,6 +85,9 @@ bool showsDoneTasks(ViewFilterKind kind, ViewPreferences preferences) =>
 ///   tasks of the view's last download that this device still has, in its
 ///   positions.
 ///
+/// A row the user collapsed (`preferences.collapsed`) hides the rows nested
+/// under it; the tree itself stays the web's.
+///
 /// [leaving] are the tasks marked done here whose Undo is still offered,
 /// by id, as the rows showed them: they keep their place among the open
 /// rows meanwhile, standing in for the task where the source no longer has
@@ -115,7 +128,18 @@ ProjectListModel buildProjectListModel(
     final rows = <ProjectListRow>[];
     void add(TaskTreeNode node, Task? parent) {
       final task = shownById[node.task.id] ?? node.task;
-      rows.add(ProjectListRow(task, node.depth, parent: parent));
+      final hasSubtasks = node.children.isNotEmpty;
+      final collapsed = hasSubtasks && preferences.collapsed.contains(task.id);
+      rows.add(
+        ProjectListRow(
+          task,
+          node.depth,
+          parent: parent,
+          hasSubtasks: hasSubtasks,
+          collapsed: collapsed,
+        ),
+      );
+      if (collapsed) return;
       for (final child in node.children) {
         add(child, task);
       }

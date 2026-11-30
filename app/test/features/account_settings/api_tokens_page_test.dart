@@ -348,6 +348,41 @@ void main() {
       expect(tasks().value, isTrue);
     });
 
+    testWidgets("a group's button shows and hides its permissions and says "
+        'whether they show', (tester) async {
+      await pumpForm(tester);
+      await scrollToText(tester, groupBox('Tasks'));
+      final show = find.byTooltip(en.apiTokenFormShowGroup('Tasks'));
+      final hide = find.byTooltip(en.apiTokenFormHideGroup('Tasks'));
+      expect(
+        tester.getSemantics(show),
+        isSemantics(
+          tooltip: en.apiTokenFormShowGroup('Tasks'),
+          isButton: true,
+          hasExpandedState: true,
+          isExpanded: false,
+        ),
+      );
+
+      await tester.tap(show);
+      await tester.pumpAndSettle();
+      expect(groupBox('Read all'), findsOneWidget);
+      expect(
+        tester.getSemantics(hide),
+        isSemantics(
+          tooltip: en.apiTokenFormHideGroup('Tasks'),
+          isButton: true,
+          hasExpandedState: true,
+          isExpanded: true,
+        ),
+      );
+
+      await tester.tap(hide);
+      await tester.pumpAndSettle();
+      expect(groupBox('Read all'), findsNothing);
+      expect(show, findsOneWidget);
+    });
+
     testWidgets('`other` comes last, as on the web', (tester) async {
       await pumpForm(tester);
 

@@ -26,9 +26,10 @@ const double ax5 = 53 / 17;
 /// deployment target (iOS 15) still runs on.
 const _surfaces = [Size(375, 667), Size(320, 568)];
 
-/// The sweep's data with titles long enough to wrap at any size.
+/// The sweep's data with its subtasks and titles long enough to wrap at
+/// any size.
 SyncFakes _longData() {
-  final data = sweepData();
+  final data = withSweepSubtasks(sweepData());
   data.projects.all = [
     for (final project in data.projects.all)
       copyProject(project, title: '${project.title} with a long title'),

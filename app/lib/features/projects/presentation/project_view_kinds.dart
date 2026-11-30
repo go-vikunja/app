@@ -123,6 +123,7 @@ final class ProjectViewFrame {
     required this.onDueDate,
     required this.onSelect,
     required this.selection,
+    required this.onToggleSubtasks,
   });
 
   final int projectId;
@@ -165,6 +166,10 @@ final class ProjectViewFrame {
 
   /// Each row's selection while the list selects; null otherwise.
   final TaskRowSelection? Function(Task task)? selection;
+
+  /// Shows or hides a row's subtasks in the list of a list key, which may be
+  /// the view shown while the one chosen loads.
+  final void Function(String listKey, int taskId) onToggleSubtasks;
 }
 
 /// The body of [content], the view chosen or, while that one loads, the
@@ -338,6 +343,10 @@ final class ListViewDelegate extends ProjectViewDelegate {
         ? view
         : null;
     final repository = frame.repository;
+    final listKey = listKeyFor(
+      projectId: frame.projectId,
+      viewId: view?.id ?? 0,
+    );
     return ProjectListBody(
       projectId: frame.projectId,
       projectsById: frame.projectsById,
@@ -357,6 +366,7 @@ final class ListViewDelegate extends ProjectViewDelegate {
       onDueDate: frame.onDueDate,
       onSelect: frame.onSelect,
       selection: frame.selection,
+      onToggleSubtasks: (task) => frame.onToggleSubtasks(listKey, task.id),
       leavingIds: leaving.keys.toSet(),
       onReorder: reorderView == null || repository == null
           ? null

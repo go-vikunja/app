@@ -37,10 +37,11 @@ SweepScenario _projectView(
   String variant, {
   required int viewId,
   required Type body,
+  SyncFakes Function()? data,
 }) => SweepScenario.route(
   '${AppRoutes.projects}/:id',
   variant: variant,
-  setUp: (tester, _) => pumpSweepApp(tester),
+  setUp: (tester, _) => pumpSweepApp(tester, data: data?.call()),
   navigate: (tester, _) async =>
       goTo(tester, AppRoutes.project(workProjectId, viewId: viewId)),
   expectScreen: (_) => find.byType(body),
@@ -69,7 +70,12 @@ final List<SweepScenario> shellRouteScenarios = [
       navigate: (tester, _) async => goTo(tester, route),
       expectScreen: (_) => find.byType(screen),
     ),
-  _projectView('list', viewId: listViewId, body: ProjectListBody),
+  _projectView(
+    'list',
+    viewId: listViewId,
+    body: ProjectListBody,
+    data: () => withSweepSubtasks(sweepData()),
+  ),
   _projectView('kanban', viewId: kanbanViewId, body: ProjectBoard),
   _projectView('table', viewId: tableViewId, body: ProjectTableBody),
   _projectView('gantt', viewId: ganttViewId, body: TimelineChart),

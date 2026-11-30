@@ -31,7 +31,8 @@ import 'package:vikunja_mobile/features/tasks/presentation/task_summary.dart';
 /// A swipe toward the end marks the task done (or not done), one toward the
 /// start opens [onDueDate]; screen readers get both, and [onSelect], as
 /// actions of the row. While the list selects ([selection]) a tap selects
-/// the row instead, and it neither swipes nor shows its controls.
+/// the row instead, and it neither swipes nor shows its controls but the
+/// one that shows or hides its subtasks.
 class TaskRow extends ConsumerWidget {
   const new({
     required this.task,
@@ -51,6 +52,8 @@ class TaskRow extends ConsumerWidget {
     this.selectOnLongPress = true,
     this.selection,
     this.actions = const {},
+    this.subtasksExpanded,
+    this.onToggleSubtasks,
     super.key,
   });
 
@@ -93,6 +96,12 @@ class TaskRow extends ConsumerWidget {
   /// Null while the list does not select.
   final TaskRowSelection? selection;
   final Map<CustomSemanticsAction, VoidCallback> actions;
+
+  /// Whether the rows nested under this one show; null for a row without
+  /// any. With [onToggleSubtasks] the row ends in a button that shows or
+  /// hides them.
+  final bool? subtasksExpanded;
+  final VoidCallback? onToggleSubtasks;
 
   static const _indentPerLevel = 22.0;
   static const _maxIndentedLevels = 4;
@@ -227,6 +236,25 @@ class TaskRow extends ConsumerWidget {
       _ => null,
     };
     final paneSelected = selection == null && selected;
+    final subtasksToggle = switch ((subtasksExpanded, onToggleSubtasks)) {
+      (final expanded?, final onToggle?) => MergeSemantics(
+        // Also named by what a tap does: iOS reads no expanded state.
+        child: Semantics(
+          expanded: expanded,
+          child: IconButton(
+            onPressed: onToggle,
+            tooltip: expanded
+                ? l10n.taskHideSubtasks(task.title)
+                : l10n.taskShowSubtasks(task.title),
+            icon: Icon(
+              expanded ? Icons.expand_less : Icons.expand_more,
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ),
+      _ => null,
+    };
 
     final row = SelectedTaskHighlight(
       selected: paneSelected || rowSelected,
@@ -251,6 +279,9 @@ class TaskRow extends ConsumerWidget {
                     avatars != null &&
                     constraints.maxWidth -
                             _controlsWidth -
+                            (subtasksToggle == null
+                                ? 0
+                                : kMinInteractiveDimension) -
                             AvatarStack.widthOf(task.assignees.length) >=
                         MediaQuery.textScalerOf(context).scale(160);
                 final details = [...meta, ?(avatarsBeside ? null : avatars)];
@@ -338,6 +369,7 @@ class TaskRow extends ConsumerWidget {
                           onChanged: readOnly ? null : onFavoriteChanged,
                         ),
                       ),
+                    ?subtasksToggle,
                   ],
                 );
               },

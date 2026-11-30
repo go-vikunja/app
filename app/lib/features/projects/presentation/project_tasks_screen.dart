@@ -606,6 +606,11 @@ class _ProjectTasksScreenState extends ConsumerState<ProjectTasksScreen>
                         changeable: selectableIds.contains(task.id),
                       )
                     : null,
+                onToggleSubtasks: (listKey, taskId) => unawaited(
+                  ref
+                      .read(listPreferencesProvider)
+                      ?.toggleSubtasks(listKey, taskId),
+                ),
               ),
             ),
           ),

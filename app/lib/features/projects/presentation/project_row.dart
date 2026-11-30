@@ -101,12 +101,19 @@ class ProjectRow extends StatelessWidget {
             if (project.isFavorite)
               Semantics(label: l10n.favouriteLabel, child: const FilledStar()),
             if (onToggleExpanded case final onToggle? when childCount > 0)
-              IconButton(
-                onPressed: onToggle,
-                tooltip: expanded
-                    ? l10n.projectCollapse(title)
-                    : l10n.projectExpand(title),
-                icon: Icon(expanded ? Icons.expand_less : Icons.expand_more),
+              MergeSemantics(
+                child: Semantics(
+                  expanded: expanded,
+                  child: IconButton(
+                    onPressed: onToggle,
+                    tooltip: expanded
+                        ? l10n.projectCollapse(title)
+                        : l10n.projectExpand(title),
+                    icon: Icon(
+                      expanded ? Icons.expand_less : Icons.expand_more,
+                    ),
+                  ),
+                ),
               ),
           ],
         ),

@@ -378,6 +378,7 @@ How the code carries this out: [architecture 3](architecture.md#3-inside-the-app
 
 - **Lists come from the local database through the device's filter engine,** so a change shows at once, offline too. Positions come from per-view snapshots downloaded when a list opens (older than 5 min) or on pull, never in the sync (why: positions are per view and never bump `updated`).
 - **The subtask tree follows the web's of 2.8.0 on every server:** rows at depths 0 to 5, a task expanded only where it first appears.
+- **A row with subtasks collapses,** an app addition, as the web's List view always shows them: a button at its end hides them, remembered per list on the device and open by default, and Select all leaves the hidden rows out (why: a long subtree pushes the other tasks off a phone's screen, and the server keeps no such state).
 - **Show done,** an app addition, shows a `done = false` view's done tasks in a Done part, per view, off by default.
 - **Upcoming pins every overdue open task in an Overdue part,** on by default (why: what is late shows at a glance; the web drops the lower bound). A custom range starts at its first day's midnight, the presets keep the web's exclusive bounds (why: a task due at 00:00 of the first chosen day belongs to it).
 - **A saved filter's own list shows the done tasks it matches** unless its text says `done = false` (why: the web writes "Show done tasks" into the filter text), at most the 100 most recently done (why: a filter can match a whole history, and loading it on every change makes the list stutter).
@@ -427,7 +428,7 @@ Limits:
 - *App:* Upcoming uses the phone's zone, which can differ from the account's timezone setting.
 - *App:* Search does not write out the symbols and letter forms that unaccent does, such as “ ” as ", – as - or fullwidth letters as plain ones, so the web on a server with it can find a task by them that the device does not.
 - *App:* A trash list shows at most 200 pages (10,000 items at the server's default page size), the most recently deleted, and says so below its last row; older items show only once newer ones have left the trash.
-- *Not built:* Collapsing the subtask tree; the server's full-text search; searching comments and attachments; selecting on a board, in the timeline or in search.
+- *Not built:* The server's full-text search; searching comments and attachments; selecting on a board, in the timeline or in search.
 
 ## Projects
 
@@ -814,6 +815,7 @@ How the code carries this out: [architecture 3](architecture.md#3-inside-the-app
 - **Overdue is not shown by color alone:** an error icon replaces the calendar, and the row says "Overdue".
 - **Refresh buttons** sit in the session, API token and CalDAV lists (why: many screen-reader and switch users cannot pull to refresh).
 - **Toggles keep their names** and say their state (why: a name that changes with the state sounds like two controls).
+- **A button that shows or hides something is named by what a tap does,** such as "Hide subtasks of …" or "Show password", where a switch or chip keeps its name; one that shows or hides rows or options also says expanded or collapsed, which Android 16 and later read (why: iOS reads no expanded state, so a fixed name would not tell VoiceOver users what a tap does).
 - **Targets are 48 dp:** chips take the standard density (why: the compact density shrinks a chip's tap target); the Tasks widget's Done is a 48 dp button named after its task (why: Glance's own checkbox is 32 dp and has no name).
 - **Single-pointer ways** exist to move a card to another column, move a column, and change a project's parent or a task's project.
 

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:vikunja_logic/vikunja_logic.dart';
 import 'package:vikunja_mobile/core/db/app_database.dart';
+import 'package:vikunja_mobile/core/db/watch_tables.dart';
 import 'package:vikunja_mobile/core/repositories/list_preferences.dart';
 
 /// [ListPreferences] in the account's database, one JSON value per key.
@@ -21,15 +22,45 @@ final class LocalListPreferences implements ListPreferences {
   static const tableColumnsKey = 'table_columns';
 
   @override
-  Stream<ViewPreferences> watchView(String listKey) => _db.listPreferencesDao
-      .watchValue(viewKey(listKey))
-      .map(decodeViewPreferences)
-      .distinct();
+  Stream<ViewPreferences> watchView(String listKey) => _db.watchTables(
+    {_db.listPreferenceEntries, _db.taskIdRemaps},
+    () async => await _followCreates(
+      decodeViewPreferences(
+        await _db.listPreferencesDao.read(viewKey(listKey)),
+      ),
+    ),
+  ).distinct();
+
+  /// A row collapsed while its task waited to be created stays collapsed
+  /// under the id the server gave it.
+  Future<ViewPreferences> _followCreates(ViewPreferences preferences) async {
+    if (!preferences.collapsed.any((id) => id < 0)) return preferences;
+    return preferences.copyWith(
+      collapsed: Set.unmodifiable({
+        for (final id in preferences.collapsed)
+          await _db.tasksDao.resolveId(id),
+      }),
+    );
+  }
 
   @override
   Future<void> saveView(String listKey, ViewPreferences preferences) => _db
       .listPreferencesDao
       .write(viewKey(listKey), encodeViewPreferences(preferences));
+
+  @override
+  Future<void> toggleSubtasks(String listKey, int taskId) =>
+      _db.transaction(() async {
+        final stored = await _followCreates(
+          decodeViewPreferences(
+            await _db.listPreferencesDao.read(viewKey(listKey)),
+          ),
+        );
+        await saveView(
+          listKey,
+          stored.withSubtasksToggled(await _db.tasksDao.resolveId(taskId)),
+        );
+      });
 
   // The format earlier versions wrote, so their rows count again.
   @override
@@ -91,9 +122,10 @@ final class LocalListPreferences implements ListPreferences {
       .listPreferencesDao
       .write(tableColumnsKey, encodeTableColumns(columns));
 
-  /// Drops what is kept for deleted projects and views: their lists' sort
-  /// and done preferences, a table's sort, a timeline's range and zoom, the
-  /// view last left in and the collapsed state.
+  /// Drops what is kept for deleted projects and views: their lists' sort,
+  /// done preferences and collapsed rows, a table's sort, a timeline's
+  /// range and zoom, the view last left in and the project collapsed in the
+  /// Projects tab.
   Future<void> forget({
     Set<int> projectIds = const {},
     Set<int> viewIds = const {},
@@ -121,6 +153,7 @@ String encodeViewPreferences(ViewPreferences preferences) => jsonEncode({
   'show_done': preferences.showDone,
   'table_sort': preferences.tableSort.wireName,
   'timeline': _encodeTimeline(preferences.timeline),
+  'collapsed': preferences.collapsed.toList()..sort(),
 });
 
 ViewPreferences decodeViewPreferences(String? stored) {
@@ -136,6 +169,7 @@ ViewPreferences decodeViewPreferences(String? stored) {
       _ => null,
     }),
     timeline: _decodeTimeline(json['timeline']),
+    collapsed: _decodeIds(json['collapsed']),
   );
 }
 
@@ -231,12 +265,14 @@ ProjectTreePreferences decodeProjectTreePreferences(String? stored) {
   return ProjectTreePreferences(
     showArchived: json['show_archived'] == true,
     showSavedFilters: json['show_saved_filters'] != false,
-    collapsed: switch (json['collapsed']) {
-      final List<Object?> ids => Set.unmodifiable(ids.whereType<int>()),
-      _ => const {},
-    },
+    collapsed: _decodeIds(json['collapsed']),
   );
 }
+
+Set<int> _decodeIds(Object? stored) => switch (stored) {
+  final List<Object?> ids => Set.unmodifiable(ids.whereType<int>()),
+  _ => const {},
+};
 
 Map<String, Object?> _decode(String? stored) => switch (_decodeJson(stored)) {
   final Map<String, Object?> json => json,

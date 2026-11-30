@@ -31,6 +31,12 @@ final class FakeListPreferences implements ListPreferences {
     _changes.add(null);
   }
 
+  @override
+  Future<void> toggleSubtasks(String listKey, int taskId) => saveView(
+    listKey,
+    (views[listKey] ?? const ViewPreferences()).withSubtasksToggled(taskId),
+  );
+
   /// Holds back every [watchLastView] until it completes, like a slow read.
   Future<void>? lastViewsHeld;
 

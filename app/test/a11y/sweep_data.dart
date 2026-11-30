@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/core/platform/app_language_settings.dart';
 import 'package:vikunja_mobile/core/platform/background_permissions.dart';
+import 'package:vikunja_mobile/core/repositories/list_preferences.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/repositories/task_lists.dart';
 import 'package:vikunja_mobile/core/sync/sync_status.dart';
@@ -166,6 +167,39 @@ SyncFakes sweepData({SyncStatus? status}) {
     ..me = alice
     ..people = [alice, kim, ben];
   data.shared.users.everyone = [alice, kim, ben];
+  return data;
+}
+
+/// [data] with two levels of subtasks below "Write the report", the second
+/// hidden in the List view, so both states of the button that shows and
+/// hides subtasks are swept.
+SyncFakes withSweepSubtasks(SyncFakes data) {
+  final outline = sampleTask(
+    id: 8,
+    title: 'Draft the outline',
+    parentIds: [3],
+    subtaskIds: [9],
+  );
+  data.tasks.all = [
+    for (final task in data.tasks.all)
+      if (task.id == 3)
+        task.copyWith(
+          relatedTasks: {
+            ...task.relatedTasks,
+            TaskRelationKind.subtask: [outline],
+          },
+        )
+      else
+        task,
+    outline,
+    sampleTask(id: 9, title: 'Collect the numbers', parentIds: [8]),
+  ];
+  data.listPreferences.views[listKeyFor(
+    projectId: workProjectId,
+    viewId: listViewId,
+  )] = const ViewPreferences(
+    collapsed: {8},
+  );
   return data;
 }
 

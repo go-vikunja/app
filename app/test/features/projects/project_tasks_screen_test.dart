@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
@@ -13,6 +14,7 @@ import 'package:vikunja_mobile/features/common/presentation/list_section_header.
 import 'package:vikunja_mobile/features/common/presentation/loading_placeholder.dart';
 import 'package:vikunja_mobile/features/common/presentation/project_icon.dart';
 import 'package:vikunja_mobile/features/sync/presentation/offline_notice.dart';
+import 'package:vikunja_mobile/features/tasks/presentation/favourite_button.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_row.dart';
 
 import '../../helpers/pump_app.dart';
@@ -305,6 +307,147 @@ void main() {
     expect(start('Level 1') - start('Level 0'), 22);
     expect(start('Level 4') - start('Level 0'), 88);
     expect(start('Level 5'), start('Level 4'));
+  });
+
+  testWidgets('a row with subtasks hides them by the button at its end, '
+      'which says what it does and its state; the view keeps it', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pumpProject(tester);
+    final hide = find.byTooltip(en.taskHideSubtasks('Parent'));
+    final show = find.byTooltip(en.taskShowSubtasks('Parent'));
+
+    expect(hide, findsOneWidget);
+    expect(find.byTooltip(en.taskHideSubtasks('Open child')), findsOneWidget);
+    for (final title in [
+      'Seven',
+      'Grandchild',
+      'Done child',
+      'Eight',
+      'Orphan',
+    ]) {
+      expect(
+        find.byTooltip(en.taskHideSubtasks(title)),
+        findsNothing,
+        reason: title,
+      );
+    }
+    // After the star, in a target of its own.
+    final parentRow = find.widgetWithText(TaskRow, 'Parent');
+    expect(
+      tester.getTopLeft(hide).dx,
+      greaterThan(
+        tester
+            .getTopRight(
+              find.descendant(
+                of: parentRow,
+                matching: find.byType(FavouriteButton),
+              ),
+            )
+            .dx,
+      ),
+    );
+    expect(
+      tester.getSize(
+        find.ancestor(of: hide, matching: find.byType(IconButton)),
+      ),
+      const Size.square(kMinInteractiveDimension),
+    );
+    expect(
+      tester.getSemantics(hide),
+      matchesSemantics(
+        tooltip: en.taskHideSubtasks('Parent'),
+        isButton: true,
+        hasEnabledState: true,
+        isEnabled: true,
+        isFocusable: true,
+        hasTapAction: true,
+        hasFocusAction: true,
+        hasExpandedState: true,
+        isExpanded: true,
+      ),
+    );
+
+    await tester.tap(hide);
+    await tester.pumpAndSettle();
+
+    expect(rows(tester), [
+      ('Seven', 0),
+      ('Parent', 0),
+      ('Eight', 0),
+      ('Orphan', 0),
+    ]);
+    expect(data.listPreferences.views['view:11']?.collapsed, {1});
+    expect(
+      tester.getSemantics(show),
+      matchesSemantics(
+        tooltip: en.taskShowSubtasks('Parent'),
+        isButton: true,
+        hasEnabledState: true,
+        isEnabled: true,
+        isFocusable: true,
+        hasTapAction: true,
+        hasFocusAction: true,
+        hasExpandedState: true,
+      ),
+    );
+
+    // Every view keeps its own.
+    await selectView(tester, 'Everything');
+    expect(rows(tester), contains(('Open child', 1)));
+    await selectView(tester, en.projectViewList);
+    expect(rows(tester).map((row) => row.$1), isNot(contains('Open child')));
+
+    // Tab reaches the button, and Enter shows the subtasks again.
+    bool onShow() =>
+        FocusManager.instance.primaryFocus?.context
+            ?.findAncestorWidgetOfExactType<IconButton>()
+            ?.tooltip ==
+        en.taskShowSubtasks('Parent');
+    for (var presses = 0; presses < 60 && !onShow(); presses++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    expect(onShow(), isTrue, reason: 'Tab reaches the button');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
+    expect(rows(tester), contains(('Grandchild', 2)));
+    expect(data.listPreferences.views['view:11']?.collapsed, isEmpty);
+    semantics.dispose();
+  });
+
+  testWidgets('taps on two rows before the list redraws hide both', (
+    tester,
+  ) async {
+    await pumpProject(tester);
+
+    await tester.tap(find.byTooltip(en.taskHideSubtasks('Open child')));
+    await tester.tap(find.byTooltip(en.taskHideSubtasks('Parent')));
+    await tester.pumpAndSettle();
+
+    expect(data.listPreferences.views['view:11']?.collapsed, {1, 2});
+    await tester.tap(find.byTooltip(en.taskShowSubtasks('Parent')));
+    await tester.pumpAndSettle();
+    expect(rows(tester), contains(('Open child', 1)));
+    expect(rows(tester).map((row) => row.$1), isNot(contains('Grandchild')));
+  });
+
+  testWidgets('while the list selects, the button still hides subtasks, and '
+      'Select all takes only the rows that show', (tester) async {
+    await pumpProject(tester);
+    await openMenu(tester);
+    await tester.tap(find.text(en.selectTasks));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip(en.taskHideSubtasks('Parent')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(en.selectionSelectAll));
+    await tester.pumpAndSettle();
+
+    expect(rows(tester).length, 4);
+    expect(find.text(en.selectionCount(4)), findsOneWidget);
   });
 
   testWidgets('a stale download fetches the view again when it opens, '

@@ -8,6 +8,10 @@ abstract interface class ListPreferences {
   Stream<ViewPreferences> watchView(String listKey);
   Future<void> saveView(String listKey, ViewPreferences preferences);
 
+  /// [ViewPreferences.withSubtasksToggled] on what is stored, not on what a
+  /// screen last read, so taps quicker than the list redraws each count.
+  Future<void> toggleSubtasks(String listKey, int taskId);
+
   /// The view the project was last left in, which it opens on again while
   /// it has it; null until the user picks one.
   Stream<int?> watchLastView(int projectId);
@@ -77,9 +81,9 @@ final class ProjectTreePreferences {
 String listKeyFor({required int projectId, required int viewId}) =>
     viewId == 0 ? 'project:$projectId' : 'view:$viewId';
 
-/// How the user left one view: [sort] and [showDone] for a list view (and
-/// [showDone] for a table view), [tableSort] for a table view, [timeline]
-/// for a Gantt view.
+/// How the user left one view: [sort], [showDone] and [collapsed] for a
+/// list view (and [showDone] for a table view), [tableSort] for a table
+/// view, [timeline] for a Gantt view.
 @immutable
 final class ViewPreferences {
   const new({
@@ -87,6 +91,7 @@ final class ViewPreferences {
     this.showDone = false,
     this.tableSort = TableSort.defaultSort,
     this.timeline = const TimelinePreferences(),
+    this.collapsed = const {},
   });
 
   final TaskListSort sort;
@@ -94,16 +99,31 @@ final class ViewPreferences {
   final TableSort tableSort;
   final TimelinePreferences timeline;
 
+  /// Ids of the tasks whose subtasks the list hides; open by default.
+  final Set<int> collapsed;
+
   ViewPreferences copyWith({
     TaskListSort? sort,
     bool? showDone,
     TableSort? tableSort,
     TimelinePreferences? timeline,
+    Set<int>? collapsed,
   }) => ViewPreferences(
     sort: sort ?? this.sort,
     showDone: showDone ?? this.showDone,
     tableSort: tableSort ?? this.tableSort,
     timeline: timeline ?? this.timeline,
+    collapsed: collapsed ?? this.collapsed,
+  );
+
+  /// [taskId]'s subtasks hidden where they showed, shown where they were
+  /// hidden.
+  ViewPreferences withSubtasksToggled(int taskId) => copyWith(
+    collapsed: Set.unmodifiable(
+      collapsed.contains(taskId)
+          ? collapsed.difference({taskId})
+          : {...collapsed, taskId},
+    ),
   );
 
   @override
@@ -112,10 +132,17 @@ final class ViewPreferences {
       other.sort == sort &&
       other.showDone == showDone &&
       other.tableSort == tableSort &&
-      other.timeline == timeline;
+      other.timeline == timeline &&
+      setEquals(other.collapsed, collapsed);
 
   @override
-  int get hashCode => Object.hash(sort, showDone, tableSort, timeline);
+  int get hashCode => Object.hash(
+    sort,
+    showDone,
+    tableSort,
+    timeline,
+    Object.hashAllUnordered(collapsed),
+  );
 }
 
 /// A Gantt view's timeline as the user left it.

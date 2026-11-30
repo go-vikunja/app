@@ -348,6 +348,70 @@ void main() {
     );
   });
 
+  group('collapsed rows', () {
+    List<(int, bool, bool)> marks(List<ProjectListRow>? rows) => [
+      for (final row in rows ?? const <ProjectListRow>[])
+        (row.task.id, row.hasSubtasks, row.collapsed),
+    ];
+
+    test('hide the rows nested under them and stay themselves; a row '
+        'without subtasks never collapses', () {
+      final model = buildProjectListModel(
+        source(),
+        kind: ViewFilterKind.openOnly,
+        preferences: const ViewPreferences(collapsed: {1, 7}),
+      );
+
+      expect(marks(model.rows), [
+        (8, false, false),
+        (7, false, false),
+        (6, false, false),
+        (1, true, true),
+      ]);
+    });
+
+    test('below a parent that shows, a collapsed subtask hides its own '
+        'rows only', () {
+      final model = buildProjectListModel(
+        source(),
+        kind: ViewFilterKind.openOnly,
+        preferences: const ViewPreferences(collapsed: {2}),
+      );
+
+      expect(idsAndDepths(model.rows), [
+        (8, 0),
+        (7, 0),
+        (6, 0),
+        (1, 0),
+        (2, 1),
+        (3, 1),
+      ]);
+      expect(marks(model.rows).sublist(3), [
+        (1, true, false),
+        (2, true, true),
+        (3, false, false),
+      ]);
+    });
+
+    test('collapse in the done part too', () {
+      final model = buildProjectListModel(
+        source(),
+        kind: ViewFilterKind.none,
+        preferences: const ViewPreferences(collapsed: {5}),
+      );
+
+      expect(idsAndDepths(model.doneRows), [(9, 0), (5, 0)]);
+      expect(idsAndDepths(model.rows), [
+        (8, 0),
+        (7, 0),
+        (1, 0),
+        (2, 1),
+        (4, 2),
+        (3, 1),
+      ]);
+    });
+  });
+
   test('an empty project is empty in every kind', () {
     for (final kind in ViewFilterKind.values) {
       final model = buildProjectListModel(

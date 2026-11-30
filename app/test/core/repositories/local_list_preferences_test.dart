@@ -50,6 +50,90 @@ void main() {
       );
     });
 
+    test('the collapsed rows survive the round trip, per list', () async {
+      await preferences.saveView(
+        'view:70',
+        const ViewPreferences(collapsed: {12, 3, 40}),
+      );
+
+      expect(
+        await preferences.watchView('view:70').first,
+        const ViewPreferences(collapsed: {3, 12, 40}),
+      );
+      expect(
+        await db.listPreferencesDao.read('list:view:70'),
+        contains('"collapsed":[3,12,40]'),
+      );
+      expect((await preferences.watchView('view:71').first).collapsed, isEmpty);
+    });
+
+    test('a row collapsed while its task waited to be created stays '
+        'collapsed under the server id', () async {
+      await preferences.saveView(
+        'view:70',
+        const ViewPreferences(collapsed: {-4, 7}),
+      );
+      final seen = <Set<int>>[];
+      final subscription = preferences
+          .watchView('view:70')
+          .listen((read) => seen.add(read.collapsed));
+      addTearDown(subscription.cancel);
+      await pumpEventQueue();
+
+      await db
+          .into(db.taskIdRemaps)
+          .insert(
+            TaskIdRemapRow(localId: -4, serverId: 12, at: DateTime.utc(2026)),
+          );
+      await pumpEventQueue();
+
+      expect(seen, [
+        {-4, 7},
+        {12, 7},
+      ]);
+    });
+
+    test('toggles sent before the first is answered each count, and keep '
+        'the rest of the view', () async {
+      await preferences.saveView(
+        'view:70',
+        const ViewPreferences(showDone: true, collapsed: {3}),
+      );
+
+      await Future.wait([
+        preferences.toggleSubtasks('view:70', 5),
+        preferences.toggleSubtasks('view:70', 3),
+        preferences.toggleSubtasks('view:70', 9),
+      ]);
+
+      final read = await preferences.watchView('view:70').first;
+      expect(read.collapsed, {5, 9});
+      expect(read.showDone, isTrue);
+    });
+
+    test('a toggle follows a create answered since the row was collapsed, '
+        'by either id', () async {
+      await preferences.saveView(
+        'view:70',
+        const ViewPreferences(collapsed: {-4, -6}),
+      );
+      await db
+          .into(db.taskIdRemaps)
+          .insert(
+            TaskIdRemapRow(localId: -4, serverId: 12, at: DateTime.utc(2026)),
+          );
+      await db
+          .into(db.taskIdRemaps)
+          .insert(
+            TaskIdRemapRow(localId: -6, serverId: 14, at: DateTime.utc(2026)),
+          );
+
+      await preferences.toggleSubtasks('view:70', 12);
+      await preferences.toggleSubtasks('view:70', -6);
+
+      expect((await preferences.watchView('view:70').first).collapsed, isEmpty);
+    });
+
     test('every sort survives the round trip', () async {
       for (final sort in TaskListSort.values) {
         await preferences.saveView('view:70', ViewPreferences(sort: sort));
@@ -72,6 +156,14 @@ void main() {
         (
           '{"sort": "title:desc", "show_done": "yes"}',
           const ViewPreferences(sort: TaskListSort.titleDesc),
+        ),
+        (
+          '{"show_done": true, "collapsed": "7"}',
+          const ViewPreferences(showDone: true),
+        ),
+        (
+          '{"collapsed": [7, "8", 9.5, null, 10]}',
+          const ViewPreferences(collapsed: {7, 10}),
         ),
       ]) {
         await db.listPreferencesDao.write('list:view:70', stored);
