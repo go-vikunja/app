@@ -143,6 +143,9 @@ class AccessibilityScanTest(unittest.TestCase):
         pid, fd = pty.fork()
         if pid == 0:
             try:
+                # Run from a background job, the test inherits an ignored
+                # SIGINT, and a shell cannot trap a signal ignored at its start.
+                signal.signal(signal.SIGINT, signal.SIG_DFL)
                 os.execve('/bin/bash', ['bash', SCRIPT, *arguments, 'emulator-5554', self.out],
                           {**self.env, **(env or {})})
             finally:
