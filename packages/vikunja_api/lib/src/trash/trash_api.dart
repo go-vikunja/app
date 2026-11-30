@@ -23,27 +23,29 @@ final class TrashApi implements TrashPort {
   final bool _available;
 
   @override
-  Future<List<TrashedTask>> tasks() async {
+  Future<TrashList<TrashedTask>> tasks() async {
     _requireTrash();
-    return await readAllPages(
+    final (:items, :cut) = await readPagesUpToCap(
       _transport,
       '/tasks/deleted',
       parseTrashedTask,
       idOf: (trashed) => trashed.task.id,
       perPage: _perPage,
     );
+    return TrashList(items, cut: cut);
   }
 
   @override
-  Future<List<TrashedProject>> projects() async {
+  Future<TrashList<TrashedProject>> projects() async {
     _requireTrash();
-    return await readAllPages(
+    final (:items, :cut) = await readPagesUpToCap(
       _transport,
       '/projects/deleted',
       parseTrashedProject,
       idOf: (trashed) => trashed.project.id,
       perPage: _perPage,
     );
+    return TrashList(items, cut: cut);
   }
 
   @override

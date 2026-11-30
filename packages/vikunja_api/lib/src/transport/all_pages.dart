@@ -10,14 +10,28 @@ final _log = Logger('VikunjaApi');
 /// there with a warning in the log.
 const maxListPages = 200;
 
+/// [collectPagesUpToCap] for a list whose reader need not know of a cut.
+Future<List<T>> collectAllPages<T>(
+  Future<({List<T> items, int totalPages})> Function(int page) fetch, {
+  required Object Function(T item) idOf,
+  required String what,
+  int? pastTotalWhenFull,
+}) async => (await collectPagesUpToCap(
+  fetch,
+  idOf: idOf,
+  what: what,
+  pastTotalWhenFull: pastTotalWhenFull,
+)).items;
+
 /// Every page of a page-numbered list, by one rule: ids seen on an earlier
 /// page are skipped, and the read ends at the page count the server
 /// reports or at a page without a new id (2.7.0 answers a page past the
 /// end with the last one; pseudo projects repeat on every page). With
 /// [pastTotalWhenFull] a page of that many items at the reported end is
 /// followed by one more, for lists whose total undercounts (teams with
-/// `include_public`). [what] names the list in the log.
-Future<List<T>> collectAllPages<T>(
+/// `include_public`). [what] names the list in the log. `cut` when the read
+/// stopped after [maxListPages] short of the list's end.
+Future<({List<T> items, bool cut})> collectPagesUpToCap<T>(
   Future<({List<T> items, int totalPages})> Function(int page) fetch, {
   required Object Function(T item) idOf,
   required String what,
@@ -35,18 +49,16 @@ Future<List<T>> collectAllPages<T>(
     }
     final full = pastTotalWhenFull != null && items.length >= pastTotalWhenFull;
     if (added == 0 || (page >= totalPages && !full)) {
-      return List.unmodifiable(byId.values);
+      return (items: List<T>.unmodifiable(byId.values), cut: false);
     }
   }
   _log.warning(
     '$what: stopped after $maxListPages pages with ${byId.length} items',
   );
-  return List.unmodifiable(byId.values);
+  return (items: List<T>.unmodifiable(byId.values), cut: true);
 }
 
-/// [collectAllPages] of [path]: v2 in an envelope, v1 as an array with
-/// paging headers, or without them as one page. With [pastTotal] a full
-/// last page is followed by one more.
+/// [readPagesUpToCap] for a list whose reader need not know of a cut.
 Future<List<T>> readAllPages<T>(
   WriteTransport transport,
   String path,
@@ -55,7 +67,28 @@ Future<List<T>> readAllPages<T>(
   required int perPage,
   Map<String, String> query = const {},
   bool pastTotal = false,
-}) => collectAllPages(
+}) async => (await readPagesUpToCap(
+  transport,
+  path,
+  parse,
+  idOf: idOf,
+  perPage: perPage,
+  query: query,
+  pastTotal: pastTotal,
+)).items;
+
+/// [collectPagesUpToCap] of [path]: v2 in an envelope, v1 as an array with
+/// paging headers, or without them as one page. With [pastTotal] a full
+/// last page is followed by one more.
+Future<({List<T> items, bool cut})> readPagesUpToCap<T>(
+  WriteTransport transport,
+  String path,
+  T Function(Object?) parse, {
+  required Object Function(T item) idOf,
+  required int perPage,
+  Map<String, String> query = const {},
+  bool pastTotal = false,
+}) => collectPagesUpToCap(
   (page) async {
     final response = await transport.send(
       'GET',

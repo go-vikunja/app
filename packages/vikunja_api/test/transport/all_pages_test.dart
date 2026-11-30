@@ -88,4 +88,41 @@ void main() {
       '/things: stopped after $maxListPages pages with $maxListPages items',
     );
   });
+
+  test('the read says whether it stopped at the cap short of the '
+      'end', () async {
+    Future<({List<int> items, bool cut})> upToCap(
+      List<List<int>> pages, {
+      int? totalPages,
+      int? pastTotalWhenFull,
+    }) => collectPagesUpToCap(
+      server(pages, totalPages: totalPages),
+      idOf: (id) => id,
+      what: '/things',
+      pastTotalWhenFull: pastTotalWhenFull,
+    );
+    List<List<int>> pages(int count) => [
+      for (var page = 1; page <= count; page++) [page],
+    ];
+
+    final cut = await upToCap(pages(maxListPages + 1));
+    expect(cut.items, hasLength(maxListPages));
+    expect(cut.cut, isTrue);
+
+    final whole = await upToCap(pages(maxListPages));
+    expect(whole.items, hasLength(maxListPages));
+    expect(whole.cut, isFalse);
+
+    expect(
+      (await upToCap(pages(5), totalPages: maxListPages * 2)).cut,
+      isFalse,
+      reason: 'a page without a new id is the end',
+    );
+    expect((await upToCap(pages(3))).cut, isFalse);
+    expect(
+      (await upToCap(pages(maxListPages), pastTotalWhenFull: 1)).cut,
+      isTrue,
+      reason: 'a full page at the cap may have more behind it',
+    );
+  });
 }

@@ -46,8 +46,8 @@ class TrashPage extends ConsumerStatefulWidget {
 
 class _TrashPageState extends ConsumerState<TrashPage>
     with PageReachability, LatestReads {
-  final _tasks = LatestRead<List<TrashedTask>>();
-  final _projects = LatestRead<List<TrashedProject>>();
+  final _tasks = LatestRead<TrashList<TrashedTask>>();
+  final _projects = LatestRead<TrashList<TrashedProject>>();
 
   /// The action on its way: `task <id>`, `project <id>`, `empty tasks` or
   /// `empty projects`, and `asking` while Empty bin's question is open.
@@ -68,8 +68,8 @@ class _TrashPageState extends ConsumerState<TrashPage>
   Future<void> _loadProjects() => _load(_projects, (trash) => trash.projects());
 
   Future<void> _load<T>(
-    LatestRead<List<T>> list,
-    Future<List<T>> Function(TrashRepository trash) read,
+    LatestRead<TrashList<T>> list,
+    Future<TrashList<T>> Function(TrashRepository trash) read,
   ) async {
     final trash = ref.read(trashRepositoryProvider);
     if (trash == null) return;
@@ -90,7 +90,7 @@ class _TrashPageState extends ConsumerState<TrashPage>
   Future<bool> _act<T>(
     String busy,
     TrashAction action, {
-    required LatestRead<List<T>> list,
+    required LatestRead<TrashList<T>> list,
     required Future<void> Function() load,
     required Future<void> Function() send,
     required List<T> Function(List<T> items) apply,
@@ -104,7 +104,9 @@ class _TrashPageState extends ConsumerState<TrashPage>
       await send();
       if (!mounted) return true;
       setState(() {
-        if (list.value case final items?) list.value = apply(items);
+        if (list.value case final listed?) {
+          list.value = TrashList(apply(listed.items), cut: listed.cut);
+        }
         noteReached();
       });
       unawaited(HapticFeedback.selectionClick());
@@ -234,7 +236,7 @@ class _TrashPageState extends ConsumerState<TrashPage>
       if (!mounted) return;
       final keepsOthers =
           tasks &&
-          (_tasks.value ?? const <TrashedTask>[]).any(
+          (_tasks.value?.items ?? const <TrashedTask>[]).any(
             (item) => !item.canDeletePermanently,
           );
       if (count.total == 0) {
@@ -267,14 +269,14 @@ class _TrashPageState extends ConsumerState<TrashPage>
       // stayed.
       setState(() {
         if (tasks) {
-          if (_tasks.value case final items?) {
-            _tasks.value = [
-              for (final item in items)
+          if (_tasks.value case final listed?) {
+            _tasks.value = TrashList([
+              for (final item in listed.items)
                 if (!item.canDeletePermanently) item,
-            ];
+            ], cut: listed.cut);
           }
         } else if (_projects.value != null) {
-          _projects.value = const [];
+          _projects.value = const TrashList([]);
         }
         noteReached();
       });
@@ -323,8 +325,8 @@ class _TrashPageState extends ConsumerState<TrashPage>
         project.id: project,
     };
     final busy = _busy;
-    final tasks = _tasks.value;
-    final trashedProjects = _projects.value;
+    final tasks = _tasks.value?.items;
+    final trashedProjects = _projects.value?.items;
 
     return DefaultTabController(
       length: 2,
@@ -352,6 +354,7 @@ class _TrashPageState extends ConsumerState<TrashPage>
               offline: offline,
               emptyTitle: l10n.trashTasksEmptyTitle,
               emptyBody: l10n.trashTasksEmptyBody,
+              cutNote: l10n.trashTasksCut,
               emptying: busy == 'empty tasks',
               onEmpty: busy == null
                   ? () => unawaited(_empty(tasks: true))
@@ -377,6 +380,7 @@ class _TrashPageState extends ConsumerState<TrashPage>
               offline: offline,
               emptyTitle: l10n.trashProjectsEmptyTitle,
               emptyBody: l10n.trashProjectsEmptyBody,
+              cutNote: l10n.trashProjectsCut,
               emptying: busy == 'empty projects',
               onEmpty: busy == null
                   ? () => unawaited(_empty(tasks: false))
@@ -464,8 +468,9 @@ class _TrashTabBar extends StatelessWidget implements PreferredSizeWidget {
 }
 
 /// One tab: its notice, the first read's failure, loading, the empty state,
-/// or the retention note with Empty bin above the rows. Built lazily: the
-/// bin can hold up to a thousand items.
+/// or the retention note with Empty bin above the rows and, when the read
+/// was cut, [cutNote] below them. Built lazily: a tab can list thousands of
+/// items.
 class _TrashTab extends StatelessWidget {
   const new({
     required this.storageKey,
@@ -473,6 +478,7 @@ class _TrashTab extends StatelessWidget {
     required this.offline,
     required this.emptyTitle,
     required this.emptyBody,
+    required this.cutNote,
     required this.emptying,
     required this.onEmpty,
     required this.onRefresh,
@@ -482,10 +488,13 @@ class _TrashTab extends StatelessWidget {
 
   /// Keeps the tab's scroll offset while the other tab shows.
   final PageStorageKey<String> storageKey;
-  final LatestRead<List<Object?>> listing;
+  final LatestRead<TrashList<Object?>> listing;
   final bool offline;
   final String emptyTitle;
   final String emptyBody;
+
+  /// The line below the rows of a cut list, with how many it shows.
+  final String Function(int count) cutNote;
 
   /// The tab's Empty bin is on its way; [onEmpty] is null then too.
   final bool emptying;
@@ -499,7 +508,8 @@ class _TrashTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final items = listing.value;
+    final listed = listing.value;
+    final items = listed?.items;
     final failure = listing.failure;
     final notice = readNotice(
       failure,
@@ -565,6 +575,10 @@ class _TrashTab extends StatelessWidget {
                       itemCount: items.length,
                       itemBuilder: itemBuilder,
                     ),
+                    if (listed?.cut ?? false)
+                      SliverToBoxAdapter(
+                        child: _CutNote(cutNote(items.length)),
+                      ),
                   ],
                 ],
               ),
@@ -604,6 +618,27 @@ class _FailureCard extends ConsumerWidget {
       );
     }
     return DataFailureCard(error: error, stale: stale, onRetry: onRetry);
+  }
+}
+
+/// Under the rows of a list cut at the cap on pages.
+class _CutNote extends StatelessWidget {
+  const new(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 20, 0),
+      child: Text(
+        text,
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
   }
 }
 

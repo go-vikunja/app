@@ -3,7 +3,8 @@ import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/core/repositories/trash_repository.dart';
 
 /// The server's trash as both fakes hold it, in [trashedTasks] and
-/// [trashedProjects], newest deletion first as the server lists them. Each
+/// [trashedProjects], newest deletion first as the server lists them, the
+/// lists marked cut while [tasksCut] or [projectsCut] is set. Each
 /// call is added to [calls] first (`tasks`, `taskCount`, `emptyTasks`,
 /// `deleteTaskForever 41`, …); [beforeCall] can hold it, and the entry of
 /// [failures] for the method name is thrown instead while set, with nothing
@@ -12,6 +13,8 @@ import 'package:vikunja_mobile/core/repositories/trash_repository.dart';
 mixin _TrashContents {
   List<TrashedTask> trashedTasks = [];
   List<TrashedProject> trashedProjects = [];
+  bool tasksCut = false;
+  bool projectsCut = false;
 
   /// What `taskCount` answers; by default the trashed tasks with
   /// `canDeletePermanently`, none of them by others.
@@ -33,14 +36,14 @@ mixin _TrashContents {
     }
   }
 
-  Future<List<TrashedTask>> tasks() async {
+  Future<TrashList<TrashedTask>> tasks() async {
     await _call('tasks');
-    return List.unmodifiable(trashedTasks);
+    return TrashList(List.unmodifiable(trashedTasks), cut: tasksCut);
   }
 
-  Future<List<TrashedProject>> projects() async {
+  Future<TrashList<TrashedProject>> projects() async {
     await _call('projects');
-    return List.unmodifiable(trashedProjects);
+    return TrashList(List.unmodifiable(trashedProjects), cut: projectsCut);
   }
 
   Future<TrashCount> taskCount() async {

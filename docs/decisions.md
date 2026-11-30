@@ -376,7 +376,7 @@ Limits:
 
 ## Tasks
 
-How the code carries this out: [architecture 3](architecture.md#3-inside-the-app) and [5.2](architecture.md#52-sync).
+How the code carries this out: [architecture 3](architecture.md#3-inside-the-app), [4.3](architecture.md#43-network) and [5.2](architecture.md#52-sync).
 
 ### Lists and search
 
@@ -429,7 +429,7 @@ Limits:
 - *App:* Tasks more than five levels deep are missing from the List view, as on the web.
 - *App:* Upcoming uses the phone's zone, which can differ from the account's timezone setting.
 - *App:* The accent fold covers Latin letters only.
-- *App:* The trash lists stop after 200 pages (10,000 items), and only the diagnostics log says so.
+- *App:* A trash list shows at most 200 pages (10,000 items at the server's default page size), the most recently deleted, and says so below its last row; older items show only once newer ones have left the trash.
 - *Not built:* Collapsing the subtask tree; the server's full-text search; searching comments and attachments; selecting on a board, in the timeline or in search.
 
 ## Projects

@@ -9,16 +9,16 @@ import 'package:vikunja_domain/vikunja_domain.dart';
 /// after it was moved there. Link shares get `Forbidden` code 1 from the
 /// lists, counts and empties. Lists read every page up to the shared cap
 /// of 200 pages (`maxListPages`), in the server's order: newest deletion
-/// first.
+/// first; one cut there is marked `cut`.
 abstract interface class TrashPort {
   /// `GET /tasks/deleted`: trashed tasks of the projects the user may write
   /// to. Tasks whose project is archived or in the trash are left out; a
   /// user who may only read gets none.
-  Future<List<TrashedTask>> tasks();
+  Future<TrashList<TrashedTask>> tasks();
 
   /// `GET /projects/deleted`: the topmost trashed projects the user is
   /// admin of, each with its trashed subprojects. Everyone else gets none.
-  Future<List<TrashedProject>> projects();
+  Future<TrashList<TrashedProject>> projects();
 
   /// `GET /tasks/deleted/count`: what [emptyTasks] would delete, which is
   /// only the tasks in projects the user is admin of.

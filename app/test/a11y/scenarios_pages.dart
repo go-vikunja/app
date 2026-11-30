@@ -147,8 +147,10 @@ void _seedComment(SyncFakes data) => data.details
   ..commentsByTask[1] = [_ownComment];
 
 /// Three tasks, deleted by alice, by Kim (who is not admin of the
-/// project) and through a link share, and a project with two subprojects.
+/// project) and through a link share, in a list cut at the cap on pages,
+/// and a project with two subprojects.
 void _seedTrash(SyncFakes data) => data.trash
+  ..tasksCut = true
   ..trashedTasks = [
     TrashedTask(
       task: sampleTask(id: 31, title: 'Fix the gate'),

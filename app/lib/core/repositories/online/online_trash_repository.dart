@@ -8,10 +8,10 @@ final class OnlineTrashRepository implements TrashRepository {
   final TrashPort _port;
 
   @override
-  Future<List<TrashedTask>> tasks() => _port.tasks();
+  Future<TrashList<TrashedTask>> tasks() => _port.tasks();
 
   @override
-  Future<List<TrashedProject>> projects() => _port.projects();
+  Future<TrashList<TrashedProject>> projects() => _port.projects();
 
   @override
   Future<TrashCount> taskCount() => _port.taskCount();

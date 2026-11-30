@@ -125,6 +125,21 @@ final class TrashedProject {
   }
 }
 
+/// One side of the trash as listed, newest deletion first.
+@immutable
+final class TrashList<T> {
+  const new(this.items, {this.cut = false});
+
+  final List<T> items;
+
+  /// The read stopped at the app's cap on pages short of the list's end:
+  /// [items] are the most recently deleted, and older ones are left out.
+  final bool cut;
+
+  @override
+  String toString() => 'TrashList(${items.length}, cut: $cut)';
+}
+
 /// What emptying one side of the trash would delete for good.
 @immutable
 final class TrashCount {

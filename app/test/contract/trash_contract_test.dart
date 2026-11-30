@@ -139,7 +139,7 @@ void main() {
       expect((await db.tasksDao.find(id))!.title, 'Kept here');
       expect((await reads.tasks.read(id)).title, 'Kept here');
       expect(
-        (await trash.tasks()).map((item) => item.task.id),
+        (await trash.tasks()).items.map((item) => item.task.id),
         isNot(contains(id)),
       );
     });

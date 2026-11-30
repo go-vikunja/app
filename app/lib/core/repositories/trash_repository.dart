@@ -6,12 +6,12 @@ import 'package:vikunja_domain/vikunja_domain.dart';
 /// `ProjectRepository.restoreProject`, which store what comes back.
 abstract interface class TrashRepository {
   /// The trashed tasks of the projects the user may write to, newest
-  /// deletion first.
-  Future<List<TrashedTask>> tasks();
+  /// deletion first, up to the cap on pages a list read whole has.
+  Future<TrashList<TrashedTask>> tasks();
 
   /// The topmost trashed projects the user is admin of, newest deletion
-  /// first, each with its trashed subprojects.
-  Future<List<TrashedProject>> projects();
+  /// first, each with its trashed subprojects, up to that cap.
+  Future<TrashList<TrashedProject>> projects();
 
   /// What [emptyTasks] would delete for good.
   Future<TrashCount> taskCount();

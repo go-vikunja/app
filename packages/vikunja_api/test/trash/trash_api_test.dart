@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vikunja_api/src/transport/all_pages.dart';
 import 'package:vikunja_api/vikunja_api.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 
@@ -82,8 +83,9 @@ void main() {
       final trashed = await _port(dio).tasks();
 
       expect(_calls(dio), ['GET $_tasksPage']);
-      expect(trashed.map((t) => t.task.id), [4, 3, 2]);
-      expect(trashed.map((t) => t.deletedBy?.id), [2, -1, 1]);
+      expect(trashed.items.map((t) => t.task.id), [4, 3, 2]);
+      expect(trashed.items.map((t) => t.deletedBy?.id), [2, -1, 1]);
+      expect(trashed.cut, isFalse);
     });
 
     test('page after page, the server limit as the page size', () async {
@@ -100,7 +102,7 @@ void main() {
         'GET $_v2/tasks/deleted?page=1&per_page=2',
         'GET $_v2/tasks/deleted?page=2&per_page=2',
       ]);
-      expect(trashed.map((t) => t.task.id), [4, 3, 2]);
+      expect(trashed.items.map((t) => t.task.id), [4, 3, 2]);
     });
 
     test('every page the server reports, past 20', () async {
@@ -122,15 +124,53 @@ void main() {
 
       final trashed = await _port(dio, perPage: 1).tasks();
 
-      expect(trashed, hasLength(25));
+      expect(trashed.items, hasLength(25));
+      expect(trashed.cut, isFalse);
       expect(adapterOf(dio).requests, hasLength(25));
+    });
+
+    test('a trash past the cap on pages is listed to the cap and marked '
+        'cut', () async {
+      final listed =
+          (_body('v2_tasks_deleted')['items']! as List<Object?>).first!
+              as Map<String, Object?>;
+      Dio server({required int pages}) => fakeDio({
+        for (var page = 1; page <= pages; page++)
+          '$_v2/tasks/deleted?page=$page&per_page=1': json({
+            'items': [
+              {...listed, 'id': 1000 + page},
+            ],
+            'total': pages,
+            'page': page,
+            'per_page': 1,
+            'total_pages': pages,
+          }),
+      });
+
+      final cut = await _port(
+        server(pages: maxListPages + 1),
+        perPage: 1,
+      ).tasks();
+      final whole = await _port(
+        server(pages: maxListPages),
+        perPage: 1,
+      ).tasks();
+
+      expect(cut.items, hasLength(maxListPages));
+      expect(cut.items.first.task.id, 1001);
+      expect(cut.cut, isTrue);
+      expect(whole.items, hasLength(maxListPages));
+      expect(whole.cut, isFalse);
     });
 
     test('an empty trash, and one a reader sees', () async {
       for (final name in ['v2_tasks_deleted_none', 'v2_tasks_deleted_reader']) {
         final dio = fakeDio({_tasksPage: _captured(name)});
 
-        expect(await _port(dio).tasks(), isEmpty, reason: name);
+        final trashed = await _port(dio).tasks();
+
+        expect(trashed.items, isEmpty, reason: name);
+        expect(trashed.cut, isFalse, reason: name);
         expect(_calls(dio), ['GET $_tasksPage']);
       }
     });
@@ -152,8 +192,9 @@ void main() {
       final trashed = await _port(dio).projects();
 
       expect(_calls(dio), ['GET $_projectsPage']);
-      expect(trashed.map((t) => t.project.id), [8, 5]);
-      expect(trashed.last.subprojects.map((s) => (s.id, s.depth)), [
+      expect(trashed.items.map((t) => t.project.id), [8, 5]);
+      expect(trashed.cut, isFalse);
+      expect(trashed.items.last.subprojects.map((s) => (s.id, s.depth)), [
         (6, 1),
         (7, 2),
       ]);
@@ -176,8 +217,31 @@ void main() {
 
       final trashed = await _port(dio, perPage: 1).projects();
 
-      expect(trashed.map((t) => t.project.id), [8, 5]);
+      expect(trashed.items.map((t) => t.project.id), [8, 5]);
       expect(adapterOf(dio).requests, hasLength(2));
+    });
+
+    test('a trash past the cap on pages is marked cut', () async {
+      final page = _body('v2_projects_deleted');
+      final listed =
+          (page['items']! as List<Object?>).first! as Map<String, Object?>;
+      final dio = fakeDio({
+        for (var number = 1; number <= maxListPages + 1; number++)
+          '$_v2/projects/deleted?page=$number&per_page=1': json({
+            ...page,
+            'items': [
+              {...listed, 'id': 1000 + number},
+            ],
+            'page': number,
+            'per_page': 1,
+            'total_pages': maxListPages + 1,
+          }),
+      });
+
+      final trashed = await _port(dio, perPage: 1).projects();
+
+      expect(trashed.items, hasLength(maxListPages));
+      expect(trashed.cut, isTrue);
     });
 
     test('an empty trash', () async {
@@ -185,7 +249,7 @@ void main() {
         _projectsPage: _captured('v2_projects_deleted_none'),
       });
 
-      expect(await _port(dio).projects(), isEmpty);
+      expect((await _port(dio).projects()).items, isEmpty);
     });
   });
 
@@ -468,7 +532,7 @@ void main() {
 
       final port = _port(dio, version: const ServerVersion.development('dev'));
 
-      expect(await port.tasks(), isEmpty);
+      expect((await port.tasks()).items, isEmpty);
       expect(_calls(dio), ['GET $_tasksPage']);
     });
   });

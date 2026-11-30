@@ -1026,6 +1026,114 @@ void main() {
     });
   });
 
+  group('a list cut at the cap on pages', () {
+    testWidgets('says so below its last row, to screen readers too, and only '
+        'on its own tab', (tester) async {
+      harness.data.trash.tasksCut = true;
+      await pumpPage(tester);
+
+      final note = find.text(en.trashTasksCut(4));
+      expect(note, findsOneWidget);
+      expect(
+        tester.getTopLeft(note).dy,
+        greaterThan(tester.getBottomLeft(rowOf('Water the roses')).dy),
+      );
+      expect(
+        tester.getSemantics(note).getSemanticsData().label,
+        en.trashTasksCut(4),
+      );
+      await openProjects(tester);
+      expect(find.text(en.trashProjectsCut(1)), findsNothing);
+      expect(rowOf('Archive'), findsOneWidget);
+    });
+
+    testWidgets('says so on the Projects tab', (tester) async {
+      harness.data.trash.projectsCut = true;
+      await pumpPage(tester);
+
+      expect(find.text(en.trashTasksCut(4)), findsNothing);
+      await openProjects(tester);
+      expect(find.text(en.trashProjectsCut(1)), findsOneWidget);
+    });
+
+    testWidgets('keeps saying so after a restore, with what is left, until '
+        'a read is whole', (tester) async {
+      harness.data.trash.tasksCut = true;
+      await pumpPage(tester);
+
+      await tester.tap(find.byTooltip(en.trashRestoreItem('Call the plumber')));
+      await tester.pumpAndSettle();
+
+      expect(find.text(en.trashTasksCut(3)), findsOneWidget);
+      harness.data.trash.tasksCut = false;
+      await tester.tap(find.byTooltip(en.refresh));
+      await tester.pumpAndSettle();
+      expect(reads('tasks'), 2);
+      expect(find.text(en.trashTasksCut(3)), findsNothing);
+    });
+
+    testWidgets('keeps saying so over the tasks Empty trash leaves, while '
+        'the read after is on its way', (tester) async {
+      harness.data.trash.tasksCut = true;
+      await pumpPage(tester);
+      final readAfter = Completer<void>();
+      harness.data.trash.beforeCall = (call) async {
+        if (call == 'tasks' && reads('tasks') == 2) await readAfter.future;
+      };
+
+      await tester.tap(emptyBin());
+      await tester.pumpAndSettle();
+      await tapInDialog(tester, en.trashDeleteForever);
+
+      expect(reads('tasks'), 2);
+      expect(rowOf('Call the plumber'), findsNothing);
+      expect(rowOf('Buy seeds'), findsOneWidget);
+      expect(find.text(en.trashTasksCut(1)), findsOneWidget);
+      readAfter.complete();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('Empty trash on the projects leaves the tab empty at once, '
+        'with no note', (tester) async {
+      harness.data.trash.projectsCut = true;
+      await pumpPage(tester);
+      await openProjects(tester);
+      final readAfter = Completer<void>();
+      harness.data.trash.beforeCall = (call) async {
+        if (call == 'projects' && reads('projects') == 2) {
+          await readAfter.future;
+        }
+      };
+
+      await tester.tap(emptyBin());
+      await tester.pumpAndSettle();
+      await tapInDialog(tester, en.trashDeleteForever);
+
+      expect(reads('projects'), 2);
+      expect(rowOf('Archive'), findsNothing);
+      expect(find.text(en.trashProjectsCut(1)), findsNothing);
+      expect(
+        find.widgetWithText(EmptyState, en.trashProjectsEmptyTitle),
+        findsOneWidget,
+      );
+      readAfter.complete();
+      await tester.pumpAndSettle();
+    });
+
+    test('in English', () {
+      expect(
+        en.trashTasksCut(10000),
+        'Showing the 10,000 most recently deleted tasks. Older ones are '
+        'still in the trash.',
+      );
+      expect(
+        en.trashProjectsCut(1),
+        'Showing the 1 most recently deleted project. Older ones are still '
+        'in the trash.',
+      );
+    });
+  });
+
   group('reading again', () {
     testWidgets('the refresh button reads both tabs', (tester) async {
       await pumpPage(tester);

@@ -45,10 +45,13 @@ void main() {
   });
 
   test('the lists and counts are the port answers', () async {
-    expect((await repository.tasks()).map((item) => item.task.id), [41, 42]);
-    expect((await repository.tasks()).first.deletedBy, kim);
+    expect((await repository.tasks()).items.map((item) => item.task.id), [
+      41,
+      42,
+    ]);
+    expect((await repository.tasks()).items.first.deletedBy, kim);
     expect(
-      (await repository.projects()).single.subprojects.single.title,
+      (await repository.projects()).items.single.subprojects.single.title,
       'Beds',
     );
     expect(
@@ -66,6 +69,18 @@ void main() {
       'taskCount',
       'projectCount',
     ]);
+  });
+
+  test('a list cut at the cap on pages stays marked cut', () async {
+    expect((await repository.tasks()).cut, isFalse);
+    expect((await repository.projects()).cut, isFalse);
+
+    port
+      ..tasksCut = true
+      ..projectsCut = true;
+
+    expect((await repository.tasks()).cut, isTrue);
+    expect((await repository.projects()).cut, isTrue);
   });
 
   test('emptying includes what other people moved there', () async {

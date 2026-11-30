@@ -91,11 +91,12 @@ void main() {
         }
 
         Future<List<int>> trashedTaskIds() async => [
-          for (final trashed in await patiently(trash.tasks)) trashed.task.id,
+          for (final trashed in (await patiently(trash.tasks)).items)
+            trashed.task.id,
         ];
 
         Future<List<int>> trashedProjectIds() async => [
-          for (final trashed in await patiently(trash.projects))
+          for (final trashed in (await patiently(trash.projects)).items)
             trashed.project.id,
         ];
 
@@ -150,8 +151,11 @@ void main() {
 
           await paced(() => tasks.delete(plantsId));
 
-          final listed = (await patiently(trash.tasks))
-              .singleWhere((trashed) => trashed.task.id == plantsId);
+          final inTrash = await patiently(trash.tasks);
+          expect(inTrash.cut, isFalse);
+          final listed = inTrash.items.singleWhere(
+            (trashed) => trashed.task.id == plantsId,
+          );
           expect(listed.task.title, 'Water the plants');
           expectLabelAndAssignee(listed.task);
           expect(listed.deletedAt, _recently(deletedFrom));
@@ -213,7 +217,7 @@ void main() {
 
           await paced(() => projects.delete(shedId));
 
-          final listed = await patiently(trash.projects);
+          final listed = (await patiently(trash.projects)).items;
           expect(
             listed.map((trashed) => trashed.project.id),
             isNot(contains(toolsId)),
@@ -273,7 +277,7 @@ void main() {
             throwsA(_domainError(412, 3019)),
           );
 
-          final shed = (await patiently(trash.projects))
+          final shed = (await patiently(trash.projects)).items
               .singleWhere((trashed) => trashed.project.id == shedId);
           expect(shed.subprojects.map((s) => (s.id, s.depth)), [
             (toolsId, 1),
@@ -340,7 +344,7 @@ void main() {
 
           await send('DELETE', '/tasks/$leavesId', as: member);
 
-          final listed = (await patiently(trash.tasks))
+          final listed = (await patiently(trash.tasks)).items
               .singleWhere((trashed) => trashed.task.id == leavesId);
           expect(listed.deletedBy?.id, member.id);
           expect(

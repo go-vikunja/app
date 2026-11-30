@@ -6886,6 +6886,28 @@
   "@trashProjectsEmptyBody": {
     "description": "Body of the empty Projects tab of the trash page. The server lists a project in the trash only to its admins."
   },
+  "trashTasksCut": "{count, plural, one{Showing the {count} most recently deleted task. Older ones are still in the trash.} other{Showing the {count} most recently deleted tasks. Older ones are still in the trash.}}",
+  "@trashTasksCut": {
+    "description": "Line below the last row of the Tasks tab of the trash page when the trash holds more tasks than the app lists: the app reads at most 200 pages of it, 10,000 tasks at the server's default page size, newest deletion first. count is how many tasks the tab lists, for example 10000. Like savedFilterDoneLimited.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "10000"
+      }
+    }
+  },
+  "trashProjectsCut": "{count, plural, one{Showing the {count} most recently deleted project. Older ones are still in the trash.} other{Showing the {count} most recently deleted projects. Older ones are still in the trash.}}",
+  "@trashProjectsCut": {
+    "description": "Line below the last row of the Projects tab of the trash page when the trash holds more projects than the app lists, as trashTasksCut. count is how many projects the tab lists, for example 10000.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "10000"
+      }
+    }
+  },
   "trashDeletedBy": "Deleted {when} by {name}",
   "@trashDeletedBy": {
     "description": "Line of a task or project on the trash page: when it was deleted, and by whom.",
