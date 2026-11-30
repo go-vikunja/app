@@ -20,8 +20,6 @@ final _log = Logger('SecureDisplay');
 abstract interface class SecureWindow {
   /// Resolves to whether the screen is captured now; always false where
   /// the window keeps itself out of captures.
-  // Like Android's own `SurfaceView.setSecure(boolean)`.
-  // ignore: avoid_positional_boolean_parameters
   Future<bool> setSecure(bool secure);
 
   /// Each change of whether the screen is captured while the window is
@@ -108,8 +106,6 @@ final class SecureDisplay with ChangeNotifier {
     return SecureHold._(this);
   }
 
-  // Reads like setSecure, which mirrors Android's own API.
-  // ignore: avoid_positional_boolean_parameters
   void setAlways(bool always) {
     _always = always;
     _apply();

@@ -13,8 +13,8 @@ import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.android.FlutterView
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterEngineCache
-import io.flutter.embedding.engine.FlutterShellArgs
 import io.flutter.embedding.engine.dart.DartExecutor
+import io.flutter.embedding.engine.flags.FlutterEngineFlagsProviderImpl
 
 // A FragmentActivity because local_auth's BiometricPrompt needs one.
 class MainActivity : FlutterFragmentActivity() {
@@ -69,8 +69,8 @@ class MainActivity : FlutterFragmentActivity() {
         // destroyed the activity, the activity gets the intent that started its
         // task once more: flutter_local_notifications would report that
         // notification tap again, quick_actions that home screen shortcut,
-        // Flutter's deep linking would open that task link, and a share would
-        // be offered again. A new tap, shortcut or link that restores the
+        // keepEngine would route that task link again, and a share would be
+        // offered again. A new tap, shortcut or link that restores the
         // activity comes through onNewIntent. A relaunch for a configuration
         // change keeps the intent: the engine carries on, its plugins only
         // reattach, and Dart may not have read the notification tap yet.
@@ -119,7 +119,7 @@ class MainActivity : FlutterFragmentActivity() {
         // came; here only in debuggable builds, since any app can start this
         // activity with extras.
         val debuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
-        val args = if (debuggable) FlutterShellArgs.fromIntent(launch).toArray() else null
+        val args = if (debuggable) FlutterEngineFlagsProviderImpl.INSTANCE.getFlags(launch).toTypedArray() else null
         val engine = FlutterEngine(applicationContext, args)
         val link = intent.data?.takeIf { shouldHandleDeeplinking() }?.toString()
         engine.navigationChannel.setInitialRoute(link ?: "/")
@@ -143,14 +143,24 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         if (intent.action != ShareInbox.ACTION_SHARE) {
-            super.onNewIntent(intent)
+            forwardNewIntent(intent)
             return
         }
         ShareInbox.receive(this, intent)
         val taken = ShareInbox.withoutShare(intent)
         setIntent(taken)
-        super.onNewIntent(taken)
+        forwardNewIntent(taken)
         shareInbox?.announce()
+    }
+
+    private fun forwardNewIntent(intent: Intent) {
+        NewIntentLink.deliver(
+            intent = intent,
+            link = { it.data?.takeIf { shouldHandleDeeplinking() }?.toString() },
+            withoutLink = { Intent(it).setData(null) },
+            forward = { super.onNewIntent(it) },
+            push = { flutterEngine?.navigationChannel?.pushRouteInformation(it) },
+        )
     }
 
     override fun onPostResume() {

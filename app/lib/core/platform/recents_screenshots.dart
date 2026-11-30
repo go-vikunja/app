@@ -11,7 +11,6 @@ part 'recents_screenshots.g.dart';
 /// the user's own screenshots keep working.
 abstract interface class RecentsScreenshots {
   /// Whether the system applied it; false below Android 13 and on iOS.
-  // ignore: avoid_positional_boolean_parameters
   Future<bool> setEnabled(bool enabled);
 }
 

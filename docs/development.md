@@ -41,7 +41,7 @@ The repository is a Dart [pub workspace](https://dart.dev/tools/pub/workspaces).
 
 ## Prerequisites
 
-- **Flutter 3.47.9 (Dart 3.13.7)**, exactly. CI pins this version (`tool/ci/pins.sh`).
+- **Flutter 3.50.1 (Dart 3.14.0)**, exactly. CI pins this version (`tool/ci/pins.sh`).
 - **Android:** the Android SDK (`flutter doctor` shows what is missing), an emulator or a device, and JDK 17 or newer. CI uses the JDK 21 of GitHub's runner image.
 - **iOS (macOS only):** Xcode with an iOS simulator runtime. `xcode-select` must point at Xcode, not at the Command Line Tools:
 
@@ -151,7 +151,7 @@ The OSV scan runs in the job `osv`, also weekly; locally, `tool/ci/osv.sh` does 
   :app:assembleRelease :app:bundleRelease :app:assembleDebug :app:assembleProfile :app:testDebugUnitTest)
 ```
 
-`app/android/settings.gradle.kts` changes one plugin's build ([Diagnostics](decisions.md#diagnostics)): sentry_flutter's build script puts the Android Gradle plugin 7.4.2 on its own classpath, which would fetch that plugin and its tools and need them in the verification metadata. A `gradle.beforeProject` hook removes `com.android.tools.build:gradle` from that classpath for the project `sentry_flutter` only, so that it builds with the app's 9.1.0, as every plugin does. The hook matches the group and the name, not the version, so a raise of sentry_flutter keeps it working.
+`app/android/settings.gradle.kts` changes one plugin's build ([Diagnostics](decisions.md#diagnostics)): sentry_flutter's build script puts the Android Gradle plugin 7.4.2 on its own classpath, which would fetch that plugin and its tools and need them in the verification metadata. A `gradle.beforeProject` hook removes `com.android.tools.build:gradle` from that classpath for the project `sentry_flutter` only, so that it builds with the app's 9.3.1, as every plugin does. The hook matches the group and the name, not the version, so a raise of sentry_flutter keeps it working.
 
 The licence page lists the Android libraries from that lockfile; CI fails until their notices are written again too, then commit `app/assets/legal/android.md`. A library of a new Maven group needs its licence in the script's table first; a Google Play services library is refused. The code that Sentry's Java SDK vendors comes from a copy of the notices file in its jar, checked by its SHA-256 per version ([releasing.md](releasing.md#crash-reports)). After the Cronet version changed (`cronet-bundled` in `app/android/app/build.gradle.kts`, a build of a Chrome stable release; [releasing.md](releasing.md#raising-cronet)), write the lock and build the release APK once, so that Gradle has the new AARs, then copy their licence files with `--refresh-cronet` (it checks the AARs against Google's Maven and refuses a Chromium build that is not a Chrome stable release) and commit `tool/android_notices/cronet/` too:
 

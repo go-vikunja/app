@@ -87,7 +87,7 @@ class CheckTest(unittest.TestCase):
         write(os.path.join(self.assets, 'NativeAssetsManifest.json'), json.dumps({
             'format-version': [1, 0, 0],
             'native-assets': {'ios_arm64': {
-                'package:objective_c/objective_c.dylib': ['absolute', 'objective_c.framework/objective_c'],
+                'package:objective_c/objective_c.dylib': ['absolute', '@rpath/objective_c.framework/objective_c'],
                 'package:sqlite3/src/ffi/libsqlite3.g.dart': ['system', '/usr/lib/libsqlite3.dylib'],
             }},
         }))

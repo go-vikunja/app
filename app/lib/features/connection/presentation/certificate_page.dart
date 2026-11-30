@@ -121,8 +121,6 @@ class _CertificatePageState extends ConsumerState<CertificatePage> {
       return;
     }
     if (!mounted) return;
-    final String name;
-    final String pem;
     switch (picked) {
       case CertificateFileCancelled():
         return;
@@ -132,15 +130,22 @@ class _CertificatePageState extends ConsumerState<CertificatePage> {
       case CertificateFileUnreadable():
         setState(() => _caOutcome = _CaMessage(l10n.connectionFileUnreadable));
         return;
-      case CertificateFileRead(name: final fileName, :final bytes):
+      case CertificateFileRead(:final name, :final bytes):
+        final String pem;
         try {
           pem = utf8.decode(bytes);
         } on FormatException {
           setState(() => _caOutcome = _CaMessage(l10n.connectionCaFileInvalid));
           return;
         }
-        name = fileName;
+        await _verifyCa(l10n, name, pem);
     }
+  }
+
+  // Not inlined after the switch above: Dart 3.14.0's AOT compiler crashes
+  // on a final assigned in a pattern switch and captured by a closure
+  // (dart-lang/sdk#64917).
+  Future<void> _verifyCa(AppLocalizations l10n, String name, String pem) async {
     setState(() => _busy = true);
     final check = await ref
         .read(certificateChecksProvider)

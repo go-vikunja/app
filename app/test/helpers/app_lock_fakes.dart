@@ -89,8 +89,6 @@ final class FakeSecureWindow implements SecureWindow {
     return _captures != null && captured;
   }
 
-  // Like setSecure.
-  // ignore: avoid_positional_boolean_parameters
   void setCaptured(bool captured) {
     this.captured = captured;
     _captures!.add(captured);

@@ -8,9 +8,9 @@ import java.net.URLEncoder
 
 // The app's widget links (app/lib/core/links/widget_link.dart). They go to
 // MainActivity in the app's own task, like the hop in TaskLinkActivity, and
-// Flutter's deep linking hands them to the app. The links built here carry
-// the widget-link key from host.json as k (none before the app wrote it),
-// so the app tells them from a forged link that may not switch accounts.
+// MainActivity hands them to the router. The links built here carry the
+// widget-link key from host.json as k (none before the app wrote it), so the
+// app tells them from a forged link that may not switch accounts.
 internal object WidgetLinks {
     private const val SCHEME = "vikunja-io.vikunja.app"
     private const val HOST = "widget"

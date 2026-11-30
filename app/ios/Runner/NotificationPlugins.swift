@@ -47,6 +47,8 @@ private final class WithoutApplicationDelegate: NSObject, FlutterPluginRegistrar
     self.registrar = registrar
   }
 
+  var engineIdentifier: Int64 { registrar.engineIdentifier }
+
   var viewController: UIViewController? { registrar.viewController }
 
   func messenger() -> FlutterBinaryMessenger { registrar.messenger() }
@@ -119,6 +121,9 @@ private final class DetachedRegistrar: NSObject, FlutterPluginRegistrar, Flutter
   FlutterTextureRegistry
 {
   private(set) var plugin: FlutterPlugin?
+
+  // No engine: an engine's identifier is its address, never 0.
+  var engineIdentifier: Int64 { 0 }
 
   var viewController: UIViewController? { nil }
 

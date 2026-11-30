@@ -185,7 +185,8 @@ def native_frameworks(app):
         for assets in manifest['native-assets'].values():
             for asset, (kind, *location) in assets.items():
                 if kind == 'absolute' and '.framework/' in location[0]:
-                    framework = os.path.join('Frameworks', location[0].split('/')[0])
+                    # Recorded under its install name, bundled without the prefix.
+                    framework = os.path.join('Frameworks', location[0].removeprefix('@rpath/').split('/')[0])
                     frameworks[framework] = asset.removeprefix('package:').split('/')[0]
         return frameworks
     except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError) as error:

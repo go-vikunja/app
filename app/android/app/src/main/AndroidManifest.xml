@@ -45,10 +45,9 @@
             </intent-filter>
         </activity>
         <!-- Task links on the app's own scheme (task/12, task/PROJ-12). It
-             hands them to MainActivity in the app's own task, where
-             Flutter's built-in deep linking passes them to the router, so a
-             link from another app never starts a second MainActivity in
-             that app's task. -->
+             hands them to MainActivity in the app's own task, which passes
+             them to the router, so a link from another app never starts a
+             second MainActivity in that app's task. -->
         <activity
             android:name=".TaskLinkActivity"
             android:exported="true"
