@@ -137,6 +137,18 @@ void main() {
     expect(auth.tokenGateway.refreshedTokens, hasLength(1));
   });
 
+  test('a try given up before it started never sends the token', () async {
+    serveAlice();
+    await load(stored: record);
+
+    notifier().forgoSession();
+    await notifier().keepSession(_oldToken);
+
+    expect(auth.tokenGateway.refreshedTokens, isEmpty);
+    expect(current().session, isA<PreviousAppSessionUntried>());
+    expect(current().record, record, reason: 'Connect still fills it in');
+  });
+
   test('a failure loses the session and registers no account', () async {
     auth.tokenGateway.onRefresh = (_) async =>
         throw const SessionEnded(SessionEndReason.invalidRefreshToken);

@@ -24,6 +24,20 @@ const previousAppSessionLimit = Duration(seconds: 30);
 PreviousAppPlatform previousAppPlatform(Ref ref) =>
     ChannelPreviousAppPlatform();
 
+/// True on the start that found the previous app until it has started or
+/// given up the session try: the router holds the splash meanwhile, so that
+/// no sign-in begun on Connect can race the try (decision log: The first
+/// start after the update).
+@Riverpod(keepAlive: true)
+class PreviousAppDeciding extends _$PreviousAppDeciding {
+  @override
+  bool build() => false;
+
+  void hold() => state = true;
+
+  void release() => state = false;
+}
+
 @Riverpod(keepAlive: true)
 PreviousAppSignIn previousAppSignIn(Ref ref) => PreviousAppSignIn(
   connector: ref.watch(serverConnectorProvider),
@@ -189,6 +203,11 @@ class PreviousApp extends _$PreviousApp {
     if (!ref.mounted) return;
     state = AsyncData((state.value ?? current).copyWith(session: outcome));
   }
+
+  /// Uses up the one try without sending the token, once Connect is offered:
+  /// a try started later could race a sign-in begun there. Nothing changes
+  /// when the try has started already.
+  void forgoSession() => _sessionTried = true;
 
   /// Ends the try at once, like a failure, unless the server has already
   /// confirmed the account.

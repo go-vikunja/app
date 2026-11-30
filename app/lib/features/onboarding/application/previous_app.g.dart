@@ -57,6 +57,77 @@ final class PreviousAppPlatformProvider
 String _$previousAppPlatformHash() =>
     r'6d883549f342cce09bd88bc7b1e16a545e993c1a';
 
+/// True on the start that found the previous app until it has started or
+/// given up the session try: the router holds the splash meanwhile, so that
+/// no sign-in begun on Connect can race the try (decision log: The first
+/// start after the update).
+
+@ProviderFor(PreviousAppDeciding)
+final previousAppDecidingProvider = PreviousAppDecidingProvider._();
+
+/// True on the start that found the previous app until it has started or
+/// given up the session try: the router holds the splash meanwhile, so that
+/// no sign-in begun on Connect can race the try (decision log: The first
+/// start after the update).
+final class PreviousAppDecidingProvider
+    extends $NotifierProvider<PreviousAppDeciding, bool> {
+  /// True on the start that found the previous app until it has started or
+  /// given up the session try: the router holds the splash meanwhile, so that
+  /// no sign-in begun on Connect can race the try (decision log: The first
+  /// start after the update).
+  PreviousAppDecidingProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'previousAppDecidingProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$previousAppDecidingHash();
+
+  @$internal
+  @override
+  PreviousAppDeciding create() => PreviousAppDeciding();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+}
+
+String _$previousAppDecidingHash() =>
+    r'0ecf23b051791041063ddc3aa712eb0b573c31e6';
+
+/// True on the start that found the previous app until it has started or
+/// given up the session try: the router holds the splash meanwhile, so that
+/// no sign-in begun on Connect can race the try (decision log: The first
+/// start after the update).
+
+abstract class _$PreviousAppDeciding extends $Notifier<bool> {
+  bool build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<bool, bool>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<bool, bool>,
+              bool,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
 @ProviderFor(previousAppSignIn)
 final previousAppSignInProvider = PreviousAppSignInProvider._();
 
@@ -135,7 +206,7 @@ final class PreviousAppProvider
   PreviousApp create() => PreviousApp();
 }
 
-String _$previousAppHash() => r'ea35faf7dee23c510887cc2b22fbf1a2309c0478';
+String _$previousAppHash() => r'3d99d95d94732145cfa86a4284b9aea09f6811e1';
 
 /// What this app took over from the previous Vikunja app it replaced on
 /// Android, for Connect and the first sync.

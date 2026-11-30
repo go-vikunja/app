@@ -34,6 +34,7 @@ import 'package:vikunja_mobile/features/labels/presentation/labels_page.dart';
 import 'package:vikunja_mobile/features/notifications/application/notifications_onboarding.dart';
 import 'package:vikunja_mobile/features/notifications/presentation/notification_setup_screen.dart';
 import 'package:vikunja_mobile/features/onboarding/application/current_server.dart';
+import 'package:vikunja_mobile/features/onboarding/application/previous_app.dart';
 import 'package:vikunja_mobile/features/onboarding/presentation/connect/connect_server_screen.dart';
 import 'package:vikunja_mobile/features/onboarding/presentation/overview/server_overview_screen.dart';
 import 'package:vikunja_mobile/features/overview/presentation/overview_screen.dart';
@@ -276,6 +277,7 @@ GoRouter appRouter(Ref ref) {
     // may then equal the previous account's: the id's own change checks too.
     ..listen(activeAccountIdProvider, (_, _) => checkAccount())
     ..listen(syncStatusProvider, (_, _) => checkAccount())
+    ..listen(previousAppDecidingProvider, (_, _) => checkAccount())
     ..listen(
       notificationsOnboardingProvider,
       (_, next) => onboarded.value = next,
@@ -329,6 +331,7 @@ GoRouter appRouter(Ref ref) {
       final redirect = _redirect(
         location: state.matchedLocation,
         accounts: registry,
+        previousAppDeciding: ref.read(previousAppDecidingProvider),
         syncStatus: _syncStatusOfActive(ref, registry),
         notificationsOnboarded: onboarded.value,
         hasServer: currentServer.value != null,
@@ -671,6 +674,7 @@ AsyncValue<SyncStatus> _syncStatusOfActive(
 
 typedef _RoutedAccount = ({
   bool reading,
+  bool previousAppDeciding,
   String? id,
   bool guest,
   bool firstSyncDue,
@@ -683,6 +687,7 @@ _RoutedAccount _routedAccount(Ref ref) {
   final active = accounts.value?.activeAccount;
   return (
     reading: accountsStillOpening(accounts),
+    previousAppDeciding: ref.read(previousAppDecidingProvider),
     id: active?.id,
     guest: active?.account.isLinkShare ?? false,
     firstSyncDue: needsFirstSync(_syncStatusOfActive(ref, accounts).value),
@@ -694,15 +699,18 @@ _RoutedAccount _routedAccount(Ref ref) {
 /// waits for the account's first full sync (and for its engine to report
 /// at all), then for the notification setup, once per device; the splash
 /// holds until the flag is read, which bootstrap does before the first
-/// frame.
+/// frame, and while the start decides on the previous app's session.
 String? _redirect({
   required String location,
   required AsyncValue<AccountRegistryState> accounts,
+  required bool previousAppDeciding,
   required AsyncValue<SyncStatus> syncStatus,
   required AsyncValue<bool> notificationsOnboarded,
   required bool hasServer,
 }) {
-  if (accountsStillOpening(accounts)) return AppRoutes.splash;
+  if (accountsStillOpening(accounts) || previousAppDeciding) {
+    return AppRoutes.splash;
+  }
   final signedIn = accounts.value?.activeAccount != null;
   if (!signedIn) {
     return switch (location) {

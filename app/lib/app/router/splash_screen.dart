@@ -6,8 +6,11 @@ import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/app/layout/readable_width.dart';
 import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/features/common/presentation/centered_scroll_view.dart';
+import 'package:vikunja_mobile/features/onboarding/application/previous_app.dart';
 
-/// Shown for the moment it takes to read the account registry at start.
+/// Shown for the moment it takes to read the account registry at start and,
+/// on the first start after the update, to decide on the previous app's
+/// session.
 class SplashScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
@@ -38,10 +41,13 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final loading = ref.watch(accountsProvider.select(accountsStillOpening));
+    final reading = ref.watch(accountsProvider.select(accountsStillOpening));
+    final deciding = ref.watch(previousAppDecidingProvider);
+    // Retry reads the registry again, which is no help once it is read.
+    final slow = reading && _slow;
     final l10n = context.l10n;
     return Scaffold(
-      body: loading
+      body: reading || deciding
           ? CenteredScrollView(
               maxWidth: ReadableWidth.form,
               child: Padding(
@@ -52,13 +58,13 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                     Semantics(
                       liveRegion: true,
                       child: Text(
-                        _slow
+                        slow
                             ? l10n.startupAccountsSlow
                             : l10n.startupAccountsLoading,
                         textAlign: TextAlign.center,
                       ),
                     ),
-                    if (_slow)
+                    if (slow)
                       TextButton(
                         onPressed: () {
                           setState(() => _slow = false);

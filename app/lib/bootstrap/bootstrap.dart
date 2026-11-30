@@ -12,7 +12,6 @@ import 'package:vikunja_mobile/bootstrap/appearance_start.dart';
 import 'package:vikunja_mobile/bootstrap/previous_app_start.dart';
 import 'package:vikunja_mobile/bootstrap/start_values.dart';
 import 'package:vikunja_mobile/core/attachments/attachment_image_providers.dart';
-import 'package:vikunja_mobile/core/auth/account_registry.dart';
 import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/core/background/background_entry_point.dart';
 import 'package:vikunja_mobile/core/background/background_providers.dart';
@@ -33,6 +32,7 @@ import 'package:vikunja_mobile/core/security/privacy_providers.dart';
 import 'package:vikunja_mobile/core/security/screen_protection.dart';
 import 'package:vikunja_mobile/core/sync/sync_providers.dart';
 import 'package:vikunja_mobile/features/notifications/application/notifications_onboarding.dart';
+import 'package:vikunja_mobile/features/onboarding/application/previous_app.dart';
 import 'package:vikunja_mobile/features/session/application/sign_out_providers.dart';
 import 'package:workmanager/workmanager.dart';
 
@@ -121,18 +121,35 @@ Future<void> _migrateAfterAccountRead(
     await startPreviousApp(container, null);
     return;
   }
-  final ready = Completer<void>();
+  final deciding = container.read(previousAppDecidingProvider.notifier)..hold();
+  try {
+    await _accountReadSettled(container);
+    // Never throws, so only its own limit ends it early.
+    await startPreviousApp(container, previousApp).timeout(startupReadLimit);
+  } on TimeoutException {
+    _log.warning('Deciding on the previous app session took too long');
+  } finally {
+    // Connect is offered from here on.
+    container.read(previousAppProvider.notifier).forgoSession();
+    deciding.release();
+  }
+}
+
+/// Until the registry is read or has failed for good: the splash waits
+/// through a timeout and Riverpod's retries, but a read after that may find
+/// Connect in use.
+Future<void> _accountReadSettled(ProviderContainer container) async {
+  final settled = Completer<void>();
   final subscription = container.listen(accountsProvider, (_, next) {
-    if (next is AsyncData<AccountRegistryState> && !ready.isCompleted) {
-      ready.complete();
+    if (!accountsStillOpening(next) && !settled.isCompleted) {
+      settled.complete();
     }
   }, fireImmediately: true);
   try {
-    await ready.future;
+    await settled.future;
   } finally {
     subscription.close();
   }
-  await startPreviousApp(container, previousApp);
 }
 
 ProviderContainer createAppContainer({

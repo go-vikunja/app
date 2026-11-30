@@ -270,7 +270,7 @@ Limits:
 - *Platform:* iOS gives a background run no stop signal, so an early expiry can still drop a refresh in flight unnoted.
 - *App:* A key lost for good keeps the account failing for up to a day of app starts.
 - *App:* Retirement is per isolate.
-- *App:* The start waits up to 5 s for the saved accounts before drawing Flutter, then shows progress and Retry; a slow read that still succeeds can start the previous app's migration.
+- *App:* The start waits up to 5 s for the saved accounts before drawing Flutter, then shows progress and Retry.
 
 ## Sync
 
@@ -888,6 +888,7 @@ How the code carries this out: [architecture 4.4](architecture.md#44-the-previou
 
 - **It takes over** the server, the session, the theme, "Use system colors" and the language, clears the old app's leftovers and keeps its placed widgets; the note "This is the new Vikunja app" says so, once. It runs before anything reads the account registry (why: that read runs the first-start wipe of secure storage, which would delete the old entries, [Sessions](#sessions)), never reads the old access token and keeps only a record without secrets (servers, number of placed widgets).
 - **The session is tried once,** and only for an HTTPS server address the old app explicitly stored, a discovered token endpoint of the same origin and a server at or above the support floor, so neither a recent server nor a cross-origin discovery result ever receives the legacy token. The refresh goes without a client id, which the server's refresh grant does not check, so the old app's token is accepted; the session stays only once `GET /user` returns the token's user. The token lives only in memory, never logged or stored, and any failure, an offline start included, uses up the try (why: a second one would need the token in secure storage, a secret living longer).
+- **Connect waits for the try:** the splash stays until the try has started or is given up, also after a slow account read and through a read that keeps timing out, whose Retry still starts the try first (why: the token is spent once sent, and a sign-in begun on Connect first would race it).
 - **At most 30 s, with Cancel** on Connect's progress line as the one control (why: the steps' own timeouts add up to about 110 s); either ends it as the failed one try, the address filled in. Once the server has confirmed the account, the session is kept, also at a Cancel or the limit (why: only local storage is written from then on, and undoing it would register and remove the account).
 - **The prefill:** Connect, not Add account, fills in the old server address, else the server the old app used last (why: it deleted the address on sign-out but kept its recent servers), and offers up to 5 other recent servers as "Your servers".
 - **Theme, colors, language:** the old light or dark becomes the device's theme before the first frame. "Use system colors" is on only when the old value was `true` and could be read (why: the old default was off, so its users saw the brand blue). The old language becomes the per-app language on Android 13 and later when it is shipped and the app has none yet, even when it equals the device's (why: the old override pinned it too). The old "Enable Sentry" is not carried over; the app asks anew ([Diagnostics](#diagnostics)).
@@ -909,6 +910,7 @@ Limits:
 - *Platform:* On Android 14 and later the update leaves exact alarms off; only the usual setup step asks ([Notifications and widgets](#notifications-and-widgets)).
 - *App:* The kept account has no confirmed sign-in host, so a later "Sign in again" on another host asks once.
 - *App:* An install whose first wipe failed (a broken Keystore) and whose user then saved connection settings counts as an update; the effect is the note.
+- *App:* The session is given up when the first start's account read fails for good with an error other than a timeout, or when the try has not started within 5 s of the read; the splash shows no Retry for that wait.
 
 ## Releases
 
