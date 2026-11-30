@@ -28,20 +28,25 @@ CI_JOB_SCRIPTS = {
     'osv': {'tool/ci/osv.sh'},
     'ios': {'tool/ci/ios.sh'},
 }
-RELEASE_JOBS = ('build', 'secret-scope', 'publish', 'dry-run')
+RELEASE_JOBS = ('build', 'build-ios', 'secret-scope', 'publish', 'publish-ios', 'dry-run', 'dry-run-ios')
 SIGNING_SECRETS = ('KEYSTORE_BASE64', 'KEY_PROPERTIES', 'APK_KEYSTORE_BASE64', 'APK_KEY_PROPERTIES')
 PLAY_SECRET = 'GOOGLE_PLAY_SERVICE_ACCOUNT_JSON'
 S3_SECRETS = ('S3_ACCESS_KEY', 'S3_SECRET_KEY', 'S3_ENDPOINT', 'S3_BUCKET', 'S3_REGION')
 SECRETS = SIGNING_SECRETS + (PLAY_SECRET,) + S3_SECRETS
+IOS_CREDENTIALS = ('VIKUNJA_APP_IOS_CERTIFICATE_BASE64', 'VIKUNJA_APP_IOS_CERTIFICATE_PASSWORD',
+                   'VIKUNJA_APP_ASC_KEY_P8')
+IOS_SECRETS = IOS_CREDENTIALS + ('VIKUNJA_APP_IOS_APP_PROFILE_BASE64', 'VIKUNJA_APP_IOS_WIDGETS_PROFILE_BASE64',
+                                 'VIKUNJA_APP_ASC_KEY_ID', 'VIKUNJA_APP_ASC_ISSUER_ID')
 # The credentials among them, which no repository or organisation secret may
 # hold: the job secret-scope sees only those.
-CREDENTIALS = SIGNING_SECRETS + (PLAY_SECRET, 'S3_ACCESS_KEY', 'S3_SECRET_KEY')
+CREDENTIALS = SIGNING_SECRETS + (PLAY_SECRET, 'S3_ACCESS_KEY', 'S3_SECRET_KEY') + IOS_CREDENTIALS
 OUTSIDE_RELEASE_ENVIRONMENT = '${{ ' + ' || '.join(f"secrets.{name} != ''" for name in CREDENTIALS) + ' }}'
 # Each job's token: write access only to publish a release and to push the
 # Crowdin branch with its pull request.
 JOB_PERMISSIONS = {'release.yaml: publish': {'contents': 'write'},
                    'crowdin.yaml: pull-request': {'contents': 'write', 'pull-requests': 'write'}}
-ENVIRONMENTS = {'release.yaml: publish': 'release', 'crowdin.yaml: translations': 'crowdin'}
+ENVIRONMENTS = {'release.yaml: publish': 'release', 'release.yaml: publish-ios': 'release',
+                'crowdin.yaml: translations': 'crowdin'}
 CROWDIN_TOKEN = {'CROWDIN_PERSONAL_TOKEN': '${{ secrets.CROWDIN_PERSONAL_TOKEN }}'}
 CROWDIN_ARTIFACT = 'crowdin-translations'
 BANNED = ('pull_request_target', 'workflow_run', 'self-hosted', 'fetch-depth', 'ACTIONS_STEP_DEBUG',
@@ -57,6 +62,24 @@ PUBLISH_RUNS = ['tool/ci/release_publish.sh check', 'tool/ci/release_sign.sh', '
 DRY_RUN_RUNS = ['tool/ci/release_publish.sh --dry-run check', 'tool/ci/release_sign.sh --dry-run',
                 'tool/ci/release_publish.sh --dry-run play', 'tool/ci/release_publish.sh --dry-run dl',
                 'tool/ci/release_publish.sh --dry-run github']
+IOS_ARCHIVE = 'tool/ci/ios_release.sh --archive --tag "$GITHUB_REF_NAME"'
+IOS_PUBLISH = 'tool/ci/ios_publish.sh --tag "$GITHUB_REF_NAME"'
+IOS_PUBLISH_DRY_RUN = 'tool/ci/ios_publish.sh --dry-run --tag "$GITHUB_REF_NAME"'
+IOS_ARCHIVED = {'name': 'release-ios', 'path': 'build/release/ios'}
+IOS_JOB_VARIABLE = "vars.VIKUNJA_APP_IOS_JOB == 'true'"
+# What the job with the iOS keys must not run: the build's code reaches them
+# through Flutter, Dart's build hooks, CocoaPods or an Xcode build.
+BUILD_CODE = re.compile(r'\b(?:flutter|dart|pod|swift|ruby|setup_flutter\w*|use_flutter|use_installed_flutter)\b')
+# Only these xcodebuild calls: the export and Xcode's version.
+XCODEBUILD = re.compile(r'\bxcodebuild\b(?:\s+(\S+))?')
+XCODEBUILD_ACTIONS = {'-exportArchive', '-version'}
+# What ios_publish.sh sources, directly or through lib.sh.
+IOS_PUBLISH_LIBS = ('tool/ci/lib.sh', 'tool/ci/release_lib.sh', 'tool/ci/pins.sh')
+FUNCTION = re.compile(r'^([\w-]+)\(\) \{$')
+ANY_FUNCTION = re.compile(r'^\s*(?:function\s+([\w-]+)|([\w-]+)\s*\(\s*\))')
+SOURCE = re.compile(r'^(?:source|\.)\s+(.+)$')
+RELEASE_VARIABLES = {name: f'${{{{ vars.{name} }}}}' for name in
+                     ('VIKUNJA_APP_ALLOW_INCOMPLETE_GERMAN', 'VIKUNJA_APP_SKIP_WEBSITE_CHECK', 'VIKUNJA_APP_SENTRY_DSN')}
 
 LOCAL_USES = re.compile(r'uses: (\./\.github/workflows/[\w.-]+\.yaml)')
 PINNED_USES = re.compile(r'uses: ([\w.-]+/[\w.-]+(?:/[\w./-]+)?)@([0-9a-f]{40}) # (v\d+\.\d+\.\d+)')
@@ -107,6 +130,76 @@ def step_running(job, command):
 
 def kinds(job):
     return [action(step) if 'uses' in step else 'run' for step in steps(job)]
+
+
+def code_lines(lines):
+    return [line.strip() for line in lines if line.strip() and not line.lstrip().startswith('#')]
+
+
+def lib_functions(texts):
+    """The functions of sourced files: name -> the body's lines, or None for a
+    definition that is not a `name() {` line closed by a `}` line, whose body
+    the scan cannot read; and the lines outside functions, which run when the
+    file is sourced."""
+    bodies, outside = {}, []
+    for text in texts:
+        name = None
+        for line in text.splitlines():
+            if name is not None:
+                if line == '}':
+                    name = None
+                else:
+                    bodies[name].append(line)
+            elif match := FUNCTION.match(line):
+                name = match[1]
+                bodies[name] = []
+            elif match := ANY_FUNCTION.match(line):
+                bodies.setdefault(match[1] or match[2], None)
+            else:
+                outside.append(line)
+    return bodies, outside
+
+
+def scanned_code(script, libs):
+    """The code that runs when script runs: its own lines, the sourced files'
+    lines outside functions and the bodies of the functions it calls, also
+    through other functions. Returns those lines, the functions called and
+    those whose body could not be read."""
+    bodies, outside = lib_functions(libs)
+    lines = code_lines(script.splitlines()) + code_lines(outside)
+    called, unscanned, pending = set(), [], list(lines)
+    while pending:
+        line = pending.pop()
+        for name, body in bodies.items():
+            if name not in called and re.search(rf'(?<![\w-]){re.escape(name)}(?![\w-])', line):
+                called.add(name)
+                if body is None:
+                    unscanned.append(name)
+                else:
+                    pending += code_lines(body)
+                    lines += code_lines(body)
+    return lines, called, sorted(unscanned)
+
+
+def read(path):
+    with open(os.path.join(ROOT, path), encoding='utf-8') as f:
+        return f.read()
+
+
+class ScannedCodeTest(unittest.TestCase):
+    def test_called_functions_through_other_functions(self):
+        lib = 'a() {\n  b\n}\nb() {\n  echo from b\n}\nc() {\n  flutter build\n}\nX=1\n'
+        lines, called, unscanned = scanned_code('a\n# c\necho done\n', [lib])
+        self.assertEqual(called, {'a', 'b'})
+        self.assertEqual(unscanned, [])
+        self.assertEqual(sorted(lines), sorted(['a', 'echo done', 'X=1', 'b', 'echo from b']))
+
+    def test_a_function_the_scan_cannot_read_is_reported(self):
+        lib = 'one() { flutter build; }\nfunction two {\n  dart run\n}\nthree () {\n  pod install\n}\n'
+        for call in ('one', 'two', 'three'):
+            with self.subTest(call):
+                self.assertEqual(scanned_code(f'{call} x\n', [lib])[2], [call])
+        self.assertEqual(scanned_code('echo one-two\n', [lib])[1], set())
 
 
 class GitHubWorkflowsTest(unittest.TestCase):
@@ -239,6 +332,8 @@ class GitHubWorkflowsTest(unittest.TestCase):
         self.assertNotIn('concurrency', self.release)
         self.assertEqual(self.release['jobs']['publish']['concurrency'],
                          {'group': 'release-publish', 'cancel-in-progress': False, 'queue': 'max'})
+        self.assertEqual(self.release['jobs']['publish-ios']['concurrency'],
+                         {'group': 'release-publish-ios', 'cancel-in-progress': False, 'queue': 'max'})
         self.assertEqual(self.crowdin['concurrency'], {'group': 'crowdin', 'cancel-in-progress': False})
 
     def test_the_schedule_runs_osv_only(self):
@@ -254,6 +349,9 @@ class GitHubWorkflowsTest(unittest.TestCase):
 
     def test_ios_builds_with_the_xcode_of_the_releases(self):
         self.assertEqual(self.ci['jobs']['ios']['runs-on'], 'xcode-27')
+        for name in ('build-ios', 'publish-ios', 'dry-run-ios'):
+            with self.subTest(name):
+                self.assertEqual(self.release['jobs'][name]['runs-on'], 'xcode-27')
 
     def test_the_upstream_versions_job(self):
         self.assertEqual(list(self.upstream['jobs']), ['versions'])
@@ -374,6 +472,7 @@ class GitHubWorkflowsTest(unittest.TestCase):
 
     def test_the_release_jobs(self):
         jobs = self.release['jobs']
+        self.assertEqual(set(jobs), {'ci', *RELEASE_JOBS})
         self.assertEqual(jobs['ci'], {'uses': './.github/workflows/ci.yaml', 'permissions': {'contents': 'read'}})
 
         build = jobs['build']
@@ -382,9 +481,7 @@ class GitHubWorkflowsTest(unittest.TestCase):
         self.assertNotIn('environment', build)
         self.assertEqual(runs(build), ['tool/ci/release_build.sh --tag "$GITHUB_REF_NAME"'])
         self.assertEqual(step_running(build, 'tool/ci/release_build.sh --tag "$GITHUB_REF_NAME"')['env'],
-                         {'VIKUNJA_APP_ALLOW_INCOMPLETE_GERMAN': '${{ vars.VIKUNJA_APP_ALLOW_INCOMPLETE_GERMAN }}',
-                          'VIKUNJA_APP_SKIP_WEBSITE_CHECK': '${{ vars.VIKUNJA_APP_SKIP_WEBSITE_CHECK }}',
-                          'VIKUNJA_APP_SENTRY_DSN': '${{ vars.VIKUNJA_APP_SENTRY_DSN }}'})
+                         RELEASE_VARIABLES)
         self.assertEqual(kinds(build), ['actions/checkout', 'run', 'actions/upload-artifact'])
         self.assertEqual(steps_using(build, 'actions/upload-artifact')[0]['with'],
                          {'name': 'release-unsigned', 'path': 'build/release/unsigned/', 'if-no-files-found': 'error',
@@ -412,17 +509,48 @@ class GitHubWorkflowsTest(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(kinds(job), ['actions/checkout', 'actions/download-artifact'] + ['run'] * 5)
                 self.assertEqual(steps_using(job, 'actions/download-artifact')[0]['with'], UNSIGNED)
+
+        build_ios = jobs['build-ios']
+        self.assertEqual(' '.join(build_ios['if'].split()), f'{OFFICIAL} || ({DRY_RUN_VARIABLE} && {IOS_JOB_VARIABLE})')
+        self.assertNotIn('needs', build_ios)
+        self.assertNotIn('environment', build_ios)
+        self.assertEqual(runs(build_ios), [IOS_ARCHIVE])
+        self.assertEqual(step_running(build_ios, IOS_ARCHIVE)['env'], RELEASE_VARIABLES)
+        self.assertEqual(kinds(build_ios), ['actions/checkout', 'run', 'actions/upload-artifact'])
+        self.assertEqual(steps_using(build_ios, 'actions/upload-artifact')[0]['with'],
+                         {'name': 'release-ios', 'path': 'build/release/ios/', 'if-no-files-found': 'error',
+                          'retention-days': 14})
+
+        # Apart from publish and build: one store's failure does not hold the other.
+        publish_ios = jobs['publish-ios']
+        self.assertEqual(publish_ios['if'], OFFICIAL)
+        self.assertEqual(set(publish_ios['needs']), {'ci', 'build-ios', 'secret-scope'})
+        self.assertEqual(publish_ios['environment'], 'release')
+        self.assertEqual(runs(publish_ios), [IOS_PUBLISH])
+
+        dry_run_ios = jobs['dry-run-ios']
+        self.assertEqual(' '.join(dry_run_ios['if'].split()),
+                         f"github.repository != 'go-vikunja/app' && {DRY_RUN_VARIABLE} && {IOS_JOB_VARIABLE}")
+        self.assertEqual(set(dry_run_ios['needs']), {'ci', 'build-ios'})
+        self.assertNotIn('environment', dry_run_ios)
+        self.assertEqual(runs(dry_run_ios), [IOS_PUBLISH_DRY_RUN])
+        self.assertNotIn('env', step_running(dry_run_ios, IOS_PUBLISH_DRY_RUN))
+
+        for name, job in (('publish-ios', publish_ios), ('dry-run-ios', dry_run_ios)):
+            with self.subTest(name):
+                self.assertEqual(kinds(job), ['actions/checkout', 'actions/download-artifact', 'run'])
+                self.assertEqual(steps_using(job, 'actions/download-artifact')[0]['with'], IOS_ARCHIVED)
         for label, job in self.all_jobs():
             with self.subTest(label):
                 self.assertEqual(job.get('environment'), ENVIRONMENTS.get(label))
 
-    def test_secrets_only_in_publish(self):
+    def test_secrets_only_in_the_publish_jobs(self):
         self.assertNotRegex(self.texts['ci.yaml'], SECRETS_REFERENCE)
         self.assertNotRegex(self.texts['upstream.yaml'], SECRETS_REFERENCE)
         self.assertNotRegex(self.texts['contract-matrix.yaml'], SECRETS_REFERENCE)
         self.assertNotRegex(json.dumps(self.crowdin['jobs']['pull-request']), SECRETS_REFERENCE)
         others = dict(self.release, jobs={name: job for name, job in self.release['jobs'].items()
-                                          if name not in ('publish', 'secret-scope')})
+                                          if name not in ('publish', 'publish-ios', 'secret-scope')})
         self.assertNotRegex(json.dumps(others), SECRETS_REFERENCE)
         for label, job in self.all_jobs():
             with self.subTest(label):
@@ -461,6 +589,64 @@ class GitHubWorkflowsTest(unittest.TestCase):
             with self.subTest(name):
                 value = f'${{{{ secrets.{name} }}}}'
                 self.assertEqual(sum(value in json.dumps(step) for step in steps(publish)), 1)
+
+        # ios_publish.sh takes the secrets out of the environment before any
+        # other process starts.
+        publish_ios = self.release['jobs']['publish-ios']
+        self.assertNotIn('env', publish_ios)
+        self.assertEqual(step_running(publish_ios, IOS_PUBLISH)['env'],
+                         {name: f'${{{{ secrets.{name} }}}}' for name in IOS_SECRETS})
+        for step in steps(publish_ios):
+            if 'uses' in step:
+                self.assertNotRegex(json.dumps(step), SECRETS_REFERENCE)
+        self.assertNotIn('secrets[', json.dumps(publish_ios))
+        self.assertEqual(set(re.findall(r'secrets\.(\w+)', json.dumps(publish_ios))), set(IOS_SECRETS))
+
+    def ios_publish_code(self):
+        with open(os.path.join(ROOT, 'tool/ci/ios_publish.sh'), encoding='utf-8') as f:
+            return [line.strip() for line in f.read().splitlines() if not line.lstrip().startswith('#')]
+
+    def test_the_ios_keys_meet_no_build_code(self):
+        lines, called, unscanned = scanned_code(read('tool/ci/ios_publish.sh'),
+                                                [read(path) for path in IOS_PUBLISH_LIBS])
+        self.assertEqual(unscanned, [], 'ios_publish.sh calls these functions, whose bodies are not scanned')
+        self.assertLessEqual({'use_selected_xcode', 'sha256_of', 'check_ios_ipa_signed', 'check_remote_tag',
+                              'check_ios_archived_entitlements'}, called)
+        for line in lines:
+            with self.subTest(line):
+                self.assertNotRegex(line, BUILD_CODE)
+                for match in XCODEBUILD.finditer(line):
+                    self.assertIn(match[1], XCODEBUILD_ACTIONS)
+                if source := SOURCE.match(line):
+                    self.assertTrue(any(source[1].endswith(f'/{os.path.basename(path)}"')
+                                        for path in IOS_PUBLISH_LIBS), f'{source[1]} is not scanned')
+
+    def test_the_ios_upload_asks_github_whether_the_tag_moved(self):
+        # actions/checkout makes the local tag HEAD, so only GitHub shows a
+        # tag moved since build-ios.
+        code = self.ios_publish_code()
+        check = 'check_remote_tag "$tag" "$head_commit" "$work"'
+        checks = [index for index, line in enumerate(code) if line == check]
+        self.assertEqual(len(checks), 2)
+        export = next(index for index, line in enumerate(code) if line.startswith('xcodebuild -exportArchive '))
+        signed = code.index('check_ios_ipa_signed "$ipa" "$team" "$work" "$committed_certificate"')
+        upload = next(index for index, line in enumerate(code) if line.startswith('xcrun altool --upload-package '))
+        self.assertLess(checks[0], code.index('install_signing'))
+        self.assertLess(code.index('install_signing'), export)
+        self.assertLess(signed, checks[1])
+        between = [line for line in code[checks[1] + 1:upload] if line]
+        self.assertTrue(all('key' in line for line in between), between)
+        self.assertLess(code.index('if ((dry_run)); then'), checks[0])
+
+    def test_the_ios_archive_cannot_plant_a_link_to_a_key_file(self):
+        # ditto writes by the local headers, which the check of the central
+        # directory never sees, and the key files lie in the work folder.
+        code = self.ios_publish_code()
+        self.assertEqual([line for line in code if 'ditto' in line], [])
+        self.assertIn('unpacked="${work}/unpacked"', code)
+        self.assertIn('python3 -I tool/ci/ios_signing.py unpack "$zip" "$unpacked"', code)
+        self.assertEqual([line for line in code if '>"$key_file"' in line],
+                         ['(set -o noclobber && umask 077 && printf \'%s\\n\' "$key_p8" >"$key_file")'])
 
     def test_the_crowdin_jobs(self):
         jobs = self.crowdin['jobs']

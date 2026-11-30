@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # Shared by the release scripts: release.sh, release_build.sh, release_sign.sh,
-# release_publish.sh and ios_release.sh source it after lib.sh (decision log:
-# Releases).
+# release_publish.sh, ios_release.sh and ios_publish.sh source it after lib.sh
+# (decision log: Releases).
 # shellcheck disable=SC2034
 
 OFFICIAL_REPOSITORY=go-vikunja/app
@@ -13,6 +13,7 @@ NOT_OFFICIAL_REASON="not a tag run of ${OFFICIAL_REPOSITORY} on GitHub Actions"
 release_root="${VIKUNJA_APP_RELEASE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/build/release}"
 release_unsigned_dir="${release_root}/unsigned"
 release_signed_dir="${release_root}/signed"
+release_ios_dir="${release_root}/ios"
 
 # The per-ABI APKs beside the universal one, by Flutter's ABI names. They
 # keep the universal APK's version code, so a device moves between them.
@@ -122,6 +123,28 @@ release_env_value() {
   sed -n "s/^$2=//p" "$1" | sed -n 1p
 }
 
+# tag, commit, work folder: exits unless the tag in GITHUB_REPOSITORY on
+# GitHub still points at the commit this run built. The tag may have been
+# moved since the build (the tag ruleset should forbid it), and the checkout's
+# own tag is always the built commit, so only GitHub can tell.
+check_remote_tag() {
+  local listing tagged
+  if ! listing="$(GIT_TERMINAL_PROMPT=0 git ls-remote "https://github.com/${GITHUB_REPOSITORY}" \
+    "refs/tags/$1" "refs/tags/$1^{}" 2>"$3/git.err")"; then
+    echo "error: git ls-remote failed:" >&2
+    sed 's/^/  /' "$3/git.err" >&2
+    exit 1
+  fi
+  tagged="$(awk -v ref="refs/tags/$1" '$2 == (ref "^{}") { peeled = $1 } $2 == ref { direct = $1 }
+    END { print (peeled != "" ? peeled : direct) }' <<<"$listing")"
+  if [[ "$tagged" != "$2" ]]; then
+    echo "error: the tag $1 points at ${tagged:-nothing} in ${GITHUB_REPOSITORY}, not at $2, the commit this" \
+      "run built: nothing more is published from this run" >&2
+    exit 1
+  fi
+  echo "The tag $1 still points at the built commit $2."
+}
+
 # GitHub masks a multi-line secret line by line, not the values inside it.
 github_mask() {
   local value="$1"
@@ -211,4 +234,125 @@ check_website_pages() {
   for ((i = 0; i < ${#failed_reasons[@]}; i++)); do
     refuse "${failed_messages[i]}" "${failed_reasons[i]}"
   done
+}
+
+# Each signed bundle of the iOS app: its path in the app's folder, its bundle
+# id and its committed entitlements.
+IOS_SIGNED_BUNDLES=(
+  "Runner.app io.vikunja.app app/ios/Runner/Runner.entitlements"
+  "Runner.app/PlugIns/VikunjaWidgets.appex io.vikunja.app.widgets app/ios/VikunjaWidgets/VikunjaWidgets.entitlements"
+)
+
+# file, team id[, the App Store profiles' UUIDs of io.vikunja.app and
+# io.vikunja.app.widgets]: the export options of the App Store IPA, signed
+# manually with the profiles or else automatically for the team.
+# manageAppVersionAndBuildNumber off: the version is the tag's, never Xcode's.
+write_ios_export_options() {
+  local signing="	<key>signingStyle</key>
+	<string>automatic</string>"
+  if (($# == 4)); then
+    signing="	<key>provisioningProfiles</key>
+	<dict>
+		<key>io.vikunja.app</key>
+		<string>$3</string>
+		<key>io.vikunja.app.widgets</key>
+		<string>$4</string>
+	</dict>
+	<key>signingCertificate</key>
+	<string>Apple Distribution</string>
+	<key>signingStyle</key>
+	<string>manual</string>"
+  fi
+  cat >"$1" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>destination</key>
+	<string>export</string>
+	<key>manageAppVersionAndBuildNumber</key>
+	<false/>
+	<key>method</key>
+	<string>app-store-connect</string>
+${signing}
+	<key>teamID</key>
+	<string>$2</string>
+	<key>uploadSymbols</key>
+	<true/>
+</dict>
+</plist>
+PLIST
+  plutil -lint "$1" >/dev/null
+}
+
+# The folder of an export: prints its one IPA, or fails.
+ios_exported_ipa() {
+  local ipas
+  shopt -s nullglob
+  ipas=("$1"/*.ipa)
+  shopt -u nullglob
+  if ((${#ipas[@]} != 1)); then
+    echo "error: no single IPA in $1: the export failed (see above)" >&2
+    return 1
+  fi
+  echo "${ipas[0]}"
+}
+
+# the archive's Products/Applications, work folder: exits unless each
+# bundle's ad hoc signature from ios_release.sh --archive carries exactly its
+# committed entitlements, which the export takes over. Compared as parsed
+# property lists, as codesign sorts the keys.
+check_ios_archived_entitlements() {
+  local line path entitlements signed="$2/archived-entitlements.plist"
+  for line in "${IOS_SIGNED_BUNDLES[@]}"; do
+    read -r path _ entitlements <<<"$line"
+    path="$1/${path}"
+    if ! codesign -d --entitlements - --xml "$path" >"$signed" 2>/dev/null ||
+      ! python3 -I tool/ci/ios_signing.py adhoc "$signed" "$entitlements"; then
+      echo "error: $(basename "$path") in the archive is not signed with exactly the entitlements of" \
+        "${entitlements}" >&2
+      exit 1
+    fi
+  done
+}
+
+# ipa, team id, work folder[, the certificate's SHA-256]: exits unless each of
+# the IPA's bundles has a valid signature by an Apple Distribution certificate
+# of the team, by the certificate of that SHA-256 when it is given, with its
+# committed entitlements and only those an App Store export adds. The export
+# signs each bundle again, and the App Group must survive it.
+check_ios_ipa_signed() {
+  local line path bundle_id entitlements deep certificate unpacked="$3/ipa" signed="$3/signed.plist"
+  local details="$3/signature.txt" leaf="$3/leaf-certificate-"
+  rm -rf "$unpacked"
+  ditto -x -k "$1" "$unpacked"
+  for line in "${IOS_SIGNED_BUNDLES[@]}"; do
+    read -r path bundle_id entitlements <<<"$line"
+    deep=()
+    if [[ "$path" == *.app ]]; then
+      deep=(--deep)
+    fi
+    path="${unpacked}/Payload/${path}"
+    if ! codesign --verify --strict ${deep[@]+"${deep[@]}"} "$path" 2>"$details"; then
+      echo "error: $(basename "$path") in the IPA has no valid signature:" >&2
+      sed 's/^/  /' "$details" >&2
+      exit 1
+    fi
+    if ! codesign -d --entitlements - --xml "$path" >"$signed" 2>/dev/null; then
+      echo "error: $(basename "$path") in the IPA carries no signed entitlements" >&2
+      exit 1
+    fi
+    python3 -I tool/ci/ios_signing.py entitlements "$signed" "$2" "$bundle_id" "$entitlements"
+    codesign -d -vv "$path" 2>"$details" || true
+    certificate=()
+    if [[ -n "${4:-}" ]]; then
+      rm -f "$leaf"*
+      codesign -d --extract-certificates="$leaf" "$path" 2>/dev/null || true
+      certificate=("${leaf}0" "$4")
+    fi
+    python3 -I tool/ci/ios_signing.py signature "$details" "$2" "$bundle_id" ${certificate[@]+"${certificate[@]}"}
+  done
+  echo "Verified: the IPA's Runner.app and VikunjaWidgets.appex have valid signatures by an Apple Distribution" \
+    "certificate of the team $2${4:+, the certificate $4,} with their committed entitlements and only those the" \
+    "export adds."
 }

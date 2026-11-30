@@ -66,7 +66,8 @@ esac
 # reviewers, by any workflow pushed to any branch.
 if [[ "$step" == scope ]]; then
   outside="KEYSTORE_BASE64, KEY_PROPERTIES, APK_KEYSTORE_BASE64, APK_KEY_PROPERTIES,"
-  outside+=" GOOGLE_PLAY_SERVICE_ACCOUNT_JSON, S3_ACCESS_KEY or S3_SECRET_KEY"
+  outside+=" GOOGLE_PLAY_SERVICE_ACCOUNT_JSON, S3_ACCESS_KEY, S3_SECRET_KEY, VIKUNJA_APP_IOS_CERTIFICATE_BASE64,"
+  outside+=" VIKUNJA_APP_IOS_CERTIFICATE_PASSWORD or VIKUNJA_APP_ASC_KEY_P8"
   if ((dry_run)); then
     echo "Would check that no ${outside} is a repository or organisation secret of ${OFFICIAL_REPOSITORY}."
     exit 0
@@ -252,26 +253,12 @@ has() {
 
 retry_hint="('Re-run failed jobs' keeps the build; 'Re-run all jobs' builds and signs again)"
 
-# The tag may have been moved since the build (the tag ruleset should forbid
-# it): the release must not attach these files to another commit's source.
+# The release must not attach these files to another commit's source.
 check_tag() {
-  local listing tagged
   if [[ ! "${GITHUB_SHA:-}" =~ $commit_pattern ]]; then
     fail "GITHUB_SHA (${GITHUB_SHA:-unset}) is not a commit id"
   fi
-  if ! listing="$(GIT_TERMINAL_PROMPT=0 git ls-remote "https://github.com/${GITHUB_REPOSITORY}" \
-    "refs/tags/${tag}" "refs/tags/${tag}^{}" 2>"${work}/git.err")"; then
-    echo "error: git ls-remote failed:" >&2
-    sed 's/^/  /' "${work}/git.err" >&2
-    exit 1
-  fi
-  tagged="$(awk -v ref="refs/tags/${tag}" '$2 == (ref "^{}") { peeled = $1 } $2 == ref { direct = $1 }
-    END { print (peeled != "" ? peeled : direct) }' <<<"$listing")"
-  if [[ "$tagged" != "$GITHUB_SHA" ]]; then
-    fail "the tag ${tag} points at ${tagged:-nothing} in ${GITHUB_REPOSITORY}, not at ${GITHUB_SHA}," \
-      "the commit this run built: nothing more is published from this run"
-  fi
-  echo "The tag ${tag} still points at the built commit ${GITHUB_SHA}."
+  check_remote_tag "$tag" "$GITHUB_SHA" "$work"
 }
 
 run_check() {

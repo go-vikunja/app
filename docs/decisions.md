@@ -917,7 +917,7 @@ How the code carries this out: [architecture 8](architecture.md#8-cross-cutting)
 
 ### Channels and versions
 
-- **Android and iOS reach 1.0.0 separately,** Android once its checks pass, iOS after its device test.
+- **Each store gets the tag's build apart,** Android's in `publish`, iOS's in `publish-ios` (why: one store's failure does not hold the other).
 - **Builds come only from `v*` tags** (why: the old app uploaded every push to `main` to Play). A beta, `x.y.z-beta.N`, goes to Play's open testing track, a public TestFlight link and a GitHub prerelease, its testers on their own server or `try.vikunja.io`; a final release goes to production as a staged rollout at `VIKUNJA_APP_PLAY_ROLLOUT` (0.1 when unset). Play's closed test of 12 testers for 14 days does not apply (why: only a new personal account needs it, and `io.vikunja.app` is in production).
 - **Google Play, plus a signed APK** on GitHub Releases and dl.vikunja.io, universal and per ABI, all with one version code so a device can move between them. A hand-installed APK gets no updates by itself, as the README and help page say; no third-party updater is named.
 - **Version and build number come from the tag;** no product flavors, as one application id serves Play and the APK.
@@ -928,21 +928,22 @@ How the code carries this out: [architecture 8](architecture.md#8-cross-cutting)
 
 - **GitHub Actions is the only CI,** its logic in `tool/ci/` scripts that run the same locally; every download is pinned by SHA-256, Flutter included, and Gradle's verification metadata pins every Android dependency.
 - **Only go-vikunja/app publishes:** a real run needs a tag of that repository, checked by its numeric id (why: another repository renamed to that name does not pass); any other run, a local one or one in another repository included, is a dry run without secrets, so the workflows can be tried in a test repository.
-- **Keys only at the end:** build jobs make unsigned files; only `publish` signs and publishes, after the whole CI, `ios` included, which runs on `xcode-27`, the Xcode of the iOS releases (why: a tag that does not build for iOS cannot be released from the Mac either). The contract matrix's run on the tag is read before the approval ([Servers](#servers)).
-- **Every release waits for a reviewer** of the environment `release`, the betas included: two of Vikunja's maintainers, either of whom may approve, their own tag's too ("Prevent self-review" off), with no administrator bypass. It deploys from `v*` tags only and holds the seven release credentials, with no repository or organization copy (why: any workflow on any branch can read such a copy, without the reviewers).
+- **Keys only at the end:** build jobs make their files without any key, `build-ios` its archive signed ad hoc; only `publish` and `publish-ios` sign for the stores and publish, after the whole CI, `ios` included, which runs on `xcode-27`, the Xcode of the iOS releases (why: a tag that does not build for iOS cannot reach TestFlight either). The contract matrix's run on the tag is read before the approval ([Servers](#servers)).
+- **Every release waits for a reviewer** of the environment `release`, the betas included: two of Vikunja's maintainers, either of whom may approve, their own tag's too ("Prevent self-review" off), with no administrator bypass. It deploys from `v*` tags only and holds the ten release credentials, the Apple Distribution certificate, its password and the App Store Connect API key among them, with no repository or organization copy (why: any workflow on any branch can read such a copy, without the reviewers).
 - **The repository's settings:** the maintainer holds the role Maintain, not admin; the environments `release` and `crowdin` hold their secrets; Actions may open pull requests (for Crowdin); "main protect" requires a pull request, one approval and the six checks; and only the admin and Maintain roles bypass the `v*` tag ruleset (why: only maintainers start a release, and a release tag is never moved).
 - **Hardened workflows,** as a test checks: least permissions, GitHub's own actions pinned by commit SHA, runner labels never `-latest`. Dependabot updates only the actions, with a 7-day cooldown, and a weekly workflow fails while Flutter or `cronet-bundled` is newer than its pin (why not a bot's pull request: raising either needs new checksums, notices and verification metadata).
 
 ### Signing and publishing
 
 - **Vikunja's upload key signs the bundle and, without a separate APK key, the APK** (why: installs of the old app's APKs keep updating); the secrets keep the old app's names, so the maintainers need no new ones. No distributed Android build is signed by Gradle or on a laptop.
-- **Each certificate must match `tool/ci/release_certificates.txt`** (why: a swapped secret would otherwise sign the public APK with a stranger's key), and the APK's key is RSA (why: a re-run must reproduce the APK already published).
+- **Each certificate must match `tool/ci/release_certificates.txt`,** the Apple Distribution certificate as `ios=` too (why: a swapped secret would otherwise sign the public APK or the TestFlight build with a stranger's key), and the APK's key is RSA (why: a re-run must reproduce the APK already published).
 - **The build refuses** unless the source link at the tag is public, German is complete ([Languages](#languages)) and every vikunja.io page the app and listings link opens signed out (why: Play's Data safety, account deletion and the App Store's support URL need them live).
 - **Play first** (the strictest check of bundle and key), through a standard-library uploader (why: no third-party code sees Vikunja's service account key), then dl.vikunja.io, then the GitHub release with `SHA256SUMS` and the desugar_jdk_libs source. A newer `cronet-bundled` is looked for before each release ([Connections](#connections)).
 
 ### iOS
 
-- **TestFlight uploads run by hand from the maintainer's Mac** (why: in CI, signing and the API key would live in a runner's account or in secrets); `ios_release.sh` refuses unless HEAD is the clean tag and German is complete.
+- **The workflow "Release" uploads to TestFlight** (why: as on Android, each store build comes from the tag on GitHub Actions after a reviewer's approval). `publish-ios` signs `build-ios`'s archive with the Apple Distribution certificate and the two App Store profiles in a keychain of its own, checks the signed app and uploads it with the App Store Connect API key. `ios_release.sh` refuses unless HEAD is the clean tag and German is complete. A run by hand on a Mac, signed automatically for the team, still uploads.
+- **Only Apple's tools and the repository's scripts run beside the iOS keys** (why: as on Android, no third-party build code meets them).
 - **Privacy manifests:** the app's and the widget extension's declare no tracking and no collected data (why: apart from the crash reports, data leaves the device only for the user's server); `Sentry.framework`'s own declares crash and diagnostic data, not linked and not for tracking, and the privacy label adds Crash Data and Other Diagnostic Data ([Diagnostics](#diagnostics)). Every binary is checked against its required-reason declarations (why: a refused build uses up its build number).
 - **`ITSAppUsesNonExemptEncryption` is false** (why: only standard, exempt encryption: HTTPS, TLS with pinning, PKCE).
 - **iOS uses the system SQLite** (why: the bundled build imports `statfs`, which no Apple reason fits), so the app's SQL may need nothing newer than iOS 15's SQLite 3.36 ([the minimum](#accounts-and-sign-in)).
@@ -960,6 +961,10 @@ How the code carries this out: [architecture 8](architecture.md#8-cross-cutting)
 
 Limits:
 - *App:* The release scripts do not support signature rotation, the only way to move the APK's installs off a leaked key.
+- *App:* `publish-ios` trusts the content of `build-ios`'s archive, as `publish` trusts the unsigned Android files; its zip form it does not, so the archive is unpacked only as checked, into a folder apart from the keys.
+- *Platform:* `security` takes the temporary keychain's and the .p12's passwords only as arguments, which other processes of the runner's user can read.
+- *App:* A re-run of `publish-ios` after its upload fails: the job skips no build already uploaded, and App Store Connect takes each build number once.
+- *App:* No test runs Xcode's export of the ad hoc archive; if it dropped the App Group, the check of the signed IPA would stop the upload. Whether the export narrows the profile's keychain group `TEAM.*` to the bundle's own application identifier is unknown, so the check allows that list alone, the bundle's default group anyway.
 - *Platform:* Whether Play's installs and the APK update each other is unknown.
 - *Platform:* With Actions allowed to open pull requests, an approval by `github-actions[bot]` may meet "main protect"'s required approval ([threat model](threat-model.md) R40).
 - *App:* A vikunja.io page moved after a release breaks the stores' links unnoticed until the next release checks it.

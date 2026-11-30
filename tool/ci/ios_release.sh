@@ -1,28 +1,52 @@
 #!/usr/bin/env bash
-# The iOS release for TestFlight (docs/releasing.md), run by hand on the owner's
-# Mac (decision log: Releases); no CI job calls it yet. Builds the IPA with the
-# version from the tag, signed automatically for the team in DEVELOPMENT_TEAM,
-# checks it and uploads it to App Store Connect with an API key.
+# The iOS build of a release tag for TestFlight (docs/releasing.md; decision
+# log: Releases). By hand on a Mac it builds the IPA with the version from the
+# tag, signs it automatically for the team in DEVELOPMENT_TEAM, checks it and
+# uploads it to App Store Connect with an API key. With --archive, GitHub's job
+# build-ios, it builds the archive without any key, signs it ad hoc with the
+# committed entitlements, checks it and packs it with ios-release.env into
+# build/release/ios/, which ios_publish.sh signs for the App Store and uploads
+# in the job publish-ios.
 #
-# Usage: tool/ci/ios_release.sh [--tag TAG] [--dry-run]
+# Usage: tool/ci/ios_release.sh [--archive] [--tag TAG] [--dry-run]
 #
-# --dry-run builds the archive unsigned (--no-codesign), runs the same checks,
-# and stops before the export and the upload; the tag defaults to v<the
-# pubspec's version name>.
+# --dry-run builds the archive unsigned (--no-codesign), runs the same checks
+# with warnings in place of failures, and stops before the export and the
+# upload, with --archive after packing; the tag defaults to v<the pubspec's
+# version name>. On GitHub Actions --archive is a dry run unless it is a tag
+# run of go-vikunja/app, and the release by hand runs only as --dry-run;
+# elsewhere --archive runs only as --dry-run.
 #
-# Environment (docs/releasing.md): DEVELOPMENT_TEAM, the Apple team id;
-# VIKUNJA_APP_ASC_KEY_ID, VIKUNJA_APP_ASC_ISSUER_ID and
+# Environment (docs/releasing.md), by hand only: DEVELOPMENT_TEAM, the Apple
+# team id; VIKUNJA_APP_ASC_KEY_ID, VIKUNJA_APP_ASC_ISSUER_ID and
 # VIKUNJA_APP_ASC_KEY_FILE, the App Store Connect API key's id, its issuer id
-# and the path of its .p8 file; VIKUNJA_APP_SOURCE_CODE_URL, the repository's
-# URL (default https://github.com/go-vikunja/app), whose tree at the tag the
-# build links as its source; VIKUNJA_APP_ALLOW_INCOMPLETE_GERMAN, a patch
-# release's tag that may go without every German text (release_lib.sh);
+# and the path of its .p8 file. --archive refuses these and the keys of
+# ios_publish.sh. Both: VIKUNJA_APP_SOURCE_CODE_URL, the repository's URL
+# (default: the repository of the GitHub run, else
+# https://github.com/go-vikunja/app), whose tree at the tag the build links as
+# its source; VIKUNJA_APP_ALLOW_INCOMPLETE_GERMAN, a patch release's tag that
+# may go without every German text (release_lib.sh);
 # VIKUNJA_APP_SKIP_WEBSITE_CHECK, true for a release without the check of the
 # pages on vikunja.io (check_website_pages in release_lib.sh);
 # VIKUNJA_APP_SENTRY_DSN, the opt-in crash reports' Sentry DSN, without
 # which the build has none, on sentry.io (check_sentry_dsn in release_lib.sh),
 # never printed.
 set -euo pipefail
+# Out of the environment into unexported copies before anything runs: only
+# altool gets the API key, never the build's hooks and script phases.
+asc_key_id="${VIKUNJA_APP_ASC_KEY_ID:-}"
+asc_issuer_id="${VIKUNJA_APP_ASC_ISSUER_ID:-}"
+key_file="${VIKUNJA_APP_ASC_KEY_FILE:-}"
+keys_set=()
+for name in VIKUNJA_APP_ASC_KEY_ID VIKUNJA_APP_ASC_ISSUER_ID VIKUNJA_APP_ASC_KEY_FILE VIKUNJA_APP_ASC_KEY_P8 \
+  VIKUNJA_APP_IOS_CERTIFICATE_BASE64 VIKUNJA_APP_IOS_CERTIFICATE_PASSWORD VIKUNJA_APP_IOS_APP_PROFILE_BASE64 \
+  VIKUNJA_APP_IOS_WIDGETS_PROFILE_BASE64; do
+  if [[ -n "${!name:-}" ]]; then
+    keys_set+=("$name")
+  fi
+  unset "$name"
+done
+
 # shellcheck source=tool/ci/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 # shellcheck source=tool/ci/release_lib.sh
@@ -30,12 +54,13 @@ source "$(dirname "${BASH_SOURCE[0]}")/release_lib.sh"
 cd "$repo_root"
 
 usage() {
-  echo "usage: tool/ci/ios_release.sh [--tag TAG] [--dry-run]" >&2
+  echo "usage: tool/ci/ios_release.sh [--archive] [--tag TAG] [--dry-run]" >&2
   exit 2
 }
 
 tag=""
 dry_run=0
+archive_only=0
 while (($# > 0)); do
   case "$1" in
     --tag)
@@ -47,20 +72,35 @@ while (($# > 0)); do
       dry_run=1
       shift
       ;;
+    --archive)
+      archive_only=1
+      shift
+      ;;
     *) usage ;;
   esac
 done
 
-# Out of the environment into unexported copies before Flutter or Xcode runs:
-# only altool gets the key, never the build's hooks and script phases.
-asc_key_id="${VIKUNJA_APP_ASC_KEY_ID:-}"
-asc_issuer_id="${VIKUNJA_APP_ASC_ISSUER_ID:-}"
-key_file="${VIKUNJA_APP_ASC_KEY_FILE:-}"
-unset VIKUNJA_APP_ASC_KEY_ID VIKUNJA_APP_ASC_ISSUER_ID VIKUNJA_APP_ASC_KEY_FILE
-
 if [[ "$(uname -s)" != Darwin ]]; then
   echo "error: the iOS release needs a Mac with Xcode" >&2
   exit 1
+fi
+
+on_github=0
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+  on_github=1
+fi
+if ((archive_only && ${#keys_set[@]} > 0)); then
+  echo "error: --archive builds without keys, but ${keys_set[*]} is set: unset it" >&2
+  exit 1
+fi
+if ((!archive_only && !dry_run && on_github)); then
+  echo "error: on GitHub Actions the iOS release is ios_release.sh --archive and ios_publish.sh, which keep the" \
+    "keys out of the build: pass --archive or --dry-run" >&2
+  exit 2
+fi
+if ((archive_only && !dry_run && !on_github)); then
+  echo "error: outside GitHub Actions, --archive is a dry run only: pass --dry-run" >&2
+  exit 2
 fi
 
 if [[ -z "$tag" ]]; then
@@ -90,6 +130,16 @@ refuse() {
   fi
 }
 
+if ((archive_only && on_github)); then
+  if ! official_release_run; then
+    dry_run=1
+    refuse "${NOT_OFFICIAL_REASON}: this build is a dry run" "$NOT_OFFICIAL_REASON"
+  elif [[ "${GITHUB_REF_NAME:-}" != "$tag" ]]; then
+    echo "error: GITHUB_REF_NAME (${GITHUB_REF_NAME:-unset}) is not ${tag}" >&2
+    exit 1
+  fi
+fi
+
 use_selected_xcode
 setup_flutter
 flutter_version="$(flutter --version --machine 2>/dev/null | sed -n 's/.*"frameworkVersion": *"\([^"]*\)".*/\1/p' || true)"
@@ -109,14 +159,18 @@ if [[ -n "$(git status --porcelain)" ]]; then
   refuse "the working tree has changes or untracked files (git status)" "uncommitted changes"
 fi
 
-source_repository="${VIKUNJA_APP_SOURCE_CODE_URL:-https://github.com/go-vikunja/app}"
+default_repository=https://github.com/go-vikunja/app
+if ((on_github)); then
+  default_repository="${GITHUB_SERVER_URL:-}/${GITHUB_REPOSITORY:-}"
+fi
+source_repository="${VIKUNJA_APP_SOURCE_CODE_URL:-$default_repository}"
 source_repository="${source_repository%/}"
 if [[ "$source_repository" != https://?* ]]; then
   refuse "the source repository (${source_repository:-empty}) is not an https URL: set VIKUNJA_APP_SOURCE_CODE_URL" \
     "source URL"
 fi
 source_url="${source_repository}/tree/${tag}"
-if ((dry_run)); then
+if ((dry_run && !on_github)); then
   echo "Would check that ${source_url} opens signed out."
   check_website_pages --would
 else
@@ -128,22 +182,25 @@ else
   check_website_pages
 fi
 
-team="${DEVELOPMENT_TEAM:-}"
-if [[ ! "$team" =~ ^[A-Z0-9]{10}$ ]]; then
-  refuse "DEVELOPMENT_TEAM is not a team id (ten capital letters and digits)" "no team id"
-  team=TEAMID0000
-fi
-for pair in "VIKUNJA_APP_ASC_KEY_ID=${asc_key_id}" "VIKUNJA_APP_ASC_ISSUER_ID=${asc_issuer_id}" \
-  "VIKUNJA_APP_ASC_KEY_FILE=${key_file}"; do
-  if [[ -z "${pair#*=}" ]]; then
-    refuse "${pair%%=*} is not set" "no ${pair%%=*}"
+team=""
+if ((!archive_only)); then
+  team="${DEVELOPMENT_TEAM:-}"
+  if [[ ! "$team" =~ ^[A-Z0-9]{10}$ ]]; then
+    refuse "DEVELOPMENT_TEAM is not a team id (ten capital letters and digits)" "no team id"
+    team=TEAMID0000
   fi
-done
-if [[ -n "$key_file" ]]; then
-  if [[ ! -f "$key_file" || ! -r "$key_file" ]]; then
-    refuse "VIKUNJA_APP_ASC_KEY_FILE does not name a readable file" "API key unreadable"
-  elif ((0$(stat -L -f %Lp "$key_file") & 077)); then
-    refuse "VIKUNJA_APP_ASC_KEY_FILE can be read by other users: chmod 600 it" "API key readable by others"
+  for pair in "VIKUNJA_APP_ASC_KEY_ID=${asc_key_id}" "VIKUNJA_APP_ASC_ISSUER_ID=${asc_issuer_id}" \
+    "VIKUNJA_APP_ASC_KEY_FILE=${key_file}"; do
+    if [[ -z "${pair#*=}" ]]; then
+      refuse "${pair%%=*} is not set" "no ${pair%%=*}"
+    fi
+  done
+  if [[ -n "$key_file" ]]; then
+    if [[ ! -f "$key_file" || ! -r "$key_file" ]]; then
+      refuse "VIKUNJA_APP_ASC_KEY_FILE does not name a readable file" "API key unreadable"
+    elif ((0$(stat -L -f %Lp "$key_file") & 077)); then
+      refuse "VIKUNJA_APP_ASC_KEY_FILE can be read by other users: chmod 600 it" "API key readable by others"
+    fi
   fi
 fi
 check_german "$tag"
@@ -163,32 +220,13 @@ if [[ "$(icon_value pixelWidth)x$(icon_value pixelHeight)" != 1024x1024 || "$(ic
   exit 1
 fi
 
-work="$(mktemp -d "${TMPDIR:-/tmp}/vikunja-app-ios-release.XXXXXX")"
+work="$(release_work_dir)"
 trap 'rm -rf "$work"' EXIT
 trap 'exit 130' INT TERM
 
-# manageAppVersionAndBuildNumber off: the version is the tag's, never Xcode's.
-cat >"${work}/ExportOptions.plist" <<PLIST
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-	<key>destination</key>
-	<string>export</string>
-	<key>manageAppVersionAndBuildNumber</key>
-	<false/>
-	<key>method</key>
-	<string>app-store-connect</string>
-	<key>signingStyle</key>
-	<string>automatic</string>
-	<key>teamID</key>
-	<string>${team}</string>
-	<key>uploadSymbols</key>
-	<true/>
-</dict>
-</plist>
-PLIST
-plutil -lint "${work}/ExportOptions.plist" >/dev/null
+if ((!archive_only)); then
+  write_ios_export_options "${work}/ExportOptions.plist" "$team"
+fi
 
 (cd app && flutter test --run-skipped --tags release --dart-define=SOURCE_CODE_URL="$source_url")
 
@@ -197,14 +235,15 @@ ipa_dir=app/build/ios/ipa
 rm -rf "$archive" "$ipa_dir"
 build=(flutter build ipa --release --build-name="$build_name" --build-number="$build_number"
   --dart-define=SOURCE_CODE_URL="$source_url" --dart-define=VIKUNJA_APP_SENTRY_DSN="${VIKUNJA_APP_SENTRY_DSN:-}")
-if ((dry_run)); then
+if ((archive_only || dry_run)); then
   (cd app && "${build[@]}" --no-codesign)
 else
   (cd app && FLUTTER_XCODE_DEVELOPMENT_TEAM="$team" FLUTTER_XCODE_CODE_SIGN_STYLE=Automatic \
     "${build[@]}" --export-options-plist="${work}/ExportOptions.plist")
 fi
 
-app_bundle="${archive}/Products/Applications/Runner.app"
+applications="${archive}/Products/Applications"
+app_bundle="${applications}/Runner.app"
 extension="${app_bundle}/PlugIns/VikunjaWidgets.appex"
 plist_value() {
   plutil -extract "$2" raw -o - "$1/Info.plist" 2>/dev/null || echo "<missing>"
@@ -245,6 +284,38 @@ python3 -I tool/ci/ios_notices.py "$app_bundle"
 echo "Verified: Runner.app and VikunjaWidgets.appex ${build_name} (${build_number}), their privacy manifests${apis_declared}," \
   "ITSAppUsesNonExemptEncryption false, the 1024 icon, the licence notices."
 
+if ((archive_only)); then
+  # The export signs each bundle with the entitlements of its signature, so an
+  # unsigned archive would lose the App Group. Ad hoc needs no key; inner code
+  # first, since a bundle's seal covers what it contains.
+  while IFS= read -r -d '' code; do
+    codesign --force --sign - --timestamp=none "$code"
+  done < <(find "$app_bundle" \( -name '*.framework' -o -name '*.dylib' \) -print0 -prune)
+  codesign --force --sign - --timestamp=none --entitlements app/ios/VikunjaWidgets/VikunjaWidgets.entitlements \
+    "$extension"
+  codesign --force --sign - --timestamp=none --entitlements app/ios/Runner/Runner.entitlements "$app_bundle"
+  check_ios_archived_entitlements "$applications" "$work"
+  echo "Signed ad hoc: Runner.app and VikunjaWidgets.appex with their committed entitlements."
+
+  rm -rf "$release_ios_dir"
+  mkdir -p "$release_ios_dir"
+  # A workflow artifact keeps no file modes; the zip of ditto does.
+  ditto -c -k --norsrc --noextattr --noacl --keepParent "$archive" "${release_ios_dir}/Runner.xcarchive.zip"
+  python3 -I tool/ci/ios_signing.py archive "${release_ios_dir}/Runner.xcarchive.zip"
+  reasons="$(printf '%s; ' ${not_releasable[@]+"${not_releasable[@]}"})"
+  cat >"${release_ios_dir}/ios-release.env" <<ENV
+TAG=${tag}
+BUILD_NAME=${build_name}
+BUILD_NUMBER=${build_number}
+COMMIT=$(git rev-parse HEAD)
+ARCHIVE_SHA256=$(sha256_of "${release_ios_dir}/Runner.xcarchive.zip")
+DRY_RUN=${dry_run}
+NOT_RELEASABLE=${reasons%; }
+ENV
+  cat "${release_ios_dir}/ios-release.env"
+  exit 0
+fi
+
 if ((dry_run)); then
   echo
   echo "Would export the archive with these options (teamID from DEVELOPMENT_TEAM):"
@@ -256,15 +327,12 @@ if ((dry_run)); then
 fi
 
 # flutter build ipa reports success even when the export fails.
-shopt -s nullglob
-ipas=("${ipa_dir}"/*.ipa)
-shopt -u nullglob
-if ((${#ipas[@]} != 1)); then
-  echo "error: no single IPA in ${ipa_dir}: the export failed (see above)" >&2
-  exit 1
-fi
-ipa="${ipas[0]}"
+ipa="$(ios_exported_ipa "$ipa_dir")"
 echo "IPA: $(sha256_of "$ipa")  ${ipa}"
+# Without ios=: automatic signing takes any Apple Distribution certificate of
+# the team that this Mac or the Xcode account has, Apple's cloud-managed one
+# included, not the one publish-ios imports.
+check_ios_ipa_signed "$ipa" "$team" "$work"
 
 xcrun altool --upload-package "$ipa" --api-key "$asc_key_id" --api-issuer "$asc_issuer_id" --p8-file-path "$key_file"
 echo "Uploaded ${build_name} (${build_number}) to App Store Connect; it appears in TestFlight once processed."
