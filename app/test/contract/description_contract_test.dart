@@ -95,12 +95,14 @@ void main() {
 
           Future<void> sendAll() async {
             await sender.sendNow();
+            await sender.followUpSync;
             await _until(() async => await db.outboxDao.count() == 0);
             await Future<void>.delayed(_pace);
           }
 
           Future<void> sendUntilProblem() async {
             await sender.sendNow();
+            await sender.followUpSync;
             await _until(
               () async => (await db.outboxDao.loadProblems()).isNotEmpty,
             );

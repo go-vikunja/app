@@ -301,6 +301,7 @@ void main() {
           expect(result.labelsKept, isEmpty);
           expect(result.unresolvedAssignees, isEmpty);
           await sender.drain();
+          await sender.followUpSync;
           final task = await sentTask(result.createdTaskIds.single);
           expect(task.title, 'Reifen wechseln');
           expect(task.projectId, garageId);
@@ -341,6 +342,7 @@ void main() {
 
           expect(result.unresolvedAssignees, isEmpty);
           await sender.drain();
+          await sender.followUpSync;
           final task = await sentTask(result.createdTaskIds.single);
           expect(task.title, 'Teilname');
           expect(task.assignees.map((assignee) => assignee.id), [user.id]);
@@ -358,6 +360,7 @@ void main() {
             '@nobody${apiVersion.name}',
           );
           await sender.drain();
+          await sender.followUpSync;
 
           expect(result.unresolvedAssignees, ['nobody${apiVersion.name}']);
           expect(result.labelsKept, isEmpty);
@@ -372,6 +375,7 @@ void main() {
 
           writes.offline = false;
           await sender.sendNow();
+          await sender.followUpSync;
 
           final task = await sentTask(localId);
           expect(task.title, 'Offline erledigen @nobody${apiVersion.name}');

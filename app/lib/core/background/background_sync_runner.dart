@@ -297,26 +297,11 @@ final class _Run {
     await _noteOutcome(account, BackgroundAccountOutcome.stopped);
   }
 
-  /// Without waiting for a sync under way: a request can take its whole
-  /// receive timeout.
-  Future<void> releaseLeases(Duration within) async {
-    final disposals = <Future<void>>[];
-    for (final id in _accountIds) {
-      if (_released.contains(id) || !container.exists(syncEngineProvider(id))) {
-        continue;
-      }
-      try {
-        disposals.add(container.read(syncEngineProvider(id)).dispose());
-      } on Object catch (error) {
-        _log.fine('No sync engine of account $id: ${error.runtimeType}');
-      }
-    }
-    try {
-      await Future.wait(disposals).timeout(within);
-    } on Object catch (error) {
-      _log.info('A sync lease was not released: ${error.runtimeType}');
-    }
-  }
+  Future<void> releaseLeases(Duration within) => releaseSyncLeases(
+    container,
+    accountIds: _accountIds.difference(_released),
+    within: within,
+  );
 
   Future<BackgroundRunOutcome> accounts() async {
     try {

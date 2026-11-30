@@ -503,6 +503,9 @@ final class DefaultSyncEngine implements SyncEngine {
       final marks = checkpoint.wholePullMarks ?? await _wholePullMarks();
       checkpoint = checkpoint.copyWith(wholePullMarks: marks);
       await _save(checkpoint);
+      // Before any request, also when resumed: the foreground scheduler
+      // arms its next wait only when a run it saw running ends.
+      _report(checkpoint);
       if (checkpoint.phase == SyncPhase.account) {
         checkpoint = await _syncAccount(checkpoint);
       }
@@ -561,7 +564,6 @@ final class DefaultSyncEngine implements SyncEngine {
   }
 
   Future<SyncCheckpoint> _syncAccount(SyncCheckpoint checkpoint) async {
-    _report(checkpoint);
     await _storeCurrentUser();
     return await _advance(checkpoint, SyncPhase.projects);
   }
@@ -681,8 +683,8 @@ final class DefaultSyncEngine implements SyncEngine {
         newestUpdatedAtStart: await _newestUpdated(),
       );
       await _save(current);
+      _report(current);
     }
-    _report(current);
     current = await _pullBothFilters(
       current,
       (query) => _client.tasks.list(query),

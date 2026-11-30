@@ -23,6 +23,7 @@ How to set up, build and test the app, and where everything is. [CONTRIBUTING.md
 | `packages/vikunja_logic/` | Pure Dart client logic ported from the behaviour of the web frontend and pinned by its test vectors: the Quick Add Magic parser, the server's date math and the web's date ranges, the list views' subtask trees and sorts, the filter engine, the rich-text parser of the web editor's format, task links, deep links and the attachment rules |
 | `plugins/vikunja_widgets/` | In-repo Flutter plugin of the home-screen widgets (Dart, Kotlin and Swift): the snapshot files, the Android widgets' configs, redraws and "Add widget", the iOS App Group container. A workspace member, not a pure-Dart package |
 | `plugins/vikunja_storage_flush/` | In-repo Flutter plugin, Android only (Dart and Kotlin): waits until secure storage's pending writes are on disk after a token write ([Sessions](decisions.md#sessions)). A workspace member, not a pure-Dart package |
+| `plugins/vikunja_action_hold/` | In-repo Flutter plugin, Android only (Dart and Kotlin): a WorkManager worker keeps the process alive while a notification action runs ([Notifications and widgets](decisions.md#notifications-and-widgets)). A workspace member, not a pure-Dart package |
 | `branding/` | Vikunja's logo as the source and the scripts that derive the icon PNGs and the two Google Play graphics from it; the terms for the name and the logo are in [NOTICE.md](../NOTICE.md#name-and-logo) |
 | `fastlane/` | The store listings' texts and screenshots in fastlane's layout, copied into the consoles by hand; fastlane itself is not used ([store-listing.md](store-listing.md)) |
 | `test_servers/` | Docker Compose stack with one Vikunja 2.8.0, pinned by its digest (the service `vikunja`; another release through `VIKUNJA_APP_TEST_VIKUNJA_IMAGE`, another database path through `VIKUNJA_APP_TEST_DATABASE_PATH`), for the contract tests and manual sign-in ([Servers](decisions.md#servers)). `seed/e2e-user.env` holds the throwaway sign-in test user; the opt-in profile `tls` adds the TLS test servers ([test_servers/tls/README.md](../test_servers/tls/README.md)) |
@@ -114,6 +115,7 @@ The in-app logo (`app/assets/branding/logo.png`) and the status bar icon (`ic_no
 (cd packages/vikunja_api && flutter test --exclude-tags contract)
 (cd plugins/vikunja_widgets && flutter test)
 (cd plugins/vikunja_storage_flush && flutter test)
+(cd plugins/vikunja_action_hold && flutter test)
 (cd app && TZ=Europe/Berlin flutter test $(grep -rlF --include='*_test.dart' "helpers/berlin.dart'" test))   # the dates across a DST change, skipped in a zone without one
 (cd packages/vikunja_logic && TZ=Europe/Berlin flutter test $(grep -rlF --include='*_test.dart' "helpers/berlin.dart'" test))
 (cd app && flutter build apk --config-only)   # creates app/android/gradlew if it is missing

@@ -59,6 +59,7 @@ void main() {
     int? userId,
     int? processId,
     VikunjaWriteClient Function()? writeClient,
+    bool headless = false,
   }) {
     final sender = writeClient == null
         ? OutboxSender(
@@ -69,6 +70,7 @@ void main() {
             now: clock ?? () => now,
             createTimer: timers.create,
             random: ZeroRandom(),
+            headless: headless,
             currentUserId: () => userId,
             processId: processId,
           )
@@ -81,6 +83,7 @@ void main() {
             now: clock ?? () => now,
             createTimer: timers.create,
             random: ZeroRandom(),
+            headless: headless,
             currentUserId: () => userId,
             processId: processId,
           );
@@ -173,6 +176,7 @@ void main() {
     held.complete();
     await running;
     await draining;
+    await outbox.followUpSync;
 
     expect((await db.tasksDao.find(1))!.done, isTrue);
     expect(taskReads, greaterThan(2));
@@ -349,29 +353,56 @@ void main() {
       expect(sync.refreshAfterWriteCalls, 1);
     });
 
-    test(
-      'a drain asked for during the refresh looks at the queue again',
-      () async {
-        await queue(1, done);
-        sync.gate = Completer<void>();
-        final outbox = sender();
-        final first = outbox.drain();
-        await pumpEventQueue();
-        expect(write.requests, ['update 1']);
-        expect(sync.refreshAfterWriteCalls, 1);
+    test('an op queued during the refresh goes out before the refresh '
+        'ends', () async {
+      await queue(1, done);
+      final gate = sync.gate = Completer<void>();
+      final outbox = sender();
+      await outbox.drain();
+      expect(write.requests, ['update 1']);
+      expect(sync.refreshAfterWriteCalls, 1);
 
-        await queue(2, done);
-        final second = outbox.drain();
-        sync.gate!.complete();
-        sync.gate = null;
-        await first;
-        await second;
+      await queue(2, done);
+      await outbox.drain();
 
-        expect(write.requests, ['update 1', 'update 2']);
-        expect(sync.refreshAfterWriteCalls, 2);
-        expect(await db.outboxDao.count(), 0);
-      },
-    );
+      expect(gate.isCompleted, isFalse);
+      expect(write.requests, ['update 1', 'update 2']);
+      expect(sync.refreshAfterWriteCalls, 2);
+      expect(await db.outboxDao.count(), 0);
+      var synced = false;
+      unawaited(outbox.followUpSync.then((_) => synced = true));
+      await pumpEventQueue();
+      expect(synced, isFalse);
+
+      gate.complete();
+      await pumpEventQueue();
+      expect(synced, isTrue);
+    });
+
+    test('a headless sender waits for its refresh before it looks at the '
+        'queue again', () async {
+      await queue(1, done);
+      sync.gate = Completer<void>();
+      final outbox = sender(headless: true);
+      final first = outbox.drain();
+      await pumpEventQueue();
+      expect(write.requests, ['update 1']);
+      expect(sync.refreshAfterWriteCalls, 1);
+
+      await queue(2, done);
+      final second = outbox.drain();
+      await pumpEventQueue();
+      expect(write.requests, ['update 1']);
+
+      sync.gate!.complete();
+      sync.gate = null;
+      await first;
+      await second;
+
+      expect(write.requests, ['update 1', 'update 2']);
+      expect(sync.refreshAfterWriteCalls, 2);
+      expect(await db.outboxDao.count(), 0);
+    });
 
     test(
       'an edit merged in between the queue read and the claim is sent',

@@ -210,12 +210,14 @@ Future<void> _until(
 /// A drain whose transient failures are retried: the SQLite test server
 /// answers a lost write race with a 500 (another contract file seeding at
 /// the same time is enough), which the sender retries on its own timer.
-/// The drain after it waits out the refresh that sending on the timer
-/// starts, which would otherwise run on into the next test.
+/// The drain after it waits for that send's pass to end, then for the
+/// refresh the pass started, which would otherwise run on into the next
+/// test.
 Future<void> _drainFully(OutboxSender sender, AppDatabase db) async {
   await sender.drain();
   await _until(() async => await db.outboxDao.count() == 0);
   await sender.drain();
+  await sender.followUpSync;
 }
 
 void main() {
@@ -328,6 +330,7 @@ void main() {
           final attemptsBefore = writes.attempts;
           await repository.setDone(seed.richId, done: false);
           await sender.drain();
+          await sender.followUpSync;
 
           expect(sender.state, OutboxSenderState.waiting);
           final waiting = (await db.outboxDao.all()).single;
@@ -440,13 +443,15 @@ void main() {
             localId,
           );
           await sender.drain();
+          await sender.followUpSync;
           expect(sender.state, OutboxSenderState.waiting);
           expect((await db.outboxDao.all()).single.kind, 'createTask');
           await _until(() async => await db.outboxDao.count() == 0);
-          // Joins the retry's run until its refresh is through: the create's
+          // Joins the retry's pass, then waits for its refresh: the create's
           // answer has an `updated` with sub-second digits that the server
           // does not store, and the refresh replaces it.
           await sender.drain();
+          await sender.followUpSync;
 
           final serverId = await db.tasksDao.resolveId(localId);
           expect(serverId, isPositive);

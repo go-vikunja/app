@@ -229,6 +229,26 @@ void main() {
     expect(pendingWait(), ForegroundSyncScheduler.maxRetryAfter);
   });
 
+  test('a run that ends without reporting itself running still arms the '
+      'next wait', () async {
+    buildScheduler().start();
+    engine
+      ..reportsRunning = false
+      ..onRefresh = () async =>
+          throw const NetworkFailure(NetworkProblem.unreachable);
+
+    timers.fire();
+    await pumpEventQueue();
+
+    expect(engine.currentStatus, isA<SyncFailed>());
+    expect(pendingWait(), minute);
+
+    timers.fire();
+    await pumpEventQueue();
+    expect(engine.refreshCalls, 2);
+    expect(pendingWait(), minute);
+  });
+
   test('other failures keep the wait', () async {
     buildScheduler().start();
     engine.onRefresh = () async =>

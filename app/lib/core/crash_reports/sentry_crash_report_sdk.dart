@@ -36,6 +36,7 @@ const _inAppPackages = [
   'vikunja_api',
   'vikunja_domain',
   'vikunja_logic',
+  'vikunja_action_hold',
   'vikunja_storage_flush',
   'vikunja_widgets',
 ];

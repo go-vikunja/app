@@ -342,6 +342,7 @@ void main() {
               mimeType: 'text/plain',
             );
             await sender.drain();
+            await sender.followUpSync;
             expect(await db.outboxDao.count(), 3);
             expect(uploadsFolder.listSync(), hasLength(2));
             final waiting = await tasks.watchPendingUploads(existingId).first;
@@ -349,6 +350,7 @@ void main() {
 
             writes.offline = false;
             await sender.sendNow();
+            await sender.followUpSync;
             await _until(() async => await db.outboxDao.count() == 0);
 
             final createdId = (await tasks.watchTask(localId).first)!.id;
@@ -395,6 +397,7 @@ void main() {
               fileName: 'lost.bin',
             );
             await sender.drain();
+            await sender.followUpSync;
             writes.losesUploadAnswers = false;
             expect(writes.uploads, uploadsBefore + 1);
             final lost = (await db.outboxDao.all()).single;
@@ -403,6 +406,7 @@ void main() {
             await Future<void>.delayed(_pace);
 
             await sender.sendNow();
+            await sender.followUpSync;
             await _until(() async => await db.outboxDao.count() == 0);
 
             expect(await db.outboxDao.loadProblems(), isEmpty);
@@ -437,6 +441,7 @@ void main() {
 
             Future<void> send() async {
               await sender.sendNow();
+              await sender.followUpSync;
               await _until(() async => await db.outboxDao.count() == 0);
               await Future<void>.delayed(_pace);
             }
@@ -498,6 +503,7 @@ void main() {
               const TaskChanges(title: 'Covered and renamed'),
             );
             await sender.sendNow();
+            await sender.followUpSync;
             await _until(() async => await db.outboxDao.count() == 0);
 
             expect(await db.outboxDao.loadProblems(), isEmpty);

@@ -1,9 +1,11 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show MethodCall, PlatformException;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vikunja_action_hold/vikunja_action_hold.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/core/background/background_providers.dart';
@@ -953,6 +955,120 @@ void main() {
 
       expect(write.requests, ['update 1']);
       expect((await db.tasksDao.find(1))!.done, isTrue);
+    });
+  });
+
+  group('the entry point', () {
+    test('holds the process from before its container until the container '
+        'is gone, its sync engines let go first', () async {
+      final (accountId, _) = await signedIn();
+      final steps = <String>[];
+      // The override's engine is not disposed with the container.
+      container.read(
+        Provider<void>(
+          (ref) => ref.onDispose(
+            () => steps.add(
+              engine.disposed ? 'engines, then container' : 'container',
+            ),
+          ),
+        ),
+      );
+
+      await handleNotificationAction(
+        action(
+          NotificationActionIds.markDone,
+          accountId: accountId,
+          taskId: 1,
+          key: '1:due',
+        ),
+        createContainer: () async {
+          steps.add('build');
+          return container;
+        },
+        holdProcess: (run) async {
+          steps.add('hold');
+          await run();
+          steps.add('release');
+        },
+      );
+
+      expect(steps, ['hold', 'build', 'engines, then container', 'release']);
+      expect(write.requests, ['update 1']);
+      expect(engine.refreshAfterWriteCalls, 1);
+    });
+
+    test('a container that cannot be built still releases the hold', () async {
+      final steps = <String>[];
+
+      await handleNotificationAction(
+        action(
+          NotificationActionIds.markDone,
+          accountId: 'a1',
+          taskId: 1,
+          key: '1:due',
+        ),
+        createContainer: () async => throw StateError('no storage'),
+        holdProcess: (run) async {
+          steps.add('hold');
+          await run();
+          steps.add('release');
+        },
+      );
+
+      expect(steps, ['hold', 'release']);
+    });
+
+    group('holdProcessDuring', () {
+      late List<MethodCall> calls;
+
+      setUp(() {
+        calls = [];
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(ActionHold.channel, (call) async {
+              calls.add(call);
+              return call.method == 'hold' ? 4 : null;
+            });
+        addTearDown(() {
+          debugDefaultTargetPlatformOverride = null;
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(ActionHold.channel, null);
+        });
+      });
+
+      test('releases the hold it got once the action is through, also '
+          'when the action fails', () async {
+        final ran = <String>[];
+
+        await holdProcessDuring(() async => ran.add('action'));
+        await expectLater(
+          holdProcessDuring(() async => throw StateError('broken')),
+          throwsStateError,
+        );
+
+        expect(ran, ['action']);
+        expect(calls.map((call) => call.method), [
+          'hold',
+          'release',
+          'hold',
+          'release',
+        ]);
+        expect(calls[1].arguments, {'id': 4});
+      });
+
+      test('a hold that fails leaves the action to run without it', () async {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(ActionHold.channel, (call) async {
+              calls.add(call);
+              throw PlatformException(code: 'work');
+            });
+        var ran = false;
+
+        await holdProcessDuring(() async => ran = true);
+
+        expect(ran, isTrue);
+        expect(calls.map((call) => call.method), ['hold']);
+      });
     });
   });
 }

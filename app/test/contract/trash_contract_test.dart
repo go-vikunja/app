@@ -34,6 +34,7 @@ Future<void> _until(
 /// own timer.
 Future<void> _drainFully(OutboxSender sender, AppDatabase db) async {
   await sender.drain();
+  await sender.followUpSync;
   await _until(() async => await db.outboxDao.count() == 0);
 }
 

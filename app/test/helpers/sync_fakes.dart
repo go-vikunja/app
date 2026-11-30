@@ -145,6 +145,10 @@ final class FakeSyncEngine implements SyncEngine {
   /// What [refresh] reports once its run completes.
   SyncOutcome refreshOutcome = SyncOutcome.synced;
 
+  /// False for runs that end before they report themselves running, as a
+  /// failure before the first report would.
+  bool reportsRunning = true;
+
   @override
   Future<SyncOutcome> refresh() async {
     refreshCalls++;
@@ -201,7 +205,9 @@ final class FakeSyncEngine implements SyncEngine {
       SyncFailed(:final lastSyncedAt) => lastSyncedAt,
       _ => null,
     };
-    emit(SyncRunning(phase: SyncPhase.account, done: 0, initial: initial));
+    if (reportsRunning) {
+      emit(SyncRunning(phase: SyncPhase.account, done: 0, initial: initial));
+    }
     try {
       await handler?.call();
     } on VikunjaFailure catch (failure) {

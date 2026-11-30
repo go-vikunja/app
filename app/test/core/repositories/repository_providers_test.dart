@@ -8,6 +8,9 @@ import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/repositories/subscription_repository_providers.dart';
 import 'package:vikunja_mobile/core/repositories/team_repository_providers.dart';
 import 'package:vikunja_mobile/core/repositories/trash_repository_providers.dart';
+import 'package:vikunja_mobile/core/sync/sync_checkpoint.dart';
+import 'package:vikunja_mobile/core/sync/sync_engine.dart';
+import 'package:vikunja_mobile/core/sync/sync_engine_impl.dart';
 import 'package:vikunja_mobile/core/sync/sync_providers.dart';
 import 'package:vikunja_mobile/core/sync/sync_status.dart';
 import 'package:vikunja_mobile/features/overview/application/open_tasks_provider.dart';
@@ -16,9 +19,11 @@ import 'package:vikunja_mobile/features/session/application/sign_in_hosts.dart';
 import 'package:vikunja_mobile/features/session/application/sign_out_providers.dart';
 
 import '../../helpers/auth_fakes.dart';
+import '../../helpers/fake_sync_client.dart';
 import '../../helpers/sample_data.dart';
 import '../../helpers/server_connections.dart';
 import '../../helpers/sync_fakes.dart';
+import '../../helpers/test_database.dart';
 
 void main() {
   final now = DateTime.utc(2026, 10, 10, 12);
@@ -280,5 +285,55 @@ void main() {
 
     expect(sync.engine.disposed, isFalse);
     expect(sync.files.deleted, [alice.id]);
+  });
+
+  test("releaseSyncLeases lets go of a run's lease while the database is "
+      'open, and builds no engine', () async {
+    final alice = await auth.seedAccount(
+      fullServer270(),
+      tokens: issueTokens(issuedAt: now),
+    );
+    await auth.seedAccount(
+      oauthServer230(),
+      tokens: issueTokens(issuedAt: now, userId: 8, username: 'bob'),
+      activate: false,
+    );
+    final db = testDatabase();
+    addTearDown(db.close);
+    final gate = RequestGate()..pattern = 'projects';
+    final client = FakeSyncClient()..beforeRequest = gate.call;
+    final built = <String>[];
+    final headless = ProviderContainer(
+      overrides: [
+        ...auth.overrides,
+        syncEngineProvider.overrideWith((ref, accountId) {
+          built.add(accountId);
+          return DefaultSyncEngine(
+            db: db,
+            client: client,
+            perPage: 50,
+            now: () => now,
+            headless: true,
+          );
+        }),
+      ],
+    );
+    addTearDown(headless.dispose);
+    await headless.read(accountsProvider.future);
+    final run = headless.read(syncEngineProvider(alice.id)).refresh();
+    while (!gate.isHolding) {
+      await pumpEventQueue();
+    }
+    expect(await db.syncStateDao.readAll(), contains(SyncStateKeys.syncLease));
+
+    await releaseSyncLeases(headless);
+
+    expect(
+      await db.syncStateDao.readAll(),
+      isNot(contains(SyncStateKeys.syncLease)),
+    );
+    expect(built, [alice.id]);
+    gate.release();
+    expect(await run, SyncOutcome.skipped);
   });
 }

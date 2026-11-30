@@ -182,6 +182,7 @@ void main() {
             final local = await of.labels.create(label);
             expect(local.id, isNegative);
             await of.sender.drain();
+            await of.sender.followUpSync;
             final id = await of.db.labelsDao.resolveId(local.id);
             expect(id, isPositive);
             return (await of.db.labelsDao.find(id))!;
@@ -386,6 +387,7 @@ void main() {
               NewLabel(title: title),
             );
             await elsewhere.sender.drain();
+            await elsewhere.sender.followUpSync;
 
             expect(await fresh.labelsDao.resolveId(found.id), first.id);
             expect(await serverLabelsTitled(creator, title), [first.id]);
@@ -409,6 +411,7 @@ void main() {
               now: DateTime.now(),
             );
             await offline.sender.drain();
+            await offline.sender.followUpSync;
             expect(local.id, isNegative);
             expect(
               (await db.tasksDao.find(taskId))!.labels.map((label) => label.id),
@@ -418,6 +421,7 @@ void main() {
 
             flaky.offline = false;
             await offline.sender.sendNow();
+            await offline.sender.followUpSync;
             await _pace();
 
             final serverId = await db.labelsDao.resolveId(local.id);
@@ -443,11 +447,13 @@ void main() {
 
             final local = await losing.labels.create(NewLabel(title: title));
             await losing.sender.drain();
+            await losing.sender.followUpSync;
             expect(await db.labelsDao.resolveId(local.id), local.id);
             expect((await db.outboxDao.all()).single.sentAt, isNotNull);
             expect(flaky.loseNextCreate, 0);
 
             await losing.sender.sendNow();
+            await losing.sender.followUpSync;
             await _pace();
 
             final adopted = await serverLabelsTitled(creator, title);

@@ -404,6 +404,7 @@ void main() {
             now: DateTime.now().toUtc(),
           );
           await sender.drain();
+          await sender.followUpSync;
           await _until(() async => await db.outboxDao.count() == 0);
 
           final onServer = await seeder.get('/tasks/$taskId');

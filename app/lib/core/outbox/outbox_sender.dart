@@ -5,6 +5,7 @@ import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart' show CancelToken, DioException, DioExceptionType;
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:logging/logging.dart';
 import 'package:vikunja_api/vikunja_api.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
@@ -76,7 +77,9 @@ enum OutboxSenderState {
 /// stored.
 /// After a drain that sent something the sync engine refreshes,
 /// so server-computed fields arrive, unless its caller syncs itself
-/// ([sendNow]); and a sync that reaches the server while an op waits out a
+/// ([sendNow]); the app's sender goes on with the queue meanwhile, a
+/// headless one waits for that run, as its container goes once the drain
+/// returns. A sync that reaches the server while an op waits out a
 /// network failure or a captive portal sends at once, because the network
 /// is evidently back.
 ///
@@ -320,6 +323,7 @@ final class OutboxSender {
   var _paused = false;
   var _disposed = false;
   var _refreshAfterSending = true;
+  Future<void>? _followUpSync;
 
   VikunjaWriteClient get _write => _writeClient();
   VikunjaReadClient get _read => _readClient();
@@ -327,6 +331,12 @@ final class OutboxSender {
   _Clients get _clients => (write: _write, read: _read);
 
   OutboxSenderState get state => _state;
+
+  /// Completes once the sync run that the app's sender started after its
+  /// latest pass that sent something has ended, which [drain] does not
+  /// wait for; each such run follows the one before.
+  @visibleForTesting
+  Future<void> get followUpSync => _followUpSync ?? Future.value();
 
   /// What the oldest op waits out while [state] is `waiting`, else what
   /// the next upload does; null otherwise.
@@ -756,7 +766,14 @@ final class OutboxSender {
       while (_queueLane.requested && !_disposed && !_paused) {
         _queueLane.requested = false;
         final sent = await _sendUntilBlocked();
-        if (sent > 0 && _refreshAfterSending) await _refreshQuietly();
+        if (sent == 0 || !_refreshAfterSending) continue;
+        // Behind the daily full run the refresh can take minutes; the
+        // app's later changes must not wait for it.
+        if (_headless) {
+          await _refreshQuietly();
+        } else {
+          _followUpSync = _refreshQuietly();
+        }
       }
     } finally {
       _queueLane.exit();
@@ -2001,7 +2018,8 @@ final class OutboxSender {
 
   /// The sync status reports the outcome; a failed refresh does not fail
   /// the drain. A run under way may have read a task before its send and
-  /// store that again over the answer, so this one runs after it.
+  /// store that again over the answer, so this one runs after it; sends
+  /// meanwhile join it while it has not started.
   Future<void> _refreshQuietly() async {
     if (_disposed) return;
     try {

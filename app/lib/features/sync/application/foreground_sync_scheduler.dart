@@ -199,7 +199,20 @@ final class ForegroundSyncScheduler {
       return;
     }
     // The status stream reports the outcome.
-    unawaited(_engine.refresh().then<void>((_) {}, onError: (Object _) {}));
+    unawaited(
+      _engine
+          .refresh()
+          .then<void>((_) {}, onError: (Object _) {})
+          .whenComplete(_afterOwnRun),
+    );
+  }
+
+  /// A run that ended without reporting itself running never armed the
+  /// next wait through [_onStatus], and nothing else would.
+  void _afterOwnRun() {
+    if (_disposed || !_active || _timer != null) return;
+    if (_engine.currentStatus is SyncRunning) return;
+    _arm(_wait);
   }
 
   void _arm(Duration duration) {

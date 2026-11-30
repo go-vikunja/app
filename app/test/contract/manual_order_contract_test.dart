@@ -109,6 +109,7 @@ void main() {
           late AppDatabase db;
           late DefaultSyncEngine engine;
           late VikunjaReadClient reads;
+          late OutboxSender sender;
           late LocalTaskRepository tasks;
           late LocalProjectRepository projects;
 
@@ -135,7 +136,7 @@ void main() {
               ).currentUserWithSettings,
             );
             addTearDown(engine.dispose);
-            final sender = OutboxSender(
+            sender = OutboxSender(
               db: db,
               writeClient: writes,
               readClient: reads,
@@ -165,6 +166,7 @@ void main() {
           Future<void> sendAll() async {
             for (var attempt = 1; ; attempt++) {
               final blocked = await tasks.sendPendingChanges();
+              await sender.followUpSync;
               if (blocked == null) return;
               if (attempt == 5) fail('the outbox stays blocked by $blocked');
               await Future<void>.delayed(Duration(seconds: attempt));

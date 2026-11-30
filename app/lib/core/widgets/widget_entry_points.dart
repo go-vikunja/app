@@ -12,6 +12,7 @@ import 'package:vikunja_mobile/core/network/network_providers.dart';
 import 'package:vikunja_mobile/core/notifications/local_notification_gateway_provider.dart';
 import 'package:vikunja_mobile/core/notifications/notification_action_handler.dart';
 import 'package:vikunja_mobile/core/platform/app_part.dart';
+import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/storage/preferences_store.dart';
 import 'package:vikunja_mobile/core/widgets/widget_providers.dart';
 import 'package:vikunja_mobile/core/widgets/widget_taps.dart';
@@ -27,8 +28,8 @@ Future<void> widgetActionsMain() => runWidgetActions();
 const widgetWorkerChannel = MethodChannel('io.vikunja.app/widget_worker');
 
 /// The queued Done taps applied through the shared Done, every account's
-/// widgets published again, then the worker told, which ends it. Never
-/// throws.
+/// widgets published again, the sync engines' leases let go, then the
+/// worker told, which ends it. Never throws.
 Future<void> runWidgetActions({
   Future<ProviderContainer> Function() createContainer =
       createWidgetActionContainer,
@@ -52,6 +53,7 @@ Future<void> runWidgetActions({
   } on Object catch (error) {
     _log.warning('The widget actions failed: ${error.runtimeType}');
   } finally {
+    await releaseSyncLeases(container);
     container.dispose();
     await (await reports).flush();
     await _tellWorker();

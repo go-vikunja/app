@@ -7,6 +7,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:logging/logging.dart';
+import 'package:vikunja_action_hold/vikunja_action_hold.dart';
 import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/core/auth/session_manager.dart';
 import 'package:vikunja_mobile/core/network/client_identity.dart';
@@ -27,23 +28,24 @@ final _log = Logger('NotificationAction');
 /// The Done, Snooze 10 min, Snooze 1 h and Tomorrow actions, in the isolate
 /// the plugin starts for them: a container like bootstrap's, with session
 /// managers that never refresh, the action, then the account's scheduler
-/// brought in step. Never throws; the container is disposed at the end.
+/// brought in step. Never throws; the container's sync engines let go of
+/// their leases, then it is disposed.
 ///
 /// iOS completes the notification response before this runs and may
 /// suspend the process within seconds, so the handler tells the OS what
-/// changed before it waits for the network, and waits less there.
-Future<void> handleNotificationAction(NotificationResponse response) async {
+/// changed before it waits for the network, and waits less there. On
+/// Android the plugin's receiver has returned before this runs, so
+/// [holdProcess] keeps the process alive from before the container until
+/// after it is gone.
+Future<void> handleNotificationAction(
+  NotificationResponse response, {
+  required ProcessHold holdProcess,
+  Future<ProviderContainer> Function() createContainer =
+      createNotificationActionContainer,
+}) => holdProcess(() async {
   final ProviderContainer container;
   try {
-    container = ProviderContainer(
-      overrides: [
-        clientIdentityProvider.overrideWithValue(await ClientIdentity.load()),
-        deviceAppLocalizationsProvider.overrideWithValue(
-          await loadDeviceAppLocalizations(SharedPreferencesStore()),
-        ),
-        ...notificationActionOverrides,
-      ],
-    );
+    container = await createContainer();
   } on Object catch (error) {
     _log.severe(
       'Could not start for a notification action: ${error.runtimeType}',
@@ -58,7 +60,44 @@ Future<void> handleNotificationAction(NotificationResponse response) async {
           : const Duration(seconds: 20),
     ).handle(response);
   } finally {
+    await releaseSyncLeases(container);
     container.dispose();
+  }
+});
+
+Future<ProviderContainer> createNotificationActionContainer() async =>
+    ProviderContainer(
+      overrides: [
+        clientIdentityProvider.overrideWithValue(await ClientIdentity.load()),
+        deviceAppLocalizationsProvider.overrideWithValue(
+          await loadDeviceAppLocalizations(SharedPreferencesStore()),
+        ),
+        ...notificationActionOverrides,
+      ],
+    );
+
+/// Runs an action while nothing may end the process.
+typedef ProcessHold = Future<void> Function(Future<void> Function() action);
+
+/// [ActionHold] around [action]; a hold that fails leaves the action to run
+/// without it.
+Future<void> holdProcessDuring(Future<void> Function() action) async {
+  int? id;
+  try {
+    id = await ActionHold.hold();
+  } on Object catch (error) {
+    _log.warning('Could not hold the process: ${error.runtimeType}');
+  }
+  try {
+    await action();
+  } finally {
+    if (id != null) {
+      try {
+        await ActionHold.release(id);
+      } on Object catch (error) {
+        _log.info('Could not release the process: ${error.runtimeType}');
+      }
+    }
   }
 }
 

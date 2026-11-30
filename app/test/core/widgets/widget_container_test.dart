@@ -365,7 +365,8 @@ void main() {
   });
 
   test("the worker's entry point applies the queue, publishes every "
-      'account and tells the worker, which ends it', () async {
+      'account, lets go of its sync engines and tells the worker, which '
+      'ends it', () async {
     final (accountId, _) = await signedIn();
     host.actions.add(
       WidgetDoneTap(id: 'w', accountId: accountId, taskId: 1, createdAt: now),
@@ -387,6 +388,8 @@ void main() {
     expect(write.updates, [(1, const TaskChanges(done: true))]);
     expect(host.actions, isEmpty);
     expect(todayTitles(accountId), ['Take out the bins']);
+    // The override's engine is not disposed with the container.
+    expect(engine.disposed, isTrue);
     expect(calls, ['finished']);
   });
 

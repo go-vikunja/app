@@ -247,6 +247,7 @@ void main() {
               NewTask(projectId: projectId, title: title),
             );
             await sender.drain();
+            await sender.followUpSync;
             return await serverIdOf(localId);
           }
 
@@ -259,6 +260,7 @@ void main() {
               fallbackProjectId: projectId,
             );
             await sender.drain();
+            await sender.followUpSync;
 
             final [parent, one, two] = result.createdTaskIds;
             expect([parent, one, two], everyElement(isNegative));
@@ -272,6 +274,7 @@ void main() {
 
             writes.offline = false;
             await sender.sendNow();
+            await sender.followUpSync;
 
             final parentId = await serverIdOf(parent);
             final oneId = await serverIdOf(one);
@@ -451,6 +454,7 @@ void main() {
 
             writes.offline = false;
             await sender.sendNow();
+            await sender.followUpSync;
             final serverId = await serverIdOf(localId);
             if (!connection.info.version!.isAtLeast(2, 6)) {
               // Servers before 2.6 do not subscribe the creator.

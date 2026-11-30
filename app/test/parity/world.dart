@@ -104,12 +104,13 @@ final class ParityWorld {
 
   /// A drain whose transient failures (the test server answers a lost
   /// write race with a 500) are retried on the sender's timer; the second
-  /// drain waits out the refresh that a send on the timer starts, which
-  /// would otherwise run on into the next step.
+  /// drain waits for that send's pass to end, then for the refresh the
+  /// pass started, which would otherwise run on into the next step.
   Future<void> drainFully() async {
     await sender.drain();
     await until(() async => await db.outboxDao.count() == 0);
     await sender.drain();
+    await sender.followUpSync;
   }
 
   /// "Send now" until the outbox is empty, so an op that lost its answer
@@ -124,10 +125,12 @@ final class ParityWorld {
         );
       }
       await sender.sendNow();
+      await sender.followUpSync;
       if (await db.outboxDao.count() == 0) break;
       await Future<void>.delayed(const Duration(milliseconds: 200));
     }
     await sender.drain();
+    await sender.followUpSync;
   }
 
   /// A sync that picks up what the server stored meanwhile, such as a

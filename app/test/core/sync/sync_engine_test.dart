@@ -694,6 +694,51 @@ void main() {
       expect(resumed.currentStatus, SyncIdle(lastSyncedAt: now));
     });
 
+    for (final (phase, firstRequest) in [
+      (SyncPhase.projects, 'projects page 1 archived=true'),
+      (SyncPhase.labels, 'labels page 1'),
+      (SyncPhase.tasks, 'tasks done = false per_page=1 page=1'),
+      (
+        SyncPhase.archivedTasks,
+        'project 3 tasks done = false && id > 0 per_page=50 page=1',
+      ),
+    ]) {
+      test('a Retry resumed at ${phase.name} reports the phase before its '
+          'first request, also when that request fails', () async {
+        Future<void> failing(String request) async {
+          if (request == firstRequest) {
+            throw const NetworkFailure(NetworkProblem.unreachable);
+          }
+        }
+
+        client.beforeRequest = failing;
+        final sync = engine();
+        await expectLater(
+          sync.ensureInitialSync(),
+          throwsA(isA<NetworkFailure>()),
+        );
+        expect(SyncCheckpoint.fromState(await state())!.phase, phase);
+        final seen = record(sync);
+        await pumpEventQueue();
+        SyncStatus? atFirstRequest;
+        client.beforeRequest = (request) {
+          atFirstRequest ??= sync.currentStatus;
+          return failing(request);
+        };
+
+        await expectLater(
+          sync.ensureInitialSync(),
+          throwsA(isA<NetworkFailure>()),
+        );
+
+        final resumed = isA<SyncRunning>()
+            .having((s) => s.phase, 'phase', phase)
+            .having((s) => s.initial, 'initial', isTrue);
+        expect(atFirstRequest, resumed);
+        expect(seen, [isA<SyncFailed>(), resumed, isA<SyncFailed>()]);
+      });
+    }
+
     test('a run cut off by dispose resumes with the same run id', () async {
       final gate = RequestGate()..pattern = 'project 3 tasks done = true';
       client.beforeRequest = gate.call;
@@ -1570,6 +1615,31 @@ void main() {
       expect(SyncCheckpoint.fromState(await state()), isNull);
       expect((await db.tasksDao.find(7))!.isUnread, isTrue);
       expect(await db.tasksDao.count(), 155);
+    });
+
+    test('a stopped daily full run that resumes in an archived project '
+        'reports the phase before its first request fails', () async {
+      final sync = engine();
+      await sync.ensureInitialSync();
+      now = now.add(const Duration(days: 1, hours: 1));
+      client.beforeRequest = (request) async {
+        if (request.startsWith('project 3 tasks')) {
+          throw const NetworkFailure(NetworkProblem.unreachable);
+        }
+      };
+      await expectLater(sync.refresh(), throwsA(isA<NetworkFailure>()));
+      final seen = record(sync);
+      await pumpEventQueue();
+
+      await expectLater(sync.refresh(), throwsA(isA<NetworkFailure>()));
+
+      expect(seen, [
+        isA<SyncFailed>(),
+        isA<SyncRunning>()
+            .having((s) => s.phase, 'phase', SyncPhase.archivedTasks)
+            .having((s) => s.initial, 'initial', isFalse),
+        isA<SyncFailed>(),
+      ]);
     });
 
     test('a full run stopped more than a day ago starts over', () async {

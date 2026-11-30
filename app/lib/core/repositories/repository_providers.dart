@@ -357,6 +357,44 @@ SyncEngine syncEngine(Ref ref, String accountId) {
   return engine;
 }
 
+/// Disposes the sync engines [container] has built, of [accountIds] or of
+/// every account it has read, before the container goes: an engine lets go
+/// of its run's lease only while its database is open, and the container's
+/// disposal closes that at once, so the app would wait up to 3 minutes for
+/// a lease such a container left. Builds no engine, and waits at most
+/// [within], without waiting for a request under way, which can take its
+/// whole receive timeout. Never throws.
+Future<void> releaseSyncLeases(
+  ProviderContainer container, {
+  Iterable<String>? accountIds,
+  Duration within = const Duration(seconds: 2),
+}) async {
+  final ids =
+      accountIds ??
+      [
+        if (container.exists(accountsProvider))
+          ...?container
+              .read(accountsProvider)
+              .value
+              ?.accounts
+              .map((entry) => entry.id),
+      ];
+  final disposals = <Future<void>>[];
+  for (final id in ids) {
+    if (!container.exists(syncEngineProvider(id))) continue;
+    try {
+      disposals.add(container.read(syncEngineProvider(id)).dispose());
+    } on Object catch (error) {
+      _log.fine('No sync engine of account $id: ${error.runtimeType}');
+    }
+  }
+  try {
+    await Future.wait(disposals).timeout(within);
+  } on Object catch (error) {
+    _log.info('A sync lease was not released: ${error.runtimeType}');
+  }
+}
+
 /// One account's outbox sender; disposed with its database on sign-out.
 /// It drains when built (app start), when the app comes back to the front
 /// and after every local write; a session that needs a new sign-in pauses

@@ -29,3 +29,4 @@ run_again_in_berlin() {
 (cd "${repo_root}/packages/vikunja_api" && flutter test "$concurrency" --exclude-tags contract)
 (cd "${repo_root}/plugins/vikunja_widgets" && flutter test "$concurrency")
 (cd "${repo_root}/plugins/vikunja_storage_flush" && flutter test "$concurrency")
+(cd "${repo_root}/plugins/vikunja_action_hold" && flutter test "$concurrency")

@@ -58,6 +58,8 @@ dependencies:
   sqlite3: ^3.7.0
   timezone: ^0.11.2
   url_launcher: ^6.3.3
+  vikunja_action_hold:
+    path: ../plugins/vikunja_action_hold
   vikunja_api:
     path: ../packages/vikunja_api
   vikunja_domain:

@@ -23,11 +23,17 @@ void onNotificationActionInBackground(NotificationResponse response) {
   unawaited(_handleInBackground(response));
 }
 
-Future<void> _handleInBackground(NotificationResponse response) async {
-  final reports = startHeadlessCrashReports(AppPart.notificationAction);
-  try {
-    await handleNotificationAction(response);
-  } finally {
-    await (await reports).flush();
-  }
-}
+Future<void> _handleInBackground(NotificationResponse response) =>
+    handleNotificationAction(response, holdProcess: _holdWhileReporting);
+
+// The crash reports of this engine keep nothing on the device, so the hold
+// lasts until they have gone out.
+Future<void> _holdWhileReporting(Future<void> Function() action) =>
+    holdProcessDuring(() async {
+      final reports = startHeadlessCrashReports(AppPart.notificationAction);
+      try {
+        await action();
+      } finally {
+        await (await reports).flush();
+      }
+    });

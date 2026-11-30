@@ -1,0 +1,24 @@
+name: vikunja_action_hold
+description: Keeps the Android process alive through a WorkManager worker while a notification action finishes.
+publish_to: none
+version: 0.1.0
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: io.vikunja.vikunja_action_hold
+        pluginClass: VikunjaActionHoldPlugin
