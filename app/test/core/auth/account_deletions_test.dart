@@ -67,7 +67,7 @@ void main() {
     addTearDown(container.dispose);
   });
 
-  ScheduledNotificationRow row(String key, int osId) =>
+  ScheduledNotificationRow row(String key, int osId, {bool parked = false}) =>
       ScheduledNotificationRow(
         key: key,
         osId: osId,
@@ -80,6 +80,7 @@ void main() {
         hiddenOnLockScreen: false,
         doneNeedsUnlock: false,
         snoozeOnly: false,
+        parked: parked,
       );
 
   test('deletes the files and cancels the notifications its table '
@@ -100,6 +101,27 @@ void main() {
     expect(gateway.cancelled, containsAll([101, 102]));
     expect(gateway.cancelled, contains(sessionReminderOsId(alice.id)));
     expect(await auth.registry.accountsToDelete(), isEmpty);
+  });
+
+  test("leaves a parked snooze's id alone, which the OS was not given and "
+      'another account may hold', () async {
+    final alice = await auth.seedAccount(
+      fullServer270(),
+      tokens: issueTokens(issuedAt: now),
+    );
+    final database = left[alice.id] = AppDatabase(NativeDatabase.memory());
+    await database.scheduledNotificationsDao.upsert(row('1:due', 102));
+    await database.scheduledNotificationsDao.upsert(
+      row('2:due', 103, parked: true),
+    );
+    await auth.registry.remove(alice.id);
+    await container.read(accountsProvider.future);
+
+    expect(await container.read(accountDeletionsProvider).finishAll(), isTrue);
+
+    expect(files.deleted, [alice.id]);
+    expect(gateway.cancelled, contains(102));
+    expect(gateway.cancelled, isNot(contains(103)));
   });
 
   test('nothing to do without accounts to delete', () async {

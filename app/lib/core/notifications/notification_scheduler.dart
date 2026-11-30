@@ -53,7 +53,9 @@ typedef NotificationPresentation = ({
 /// another instant than the one they showed, and cancels those pending
 /// that neither the table nor the window holds. An id that another
 /// account's notification holds stays that account's: a new key probes
-/// past it, and an entry it has replaced moves to a free id.
+/// past it, and an entry it has replaced moves to a free id. A snoozed
+/// entry beyond the window other than the first is kept as a parked row,
+/// which the OS is not given, until a run finds it inside the window.
 /// It runs after every change to the tasks, reminders, assignees or
 /// projects (debounced), after a change of this account's preferences, and
 /// whenever the caller asks. Without the notification permission, or with
@@ -133,8 +135,8 @@ final class NotificationScheduler {
 
   static Future<String?> _noLinkKey() async => null;
 
-  /// The ids the table held after the last run, for [cancelAll] once the
-  /// database has gone.
+  /// The ids the table held after the last run, the parked ones left out,
+  /// for [cancelAll] once the database has gone.
   Set<int> _heldOsIds = const {};
   Future<void>? _running;
   var _requested = false;
@@ -327,6 +329,7 @@ final class NotificationScheduler {
         snoozeOriginalFireAt: Value(
           existing.snoozeOriginalFireAt ?? existing.fireAt,
         ),
+        parked: false,
       );
     }
     final task = await _db.tasksDao.find(resolvedId);
@@ -356,6 +359,7 @@ final class NotificationScheduler {
       hiddenOnLockScreen: privacy.hiddenOnLockScreen,
       doneNeedsUnlock: privacy.doneNeedsUnlock,
       snoozeOnly: snoozeOnlyProjectIds(projects).contains(task.projectId),
+      parked: false,
     );
   }
 
@@ -367,7 +371,7 @@ final class NotificationScheduler {
   Future<void> cancelAll() async {
     var osIds = _heldOsIds;
     try {
-      osIds = {...osIds, ...await _db.scheduledNotificationsDao.osIds()};
+      osIds = {...osIds, ...await _db.scheduledNotificationsDao.heldOsIds()};
     } on Object catch (error) {
       _log.fine(
         'Cancelling the notifications of account $accountId from memory: '
@@ -483,7 +487,8 @@ final class NotificationScheduler {
         // A past entry counts as pending only when the gateway says so, and
         // one withdrawn now is scheduled again if it is still wanted. An id
         // another account's notification has replaced is not this entry's.
-        if ((pending?.own.contains(row.osId) ?? row.fireAt.isAfter(now)) &&
+        if (!row.parked &&
+            (pending?.own.contains(row.osId) ?? row.fireAt.isAfter(now)) &&
             !outdated.contains(row.osId))
           (
             key: row.key,
@@ -532,7 +537,7 @@ final class NotificationScheduler {
           : null,
     );
     if (_disposed) return;
-    final (:cancelOsIds, :schedule, :window) = diffSchedule(
+    final (:cancelOsIds, :schedule, :window, :parked) = diffSchedule(
       desired: desired,
       scheduled: scheduled,
       window: windowSize,
@@ -541,7 +546,12 @@ final class NotificationScheduler {
       now: now,
       everything: force || rearm,
     );
-    final osIds = _assignOsIds(window, rows, pending?.foreign ?? const {});
+    final osIds = _assignOsIds(
+      [...window, ...parked],
+      rows,
+      pending?.foreign ?? const {},
+    );
+    final heldOsIds = {for (final entry in window) osIds[entry.key]!};
 
     // Before the schedules: an outdated one may share its id with the
     // task's next occurrence.
@@ -551,7 +561,7 @@ final class NotificationScheduler {
     }
     // Known before they reach the OS, so that a sign-out meanwhile cancels
     // them too.
-    _heldOsIds = {..._heldOsIds, ...osIds.values};
+    _heldOsIds = {..._heldOsIds, ...heldOsIds};
     var reachedOs = true;
     if (schedule.isNotEmpty &&
         !await _scheduleWhileSignedIn(() async {
@@ -585,24 +595,26 @@ final class NotificationScheduler {
     if (!reachedOs) return;
     if (rearm) _rearmPending = false;
     if (_disposed) return;
-    _heldOsIds = osIds.values.toSet();
+    _heldOsIds = heldOsIds;
     final written = await _db.scheduledNotificationsDao.replaceAll([
-      for (final entry in window)
-        ScheduledNotificationRow(
-          key: entry.key,
-          osId: osIds[entry.key]!,
-          taskId: entry.taskId,
-          kind: entry.kind.name,
-          fireAt: entry.fireAt,
-          title: entry.title,
-          body: entry.body,
-          snoozedUntil: entry.snooze?.until.toUtc(),
-          snoozeOriginalFireAt: entry.snooze?.originalFireAt.toUtc(),
-          exact: capabilities.exactAlarms,
-          hiddenOnLockScreen: privacy.hiddenOnLockScreen,
-          doneNeedsUnlock: privacy.doneNeedsUnlock,
-          snoozeOnly: entry.snoozeOnly,
-        ),
+      for (final (entries, parking) in [(window, false), (parked, true)])
+        for (final entry in entries)
+          ScheduledNotificationRow(
+            key: entry.key,
+            osId: osIds[entry.key]!,
+            taskId: entry.taskId,
+            kind: entry.kind.name,
+            fireAt: entry.fireAt,
+            title: entry.title,
+            body: entry.body,
+            snoozedUntil: entry.snooze?.until.toUtc(),
+            snoozeOriginalFireAt: entry.snooze?.originalFireAt.toUtc(),
+            exact: capabilities.exactAlarms,
+            hiddenOnLockScreen: privacy.hiddenOnLockScreen,
+            doneNeedsUnlock: privacy.doneNeedsUnlock,
+            snoozeOnly: entry.snoozeOnly,
+            parked: parking,
+          ),
     ], sinceRead: rows);
     if (!written) {
       // Another isolate (a background snooze, its reconcile) wrote the
@@ -619,10 +631,12 @@ final class NotificationScheduler {
     // overtook it, or it was disposed of), for a task that may be done by
     // now. Only after a write of this run's that succeeded: no other
     // isolate has recorded anything since the read. Only what is pending,
-    // as a cancel also takes what the tray shows under the id.
+    // as a cancel also takes what the tray shows under the id. A parked
+    // entry's id is not the OS's to hold.
     final unrecorded = (pending?.own ?? const <int>{}).difference({
-      for (final row in rows) row.osId,
-      ...osIds.values,
+      for (final row in rows)
+        if (!row.parked) row.osId,
+      ...heldOsIds,
       ...cancels,
     });
     for (final osId in unrecorded) {
@@ -632,7 +646,8 @@ final class NotificationScheduler {
       'Reconciled the notifications of account $accountId: '
       '${outdated.length} withdrawn, ${cancelOsIds.length} cancelled, '
       '${unrecorded.length} unrecorded cancelled, ${schedule.length} '
-      'scheduled, ${window.length} of ${desired.length} pending',
+      'scheduled, ${window.length} of ${desired.length} pending, '
+      '${parked.length} parked',
     );
   }
 

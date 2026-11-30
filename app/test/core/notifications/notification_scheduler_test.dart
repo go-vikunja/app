@@ -925,6 +925,217 @@ void main() {
       expect(gateway.pending[reminderId]?.fireAt, until);
     });
 
+    group('behind a full window', () {
+      final soilReminderId = notificationOsIdFor(accountId, '2:reminder:0');
+      final plumberReminderId = notificationOsIdFor(accountId, '3:reminder:0');
+      final firstUntil = reminderAt.add(const Duration(hours: 3, minutes: 1));
+      final secondUntil = reminderAt.add(const Duration(hours: 4, minutes: 1));
+
+      /// Both reminders at [reminderAt] rang and were snoozed past the
+      /// window, which holds the due date and a third task's reminder.
+      Future<NotificationScheduler> twoSnoozed() async {
+        await db.tasksDao.upsertAll([
+          sampleTask(
+            id: 2,
+            title: 'Buy soil',
+            projectId: 7,
+            reminders: [TaskReminder(reminder: reminderAt)],
+          ).copyWith(createdBy: alice),
+          sampleTask(
+            id: 3,
+            title: 'Call the plumber',
+            projectId: 7,
+            reminders: [
+              TaskReminder(reminder: dueAt.add(const Duration(minutes: 30))),
+            ],
+          ).copyWith(createdBy: alice),
+        ], syncRunId: 'run');
+        final notifications = scheduler(window: 2);
+        await notifications.reconcile();
+        expect(gateway.pending.keys, [reminderId, soilReminderId]);
+        now = reminderAt.add(const Duration(minutes: 1));
+        gateway
+          ..fire(reminderId)
+          ..fire(soilReminderId);
+        await notifications.reconcile();
+        await notifications.snooze(
+          key: '1:reminder:0',
+          taskId: 1,
+          duration: const Duration(hours: 3),
+          shown: reminderAt,
+        );
+        await notifications.snooze(
+          key: '2:reminder:0',
+          taskId: 2,
+          duration: const Duration(hours: 4),
+          shown: reminderAt,
+        );
+        return notifications;
+      }
+
+      Future<ScheduledNotificationRow?> soil() =>
+          db.scheduledNotificationsDao.find('2:reminder:0');
+
+      test('a second snooze is kept parked, and rings once the window '
+          'reaches it', () async {
+        final notifications = await twoSnoozed();
+
+        expect(gateway.pending[reminderId]?.fireAt, firstUntil);
+        expect(gateway.pending.keys, isNot(contains(soilReminderId)));
+        final parked = (await soil())!;
+        expect(parked.parked, isTrue);
+        expect(parked.snoozedUntil, secondUntil);
+        expect(parked.snoozeOriginalFireAt, reminderAt);
+        expect(await db.scheduledNotificationsDao.heldOsIds(), {
+          dueId,
+          plumberReminderId,
+          reminderId,
+        });
+
+        now = dueAt.add(const Duration(minutes: 31));
+        gateway
+          ..fire(dueId)
+          ..fire(plumberReminderId);
+        await notifications.reconcile();
+
+        expect(gateway.pending[reminderId]?.fireAt, firstUntil);
+        expect(gateway.pending[soilReminderId]?.fireAt, secondUntil);
+        expect((await soil())!.parked, isFalse);
+      });
+
+      test('a parked snooze reaches the OS once the window reaches it, also '
+          'when the gateway cannot list what is pending', () async {
+        final notifications = await twoSnoozed();
+        now = dueAt.add(const Duration(minutes: 31));
+        gateway
+          ..fire(dueId)
+          ..fire(plumberReminderId)
+          ..beforeCall = (call) async {
+            if (call == 'pendingIds') throw StateError('plugin');
+          };
+
+        await notifications.reconcile();
+
+        expect(gateway.pending[soilReminderId]?.fireAt, secondUntil);
+        expect((await soil())!.parked, isFalse);
+      });
+
+      test('a parked snooze goes with its task, done or deleted, and its id '
+          'stays with the account that holds it now', () async {
+        final notifications = await twoSnoozed();
+        final bobs = pendingOf('b1', soilReminderId, '9:due');
+        gateway
+          ..pending[soilReminderId] = bobs
+          ..cancelled.clear();
+        await db.tasksDao.upsertAll([
+          sampleTask(
+            id: 2,
+            title: 'Buy soil',
+            projectId: 7,
+            reminders: [TaskReminder(reminder: reminderAt)],
+          ).copyWith(createdBy: alice, done: true),
+        ], syncRunId: 'run');
+
+        await notifications.reconcile();
+
+        expect(await soil(), isNull);
+        expect(gateway.pending[soilReminderId], same(bobs));
+        expect(gateway.cancelled, isNot(contains(soilReminderId)));
+
+        gateway.pending.remove(soilReminderId);
+        await db.tasksDao.upsertAll([
+          sampleTask(
+            id: 2,
+            title: 'Buy soil',
+            projectId: 7,
+            reminders: [TaskReminder(reminder: reminderAt)],
+          ).copyWith(createdBy: alice),
+        ], syncRunId: 'run');
+        await notifications.snooze(
+          key: '2:reminder:0',
+          taskId: 2,
+          duration: const Duration(hours: 4),
+          shown: reminderAt,
+        );
+        expect((await soil())!.parked, isTrue);
+        gateway
+          ..pending[soilReminderId] = bobs
+          ..cancelled.clear();
+        await db.tasksDao.deleteRow(2);
+
+        await notifications.reconcile();
+
+        expect(await soil(), isNull);
+        expect(gateway.pending[soilReminderId], same(bobs));
+        expect(gateway.cancelled, isNot(contains(soilReminderId)));
+      });
+
+      test('a parked snooze the OS holds all the same, from a run that could '
+          'not record it, is cancelled', () async {
+        final notifications = await twoSnoozed();
+        gateway.pending[soilReminderId] = ScheduledNotification(
+          osId: soilReminderId,
+          fireAt: secondUntil,
+          title: 'Buy soil',
+          body: 'Reminder · Work',
+          payload: const NotificationPayload(
+            accountId: accountId,
+            taskId: 2,
+            key: '2:reminder:0',
+          ).toJson(),
+          exact: true,
+        );
+
+        await notifications.reconcile();
+
+        expect(gateway.pending.keys, isNot(contains(soilReminderId)));
+        expect((await soil())!.parked, isTrue);
+      });
+
+      test('snoozed again from the notification it showed, a parked entry '
+          'is recorded as held before it reaches the OS', () async {
+        final notifications = await twoSnoozed();
+        bool? parkedWhenScheduled;
+        gateway.beforeCall = (call) async {
+          if (call == 'schedule $soilReminderId') {
+            parkedWhenScheduled ??= (await soil())!.parked;
+          }
+        };
+
+        await notifications.snooze(
+          key: '2:reminder:0',
+          taskId: 2,
+          duration: const Duration(minutes: 10),
+          shown: reminderAt,
+        );
+
+        expect(parkedWhenScheduled, isFalse);
+        final until = now.add(const Duration(minutes: 10));
+        expect(gateway.pending[soilReminderId]?.fireAt, until);
+        final stored = (await soil())!;
+        expect(stored.parked, isFalse);
+        expect(stored.snoozedUntil, until);
+      });
+
+      test('sign-out cancels what the OS holds and leaves a parked id to the '
+          'account that holds it now', () async {
+        final notifications = await twoSnoozed();
+        final bobs = pendingOf('b1', soilReminderId, '9:due');
+        gateway
+          ..pending[soilReminderId] = bobs
+          ..cancelled.clear();
+
+        await notifications.cancelAll();
+
+        expect(
+          gateway.cancelled,
+          unorderedEquals([dueId, plumberReminderId, reminderId]),
+        );
+        expect(gateway.pending.values, [bobs]);
+        expect(await rows(), isEmpty);
+      });
+    });
+
     test('a key of a temporary id follows the task to its server id', () async {
       await db.tasksDao.upsertAll([
         water(reminders: [TaskReminder(reminder: reminderAt)], withDue: false),

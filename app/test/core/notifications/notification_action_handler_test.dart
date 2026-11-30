@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -10,6 +11,7 @@ import 'package:vikunja_mobile/core/db/app_database.dart';
 import 'package:vikunja_mobile/core/notifications/local_notification_gateway_provider.dart';
 import 'package:vikunja_mobile/core/notifications/notification_action_handler.dart';
 import 'package:vikunja_mobile/core/notifications/notification_actions.dart';
+import 'package:vikunja_mobile/core/notifications/notification_gateway.dart';
 import 'package:vikunja_mobile/core/notifications/notification_os_ids.dart';
 import 'package:vikunja_mobile/core/notifications/notification_providers.dart';
 import 'package:vikunja_mobile/core/notifications/notification_scheduler.dart';
@@ -189,6 +191,48 @@ void main() {
       expect((await db.scheduledNotificationsDao.all()).map((r) => r.key), [
         '2:due',
       ]);
+    });
+
+    test("leaves a parked snooze's id to the account that holds it now, and "
+        'drops its row', () async {
+      final (accountId, db) = await signedIn();
+      final parkedId = notificationOsIdFor(accountId, '1:reminder:0');
+      final bobs = ScheduledNotification(
+        osId: parkedId,
+        fireAt: dueAt,
+        title: 'Elsewhere',
+        body: 'Due now',
+        payload: const NotificationPayload(
+          accountId: 'b1',
+          taskId: 9,
+          key: '9:due',
+        ).toJson(),
+        exact: true,
+      );
+      gateway.pending[parkedId] = bobs;
+      final stored = (await db.scheduledNotificationsDao.find('1:reminder:0'))!;
+      await db.scheduledNotificationsDao.upsert(
+        stored.copyWith(
+          fireAt: dueAt.add(const Duration(days: 1)),
+          snoozedUntil: Value(dueAt.add(const Duration(days: 1))),
+          snoozeOriginalFireAt: Value(reminderAt),
+          parked: true,
+        ),
+      );
+
+      await handler.handle(
+        action(
+          NotificationActionIds.markDone,
+          accountId: accountId,
+          taskId: 1,
+          key: '1:due',
+        ),
+      );
+
+      expect((await db.tasksDao.find(1))!.done, isTrue);
+      expect(gateway.cancelled, isNot(contains(parkedId)));
+      expect(gateway.pending[parkedId], same(bobs));
+      expect(await db.scheduledNotificationsDao.forTasks({1}), isEmpty);
     });
 
     test('leaves the op queued when the server cannot be reached, with the '

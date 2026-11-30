@@ -197,22 +197,59 @@ void main() {
             : tables,
       );
       expect(schema.rawDatabase.userVersion, 3);
-      expect(
-        (await db.scheduledNotificationsDao.all()).single.snoozeOnly,
-        isFalse,
+    });
+  }
+
+  for (final from in [1, 2, 3]) {
+    test('a version $from database upgrades to version 4 with every row '
+        'kept, none of its scheduled notifications parked', () async {
+      final schema = await verifier.schemaAt(from);
+      _fillVersion1(
+        schema.rawDatabase,
+        encodeTaskChanges(const TaskChanges(done: true)),
       );
+      final tables = tablesOf(schema.rawDatabase);
+      final before = rowsOf(schema.rawDatabase, tables);
+      expect(before['scheduled_notifications'], hasLength(1));
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+
+      await verifier.migrateAndValidate(db, 4);
+
+      expect(rowsOf(schema.rawDatabase, tables), {
+        ...before,
+        'scheduled_notifications': [
+          for (final row in before['scheduled_notifications']!)
+            {...row, 'snooze_only': 0, 'parked': 0},
+        ],
+        if (from == 1)
+          'outbox': [
+            for (final row in before['outbox']!) {...row, 'label_id': null},
+          ],
+      });
+      expect(
+        tablesOf(schema.rawDatabase),
+        from == 1
+            ? ([...tables, ..._storedDetailsTables, 'label_id_remaps']..sort())
+            : tables,
+      );
+      expect(schema.rawDatabase.userVersion, 4);
+      final stored = (await db.scheduledNotificationsDao.all()).single;
+      expect(stored.snoozeOnly, isFalse);
+      expect(stored.parked, isFalse);
+      expect(await db.scheduledNotificationsDao.heldOsIds(), {stored.osId});
     });
   }
 
   test('a database a later version left behind opens with its tables as '
       'they are', () async {
-    final schema = await verifier.schemaAt(3);
+    final schema = await verifier.schemaAt(4);
     schema.rawDatabase
       ..execute(
         'INSERT INTO sync_state (key, value) '
         "VALUES ('last_synced_at', '2026-11-09T12:00:00.000Z')",
       )
-      ..userVersion = 4;
+      ..userVersion = 5;
     final tables = schemaOf(schema.rawDatabase);
     final db = AppDatabase(schema.newConnection());
     addTearDown(db.close);

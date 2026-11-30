@@ -194,7 +194,7 @@ final class ExternalDone {
     final gateway = _container.read(notificationGatewayProvider);
     try {
       for (final row in rows) {
-        await gateway.cancel(row.osId);
+        if (!row.parked) await gateway.cancel(row.osId);
       }
       for (final shown in await gateway.delivered()) {
         final payload = NotificationPayload.tryParse(shown.payload);

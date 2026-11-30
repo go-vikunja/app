@@ -15,6 +15,7 @@ void main() {
     DateTime? at,
     DateTime? snoozedUntil,
     DateTime? snoozeOriginalFireAt,
+    bool parked = false,
   }) => ScheduledNotificationRow(
     key: key,
     osId: osId,
@@ -29,6 +30,7 @@ void main() {
     hiddenOnLockScreen: false,
     doneNeedsUnlock: false,
     snoozeOnly: false,
+    parked: parked,
   );
 
   setUp(() => db = testDatabase());
@@ -119,6 +121,35 @@ void main() {
     await pumpEventQueue();
 
     expect(counts, [0, 2, 0]);
+  });
+
+  test('a parked row reserves its os id, which the OS does not hold: the '
+      'held ids and the count leave it out', () async {
+    final counts = <int>[];
+    final subscription = db.scheduledNotificationsDao.watchCount().listen(
+      counts.add,
+    );
+    addTearDown(subscription.cancel);
+    await pumpEventQueue();
+
+    await db.scheduledNotificationsDao.replaceAll([
+      row('1:due', osId: 5, taskId: 1),
+      row(
+        '2:due',
+        osId: 6,
+        taskId: 2,
+        at: tuesday,
+        snoozedUntil: tuesday,
+        snoozeOriginalFireAt: monday,
+        parked: true,
+      ),
+    ]);
+    await pumpEventQueue();
+
+    expect(await db.scheduledNotificationsDao.osIds(), {5, 6});
+    expect(await db.scheduledNotificationsDao.heldOsIds(), {5});
+    expect(counts, [0, 1]);
+    expect((await db.scheduledNotificationsDao.find('2:due'))!.parked, isTrue);
   });
 
   test('an os id is unique', () async {

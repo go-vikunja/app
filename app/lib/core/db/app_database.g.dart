@@ -6408,6 +6408,19 @@ class $ScheduledNotificationsTable extends ScheduledNotifications
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _parkedMeta = const VerificationMeta('parked');
+  @override
+  late final GeneratedColumn<bool> parked = GeneratedColumn<bool>(
+    'parked',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("parked" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     key,
@@ -6423,6 +6436,7 @@ class $ScheduledNotificationsTable extends ScheduledNotifications
     hiddenOnLockScreen,
     doneNeedsUnlock,
     snoozeOnly,
+    parked,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -6516,6 +6530,12 @@ class $ScheduledNotificationsTable extends ScheduledNotifications
         snoozeOnly.isAcceptableOrUnknown(data['snooze_only']!, _snoozeOnlyMeta),
       );
     }
+    if (data.containsKey('parked')) {
+      context.handle(
+        _parkedMeta,
+        parked.isAcceptableOrUnknown(data['parked']!, _parkedMeta),
+      );
+    }
     return context;
   }
 
@@ -6589,6 +6609,10 @@ class $ScheduledNotificationsTable extends ScheduledNotifications
         DriftSqlType.bool,
         data['${effectivePrefix}snooze_only'],
       )!,
+      parked: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}parked'],
+      )!,
     );
   }
 
@@ -6641,6 +6665,12 @@ class ScheduledNotificationRow extends DataClass
   /// through a parent. Part of the diff like [exact], so a permission or
   /// archive change schedules the entry again.
   final bool snoozeOnly;
+
+  /// A snoozed entry beyond the window, which the OS was not given: the row
+  /// alone keeps the snooze until the entry moves into the window. Its
+  /// [osId] is only reserved, so nothing cancels it: another account may
+  /// hold that id meanwhile.
+  final bool parked;
   const ScheduledNotificationRow({
     required this.key,
     required this.osId,
@@ -6655,6 +6685,7 @@ class ScheduledNotificationRow extends DataClass
     required this.hiddenOnLockScreen,
     required this.doneNeedsUnlock,
     required this.snoozeOnly,
+    required this.parked,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -6688,6 +6719,7 @@ class ScheduledNotificationRow extends DataClass
     map['hidden_on_lock_screen'] = Variable<bool>(hiddenOnLockScreen);
     map['done_needs_unlock'] = Variable<bool>(doneNeedsUnlock);
     map['snooze_only'] = Variable<bool>(snoozeOnly);
+    map['parked'] = Variable<bool>(parked);
     return map;
   }
 
@@ -6710,6 +6742,7 @@ class ScheduledNotificationRow extends DataClass
       hiddenOnLockScreen: Value(hiddenOnLockScreen),
       doneNeedsUnlock: Value(doneNeedsUnlock),
       snoozeOnly: Value(snoozeOnly),
+      parked: Value(parked),
     );
   }
 
@@ -6734,6 +6767,7 @@ class ScheduledNotificationRow extends DataClass
       hiddenOnLockScreen: serializer.fromJson<bool>(json['hiddenOnLockScreen']),
       doneNeedsUnlock: serializer.fromJson<bool>(json['doneNeedsUnlock']),
       snoozeOnly: serializer.fromJson<bool>(json['snoozeOnly']),
+      parked: serializer.fromJson<bool>(json['parked']),
     );
   }
   @override
@@ -6755,6 +6789,7 @@ class ScheduledNotificationRow extends DataClass
       'hiddenOnLockScreen': serializer.toJson<bool>(hiddenOnLockScreen),
       'doneNeedsUnlock': serializer.toJson<bool>(doneNeedsUnlock),
       'snoozeOnly': serializer.toJson<bool>(snoozeOnly),
+      'parked': serializer.toJson<bool>(parked),
     };
   }
 
@@ -6772,6 +6807,7 @@ class ScheduledNotificationRow extends DataClass
     bool? hiddenOnLockScreen,
     bool? doneNeedsUnlock,
     bool? snoozeOnly,
+    bool? parked,
   }) => ScheduledNotificationRow(
     key: key ?? this.key,
     osId: osId ?? this.osId,
@@ -6788,6 +6824,7 @@ class ScheduledNotificationRow extends DataClass
     hiddenOnLockScreen: hiddenOnLockScreen ?? this.hiddenOnLockScreen,
     doneNeedsUnlock: doneNeedsUnlock ?? this.doneNeedsUnlock,
     snoozeOnly: snoozeOnly ?? this.snoozeOnly,
+    parked: parked ?? this.parked,
   );
   ScheduledNotificationRow copyWithCompanion(
     ScheduledNotificationsCompanion data,
@@ -6816,6 +6853,7 @@ class ScheduledNotificationRow extends DataClass
       snoozeOnly: data.snoozeOnly.present
           ? data.snoozeOnly.value
           : this.snoozeOnly,
+      parked: data.parked.present ? data.parked.value : this.parked,
     );
   }
 
@@ -6834,7 +6872,8 @@ class ScheduledNotificationRow extends DataClass
           ..write('exact: $exact, ')
           ..write('hiddenOnLockScreen: $hiddenOnLockScreen, ')
           ..write('doneNeedsUnlock: $doneNeedsUnlock, ')
-          ..write('snoozeOnly: $snoozeOnly')
+          ..write('snoozeOnly: $snoozeOnly, ')
+          ..write('parked: $parked')
           ..write(')'))
         .toString();
   }
@@ -6854,6 +6893,7 @@ class ScheduledNotificationRow extends DataClass
     hiddenOnLockScreen,
     doneNeedsUnlock,
     snoozeOnly,
+    parked,
   );
   @override
   bool operator ==(Object other) =>
@@ -6871,7 +6911,8 @@ class ScheduledNotificationRow extends DataClass
           other.exact == this.exact &&
           other.hiddenOnLockScreen == this.hiddenOnLockScreen &&
           other.doneNeedsUnlock == this.doneNeedsUnlock &&
-          other.snoozeOnly == this.snoozeOnly);
+          other.snoozeOnly == this.snoozeOnly &&
+          other.parked == this.parked);
 }
 
 class ScheduledNotificationsCompanion
@@ -6889,6 +6930,7 @@ class ScheduledNotificationsCompanion
   final Value<bool> hiddenOnLockScreen;
   final Value<bool> doneNeedsUnlock;
   final Value<bool> snoozeOnly;
+  final Value<bool> parked;
   final Value<int> rowid;
   const ScheduledNotificationsCompanion({
     this.key = const Value.absent(),
@@ -6904,6 +6946,7 @@ class ScheduledNotificationsCompanion
     this.hiddenOnLockScreen = const Value.absent(),
     this.doneNeedsUnlock = const Value.absent(),
     this.snoozeOnly = const Value.absent(),
+    this.parked = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ScheduledNotificationsCompanion.insert({
@@ -6920,6 +6963,7 @@ class ScheduledNotificationsCompanion
     this.hiddenOnLockScreen = const Value.absent(),
     this.doneNeedsUnlock = const Value.absent(),
     this.snoozeOnly = const Value.absent(),
+    this.parked = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : key = Value(key),
        osId = Value(osId),
@@ -6943,6 +6987,7 @@ class ScheduledNotificationsCompanion
     Expression<bool>? hiddenOnLockScreen,
     Expression<bool>? doneNeedsUnlock,
     Expression<bool>? snoozeOnly,
+    Expression<bool>? parked,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -6961,6 +7006,7 @@ class ScheduledNotificationsCompanion
         'hidden_on_lock_screen': hiddenOnLockScreen,
       if (doneNeedsUnlock != null) 'done_needs_unlock': doneNeedsUnlock,
       if (snoozeOnly != null) 'snooze_only': snoozeOnly,
+      if (parked != null) 'parked': parked,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -6979,6 +7025,7 @@ class ScheduledNotificationsCompanion
     Value<bool>? hiddenOnLockScreen,
     Value<bool>? doneNeedsUnlock,
     Value<bool>? snoozeOnly,
+    Value<bool>? parked,
     Value<int>? rowid,
   }) {
     return ScheduledNotificationsCompanion(
@@ -6995,6 +7042,7 @@ class ScheduledNotificationsCompanion
       hiddenOnLockScreen: hiddenOnLockScreen ?? this.hiddenOnLockScreen,
       doneNeedsUnlock: doneNeedsUnlock ?? this.doneNeedsUnlock,
       snoozeOnly: snoozeOnly ?? this.snoozeOnly,
+      parked: parked ?? this.parked,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -7051,6 +7099,9 @@ class ScheduledNotificationsCompanion
     if (snoozeOnly.present) {
       map['snooze_only'] = Variable<bool>(snoozeOnly.value);
     }
+    if (parked.present) {
+      map['parked'] = Variable<bool>(parked.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -7073,6 +7124,7 @@ class ScheduledNotificationsCompanion
           ..write('hiddenOnLockScreen: $hiddenOnLockScreen, ')
           ..write('doneNeedsUnlock: $doneNeedsUnlock, ')
           ..write('snoozeOnly: $snoozeOnly, ')
+          ..write('parked: $parked, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -16692,6 +16744,7 @@ typedef $$ScheduledNotificationsTableCreateCompanionBuilder =
       Value<bool> hiddenOnLockScreen,
       Value<bool> doneNeedsUnlock,
       Value<bool> snoozeOnly,
+      Value<bool> parked,
       Value<int> rowid,
     });
 typedef $$ScheduledNotificationsTableUpdateCompanionBuilder =
@@ -16709,6 +16762,7 @@ typedef $$ScheduledNotificationsTableUpdateCompanionBuilder =
       Value<bool> hiddenOnLockScreen,
       Value<bool> doneNeedsUnlock,
       Value<bool> snoozeOnly,
+      Value<bool> parked,
       Value<int> rowid,
     });
 
@@ -16788,6 +16842,11 @@ class $$ScheduledNotificationsTableFilterComposer
     column: $table.snoozeOnly,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<bool> get parked => $composableBuilder(
+    column: $table.parked,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$ScheduledNotificationsTableOrderingComposer
@@ -16863,6 +16922,11 @@ class $$ScheduledNotificationsTableOrderingComposer
     column: $table.snoozeOnly,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get parked => $composableBuilder(
+    column: $table.parked,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ScheduledNotificationsTableAnnotationComposer
@@ -16924,6 +16988,9 @@ class $$ScheduledNotificationsTableAnnotationComposer
     column: $table.snoozeOnly,
     builder: (column) => column,
   );
+
+  GeneratedColumn<bool> get parked =>
+      $composableBuilder(column: $table.parked, builder: (column) => column);
 }
 
 class $$ScheduledNotificationsTableTableManager
@@ -16985,6 +17052,7 @@ class $$ScheduledNotificationsTableTableManager
                 Value<bool> hiddenOnLockScreen = const Value.absent(),
                 Value<bool> doneNeedsUnlock = const Value.absent(),
                 Value<bool> snoozeOnly = const Value.absent(),
+                Value<bool> parked = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ScheduledNotificationsCompanion(
                 key: key,
@@ -17000,6 +17068,7 @@ class $$ScheduledNotificationsTableTableManager
                 hiddenOnLockScreen: hiddenOnLockScreen,
                 doneNeedsUnlock: doneNeedsUnlock,
                 snoozeOnly: snoozeOnly,
+                parked: parked,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -17017,6 +17086,7 @@ class $$ScheduledNotificationsTableTableManager
                 Value<bool> hiddenOnLockScreen = const Value.absent(),
                 Value<bool> doneNeedsUnlock = const Value.absent(),
                 Value<bool> snoozeOnly = const Value.absent(),
+                Value<bool> parked = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ScheduledNotificationsCompanion.insert(
                 key: key,
@@ -17032,6 +17102,7 @@ class $$ScheduledNotificationsTableTableManager
                 hiddenOnLockScreen: hiddenOnLockScreen,
                 doneNeedsUnlock: doneNeedsUnlock,
                 snoozeOnly: snoozeOnly,
+                parked: parked,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

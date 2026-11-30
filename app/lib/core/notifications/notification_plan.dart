@@ -237,21 +237,25 @@ int _byFireAtThenKey(DesiredNotification a, DesiredNotification b) {
 /// count of [desired], leaving out a late entry (not after [now]) unless
 /// [scheduled] holds its key at that very instant: the OS has not shown it
 /// yet, and scheduling it anew would show one that has fired once more.
-/// The first snoozed entry after those joins the window too: the snooze
-/// lives only in the entry's row, which the caller keeps only for the
-/// window, and the task alone cannot bring it back. Only one, as each
-/// account's share keeps room for one (`notificationWindow`).
+/// The first snoozed entry after those joins the window too, as each
+/// account's share keeps room for one (`notificationWindow`). Every later
+/// snoozed entry comes back as `parked`: the caller records it without
+/// handing it to the OS, as its row is all that remembers the snooze and
+/// the task alone cannot bring it back, and a later diff takes it into the
+/// window like any other entry.
 ///
-/// Only what left the window is cancelled. A key still wanted is scheduled
-/// again under its id, which replaces it, when anything differs (instant,
-/// title, body, whether it offers Done, [exact], [privacy]) or with
-/// [everything]; a cancel first would, on Android, also take what the tray
-/// shows under that id. Cancels come in [scheduled] order, schedules in
-/// [desired] order.
+/// Only what left the window is cancelled, an entry the OS held that is
+/// parked now included. A key still wanted is scheduled again under its
+/// id, which replaces it, when anything differs (instant, title, body,
+/// whether it offers Done, [exact], [privacy]) or with [everything]; a
+/// cancel first would, on Android, also take what the tray shows under
+/// that id. Cancels come in [scheduled] order, schedules and parked entries
+/// in [desired] order.
 ({
   List<int> cancelOsIds,
   List<DesiredNotification> schedule,
   List<DesiredNotification> window,
+  List<DesiredNotification> parked,
 })
 diffSchedule({
   required List<DesiredNotification> desired,
@@ -281,10 +285,10 @@ diffSchedule({
         scheduledByKey[entry.key]?.fireAt.toUtc() == entry.fireAt,
   );
   final first = window < 0 ? 0 : window;
-  final wanted = [
-    ...candidates.take(first),
-    ...candidates.skip(first).where((entry) => entry.snooze != null).take(1),
-  ];
+  final snoozedBeyond = candidates
+      .skip(first)
+      .where((entry) => entry.snooze != null);
+  final wanted = [...candidates.take(first), ...snoozedBeyond.take(1)];
   final wantedByKey = {for (final entry in wanted) entry.key: entry};
   final unchangedKeys = <String>{};
   final cancelOsIds = <int>[];
@@ -309,5 +313,6 @@ diffSchedule({
         if (!unchangedKeys.contains(entry.key)) entry,
     ],
     window: wanted,
+    parked: snoozedBeyond.skip(1).toList(),
   );
 }

@@ -829,6 +829,42 @@ void main() {
       expect(diff.window.map((d) => d.key), ['a', 's1']);
     });
 
+    test('every later snoozed entry beyond the window comes back parked, '
+        'so its row keeps the snooze; one the OS held is cancelled', () {
+      DesiredNotification snoozed(String key, DateTime at) =>
+          DesiredNotification(
+            key: key,
+            taskId: key.length,
+            kind: ScheduledNotificationKind.reminder,
+            fireAt: at,
+            title: 'T',
+            body: 'B',
+            snooze: Snooze(key: key, until: at, originalFireAt: anHourAgo),
+          );
+      final tomorrow = now.add(const Duration(days: 1));
+      final diff = diffSchedule(
+        desired: [
+          desired('a', inAnHour),
+          snoozed('s1', tomorrow),
+          desired('b', tomorrow.add(const Duration(minutes: 30))),
+          snoozed('s22', tomorrow.add(const Duration(hours: 1))),
+          snoozed('s333', tomorrow.add(const Duration(hours: 2))),
+        ],
+        scheduled: [
+          scheduled('s22', 42, tomorrow.add(const Duration(hours: 1))),
+        ],
+        window: 1,
+        exact: true,
+        privacy: const NotificationPrivacy(),
+        now: now,
+      );
+
+      expect(diff.window.map((d) => d.key), ['a', 's1']);
+      expect(diff.parked.map((d) => d.key), ['s22', 's333']);
+      expect(diff.cancelOsIds, [42]);
+      expect(diff.schedule.map((d) => d.key), ['a', 's1']);
+    });
+
     test('nothing to do when the OS already holds the window', () {
       final diff = diffSchedule(
         desired: [desired('a', inAnHour)],

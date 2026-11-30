@@ -22,18 +22,30 @@ final class ScheduledNotificationsDao extends DatabaseAccessor<AppDatabase>
     scheduledNotifications,
   )..where((n) => n.key.equals(key))).getSingleOrNull();
 
-  Future<Set<int>> osIds() async {
+  /// Every row's, the parked ones' included: a new row needs an id none of
+  /// them holds.
+  Future<Set<int>> osIds() => _osIds();
+
+  /// The ids the OS was given, which a cancel may take; a parked row's id
+  /// may be another account's by now.
+  Future<Set<int>> heldOsIds() => _osIds(held: true);
+
+  Future<Set<int>> _osIds({bool held = false}) async {
     final query = selectOnly(scheduledNotifications)
       ..addColumns([scheduledNotifications.osId]);
+    if (held) query.where(scheduledNotifications.parked.not());
     return {
       for (final row in await query.get())
         row.read(scheduledNotifications.osId)!,
     };
   }
 
+  /// How many the OS was given, the parked ones left out.
   Stream<int> watchCount() {
     final count = scheduledNotifications.key.count();
-    final query = selectOnly(scheduledNotifications)..addColumns([count]);
+    final query = selectOnly(scheduledNotifications)
+      ..addColumns([count])
+      ..where(scheduledNotifications.parked.not());
     return query.map((row) => row.read(count) ?? 0).watchSingle();
   }
 

@@ -9,19 +9,19 @@ part of 'notification_providers.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
 /// How many notifications the OS holds for [accountId]: the rows of its
-/// `scheduled_notifications` table.
+/// `scheduled_notifications` table but the parked snoozes.
 
 @ProviderFor(scheduledNotificationCount)
 final scheduledNotificationCountProvider = ScheduledNotificationCountFamily._();
 
 /// How many notifications the OS holds for [accountId]: the rows of its
-/// `scheduled_notifications` table.
+/// `scheduled_notifications` table but the parked snoozes.
 
 final class ScheduledNotificationCountProvider
     extends $FunctionalProvider<AsyncValue<int>, int, Stream<int>>
     with $FutureModifier<int>, $StreamProvider<int> {
   /// How many notifications the OS holds for [accountId]: the rows of its
-  /// `scheduled_notifications` table.
+  /// `scheduled_notifications` table but the parked snoozes.
   ScheduledNotificationCountProvider._({
     required ScheduledNotificationCountFamily super.from,
     required String super.argument,
@@ -70,7 +70,7 @@ String _$scheduledNotificationCountHash() =>
     r'c5e243e722263832cc67e53ffc4d4b7372179423';
 
 /// How many notifications the OS holds for [accountId]: the rows of its
-/// `scheduled_notifications` table.
+/// `scheduled_notifications` table but the parked snoozes.
 
 final class ScheduledNotificationCountFamily extends $Family
     with $FunctionalFamilyOverride<Stream<int>, String> {
@@ -84,7 +84,7 @@ final class ScheduledNotificationCountFamily extends $Family
       );
 
   /// How many notifications the OS holds for [accountId]: the rows of its
-  /// `scheduled_notifications` table.
+  /// `scheduled_notifications` table but the parked snoozes.
 
   ScheduledNotificationCountProvider call(String accountId) =>
       ScheduledNotificationCountProvider._(argument: accountId, from: this);

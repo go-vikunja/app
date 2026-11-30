@@ -204,7 +204,7 @@ AccountDeletions accountDeletions(Ref ref) => AccountDeletions(
   cancelScheduled: (accountId) async {
     final gateway = ref.read(notificationGatewayProvider);
     final database = ref.read(openDatabasesProvider).open(accountId);
-    for (final osId in await database.scheduledNotificationsDao.osIds()) {
+    for (final osId in await database.scheduledNotificationsDao.heldOsIds()) {
       await gateway.cancel(osId);
     }
   },

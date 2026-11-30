@@ -9,7 +9,7 @@ import 'package:vikunja_mobile/features/notifications/application/notification_t
 part 'notification_providers.g.dart';
 
 /// How many notifications the OS holds for [accountId]: the rows of its
-/// `scheduled_notifications` table.
+/// `scheduled_notifications` table but the parked snoozes.
 @riverpod
 Stream<int> scheduledNotificationCount(Ref ref, String accountId) => ref
     .watch(appDatabaseProvider(accountId))
