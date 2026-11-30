@@ -183,13 +183,6 @@ void main() {
     expect(top(heading), lessThan(top(theme)));
     expect(top(theme), lessThan(top(colours)));
     expect(top(colours), lessThan(top(language)));
-    expect(
-      find.descendant(
-        of: language,
-        matching: find.text(en.appearanceOnThisDevice),
-      ),
-      findsOneWidget,
-    );
   });
 
   testWidgets('in German it names the language in German', (tester) async {

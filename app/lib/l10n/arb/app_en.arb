@@ -785,10 +785,6 @@
   "@appearanceThemeDark": {
     "description": "Segment of the Theme row: always the dark mode."
   },
-  "appearanceOnThisDevice": "On this device",
-  "@appearanceOnThisDevice": {
-    "description": "Small line under the Theme, Use system colors and App language rows in the Account tab's Appearance section: the setting stays on this device and is not saved to the account."
-  },
   "appearanceSystemColors": "Use system colors",
   "appearanceSystemColorsSubtitle": "The colors of your wallpaper instead of the app's blue",
   "@appearanceSystemColorsSubtitle": {
@@ -5170,7 +5166,7 @@
   },
   "onThisDeviceHeading": "On this device",
   "@onThisDeviceHeading": {
-    "description": "At the end of the headers of the Account tab's sections whose settings stay on the device (home screen, notifications, privacy)."
+    "description": "At the end of the headers of the Account tab's sections whose settings stay on the device (home screen, notifications, privacy, appearance)."
   },
   "accountSettingsTitle": "Account settings",
   "accountSettingsIntro": "Saved to your account on {host}: they apply on the web and on all your devices.",

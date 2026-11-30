@@ -791,7 +791,7 @@ How the code carries this out: [architecture 3](architecture.md#3-inside-the-app
 - **The edit page** takes the sheet's form, with one priority row starting at Unset so a priority can be cleared.
 - **The task detail header** shows the project chip with its parents, never cut off.
 - **The Account tab's order:** banners and header; Account settings, Organize, Accounts; Sync; Home screen, Notifications, Privacy, Appearance; Server; Sign out; the About row above the version line.
-- **Appearance** holds Theme, "Use system colors" and App language, each marked "On this device".
+- **Appearance** holds Theme, "Use system colors" and App language, with "On this device" at the end of its header like Home screen, Notifications and Privacy (why: the same mark as the other sections kept on the device, once per section instead of under every row).
 - **"Show saved filters"** in the Projects tab's menu is on by default, per account, not offered to guests.
 - **Selecting on the Overview** is by long press alone, with no header menu ([Tasks](#tasks)).
 

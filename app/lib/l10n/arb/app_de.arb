@@ -785,10 +785,6 @@
   "@appearanceThemeDark": {
     "description": "Segment of the Theme row: always the dark mode."
   },
-  "appearanceOnThisDevice": "Auf diesem Gerät",
-  "@appearanceOnThisDevice": {
-    "description": "Small line under the Theme, Use system colors and App language rows in the Account tab's Appearance section: the setting stays on this device and is not saved to the account."
-  },
   "appearanceSystemColors": "Systemfarben verwenden",
   "appearanceSystemColorsSubtitle": "Die Farben deines Hintergrundbilds statt des App-Blaus",
   "@appearanceSystemColorsSubtitle": {

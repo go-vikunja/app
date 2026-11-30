@@ -270,13 +270,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(en.appearanceHeading), findsOneWidget);
       expect(find.text(en.appearanceSystemColorsSubtitle), findsOneWidget);
-      expect(
-        find.descendant(
-          of: toggle,
-          matching: find.text(en.appearanceOnThisDevice),
-        ),
-        findsOneWidget,
-      );
       expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
       expect(themeOf(tester, AccountTab).colorScheme.primary, brandLight);
 

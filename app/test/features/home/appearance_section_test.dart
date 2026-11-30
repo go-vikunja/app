@@ -11,6 +11,7 @@ import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/core/platform/app_language_settings.dart';
 import 'package:vikunja_mobile/core/settings/appearance_settings.dart';
 import 'package:vikunja_mobile/core/sync/sync_status.dart';
+import 'package:vikunja_mobile/features/account_settings/presentation/account_settings_rows.dart';
 import 'package:vikunja_mobile/features/common/presentation/list_section_header.dart';
 import 'package:vikunja_mobile/features/common/presentation/settings_section.dart';
 import 'package:vikunja_mobile/features/home/presentation/account_tab.dart';
@@ -143,34 +144,27 @@ void main() {
     expect(brightness(tester), Brightness.dark);
   });
 
-  testWidgets('each row says it stays on this device, and the section has '
-      'no device mark', (tester) async {
+  testWidgets('the header says the section stays on this device, and no row '
+      'repeats it', (tester) async {
     useSystemPalette(tester);
     await pumpAccountTab(tester, language: true, size: const Size(360, 1000));
 
     final header = find.widgetWithText(ListSectionHeader, en.appearanceHeading);
     expect(
       find.descendant(of: header, matching: find.text(en.onThisDeviceHeading)),
-      findsNothing,
+      findsOneWidget,
     );
-    double top(Finder finder) => tester.getTopLeft(finder).dy;
-    final theme = find.text(en.appearanceTheme);
-    final themeLine = find.text(en.appearanceOnThisDevice).first;
-    expect(top(themeLine), greaterThan(top(theme)));
-    expect(top(themeLine), lessThan(top(segments)));
     for (final row in [
+      find.widgetWithText(SettingsBlock, en.appearanceTheme),
       find.widgetWithText(SwitchListTile, en.appearanceSystemColors),
       find.widgetWithText(ListTile, en.appLanguageTitle),
     ]) {
+      expect(row, findsOneWidget);
       expect(
-        find.descendant(
-          of: row,
-          matching: find.text(en.appearanceOnThisDevice),
-        ),
-        findsOneWidget,
+        find.descendant(of: row, matching: find.text(en.onThisDeviceHeading)),
+        findsNothing,
       );
     }
-    expect(find.text(en.appearanceOnThisDevice), findsNWidgets(3));
   });
 
   testWidgets('the chosen theme carries a check where the segments have room '
@@ -363,7 +357,13 @@ void main() {
     await scrollToAppearance(tester, de);
 
     expect(find.text(de.appearanceTheme), findsOneWidget);
-    expect(find.text(de.appearanceOnThisDevice), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.widgetWithText(ListSectionHeader, de.appearanceHeading),
+        matching: find.text(de.onThisDeviceHeading),
+      ),
+      findsOneWidget,
+    );
     for (final label in [
       de.appearanceThemeLight,
       de.appearanceThemeSystem,

@@ -30,19 +30,14 @@ class AppearanceSection extends ConsumerWidget {
     final enabled = ref.watch(useSystemColorsProvider).value ?? false;
     return SettingsSection(
       title: l10n.appearanceHeading,
+      trailing: const OnThisDeviceMark(),
       children: [
         const _ThemeRow(),
         if (palette)
           SwitchListTile.adaptive(
             secondary: const Icon(Icons.palette_outlined),
             title: Text(l10n.appearanceSystemColors),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(l10n.appearanceSystemColorsSubtitle),
-                SettingHelpText(l10n.appearanceOnThisDevice),
-              ],
-            ),
+            subtitle: Text(l10n.appearanceSystemColorsSubtitle),
             value: enabled,
             onChanged: (value) => unawaited(
               ref.read(useSystemColorsProvider.notifier).set(enabled: value),
@@ -139,13 +134,7 @@ class _ThemeRow extends ConsumerWidget {
         children: [
           SettingsBlock(
             icon: Icons.contrast,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(l10n.appearanceTheme, style: theme.textTheme.bodyLarge),
-                SettingHelpText(l10n.appearanceOnThisDevice),
-              ],
-            ),
+            child: Text(l10n.appearanceTheme, style: theme.textTheme.bodyLarge),
           ),
           // Across the whole width, below the icon too: inset like the
           // title, a segment has no room for its icon and the check.
@@ -185,13 +174,7 @@ class _AppLanguageTile extends ConsumerWidget {
     return ListTile(
       leading: const Icon(Icons.language),
       title: Text(l10n.appLanguageTitle),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(l10n.appLanguageName),
-          SettingHelpText(l10n.appearanceOnThisDevice),
-        ],
-      ),
+      subtitle: Text(l10n.appLanguageName),
       trailing: const Icon(Icons.open_in_new),
       onTap: () => unawaited(_open(ref)),
     );
