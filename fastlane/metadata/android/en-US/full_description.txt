@@ -2,15 +2,15 @@ The app for your Vikunja server: tasks offline, with reminders and widgets.
 
 Vikunja is the open-source task manager you can run on your own server. This is its app for Android.
 
-Sign in to your Vikunja server (version 2.3 or newer) — your own, your organization's or a hosted one — or try the public demo. The app keeps a copy of your account on the device, so your projects and tasks are there even without a connection.
+Sign in to your Vikunja server (version 2.3 or newer) — your own, your organization's or a hosted one — or try the public demo.
 
 Offline and sync
-• Tasks you create, edit, check off or move on a board while offline are sent as soon as the server answers again.
-• A task you opened online shows its comments, reactions and attachments offline as they were then. Writing comments and reactions, and managing projects, board columns, teams and shares, needs a connection. Labels and attachments you add offline are sent later.
-• The app syncs when it starts, while it is open and in the background.
+• Tasks you create, edit, check off or move on a board while offline, and labels and attachments you add, are sent as soon as the server answers again.
+• A task you opened online shows its comments, reactions and attachments offline as they were then; writing comments and reactions, and managing projects, board columns, teams and shares, needs a connection.
+• A copy of your account stays on the device; the app syncs when it starts, while it is open and in the background.
 
 Your tasks at a glance
-• Overview: your open tasks, grouped into Overdue, Today, Next 7 days, Later and No due date.
+• Overview: your open tasks grouped by due date, from Overdue to No due date.
 • Upcoming: the tasks due in a date range, day by day.
 • Projects with subprojects, favorites, saved filters and archived projects.
 • Each project in its List, Kanban, Table and Gantt views.
@@ -21,23 +21,23 @@ Everything about a task
 • Descriptions in the web's own editor, with checklists, links and tables, offline too.
 • Comments with @mentions, and reactions.
 • Attachments: files, photos or a new photo from the camera.
-• Quick Add Magic: type a task with its project, labels, people, priority and date in one line, the way the web reads it.
+• Quick Add Magic: type a task with its project, labels, people, priority and date in one line, as on the web.
 
 Reminders and widgets
 • Notifications at each reminder and at the due time, planned on the device: mark the task done right there, or be reminded again in an hour or tomorrow morning.
-• Vikunja sends no push notifications: a reminder you add on the web, or a task assigned to you there, reaches this device with the next sync.
-• Home screen widgets for Today, the next days, Overdue, Favorites, a project, a label or a saved filter; check tasks off right there. A second widget adds a new task.
+• Vikunja sends no push notifications: reminders and assignments from the web arrive with the next sync.
+• Home screen widgets for Today, the next days, Overdue, Favorites, a project, a label or a saved filter; check tasks off there. A second widget adds new ones.
 • Reminders at the exact minute need the permission for exact alarms (Android's “Alarms & reminders”); without it, Android may deliver them a few minutes late.
 
 Also
-• Several accounts, on one server or on several, and guest access through a shared link.
+• Several accounts on one or more servers, and guest access through a shared link.
 • Labels, teams, and projects shared with people and teams.
-• Your account settings, the two-factor status and the sessions signed in to your account.
-• On a tablet or an unfolded foldable, a task opens beside the list.
-• Share text, links or files from other apps into a new or an existing task.
+• Your account settings, the two-factor status and the signed-in sessions.
+• On tablets and unfolded foldables, a task opens beside the list.
+• Share text, links or files from other apps into a new or existing task.
 • Light and dark mode, and colors from your wallpaper on Android 12 and later.
 • Languages: English and German.
-• For self-hosted setups: trust your server's own certificate or CA certificate, use a client certificate or access headers, and allow plain http only after you confirm it.
+• For self-hosted setups: your server's own certificate or CA certificate, client certificates, access headers, and plain http only after you confirm it.
 
 Privacy
 • An optional app lock with your fingerprint, face or screen lock; task titles can be hidden in notifications and widgets, and screenshots blocked.
@@ -45,7 +45,7 @@ Privacy
 
 Not in the app (yet)
 • Time tracking, keyboard shortcuts and changing dates on the Gantt chart.
-• Changing your password or email, two-factor setup, data export and account deletion happen on your server's web pages, which the app opens.
+• Changing your password, email or two-factor authentication, data export and account deletion: on your server's web pages, which the app opens.
 
 Open source
 The app is open source under the MIT License.

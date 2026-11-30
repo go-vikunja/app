@@ -1,0 +1,28 @@
+name: Vikunja server release
+
+# Fails when Docker Hub has a newer Vikunja release than the contract tests'
+# image (decision log: Servers). A workflow of its own, so that its failure,
+# which lasts until the contract tests pass against the new release, does not
+# hide a failure of "Upstream versions".
+on:
+  schedule:
+    - cron: "53 5 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  server:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: tool/ci/server_release.sh

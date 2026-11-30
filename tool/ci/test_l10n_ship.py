@@ -101,6 +101,37 @@ class L10nShipTest(unittest.TestCase):
         self.assertIn('• Languages: English, French and German.', files[l10n_ship.DESCRIPTIONS['en-US'][3][0]])
         self.assertIn('• Sprachen: Deutsch, Englisch und Französisch.', files[l10n_ship.DESCRIPTIONS['de-DE'][3][0]])
 
+    def test_a_description_over_its_limit_is_named_and_the_language_still_ships(self):
+        path = 'fastlane/metadata/android/de-DE/full_description.txt'
+        text = read(self.root, path)
+        write(self.root, path, text.replace('MIT-Lizenz.', 'MIT-Lizenz.' + 'x' * (3995 - len(text.rstrip('\n')))))
+        self.arb('fr', 5)
+        code, out, _ = self.ship()
+        self.assertEqual(code, 0)
+        self.assertIn(f'Too long: {path} has 4008 characters, the store takes 4000: shorten it on main, then run the '
+                      'workflow "Crowdin" again.', out)
+        self.assertEqual(out.count('Too long:'), 1)
+        self.assertIn('• Sprachen: Deutsch, Englisch und Französisch.', read(self.root, path))
+
+    def test_the_listings_have_room_for_the_three_longest_names_not_shipped(self):
+        shipped = l10n_ship.l10n_progress.shipped_locales(read(self.root, l10n_ship.SHIPPED_DART))
+        longest = sorted((code for code in l10n_ship.NAMES if code not in shipped),
+                         key=lambda code: (-len(l10n_ship.NAMES[code][1]), code))[:3]
+        for code in longest:
+            self.arb(code, 10)
+        code, out, _ = self.ship()
+        self.assertEqual(code, 0)
+        self.assertEqual(out.count('Ships:'), len(longest), out)
+        store = l10n_ship.check_store_metadata
+        for *_, paths in l10n_ship.DESCRIPTIONS.values():
+            for path in paths:
+                with self.subTest(path):
+                    limit = (store.ANDROID_FIELDS if '/android/' in path else store.IOS_FIELDS)[os.path.basename(path)]
+                    self.assertLessEqual(
+                        len(store.read_value(os.path.join(self.root, path))), limit,
+                        f'{path} has no room left for {", ".join(longest)}: shorten it on main, in both languages '
+                        'alike (docs/releasing.md, The translations)')
+
     def test_a_second_run_changes_nothing(self):
         self.arb('fr', 6)
         self.arb('nb', 10)

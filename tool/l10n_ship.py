@@ -8,8 +8,10 @@ the pull request carries the languages a maintainer then reviews.
 Usage: python3 -I tool/l10n_ship.py [--root DIR] [--min PERCENT] [--dry-run] [--changed-files FILE]
 
 Prints what it ships and, for a language at the share that it does not ship,
-why. Without a change it writes no file but the list of --changed-files, which
-is then empty.
+why. It also names each store description that the new names push over its
+store's limit, which then fails the checks of the pull request; the language
+still ships, so the other translations arrive. Without a change it writes no
+file but the list of --changed-files, which is then empty.
 """
 import argparse
 import os
@@ -17,6 +19,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import check_store_metadata  # noqa: E402
 import l10n_progress  # noqa: E402
 
 DEFAULT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -246,6 +249,23 @@ def apply(root, shipped, added):
     return {path: new for path, new in out.items() if new != read(root, path)}
 
 
+def too_long(changes):
+    """A line for each changed store description over its store's limit."""
+    lines = []
+    for *_, paths in DESCRIPTIONS.values():
+        for path in paths:
+            if path not in changes:
+                continue
+            fields = (check_store_metadata.ANDROID_FIELDS if path.startswith('fastlane/metadata/android/')
+                      else check_store_metadata.IOS_FIELDS)
+            limit = fields[os.path.basename(path)]
+            size = len(check_store_metadata.field_value(changes[path]))
+            if size > limit:
+                lines.append(f'Too long: {path} has {size} characters, the store takes {limit}: shorten it on main, '
+                             'then run the workflow "Crowdin" again.')
+    return lines
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--root', default=DEFAULT_ROOT)
@@ -261,6 +281,8 @@ def main(argv=None):
         changes = apply(args.root, shipped, added) if added else {}
         for locale, share in ship:
             print(f'Ships: {locale} ({NAMES[locale][0]}), {share:.1f} %')
+        for line in too_long(changes):
+            print(line)
         if not args.dry_run:
             for path, text in changes.items():
                 with open(os.path.join(args.root, path), 'w', encoding='utf-8') as f:

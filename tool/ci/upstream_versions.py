@@ -2,12 +2,16 @@
 """Fails when Flutter's stable release or Google Maven's cronet-bundled is
 newer than the pins, the Flutter of tool/ci/pins.sh and the Cronet of
 app/android/app/build.gradle.kts (the weekly workflow "Upstream versions").
+With --server, it fails instead when Docker Hub has a newer Vikunja release
+than the contract tests' server image in test_servers/docker-compose.yaml (the
+weekly workflow "Vikunja server release").
 
-  python3 -I tool/ci/upstream_versions.py
+  python3 -I tool/ci/upstream_versions.py [--server]
 
-Exits 1 when either is newer, naming what to raise, and 2 when a pin or an
-upstream list cannot be read.
+Exits 1 when an upstream release is newer, naming what to raise, and 2 when a
+pin or an upstream list cannot be read.
 """
+import argparse
 import json
 import os
 import re
@@ -18,10 +22,18 @@ import xml.etree.ElementTree as ElementTree
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 PINS = os.path.join(ROOT, 'tool/ci/pins.sh')
 GRADLE = os.path.join(ROOT, 'app/android/app/build.gradle.kts')
+COMPOSE = os.path.join(ROOT, 'test_servers/docker-compose.yaml')
 FLUTTER_RELEASES = 'https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json'
 CRONET_METADATA = 'https://dl.google.com/android/maven2/org/chromium/net/cronet-bundled/maven-metadata.xml'
+# The registry the pin comes from, without a token; the most recently pushed
+# tags first, so a new release is on the first page.
+VIKUNJA_TAGS = ('https://hub.docker.com/v2/namespaces/vikunja/repositories/vikunja/tags'
+                '?page_size=100&ordering=last_updated')
 FLUTTER_PIN = re.compile(r'^FLUTTER_VERSION=([0-9][0-9.]*)$', re.MULTILINE)
 CRONET_PIN = re.compile(r'"org\.chromium\.net:cronet-bundled:([0-9][0-9.]*)"')
+SERVER_PIN = re.compile(r'\$\{VIKUNJA_APP_TEST_VIKUNJA_IMAGE:-vikunja/vikunja:([0-9][0-9.]*)@sha256:')
+# Only x.y.z: the image also has the moving tags 2 and 2.8 beside 2.8.0.
+SERVER_RELEASE = re.compile(r'[0-9]+\.[0-9]+\.[0-9]+')
 RELEASE = re.compile(r'[0-9]+(?:\.[0-9]+)*')
 MAX_BYTES = 16 * 1024 * 1024
 
@@ -82,6 +94,18 @@ def newest_release(data):
     return max((text.strip() for text in releases), key=version)
 
 
+def newest_server_release(data):
+    """The highest x.y.z tag in Docker Hub's tag list of vikunja/vikunja."""
+    try:
+        names = [entry['name'] for entry in json.loads(data)['results']]
+    except (ValueError, KeyError, TypeError) as e:
+        raise UpstreamError(f"Docker Hub's tag list of vikunja/vikunja cannot be read: {e!r}") from e
+    releases = [name for name in names if isinstance(name, str) and SERVER_RELEASE.fullmatch(name)]
+    if not releases:
+        raise UpstreamError("Docker Hub's tag list of vikunja/vikunja lists no release")
+    return max(releases, key=version)
+
+
 def fetch(url):
     request = urllib.request.Request(url, headers={'User-Agent': 'vikunja-app-ci'})
     try:
@@ -94,15 +118,29 @@ def fetch(url):
     return data
 
 
-def check():
-    """(lines to print, whether something is newer)."""
-    checks = (
+def pin_checks():
+    return (
         ('Flutter', pinned(PINS, FLUTTER_PIN, 'Flutter'), lambda: flutter_stable(fetch(FLUTTER_RELEASES)),
          'tool/ci/pins.sh', 'Raise FLUTTER_VERSION and both checksums (docs/releasing.md#raising-flutter)'),
         ('cronet-bundled', pinned(GRADLE, CRONET_PIN, 'Cronet'), lambda: newest_release(fetch(CRONET_METADATA)),
          'app/android/app/build.gradle.kts',
          'Raise it, and release a patch when its Chrome release fixes security issues (docs/releasing.md#raising-cronet)'),
     )
+
+
+def server_checks():
+    return (
+        ('Vikunja', pinned(COMPOSE, SERVER_PIN, 'Vikunja'), lambda: newest_server_release(fetch(VIKUNJA_TAGS)),
+         'test_servers/docker-compose.yaml',
+         'Raise its image with the digest there (both services), in defaultTestServerImage of '
+         'packages/vikunja_api/test/contract/helpers.dart and as the last entry of '
+         '.github/workflows/contract-matrix.yaml (a new entry for a new minor line, else in place of that line\'s '
+         'older release), then run the contract tests (docs/releasing.md#a-new-vikunja-release)'),
+    )
+
+
+def check(checks):
+    """(lines to print, whether something is newer)."""
     lines = []
     outdated = False
     for name, pin, upstream_of, where, action in checks:
@@ -117,9 +155,12 @@ def check():
     return lines, outdated
 
 
-def main():
+def main(argv=()):
+    parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    parser.add_argument('--server', action='store_true')
+    args = parser.parse_args(argv)
     try:
-        lines, outdated = check()
+        lines, outdated = check(server_checks() if args.server else pin_checks())
     except UpstreamError as e:
         print(f'error: {e}', file=sys.stderr)
         return 2
@@ -129,4 +170,4 @@ def main():
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

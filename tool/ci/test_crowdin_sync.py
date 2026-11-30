@@ -141,7 +141,7 @@ class Fixture(unittest.TestCase):
         os.makedirs(os.path.join(self.repo, 'tool', 'ci'))
         for script in SCRIPTS:
             shutil.copy2(os.path.join(ROOT, 'tool', 'ci', script), os.path.join(self.repo, 'tool', 'ci', script))
-        for script in ('l10n_ship.py', 'l10n_progress.py'):
+        for script in ('l10n_ship.py', 'l10n_progress.py', 'check_store_metadata.py'):
             shutil.copy2(os.path.join(ROOT, 'tool', script), os.path.join(self.repo, 'tool', script))
         for path in SHIPPING_FILES:
             if os.path.isfile(os.path.join(ROOT, path)):

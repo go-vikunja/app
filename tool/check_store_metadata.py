@@ -32,6 +32,11 @@ CHANGELOG_LIMIT = 500
 MULTILINE = {'full_description.txt', 'description.txt', 'promotional_text.txt', 'release_notes.txt', 'notes.txt',
              CHANGELOG}
 OPTIONAL = {'release_notes.txt'}
+# The store texts are not on Crowdin, so nothing else keeps the German
+# descriptions up with the English ones (decision log: Languages).
+DESCRIPTIONS = ('android/{locale}/full_description.txt', '{locale}/description.txt')
+SOURCE_LOCALE = 'en-US'
+BULLET = '• '
 # The app's pages on vikunja.io, the contact and the App Store copyright
 # (decision log: Releases). vikunja.io is English only, so both listing
 # languages link the same pages.
@@ -100,8 +105,23 @@ class MetadataError(Exception):
 
 def read_value(path):
     with open(path, encoding='utf-8') as f:
-        text = f.read()
+        return field_value(f.read())
+
+
+def field_value(text):
+    """What a store takes from a file: its text without the final newline."""
     return text[:-1] if text.endswith('\n') else text
+
+
+def outline(paragraph):
+    """True for each bullet line of a description's paragraph, else False."""
+    return tuple(line.startswith(BULLET) for line in paragraph.split('\n'))
+
+
+def described(paragraph):
+    lines = outline(paragraph)
+    first = paragraph.split('\n')[0]
+    return f'"{first}" has {len(lines)} lines, {sum(lines)} of them bullets'
 
 
 def png_or_jpeg_size(path):
@@ -150,6 +170,7 @@ class Checker:
                                  extra={'changelogs', 'images'})
             self.check_directory(os.path.join(self.metadata, locale), IOS_FIELDS, 'ios', lang)
         self.check_changelogs()
+        self.check_outlines()
         self.check_directory(self.metadata, {name: 255 for name in IOS_SHARED}, 'ios', None,
                              extra={'android', 'review_information', *LOCALES})
         self.check_directory(os.path.join(self.metadata, 'review_information'),
@@ -250,6 +271,28 @@ class Checker:
             for entry in sorted(everywhere - entries):
                 self.error(os.path.join(self.metadata, 'android', locale, 'changelogs', entry),
                            'missing, but another listing language has this changelog')
+
+    def check_outlines(self):
+        """Each translated description has the English one's paragraphs, each
+        with its lines and bullets in the same order."""
+        for pattern in DESCRIPTIONS:
+            paths = {locale: os.path.join(self.metadata, pattern.format(locale=locale)) for locale in LOCALES}
+            if not all(os.path.isfile(path) for path in paths.values()):
+                continue
+            source = read_value(paths[SOURCE_LOCALE]).split('\n\n')
+            for locale, path in paths.items():
+                if locale != SOURCE_LOCALE:
+                    self.check_outline(path, read_value(path).split('\n\n'), source)
+
+    def check_outline(self, path, paragraphs, source):
+        for paragraph, source_paragraph in zip(paragraphs, source):
+            if outline(paragraph) != outline(source_paragraph):
+                self.error(path, f'{described(paragraph)}, {SOURCE_LOCALE}\'s {described(source_paragraph)} '
+                                 '(decision log: Languages)')
+                return
+        if len(paragraphs) != len(source):
+            self.error(path, f'{len(paragraphs)} paragraphs, {SOURCE_LOCALE} has {len(source)} '
+                             '(decision log: Languages)')
 
     def check_category(self):
         path = os.path.join(self.metadata, 'primary_category.txt')

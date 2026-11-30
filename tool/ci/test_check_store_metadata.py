@@ -47,7 +47,7 @@ class Tree:
             android = f'fastlane/metadata/android/{locale}'
             self.write(f'{android}/title.txt', 'Vikunja\n')
             self.write(f'{android}/short_description.txt', 'Tasks offline, with reminders\n')
-            self.write(f'{android}/full_description.txt', 'Vikunja is a task manager.\n\nThis is its app.\n')
+            self.write(f'{android}/full_description.txt', 'Vikunja is a task manager. This is its app.\n')
             self.write(f'{android}/changelogs/.gitkeep', '')
             ios = f'fastlane/metadata/{locale}'
             self.write(f'{ios}/name.txt', 'Vikunja\n')
@@ -208,7 +208,7 @@ class CheckerTest(unittest.TestCase):
 
     def test_any_more_counts_only_at_the_end_of_a_clause(self):
         self.tree.write('fastlane/metadata/en-US/description.txt',
-                        "Widgets, sharing and many more. Add any more tasks you like.\n"
+                        "Widgets, sharing and many more. Add any more tasks you like. "
                         "Tasks go to the trash once you don't need them any more.\n")
         self.assertEqual(self.errors(),
                          ["fastlane/metadata/en-US/description.txt: not the US spelling or the glossary's term: any more"])
@@ -235,6 +235,33 @@ class CheckerTest(unittest.TestCase):
                 self.addCleanup(tree.remove)
                 tree.write(name, value + '\n')
                 self.assertIn(message, ' '.join(tree.check()))
+
+    def test_the_german_descriptions_have_the_english_outline(self):
+        english = 'Vikunja is a task manager.\n\nOffline\n• Tasks sync.\n• Comments too.\n\nOpen source\nMIT License.\n'
+        german = ('Vikunja ist eine Aufgabenverwaltung.\n\nOffline\n• Aufgaben synchronisieren.\n• Kommentare auch.'
+                  '\n\nOpen Source\nMIT-Lizenz.\n')
+        for name in ('android/{}/full_description.txt', '{}/description.txt'):
+            path = f'fastlane/metadata/{name.format("de-DE")}'
+            with self.subTest(name=name):
+                tree = Tree()
+                self.addCleanup(tree.remove)
+                tree.write(f'fastlane/metadata/{name.format("en-US")}', english)
+                tree.write(path, german)
+                self.assertEqual(tree.check(), [])
+                for value, message in [
+                    (german.replace('\n\nOpen Source', '\n\nNoch nicht in der App\n• Zeiterfassung.\n\nOpen Source'),
+                     '"Noch nicht in der App" has 2 lines, 1 of them bullets, '
+                     'en-US\'s "Open source" has 2 lines, 0 of them bullets'),
+                    (german.replace('\n• Kommentare auch.', ''),
+                     '"Offline" has 2 lines, 1 of them bullets, en-US\'s "Offline" has 3 lines, 2 of them bullets'),
+                    (german.replace('• Kommentare auch.', 'Kommentare auch.'),
+                     '"Offline" has 3 lines, 1 of them bullets, en-US\'s "Offline" has 3 lines, 2 of them bullets'),
+                    (german.replace('\n\nOpen Source\nMIT-Lizenz.', ''), '2 paragraphs, en-US has 3'),
+                    (german.replace('MIT-Lizenz.', 'MIT-Lizenz.\nMehr.'), '"Open Source" has 3 lines, 0 of them bullets, '
+                                           'en-US\'s "Open source" has 2 lines, 0 of them bullets'),
+                ]:
+                    tree.write(path, value)
+                    self.assertEqual(tree.check(), [f'{path}: {message} (decision log: Languages)'])
 
     def test_layout(self):
         os.remove(os.path.join(self.tree.root, 'fastlane/metadata/de-DE/name.txt'))

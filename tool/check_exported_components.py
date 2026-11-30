@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Fails when the app's exported Android components differ from ALLOWED.
+"""Fails when the app's exported Android components differ from ALLOWED or its
+requested permissions from PERMISSIONS.
 
 Reads the merged release manifest, so the plugins' components count too
 (after `flutter build apk --release`):
@@ -23,8 +24,12 @@ meta-data keep it from starting on its own and from collecting network
 breadcrumbs, with no other io.sentry.* meta-data anywhere: crash reports
 start only once the user allows them, with the app's options (decision log:
 Diagnostics). It also reads the app's network security config: Sentry's hosts
-take https and the system's CAs only. --self-test checks the checker against manifests made
-from ALLOWED and configs made from the app's.
+take https and the system's CAs only. The permissions the manifest requests,
+with their maxSdkVersion, must equal PERMISSIONS and its required features
+FEATURES, which --print lists too, so that a plugin cannot add one unseen: Play
+restricts some, and the store answers rely on their absence
+(docs/store-listing.md). --self-test checks the checker against manifests made
+from ALLOWED, PERMISSIONS and FEATURES and configs made from the app's.
 """
 import os
 import sys
@@ -54,6 +59,7 @@ VIEW = 'android.intent.action.VIEW'
 DEFAULT = 'android.intent.category.DEFAULT'
 BROWSABLE = 'android.intent.category.BROWSABLE'
 APPWIDGET_UPDATE = 'android.appwidget.action.APPWIDGET_UPDATE'
+PERMISSION_TAGS = ('uses-permission', 'uses-permission-sdk-23')
 
 
 def intent_filter(actions=(), categories=(), data=()):
@@ -106,6 +112,27 @@ ALLOWED = {
 }
 
 
+# (tag, name, maxSdkVersion) of each requested permission: the app's own, then
+# those of workmanager_android, androidx.work, androidx.biometric,
+# flutter_local_notifications and androidx.core.
+PERMISSIONS = {
+    ('uses-permission', 'android.permission.INTERNET', None),
+    ('uses-permission', 'android.permission.ACCESS_NETWORK_STATE', None),
+    ('uses-permission', 'android.permission.POST_NOTIFICATIONS', None),
+    ('uses-permission', 'android.permission.SCHEDULE_EXACT_ALARM', None),
+    ('uses-permission', 'android.permission.RECEIVE_BOOT_COMPLETED', None),
+    ('uses-permission', 'android.permission.USE_BIOMETRIC', None),
+    ('uses-permission', 'android.permission.FOREGROUND_SERVICE', None),
+    ('uses-permission', 'android.permission.FOREGROUND_SERVICE_SHORT_SERVICE', None),
+    ('uses-permission', 'android.permission.WAKE_LOCK', None),
+    ('uses-permission', 'android.permission.USE_FINGERPRINT', None),
+    ('uses-permission', 'android.permission.VIBRATE', None),
+    ('uses-permission', f'{APP}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION', None),
+}
+# The names of the uses-feature elements whose android:required is not "false".
+FEATURES = set()
+
+
 def attribute(element, name):
     return element.get(ANDROID + name)
 
@@ -133,6 +160,26 @@ def exported_components(application):
                           [attributes(d) for d in f.findall('data')])
             for f in filters])
     return found, problems
+
+
+def requested(manifest):
+    """The manifest's permissions as in PERMISSIONS and its required features
+    as in FEATURES."""
+    permissions = {(element.tag, attribute(element, 'name'), attribute(element, 'maxSdkVersion'))
+                   for tag in PERMISSION_TAGS for element in manifest.findall(tag)}
+    features = {attribute(element, 'name') or f"glEsVersion {attribute(element, 'glEsVersion')}"
+                for element in manifest.findall('uses-feature') if attribute(element, 'required') != 'false'}
+    return permissions, features
+
+
+def permission_order(item):
+    tag, name, max_sdk = item
+    return name, tag, max_sdk or ''
+
+
+def describe_permission(item):
+    tag, name, max_sdk = item
+    return f'{tag} {name}' + (f' maxSdkVersion={max_sdk}' if max_sdk else '')
 
 
 def describe(value):
@@ -176,6 +223,15 @@ def check(manifest):
         if found[key] != ALLOWED[key]:
             problems.append(f'changed: {key[0]} {key[1]}\n    allowed {describe(ALLOWED[key])}'
                             f'\n    found   {describe(found[key])}')
+    permissions, features = requested(manifest)
+    for item in sorted(permissions - PERMISSIONS, key=permission_order):
+        problems.append(f'newly requested: {describe_permission(item)}')
+    for item in sorted(PERMISSIONS - permissions, key=permission_order):
+        problems.append(f'no longer requested: {describe_permission(item)}')
+    for name in sorted(features - FEATURES):
+        problems.append(f'newly required: uses-feature {name}')
+    for name in sorted(FEATURES - features):
+        problems.append(f'no longer required: uses-feature {name}')
     return found, problems
 
 
@@ -207,6 +263,12 @@ def check_network_config(config):
 
 def manifest_from_allowed():
     manifest = ElementTree.Element('manifest')
+    for tag, name, max_sdk in PERMISSIONS:
+        element = ElementTree.SubElement(manifest, tag, {ANDROID + 'name': name})
+        if max_sdk:
+            element.set(ANDROID + 'maxSdkVersion', max_sdk)
+    for name in FEATURES:
+        ElementTree.SubElement(manifest, 'uses-feature', {ANDROID + 'name': name})
     application = ElementTree.SubElement(
         manifest, 'application', {ANDROID + 'allowBackup': 'false', ANDROID + 'dataExtractionRules': RULES,
                                   ANDROID + 'networkSecurityConfig': NETWORK_CONFIG_REFERENCE})
@@ -295,6 +357,20 @@ def self_test():
         ('Sentry auto-init twice', lambda m: add_meta_data(application(m), 'io.sentry.auto-init', 'false'), False),
         ('meta-data of another library', lambda m: add_meta_data(application(m), 'io.flutter.embedding.x', 'true'),
          True),
+        ("a plugin's dataSync foreground service", lambda m: add_permission(
+            m, 'android.permission.FOREGROUND_SERVICE_DATA_SYNC'), False),
+        ('the advertising ID', lambda m: add_permission(m, 'com.google.android.gms.permission.AD_ID'), False),
+        ('photos from API 23 on', lambda m: add_permission(
+            m, 'android.permission.READ_MEDIA_IMAGES', 'uses-permission-sdk-23'), False),
+        ('a pinned permission from API 23 on only', lambda m: setattr(
+            requested_element(m, 'android.permission.VIBRATE'), 'tag', 'uses-permission-sdk-23'), False),
+        ('VIBRATE no longer requested', lambda m: m.remove(requested_element(m, 'android.permission.VIBRATE')), False),
+        ('a maxSdkVersion added', lambda m: requested_element(m, 'android.permission.WAKE_LOCK').set(
+            ANDROID + 'maxSdkVersion', '32'), False),
+        ('a required feature', lambda m: add_feature(m, 'android.hardware.camera'), False),
+        ('a required OpenGL ES version', lambda m: ElementTree.SubElement(
+            m, 'uses-feature', {ANDROID + 'glEsVersion': '0x00030000'}), False),
+        ('an optional feature', lambda m: add_feature(m, 'android.hardware.camera', required='false'), True),
     ] + [(f'a data element with {name}', add_data_attribute(name), False)
          for name in ('pathSuffix', 'pathAdvancedPattern', 'ssp', 'sspPrefix', 'sspPattern', 'port')]
     failed = 0
@@ -321,6 +397,20 @@ def report(description, passes, problems):
     for problem in problems:
         print(f'  {problem}')
     return 1
+
+
+def add_permission(manifest, name, tag='uses-permission'):
+    ElementTree.SubElement(manifest, tag, {ANDROID + 'name': name})
+
+
+def requested_element(manifest, name):
+    return next(e for tag in PERMISSION_TAGS for e in manifest.findall(tag) if attribute(e, 'name') == name)
+
+
+def add_feature(manifest, name, required=None):
+    element = ElementTree.SubElement(manifest, 'uses-feature', {ANDROID + 'name': name})
+    if required is not None:
+        element.set(ANDROID + 'required', required)
 
 
 def meta_data(manifest, name):
@@ -374,18 +464,25 @@ def main(arguments):
     if not os.path.isfile(path):
         print(f'No merged manifest at {path}; build the release APK first.')
         return 2
-    found, problems = check(ElementTree.parse(path).getroot())
+    manifest = ElementTree.parse(path).getroot()
+    found, problems = check(manifest)
     problems += check_network_config(ElementTree.parse(NETWORK_CONFIG).getroot())
+    permissions, features = requested(manifest)
     if show:
         for key in sorted(found):
             print(f'{key!r}: {describe(found[key])},')
+        for item in sorted(permissions, key=permission_order):
+            print(f'{item!r},')
+        for name in sorted(features):
+            print(f'{name!r},')
     if problems:
         print(f'{path} differs from what tool/check_exported_components.py allows:')
         for problem in problems:
             print(f'  {problem}')
         return 1
-    print(f'{len(found)} exported components as allowed; backups off; no Sentry component, its network '
-          f'breadcrumbs off, no other Sentry meta-data; {SENTRY_DOMAIN} over https with the system CAs only.')
+    print(f'{len(found)} exported components, {len(permissions)} permissions and {len(features)} required features '
+          f'as allowed; backups off; no Sentry component, its network breadcrumbs off, no other Sentry meta-data; '
+          f'{SENTRY_DOMAIN} over https with the system CAs only.')
     return 0
 
 

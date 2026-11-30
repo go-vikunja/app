@@ -2,15 +2,15 @@ Die App für deinen Vikunja-Server: Aufgaben offline, mit Erinnerungen und Widge
 
 Vikunja ist die quelloffene Aufgabenverwaltung, die du auf deinem eigenen Server betreiben kannst. Das ist ihre App für Android.
 
-Melde dich bei deinem Vikunja-Server an (Version 2.3 oder neuer) – deinem eigenen, dem deiner Organisation oder einem gehosteten – oder probiere die öffentliche Demo aus. Die App hält eine Kopie deines Accounts auf dem Gerät, damit deine Projekte und Aufgaben auch ohne Verbindung da sind.
+Melde dich bei deinem Vikunja-Server an (Version 2.3 oder neuer) – deinem eigenen, dem deiner Organisation oder einem gehosteten – oder probiere die öffentliche Demo aus.
 
 Offline und Synchronisierung
-• Aufgaben, die du offline erstellst, bearbeitest, als erledigt markierst oder auf einem Board verschiebst, werden gesendet, sobald der Server wieder antwortet.
-• Eine Aufgabe, die du online geöffnet hast, zeigt Kommentare, Reaktionen und Anhänge offline so, wie sie damals waren. Kommentieren, Reagieren und das Verwalten von Projekten, Spalten, Teams und Freigaben brauchen eine Verbindung. Labels und Anhänge, die du offline hinzufügst, werden später gesendet.
-• Die App synchronisiert beim Start, solange sie offen ist, und im Hintergrund.
+• Aufgaben, die du offline erstellst, bearbeitest, abhakst oder auf einem Board verschiebst, und Labels und Anhänge, die du hinzufügst, werden gesendet, sobald der Server wieder antwortet.
+• Eine online geöffnete Aufgabe zeigt Kommentare, Reaktionen und Anhänge offline so, wie sie damals waren; Kommentieren, Reagieren und das Verwalten von Projekten, Spalten, Teams und Freigaben brauchen eine Verbindung.
+• Eine Kopie deines Accounts liegt auf dem Gerät; die App synchronisiert beim Start, solange sie offen ist, und im Hintergrund.
 
 Deine Aufgaben im Überblick
-• Überblick: deine offenen Aufgaben, gruppiert nach „Überfällig“, „Heute“, „Nächste 7 Tage“, „Später“ und „Ohne Fälligkeit“.
+• Überblick: deine offenen Aufgaben nach Fälligkeit gruppiert, von „Überfällig“ bis „Ohne Fälligkeit“.
 • Anstehend: die Aufgaben eines Zeitraums, Tag für Tag.
 • Projekte mit Unterprojekten, Favoriten, gespeicherten Filtern und archivierten Projekten.
 • Jedes Projekt in den Ansichten „Liste“, „Kanban“, „Tabelle“ und „Gantt“.
@@ -21,27 +21,31 @@ Alles zu einer Aufgabe
 • Beschreibungen im Editor des Webs, mit Checklisten, Links und Tabellen, auch offline.
 • Kommentare mit @-Erwähnungen und Reaktionen.
 • Anhänge: Dateien, Fotos oder ein neues Foto mit der Kamera.
-• Quick Add Magic: Tippe eine Aufgabe mit Projekt, Labels, Personen, Priorität und Datum in eine Zeile, so wie das Web sie liest.
+• Quick Add Magic: Tippe eine Aufgabe mit Projekt, Labels, Personen, Priorität und Datum in eine Zeile, wie im Web.
 
 Erinnerungen und Widgets
-• Benachrichtigungen zu jeder Erinnerung und zur Fälligkeit, auf dem Gerät geplant: Erledige die Aufgabe direkt dort oder lass dich in zehn Minuten oder einer Stunde erneut erinnern.
-• Vikunja verschickt keine Push-Benachrichtigungen: Eine Erinnerung, die du im Web hinzufügst, oder eine Aufgabe, die dir dort zugewiesen wird, kommt mit der nächsten Synchronisierung auf dieses Gerät.
-• Widgets für den Startbildschirm: „Heute“, die nächsten Tage, „Überfällig“, „Favoriten“, ein Projekt, ein Label oder ein gespeicherter Filter; Aufgaben hakst du direkt dort ab. Ein zweites Widget erstellt eine neue Aufgabe.
+• Benachrichtigungen zu jeder Erinnerung und zur Fälligkeit, auf dem Gerät geplant: Erledige die Aufgabe direkt dort oder lass dich in einer Stunde oder morgen früh erneut erinnern.
+• Vikunja verschickt keine Push-Benachrichtigungen: Erinnerungen und Zuweisungen aus dem Web kommen mit der nächsten Synchronisierung.
+• Widgets für den Startbildschirm: „Heute“, die nächsten Tage, „Überfällig“, „Favoriten“, ein Projekt, ein Label oder ein gespeicherter Filter; Aufgaben hakst du dort ab. Ein zweites Widget erstellt neue.
 • Erinnerungen auf die Minute brauchen die Berechtigung für genaue Alarme; ohne sie kann Android sie einige Minuten später zustellen.
 
 Außerdem
-• Mehrere Accounts, auf einem Server oder auf mehreren, und Gastzugang über einen geteilten Link.
+• Mehrere Accounts auf einem oder mehreren Servern und Gastzugang über einen geteilten Link.
 • Labels, Teams und Projekte, die du mit Personen und Teams teilst.
-• Deine Account-Einstellungen, der Status der Zwei-Faktor-Authentifizierung und die Sitzungen, die bei deinem Account angemeldet sind.
-• Auf einem Tablet oder einem aufgeklappten Foldable öffnet sich eine Aufgabe neben der Liste.
-• Teile Text, Links oder Dateien aus anderen Apps in eine neue oder eine bestehende Aufgabe.
+• Deine Account-Einstellungen, der Zwei-Faktor-Status und die angemeldeten Sitzungen.
+• Auf Tablets und aufgeklappten Foldables öffnet sich eine Aufgabe neben der Liste.
+• Teile Text, Links oder Dateien aus anderen Apps in eine neue oder bestehende Aufgabe.
 • Heller und dunkler Modus und Farben aus deinem Hintergrundbild ab Android 12.
 • Sprachen: Deutsch und Englisch.
-• Für selbst gehostete Server: Vertraue dem eigenen Zertifikat oder CA-Zertifikat deines Servers, nutze ein Client-Zertifikat oder Zugangs-Header und erlaube unverschlüsseltes http erst nach deiner Bestätigung.
+• Für selbst gehostete Server: das eigene Zertifikat oder CA-Zertifikat deines Servers, Client-Zertifikate, Zugangs-Header und unverschlüsseltes http erst nach deiner Bestätigung.
 
 Privatsphäre
 • Eine optionale App-Sperre mit Fingerabdruck, Gesicht oder Displaysperre; Aufgabentitel lassen sich in Benachrichtigungen und Widgets ausblenden und Screenshots blockieren.
 • Keine Werbung, keine Analyse, kein Tracking. Die App hat keinen eigenen Server: Bis auf Absturzberichte, die du erlaubst, spricht sie nur mit den Servern, die du hinzufügst.
+
+Noch nicht in der App
+• Zeiterfassung, Tastenkürzel und Datumsänderungen in der Gantt-Ansicht.
+• Passwort, E-Mail-Adresse und Zwei-Faktor-Authentifizierung ändern, Daten exportieren und den Account löschen: auf den Webseiten deines Servers, die die App öffnet.
 
 Open Source
 Die App ist Open Source unter der MIT-Lizenz.

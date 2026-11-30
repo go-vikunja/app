@@ -1,5 +1,6 @@
 """Tests tool/ci/upstream_versions.py with canned upstream lists: the version
-comparison, reading the pins and the lists, and the exit codes."""
+comparison, reading the pins and the lists, and the exit codes, with and
+without --server."""
 import contextlib
 import io
 import json
@@ -24,6 +25,11 @@ def maven_metadata(*versions):
     return (f'<?xml version="1.0" encoding="UTF-8"?><metadata><groupId>org.chromium.net</groupId>'
             f'<artifactId>cronet-bundled</artifactId><versioning><versions>{listed}</versions>'
             '</versioning></metadata>').encode()
+
+
+def docker_hub_tags(*names):
+    return json.dumps({'count': len(names), 'next': None, 'previous': None,
+                       'results': [{'name': name, 'digest': 'sha256:' + '0' * 64} for name in names]}).encode()
 
 
 class VersionTest(unittest.TestCase):
@@ -66,21 +72,35 @@ class ListsTest(unittest.TestCase):
                 with self.assertRaises(upstream_versions.UpstreamError):
                     upstream_versions.newest_release(data)
 
-    def test_the_repository_has_both_pins(self):
-        self.assertIsNotNone(upstream_versions.version(
-            upstream_versions.pinned(upstream_versions.PINS, upstream_versions.FLUTTER_PIN, 'Flutter')))
-        self.assertIsNotNone(upstream_versions.version(
-            upstream_versions.pinned(upstream_versions.GRADLE, upstream_versions.CRONET_PIN, 'Cronet')))
+    def test_newest_server_release(self):
+        data = docker_hub_tags('unstable', 'latest', '2', '2.10', '2.9.1', '2.10.0', '2.9.0', '3.0.0-rc1', '1.0.0-rc4')
+        self.assertEqual(upstream_versions.newest_server_release(data), '2.10.0')
+
+    def test_server_list_errors(self):
+        for data in (b'not json', b'{}', json.dumps({'results': [{}]}).encode(), docker_hub_tags(),
+                     docker_hub_tags('latest', 'unstable', '2', '2.8', '3.0.0-rc1')):
+            with self.subTest(data=data[:60]):
+                with self.assertRaises(upstream_versions.UpstreamError):
+                    upstream_versions.newest_server_release(data)
+
+    def test_the_repository_has_every_pin(self):
+        for path, pattern, what in ((upstream_versions.PINS, upstream_versions.FLUTTER_PIN, 'Flutter'),
+                                    (upstream_versions.GRADLE, upstream_versions.CRONET_PIN, 'Cronet'),
+                                    (upstream_versions.COMPOSE, upstream_versions.SERVER_PIN, 'Vikunja')):
+            with self.subTest(what):
+                self.assertIsNotNone(upstream_versions.version(upstream_versions.pinned(path, pattern, what)))
 
 
 class MainTest(unittest.TestCase):
     def run_main(self, flutter, cronet):
+        self.fetched = []
         flutter_pin = upstream_versions.pinned(upstream_versions.PINS, upstream_versions.FLUTTER_PIN, 'Flutter')
         cronet_pin = upstream_versions.pinned(upstream_versions.GRADLE, upstream_versions.CRONET_PIN, 'Cronet')
         lists = {upstream_versions.FLUTTER_RELEASES: flutter_releases(flutter.format(pin=flutter_pin)),
                  upstream_versions.CRONET_METADATA: maven_metadata(cronet_pin, cronet.format(pin=cronet_pin))}
 
         def fetch(url):
+            self.fetched.append(url)
             return lists[url]
 
         out, err = io.StringIO(), io.StringIO()
@@ -112,10 +132,49 @@ class MainTest(unittest.TestCase):
         def fetch(url):
             raise upstream_versions.UpstreamError(f'{url}: timed out')
 
-        err = io.StringIO()
-        with mock.patch.object(upstream_versions, 'fetch', fetch), contextlib.redirect_stderr(err):
-            self.assertEqual(upstream_versions.main(), 2)
-        self.assertIn('timed out', err.getvalue())
+        for argv in ([], ['--server']):
+            with self.subTest(argv=argv):
+                err = io.StringIO()
+                with mock.patch.object(upstream_versions, 'fetch', fetch), contextlib.redirect_stderr(err):
+                    self.assertEqual(upstream_versions.main(argv), 2)
+                self.assertIn('timed out', err.getvalue())
+
+    def test_the_pins_run_never_reads_the_server_list(self):
+        code, _, err, _, _ = self.run_main('{pin}', '{pin}')
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.fetched, [upstream_versions.FLUTTER_RELEASES, upstream_versions.CRONET_METADATA])
+
+
+class ServerTest(unittest.TestCase):
+    def run_main(self, newest):
+        pin = upstream_versions.pinned(upstream_versions.COMPOSE, upstream_versions.SERVER_PIN, 'Vikunja')
+        fetched = []
+
+        def fetch(url):
+            fetched.append(url)
+            return docker_hub_tags('unstable', 'latest', newest.format(pin=pin), pin)
+
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(upstream_versions, 'fetch', fetch), contextlib.redirect_stdout(out), \
+                contextlib.redirect_stderr(err):
+            code = upstream_versions.main(['--server'])
+        self.assertEqual(fetched, [upstream_versions.VIKUNJA_TAGS])
+        return code, out.getvalue(), err.getvalue(), pin
+
+    def test_the_pinned_release_is_the_newest(self):
+        code, out, err, pin = self.run_main('{pin}')
+        self.assertEqual(code, 0, err)
+        self.assertEqual(out, f'Vikunja: {pin} is the newest.\n')
+        self.assertEqual(err, '')
+
+    def test_a_newer_release_fails_naming_every_pin(self):
+        code, out, err, pin = self.run_main('99.0.0')
+        self.assertEqual(code, 1)
+        self.assertEqual(out, '')
+        self.assertIn(f'error: Vikunja 99.0.0 is out, test_servers/docker-compose.yaml pins {pin}.', err)
+        for place in ('defaultTestServerImage', 'packages/vikunja_api/test/contract/helpers.dart',
+                      '.github/workflows/contract-matrix.yaml', 'docs/releasing.md#a-new-vikunja-release'):
+            self.assertIn(place, err)
 
 
 if __name__ == '__main__':

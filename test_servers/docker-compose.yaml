@@ -6,9 +6,10 @@
 # so a tag that is moved on Docker Hub fails the pull instead of testing
 # another build. Bump both when a new Vikunja release comes out, here, in
 # defaultTestServerImage of packages/vikunja_api/test/contract/helpers.dart
-# and as the last entry of .github/workflows/contract-matrix.yaml;
-# after a pull, `docker image inspect --format '{{index .RepoDigests 0}}'
-# vikunja/vikunja:<tag>` prints the digest.
+# and as the last entry of .github/workflows/contract-matrix.yaml, which the
+# weekly workflow "Vikunja server release" asks for (docs/releasing.md, "A new
+# Vikunja release"); after a pull, `docker image inspect --format
+# '{{index .RepoDigests 0}}' vikunja/vikunja:<tag>` prints the digest.
 # VIKUNJA_APP_TEST_VIKUNJA_IMAGE runs another release instead, for example
 # vikunja/vikunja:2.7.1 (docs/releasing.md); the contract tests then expect
 # the version of its tag. The workflow "Contract matrix" runs them that way
