@@ -60,6 +60,7 @@ void main() {
     NotificationPrivacy privacy = const NotificationPrivacy(),
     String? linkKey,
     bool followSubscriptions = false,
+    Future<bool> Function()? signedOutMeanwhile,
   }) {
     final scheduler = NotificationScheduler(
       accountId: accountId,
@@ -76,6 +77,7 @@ void main() {
       now: () => now,
       createTimer: timers.create,
       followSubscriptions: followSubscriptions,
+      signedOutMeanwhile: signedOutMeanwhile,
     );
     addTearDown(scheduler.dispose);
     return scheduler;
@@ -1553,6 +1555,112 @@ void main() {
 
       expect(gateway.calls, idle);
       expect((await rows()).map((r) => r.key), ['1:due']);
+    });
+  });
+
+  group('in a headless isolate, an account the app signs out meanwhile '
+      '(decision log: Notifications and widgets)', () {
+    late Future<bool> Function() signedOut;
+    late NotificationScheduler notifications;
+    final rentId = notificationOsIdFor(accountId, '2:due');
+    final rentReminderId = notificationOsIdFor(accountId, '2:reminder:0');
+
+    setUp(() async {
+      signedOut = () async => false;
+      notifications = scheduler(signedOutMeanwhile: () => signedOut());
+      await notifications.reconcile();
+      // What the run's sync brings.
+      await db.tasksDao.upsertAll([
+        sampleTask(
+          id: 2,
+          title: 'Pay the rent',
+          projectId: 7,
+          due: dueAt,
+          reminders: [TaskReminder(reminder: reminderAt)],
+        ).copyWith(createdBy: alice),
+      ], syncRunId: 'run');
+      gateway.scheduled.clear();
+    });
+
+    void signOutAtFirstSchedule() => gateway.beforeCall = (call) async {
+      if (call.startsWith('schedule ')) signedOut = () async => true;
+    };
+
+    test('gets nothing scheduled once it is gone, and everything it holds is '
+        "cancelled, another isolate's snooze too; another account's stays, "
+        'and the scheduler stays quiet', () async {
+      final snoozed = notificationOsIdFor(accountId, '3:due');
+      final bobs = notificationOsIdFor('b1', '1:due');
+      gateway.pending.addAll({
+        snoozed: pendingOf(accountId, snoozed, '3:due'),
+        bobs: pendingOf('b1', bobs, '1:due'),
+      });
+      signedOut = () async => true;
+
+      await notifications.reconcile();
+
+      expect(gateway.scheduled, isEmpty);
+      expect(gateway.pending.keys, [bobs]);
+      expect(await rows(), isEmpty);
+      gateway.calls.clear();
+      await notifications.reconcile();
+      expect(gateway.calls, isEmpty);
+    });
+
+    test('gone while the run schedules: what it scheduled, before and after, '
+        'is cancelled', () async {
+      signOutAtFirstSchedule();
+
+      await notifications.reconcile();
+
+      expect(
+        gateway.scheduled.map((n) => n.osId),
+        unorderedEquals([rentId, rentReminderId]),
+      );
+      expect(gateway.pending, isEmpty);
+    });
+
+    test('also when a schedule fails after one landed, a failure the run '
+        'reports', () async {
+      var schedules = 0;
+      gateway.beforeCall = (call) async {
+        if (!call.startsWith('schedule ')) return;
+        signedOut = () async => true;
+        if (++schedules == 2) throw StateError('refused');
+      };
+
+      await expectLater(notifications.reconcile(), throwsStateError);
+
+      expect(gateway.scheduled, hasLength(1));
+      expect(gateway.pending, isEmpty);
+    });
+
+    test('a snooze that lands after the sign-out is cancelled at once, with '
+        'what the tray shows', () async {
+      now = reminderAt.add(const Duration(minutes: 1));
+      gateway.fire(reminderId);
+      signOutAtFirstSchedule();
+
+      await notifications.snooze(
+        key: '1:reminder:0',
+        taskId: 1,
+        duration: const Duration(minutes: 10),
+      );
+
+      expect(gateway.scheduled.map((n) => n.osId), [reminderId]);
+      expect(gateway.pending, isEmpty);
+      expect(gateway.tray, isEmpty);
+    });
+
+    test('a registry that cannot be read signs nobody out', () async {
+      signedOut = () async => throw StateError('unreadable');
+
+      await notifications.reconcile();
+
+      expect(
+        gateway.pending.keys,
+        unorderedEquals([reminderId, dueId, rentId, rentReminderId]),
+      );
     });
   });
 }

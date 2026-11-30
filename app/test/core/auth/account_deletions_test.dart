@@ -4,12 +4,15 @@ import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:vikunja_mobile/core/attachments/attachment_downloads.dart';
 import 'package:vikunja_mobile/core/auth/account_registry.dart';
 import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/core/auth/sign_out.dart';
 import 'package:vikunja_mobile/core/db/app_database.dart';
 import 'package:vikunja_mobile/core/notifications/local_notification_gateway_provider.dart';
+import 'package:vikunja_mobile/core/notifications/notification_actions.dart';
+import 'package:vikunja_mobile/core/notifications/notification_gateway.dart';
 import 'package:vikunja_mobile/core/notifications/session_reminders.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/widgets/widget_providers.dart';
@@ -137,5 +140,118 @@ void main() {
     auth.preferences.values[AccountRegistry.storageKey] = '{not json';
     await deletions.finishAll();
     expect(known, hasLength(1));
+  });
+
+  group('then cancels what the OS holds pending or shows for accounts the '
+      'registry does not know, left by a background run that scheduled after '
+      'the wipe (decision log: Notifications and widgets)', () {
+    String payloadOf(String accountId) => NotificationPayload(
+      accountId: accountId,
+      taskId: 1,
+      key: '1:due',
+    ).toJson();
+
+    ScheduledNotification pending(int osId, String payload) =>
+        ScheduledNotification(
+          osId: osId,
+          fireAt: now.add(const Duration(hours: 1)),
+          title: 'Water the plants',
+          body: 'Due now · Home',
+          payload: payload,
+          exact: true,
+        );
+
+    test("and nothing of a known account's or what is none of the "
+        "app's", () async {
+      final alice = await auth.seedAccount(
+        fullServer270(),
+        tokens: issueTokens(issuedAt: now),
+      );
+      gateway.pending.addAll({
+        101: pending(101, payloadOf(alice.id)),
+        102: pending(102, payloadOf('removed')),
+        103: pending(103, '{"id": 3}'),
+      });
+      gateway.tray.addAll({
+        201: payloadOf(alice.id),
+        202: payloadOf('removed'),
+        203: null,
+      });
+
+      expect(
+        await container.read(accountDeletionsProvider).finishAll(),
+        isTrue,
+      );
+
+      expect(gateway.cancelled, unorderedEquals([102, 202]));
+    });
+
+    test('an account signed in while the lists are read keeps what it '
+        'scheduled', () async {
+      await auth.seedAccount(
+        fullServer270(),
+        tokens: issueTokens(issuedAt: now),
+      );
+      gateway.beforeCall = (call) async {
+        if (call != 'pendingIds') return;
+        gateway.beforeCall = null;
+        final bob = await auth.seedAccount(
+          oauthServer230(),
+          tokens: issueTokens(issuedAt: now, userId: 8, username: 'bob'),
+          activate: false,
+        );
+        gateway.pending[301] = pending(301, payloadOf(bob.id));
+      };
+
+      await container.read(accountDeletionsProvider).finishAll();
+
+      expect(gateway.pending.keys, [301]);
+      expect(gateway.cancelled, isEmpty);
+    });
+
+    test('a registry that turns unreadable meanwhile cancels '
+        'nothing', () async {
+      await auth.seedAccount(
+        fullServer270(),
+        tokens: issueTokens(issuedAt: now),
+      );
+      gateway.pending[102] = pending(102, payloadOf('removed'));
+      gateway.beforeCall = (call) async {
+        if (call == 'pendingIds') {
+          auth.preferences.values[AccountRegistry.storageKey] = '{not json';
+        }
+      };
+
+      await container.read(accountDeletionsProvider).finishAll();
+
+      expect(gateway.cancelled, isEmpty);
+    });
+
+    for (final failing in ['pendingIds', 'delivered']) {
+      test('a failure at $failing still deletes the kept images of an '
+          'account the registry does not know', () async {
+        final alice = await auth.seedAccount(
+          fullServer270(),
+          tokens: issueTokens(issuedAt: now),
+        );
+        final root = Directory.systemTemp.createTempSync('unknown_images');
+        addTearDown(() => root.deleteSync(recursive: true));
+        auth.imageCacheRoot = () async => root;
+        final removed = Directory(p.join(root.path, 'removed'))..createSync();
+        File(p.join(removed.path, '1-xl')).writeAsStringSync('image');
+        final kept = Directory(p.join(root.path, alice.id))..createSync();
+        gateway.beforeCall = (call) async {
+          if (call == failing) throw StateError('refused');
+        };
+
+        expect(
+          await container.read(accountDeletionsProvider).finishAll(),
+          isTrue,
+        );
+
+        expect(removed.existsSync(), isFalse);
+        expect(kept.existsSync(), isTrue);
+      });
+    }
   });
 }

@@ -1067,6 +1067,39 @@ void main() {
     },
   );
 
+  test('a turn plans no reminders of an account the app removed during its '
+      'sync, which no message told the run (decision log: Notifications and '
+      'widgets)', () async {
+    container = newContainer(headless: true);
+    final entry = await signedIn(1, syncedAt: monday);
+    final db = databases[entry.id]!;
+    Task due(int id) => sampleTask(
+      id: id,
+      title: 'Task $id',
+      projectId: 7,
+      due: monday.add(Duration(hours: id)),
+      createdBy: const User(id: 1, username: 'u1'),
+    );
+    await db.projectsDao.upsertAll([sampleProject(id: 7, title: 'Work')]);
+    await db.tasksDao.upsertAll([due(1)], syncRunId: 'run');
+    Set<int>? plannedBefore;
+    engineOf(entry.id).onRefresh = () async {
+      plannedBefore = gateway.pending.keys.toSet();
+      await db.tasksDao.upsertAll([due(2)], syncRunId: 'sync');
+      // The app's sign-out: the account leaves the registry, then the wipe
+      // cancels what the OS holds for it.
+      await AccountRegistry(auth.preferences).remove(entry.id);
+      for (final osId in [...gateway.pending.keys]) {
+        await gateway.cancel(osId);
+      }
+    };
+
+    await runner().run();
+
+    expect(plannedBefore, contains(notificationOsIdFor(entry.id, '1:due')));
+    expect(gateway.pending, isEmpty);
+  });
+
   group('a link-share guest', () {
     Future<RegisteredAccount> guestSignedIn({DateTime? syncedAt}) async {
       final entry = await auth.seedGuest(

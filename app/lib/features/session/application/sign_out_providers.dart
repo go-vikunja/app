@@ -4,6 +4,7 @@ import 'package:vikunja_mobile/core/activity/activity_notifier.dart';
 import 'package:vikunja_mobile/core/activity/activity_tray.dart';
 import 'package:vikunja_mobile/core/attachments/attachment_image_providers.dart';
 import 'package:vikunja_mobile/core/attachments/image_disk_cache.dart';
+import 'package:vikunja_mobile/core/auth/account_registry.dart';
 import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/core/auth/link_share_providers.dart';
 import 'package:vikunja_mobile/core/auth/sign_out.dart';
@@ -13,6 +14,7 @@ import 'package:vikunja_mobile/core/background/background_runner_channel.dart';
 import 'package:vikunja_mobile/core/files/file_actions_providers.dart';
 import 'package:vikunja_mobile/core/notifications/local_notification_gateway_provider.dart';
 import 'package:vikunja_mobile/core/notifications/notification_actions.dart';
+import 'package:vikunja_mobile/core/notifications/notification_gateway.dart';
 import 'package:vikunja_mobile/core/notifications/notification_providers.dart';
 import 'package:vikunja_mobile/core/notifications/notification_schedulers.dart';
 import 'package:vikunja_mobile/core/notifications/session_reminders.dart';
@@ -205,10 +207,50 @@ AccountDeletions accountDeletions(Ref ref) => AccountDeletions(
     }
   },
   wipeUnknown: (knownAccountIds) async {
-    final root = await ref.read(imageDiskCacheRootProvider)();
-    await ImageDiskCache.deleteOtherAccounts(root, knownAccountIds);
+    try {
+      await _cancelNotificationsOfUnknownAccounts(
+        ref.read(notificationGatewayProvider),
+        ref.read(accountRegistryProvider),
+      );
+    } finally {
+      final root = await ref.read(imageDiskCacheRootProvider)();
+      await ImageDiskCache.deleteOtherAccounts(root, knownAccountIds);
+    }
   },
 );
+
+/// What the OS holds pending or shows for an account the registry does not
+/// know: a headless isolate that scheduled after the account's wipe and
+/// ended before it looked at the registry again leaves it (decision log:
+/// Notifications and widgets). Both lists are read before the registry,
+/// so an account signed in meanwhile is known by then and keeps what it
+/// scheduled; an unreadable registry cancels nothing.
+Future<void> _cancelNotificationsOfUnknownAccounts(
+  NotificationGateway gateway,
+  AccountRegistry registry,
+) async {
+  final pending = await gateway.pendingIds();
+  final shown = await gateway.delivered();
+  final known = await registry.knownAccountIds();
+  if (known == null) return;
+  bool unknown(String? payload) =>
+      switch (NotificationPayload.tryParse(payload)) {
+        final parsed? => !known.contains(parsed.accountId),
+        null => false,
+      };
+  final osIds = {
+    for (final MapEntry(key: osId, value: payload) in pending.entries)
+      if (unknown(payload)) osId,
+    for (final notification in shown)
+      if (unknown(notification.payload)) notification.osId,
+  };
+  for (final osId in osIds) {
+    await gateway.cancel(osId);
+  }
+  if (osIds.isNotEmpty) {
+    _log.info('Cancelled ${osIds.length} notifications of removed accounts');
+  }
+}
 
 @Riverpod(keepAlive: true)
 SignOut signOut(Ref ref) => SignOut(

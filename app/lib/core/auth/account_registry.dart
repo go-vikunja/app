@@ -224,6 +224,12 @@ final class AccountRegistry {
     return ids;
   });
 
+  /// Signed out as storage says, which an isolate that read the registry
+  /// before the app's sign-out cannot tell (decision log: Several
+  /// accounts). An unreadable registry signs nobody out.
+  Future<bool> signedOut(String accountId) async =>
+      await knownAccountIds() != null && await find(accountId) == null;
+
   /// The local data of [accountId] is gone: it leaves [accountsToDelete].
   Future<void> dataDeleted(String accountId) =>
       _update((_) => null, toDelete: _without(accountId));

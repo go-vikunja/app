@@ -228,7 +228,7 @@ final class WidgetPublishersProvider
   }
 }
 
-String _$widgetPublishersHash() => r'6dd3aa28971cb0768d3652f6dbf02f696bad8b19';
+String _$widgetPublishersHash() => r'd1316ee3ce0d3f3821cd0f01eecc46c406082b5a';
 
 /// The quiet a publisher waits for after a change to what its widgets
 /// read; a test shortens it.

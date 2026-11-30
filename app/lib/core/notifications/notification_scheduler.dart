@@ -57,7 +57,10 @@ typedef NotificationPresentation = ({
 /// It runs after every change to the tasks, reminders, assignees or
 /// projects (debounced), after a change of this account's preferences, and
 /// whenever the caller asks. Without the notification permission, or with
-/// every kind switched off, it cancels everything the account holds.
+/// every kind switched off, it cancels everything the account holds. In a
+/// headless isolate a run or a snooze that schedules asks the stored
+/// registry right before and after; once the app has signed the account
+/// out, it cancels everything the account holds and stays quiet.
 final class NotificationScheduler {
   new({
     required this.accountId,
@@ -72,6 +75,7 @@ final class NotificationScheduler {
     this.debounce = const Duration(milliseconds: 700),
     this._createTimer = Timer.new,
     this._followSubscriptions = false,
+    this._signedOutMeanwhile,
   }) : _linkKey = linkKey ?? _noLinkKey,
        _now = now ?? DateTime.now {
     _tableUpdates = _db
@@ -119,6 +123,11 @@ final class NotificationScheduler {
   /// is assigned to; never for a link-share guest, who can follow nothing
   /// (decision log: Notifications and widgets).
   final bool _followSubscriptions;
+
+  /// In a headless isolate: whether the app has signed the account out
+  /// since this isolate read the registry, which no message tells a step
+  /// under way; null in the app, whose registry is current.
+  final Future<bool> Function()? _signedOutMeanwhile;
   late final StreamSubscription<Object?> _tableUpdates;
   late final StreamSubscription<Object?> _preferenceChanges;
 
@@ -218,25 +227,28 @@ final class NotificationScheduler {
       return;
     }
     await _db.scheduledNotificationsDao.upsert(row);
-    if (capabilities.permission == NotificationPermission.granted) {
-      await _gateway.schedule(
-        ScheduledNotification(
-          osId: row.osId,
-          fireAt: until,
-          title: row.title,
-          body: row.body,
-          payload: NotificationPayload(
-            accountId: accountId,
-            taskId: row.taskId,
-            key: row.key,
-            linkKey: linkKey,
-            occurrence: row.snoozeOriginalFireAt,
-          ).toJson(),
-          exact: capabilities.exactAlarms,
-          privacy: presentation.privacy,
-          snoozeOnly: row.snoozeOnly,
-        ),
-      );
+    if (capabilities.permission == NotificationPermission.granted &&
+        !await _scheduleWhileSignedIn(
+          () => _gateway.schedule(
+            ScheduledNotification(
+              osId: row.osId,
+              fireAt: until,
+              title: row.title,
+              body: row.body,
+              payload: NotificationPayload(
+                accountId: accountId,
+                taskId: row.taskId,
+                key: row.key,
+                linkKey: linkKey,
+                occurrence: row.snoozeOriginalFireAt,
+              ).toJson(),
+              exact: capabilities.exactAlarms,
+              privacy: presentation.privacy,
+              snoozeOnly: row.snoozeOnly,
+            ),
+          ),
+        )) {
+      return;
     }
     _log.fine('Snoozed a notification of task $taskId by $duration');
     await reconcile();
@@ -377,6 +389,41 @@ final class NotificationScheduler {
     _log.fine('Cancelled ${osIds.length} notifications of account $accountId');
   }
 
+  /// Runs [schedule] only while the account is signed in, and looks again
+  /// afterwards, also after a failure: the app's wipe may have come before
+  /// what it scheduled (decision log: Notifications and widgets). False
+  /// once the account is gone: everything it holds is cancelled and this
+  /// scheduler disposed.
+  Future<bool> _scheduleWhileSignedIn(Future<void> Function() schedule) async {
+    if (await _cancelIfSignedOut()) return false;
+    var signedOut = false;
+    try {
+      await schedule();
+    } finally {
+      signedOut = await _cancelIfSignedOut();
+    }
+    return !signedOut;
+  }
+
+  Future<bool> _cancelIfSignedOut() async {
+    final signedOutMeanwhile = _signedOutMeanwhile;
+    if (signedOutMeanwhile == null) return false;
+    try {
+      if (!await signedOutMeanwhile()) return false;
+    } on Object catch (error) {
+      // Like an unreadable registry, which signs nobody out.
+      _log.info('Could not read the account registry: ${error.runtimeType}');
+      return false;
+    }
+    await dispose();
+    await cancelAll();
+    _log.info(
+      'Account $accountId was signed out meanwhile: its notifications '
+      'cancelled',
+    );
+    return true;
+  }
+
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
@@ -505,27 +552,37 @@ final class NotificationScheduler {
     // Known before they reach the OS, so that a sign-out meanwhile cancels
     // them too.
     _heldOsIds = {..._heldOsIds, ...osIds.values};
-    for (final entry in schedule) {
-      if (_disposed) return;
-      await _gateway.schedule(
-        ScheduledNotification(
-          osId: osIds[entry.key]!,
-          fireAt: entry.fireAt,
-          title: entry.title,
-          body: entry.body,
-          payload: NotificationPayload(
-            accountId: accountId,
-            taskId: entry.taskId,
-            key: entry.key,
-            linkKey: linkKey,
-            occurrence: entry.occurrence,
-          ).toJson(),
-          exact: capabilities.exactAlarms,
-          privacy: privacy,
-          snoozeOnly: entry.snoozeOnly,
-        ),
-      );
+    var reachedOs = true;
+    if (schedule.isNotEmpty &&
+        !await _scheduleWhileSignedIn(() async {
+          for (final entry in schedule) {
+            if (_disposed) {
+              reachedOs = false;
+              return;
+            }
+            await _gateway.schedule(
+              ScheduledNotification(
+                osId: osIds[entry.key]!,
+                fireAt: entry.fireAt,
+                title: entry.title,
+                body: entry.body,
+                payload: NotificationPayload(
+                  accountId: accountId,
+                  taskId: entry.taskId,
+                  key: entry.key,
+                  linkKey: linkKey,
+                  occurrence: entry.occurrence,
+                ).toJson(),
+                exact: capabilities.exactAlarms,
+                privacy: privacy,
+                snoozeOnly: entry.snoozeOnly,
+              ),
+            );
+          }
+        })) {
+      return;
     }
+    if (!reachedOs) return;
     if (rearm) _rearmPending = false;
     if (_disposed) return;
     _heldOsIds = osIds.values.toSet();

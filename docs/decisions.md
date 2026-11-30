@@ -620,6 +620,7 @@ How the code carries this out: [architecture 6.1](architecture.md#61-local-notif
 - **Exact alarms are asked for at the onboarding** with the notification permission; without them Android falls back to inexact alarms, up to an hour late, which the app says. Never `USE_EXACT_ALARM` (why: Play reserves it for alarm, timer and calendar apps).
 - **A muted Reminders channel counts as off in the app** while the scheduler keeps scheduling (why: turning it on then works at once).
 - **Sign-out cancels every notification of the account** before its database goes, also those only the OS lists as pending (why: another isolate's snooze is recorded only in the database). Session reminders are [Sessions](#sessions)'s, hidden texts and the lock's effects [Security and privacy](#security-and-privacy)'s.
+- **A background run, notification action or widget worker stops for an account the app has removed:** it cancels everything the account holds, as sign-out does, and each start cancels what the OS still holds pending or shows for an account the registry does not know (why: a sign-out's message reaches at most a background run's next step, never a step under way, a notification action or the widget worker, so their schedules can land after the app's wipe). A registry that cannot be read removes nothing (why: it must never silence an account still signed in).
 
 ### Actions
 
@@ -649,7 +650,7 @@ Limits:
 - *Platform:* While the app is closed only background runs refill the window, and a reminder due during a force stop is lost unless due less than 3 h before the next start.
 - *App:* A second snoozed entry behind a full window is forgotten.
 - *Server:* A follow change made on the web reaches the phone only with the next read of the task; until then it may ring once more or stay silent.
-- *App:* A background run can still plan reminders of an account removed meanwhile.
+- *App:* Reminders that a background run, notification action or widget worker schedules for an account removed at that moment stay, and can ring, until the app's next start when the OS ends that isolate before it looks at the registry again.
 - *Platform:* iOS widgets refresh with the app closed only through background runs.
 - *App:* An iOS widget's Done reaches the server only at the app's next start, resume, background run or notification action (why: the extension holds no token).
 - *App:* The widget host can act as the app through Glance's list template and sees the link key ([R17](threat-model.md#7-residual-and-accepted-risks)); accepted. A fixed list with "+N more" or an own list behind a checking trampoline would close it.

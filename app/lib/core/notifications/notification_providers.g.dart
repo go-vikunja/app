@@ -160,7 +160,7 @@ final class NotificationSchedulerProvider
 }
 
 String _$notificationSchedulerHash() =>
-    r'c028ecaa1fd0967811f8e95488d75403237821c8';
+    r'e79df430fc5044f77c77358e41517608aa4f3935';
 
 /// One account's scheduler, reconciling when built (app start, and the
 /// first run of a background action; the app's first build in a process

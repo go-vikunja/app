@@ -106,6 +106,9 @@ NotificationScheduler? notificationScheduler(Ref ref, String accountId) {
         : () => _storedAccountsWindow(registry, window),
     linkKey: () => readWidgetLinkKey(ref.read(preferencesStoreProvider)),
     now: ref.watch(clockProvider),
+    signedOutMeanwhile: registry == null
+        ? null
+        : () => registry.signedOut(accountId),
   );
   final rearmDue = ref
       .watch(notificationSchedulersProvider)

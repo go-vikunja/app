@@ -95,21 +95,9 @@ WidgetPublishers widgetPublishers(Ref ref) {
       l10n: ref.read(deviceAppLocalizationsProvider),
       now: ref.read(clockProvider)(),
     ),
-    signedOutMeanwhile: registry == null
-        ? null
-        : (accountId) => _signedOutInStorage(registry, accountId),
+    signedOutMeanwhile: registry?.signedOut,
   );
 }
-
-/// The stored registry, not this isolate's copy of it (decision log:
-/// Several accounts). An unreadable one signs nobody out, so it never puts
-/// "Account removed" on the widgets of an account still signed in.
-Future<bool> _signedOutInStorage(
-  AccountRegistry registry,
-  String accountId,
-) async =>
-    await registry.knownAccountIds() != null &&
-    await registry.find(accountId) == null;
 
 /// The quiet a publisher waits for after a change to what its widgets
 /// read; a test shortens it.
