@@ -1,6 +1,7 @@
 """Tests the release scripts' check of the vikunja.io pages
-(check_website_pages in tool/ci/release_lib.sh) with a fake curl first on
-PATH, and that its list is what the app and the store listings link."""
+(check_website_pages in tool/ci/release_lib.sh) and the weekly one
+(tool/ci/website_pages.sh) with a fake curl first on PATH, and that their list
+is what the app and the store listings link."""
 import glob
 import json
 import os
@@ -13,6 +14,7 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 LIB = os.path.join(ROOT, 'tool/ci/release_lib.sh')
+WEEKLY = os.path.join(ROOT, 'tool/ci/website_pages.sh')
 VIKUNJA_IO = re.compile(r'https://vikunja\.io(?:/[^\s`\'"<>()]*)?')
 
 FAKE_CURL = r'''
@@ -89,6 +91,11 @@ class WebsitePagesTest(unittest.TestCase):
                'FAKE_LOG': self.log, 'FAKE_PAGES': json.dumps(site), 'REAL': '1' if real else '0', **extra}
         return subprocess.run(['bash', '-c', HARNESS, 'bash', LIB, *arguments], env=env, capture_output=True,
                               text=True, timeout=60)
+
+    def weekly(self, site, **extra):
+        env = {'PATH': os.path.join(self.tmp, 'bin') + os.pathsep + os.environ.get('PATH', os.defpath),
+               'FAKE_LOG': self.log, 'FAKE_PAGES': json.dumps(site), **extra}
+        return subprocess.run([WEEKLY], env=env, capture_output=True, text=True, timeout=60)
 
     def reasons(self, result):
         return [line[len('REASON '):] for line in result.stdout.splitlines() if line.startswith('REASON ')]
@@ -179,6 +186,42 @@ class WebsitePagesTest(unittest.TestCase):
         self.assertEqual(result.stdout.splitlines(), [f'Would check that {page} opens signed out.'
                                                        for page in self.pages])
         self.assertEqual(self.curl_calls(), [])
+
+    def test_the_weekly_check_passes_while_every_page_opens(self):
+        result = self.weekly(self.site(), GITHUB_ACTIONS='true')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr, '')
+        self.assertNotIn('::error', result.stdout)
+        self.assertEqual([call[-1] for call in self.curl_calls()], self.pages)
+
+    def test_the_weekly_check_fails_naming_each_page(self):
+        site = self.site(**{'https://vikunja.io/help/mobile': '404'})
+        del site['https://vikunja.io/imprint/']
+        result = self.weekly(site, GITHUB_ACTIONS='true')
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(len(self.curl_calls()), len(self.pages), 'every page is fetched')
+        for page, status in (('https://vikunja.io/help/mobile', '404'), ('https://vikunja.io/imprint/', '000')):
+            with self.subTest(page):
+                self.assertIn(f'error: {page} answered {status}: the app or a store listing links it', result.stderr)
+                self.assertIn(f'::error title=Website page does not open::{page} answered {status}: ', result.stdout)
+        self.assertNotIn('https://vikunja.io/privacy/', result.stderr)
+
+    def test_the_weekly_check_annotates_only_on_github(self):
+        result = self.weekly(self.site(**{'https://vikunja.io/help/mobile': '404'}))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('error: https://vikunja.io/help/mobile answered 404', result.stderr)
+        self.assertNotIn('::error', result.stdout)
+
+    def test_the_weekly_check_ignores_the_release_switch(self):
+        for value in ('true', 'yes'):
+            with self.subTest(value):
+                open(self.log, 'w', encoding='utf-8').close()
+                result = self.weekly(self.site(**{'https://vikunja.io/privacy/': '503'}),
+                                     VIKUNJA_APP_SKIP_WEBSITE_CHECK=value)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn('error: https://vikunja.io/privacy/ answered 503', result.stderr)
+                self.assertNotIn('VIKUNJA_APP_SKIP_WEBSITE_CHECK', result.stdout + result.stderr)
+                self.assertEqual(len(self.curl_calls()), len(self.pages))
 
 
 class WebsitePageListTest(unittest.TestCase):

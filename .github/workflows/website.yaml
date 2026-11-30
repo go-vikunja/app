@@ -1,0 +1,28 @@
+name: Website pages
+
+# Fails while a vikunja.io page that the app and the store listings link does
+# not open signed out (decision log: Releases). A workflow of its own, so that
+# its failure, such as every week until the pages are first published, does not
+# hide a failure of "Upstream versions".
+on:
+  schedule:
+    - cron: "47 5 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  pages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: tool/ci/website_pages.sh

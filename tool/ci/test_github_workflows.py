@@ -16,7 +16,7 @@ COMPOSE = os.path.join(ROOT, 'test_servers', 'docker-compose.yaml')
 SERVER_CAPABILITIES = os.path.join(ROOT, 'packages', 'vikunja_domain', 'lib', 'src', 'server',
                                    'server_capabilities.dart')
 
-WORKFLOW_FILES = {'ci.yaml', 'release.yaml', 'upstream.yaml', 'contract-matrix.yaml', 'crowdin.yaml'}
+WORKFLOW_FILES = {'ci.yaml', 'release.yaml', 'upstream.yaml', 'website.yaml', 'contract-matrix.yaml', 'crowdin.yaml'}
 ALLOWED_ACTIONS = {'actions/checkout', 'actions/cache', 'actions/setup-node', 'actions/upload-artifact',
                    'actions/download-artifact'}
 RUNNERS = {'ubuntu-24.04', 'xcode-27'}
@@ -214,6 +214,7 @@ class GitHubWorkflowsTest(unittest.TestCase):
         cls.ci = cls.workflows['ci.yaml']
         cls.release = cls.workflows['release.yaml']
         cls.upstream = cls.workflows['upstream.yaml']
+        cls.website = cls.workflows['website.yaml']
         cls.matrix = cls.workflows['contract-matrix.yaml']
         cls.crowdin = cls.workflows['crowdin.yaml']
 
@@ -239,10 +240,12 @@ class GitHubWorkflowsTest(unittest.TestCase):
             with self.subTest(event):
                 self.assertIsNone(ci[event])
         self.assertEqual(triggers(self.release), {'push': {'tags': ['v*']}})
-        upstream = triggers(self.upstream)
-        self.assertEqual(set(upstream), {'schedule', 'workflow_dispatch'})
-        self.assertEqual(len(upstream['schedule']), 1)
-        self.assertIsNone(upstream['workflow_dispatch'])
+        for workflow in (self.upstream, self.website):
+            with self.subTest(workflow['name']):
+                weekly = triggers(workflow)
+                self.assertEqual(set(weekly), {'schedule', 'workflow_dispatch'})
+                self.assertEqual(len(weekly['schedule']), 1)
+                self.assertIsNone(weekly['workflow_dispatch'])
         matrix = triggers(self.matrix)
         self.assertEqual(set(matrix), {'schedule', 'push', 'workflow_dispatch'})
         self.assertEqual(matrix['push'], {'tags': ['v*']})
@@ -353,12 +356,22 @@ class GitHubWorkflowsTest(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(self.release['jobs'][name]['runs-on'], 'xcode-27')
 
-    def test_the_upstream_versions_job(self):
-        self.assertEqual(list(self.upstream['jobs']), ['versions'])
-        job = self.upstream['jobs']['versions']
-        self.assertEqual(kinds(job), ['actions/checkout', 'run'])
-        self.assertEqual(runs(job), ['tool/ci/upstream.sh'])
-        self.assertNotIn('env', job)
+    def test_the_weekly_workflows(self):
+        self.assertEqual(list(self.upstream['jobs']), ['versions'],
+                         'a failing website check must not share a run, and its status, with the pins')
+        self.assertEqual(list(self.website['jobs']), ['pages'])
+        self.assertEqual(self.upstream['name'], 'Upstream versions')
+        self.assertEqual(self.website['name'], 'Website pages')
+        for file, job, script in (('upstream.yaml', self.upstream['jobs']['versions'], 'tool/ci/upstream.sh'),
+                                  ('website.yaml', self.website['jobs']['pages'], 'tool/ci/website_pages.sh')):
+            with self.subTest(file):
+                self.assertEqual(kinds(job), ['actions/checkout', 'run'])
+                self.assertEqual(runs(job), [script])
+                self.assertNotIn('env', job)
+                self.assertNotIn('env', step_running(job, script))
+                self.assertNotIn('if', job, 'it runs on the schedule and by hand')
+                self.assertNotIn('vars.', self.texts[file],
+                                 'no repository variable reaches the weekly run, VIKUNJA_APP_SKIP_WEBSITE_CHECK included')
 
     def test_the_contract_matrix(self):
         self.assertEqual(list(self.matrix['jobs']), ['contract'])
@@ -547,6 +560,7 @@ class GitHubWorkflowsTest(unittest.TestCase):
     def test_secrets_only_in_the_publish_jobs(self):
         self.assertNotRegex(self.texts['ci.yaml'], SECRETS_REFERENCE)
         self.assertNotRegex(self.texts['upstream.yaml'], SECRETS_REFERENCE)
+        self.assertNotRegex(self.texts['website.yaml'], SECRETS_REFERENCE)
         self.assertNotRegex(self.texts['contract-matrix.yaml'], SECRETS_REFERENCE)
         self.assertNotRegex(json.dumps(self.crowdin['jobs']['pull-request']), SECRETS_REFERENCE)
         others = dict(self.release, jobs={name: job for name, job in self.release['jobs'].items()

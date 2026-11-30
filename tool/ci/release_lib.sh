@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # Shared by the release scripts: release.sh, release_build.sh, release_sign.sh,
-# release_publish.sh, ios_release.sh and ios_publish.sh source it after lib.sh
-# (decision log: Releases).
+# release_publish.sh, ios_release.sh and ios_publish.sh source it after lib.sh,
+# the weekly website_pages.sh alone (decision log: Releases).
 # shellcheck disable=SC2034
 
 OFFICIAL_REPOSITORY=go-vikunja/app
@@ -185,16 +185,12 @@ RELEASE_WEBSITE_PAGES=(
   https://vikunja.io/imprint/
 )
 
-# Each page must answer 200 signed out, after at most five redirects over
-# https. Failures go to the caller's refuse MESSAGE REASON after the loop, since
-# refuse may exit; --would only names the checks. An anchor is not checked, so
-# a page is fetched once. VIKUNJA_APP_SKIP_WEBSITE_CHECK=true skips the check,
-# so that a hotfix does not wait for the website; false or unset runs it, and
-# any other value is refused.
+# The release's check: fetch_website_pages, which
+# VIKUNJA_APP_SKIP_WEBSITE_CHECK=true skips, so that a hotfix does not wait for
+# the website; false or unset runs it, and any other value is refused.
 # Usage: check_website_pages [--would]
 check_website_pages() {
   local skip="${VIKUNJA_APP_SKIP_WEBSITE_CHECK:-false}"
-  local url page seen=" " status failed_messages=() failed_reasons=() i
   case "$skip" in
     true)
       if [[ "${1:-}" == --would ]]; then
@@ -212,6 +208,17 @@ check_website_pages() {
       refuse "VIKUNJA_APP_SKIP_WEBSITE_CHECK is ${skip}: it must be true or false" "VIKUNJA_APP_SKIP_WEBSITE_CHECK"
       ;;
   esac
+  fetch_website_pages "$@"
+}
+
+# Each page must answer 200 signed out, after at most five redirects over
+# https. Failures go to the caller's refuse MESSAGE REASON after the loop, since
+# refuse may exit; --would only names the checks. An anchor is not checked, so
+# a page is fetched once. The weekly website_pages.sh calls it without the
+# release's switch.
+# Usage: fetch_website_pages [--would]
+fetch_website_pages() {
+  local url page seen=" " status failed_messages=() failed_reasons=() i
   for url in "${RELEASE_WEBSITE_PAGES[@]}"; do
     page="${url%%#*}"
     if [[ "$seen" == *" ${page} "* ]]; then

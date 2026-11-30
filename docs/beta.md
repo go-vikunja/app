@@ -233,7 +233,7 @@ The trial of 2026-11-16 in the maintainer's test repository ([Releases]) passed 
    - anonymous pulls from Docker Hub against its rate limits (a login is not built);
    - GitHub's macOS runners, which three times had none free for `ios` ([releasing.md](releasing.md#when-the-publish-job-fails));
    - `ios` on the image `xcode-27` (Xcode 27, like the releases), booting a simulator for the XCTests after the build, and resolving sentry_flutter's Swift package, the `sentry-apple-binaries` checkout and its two binary archives, whose download stalled for about 18 minutes in a sandboxed local build ([releasing.md](releasing.md#each-testflight-build));
-   - the per-ABI APKs in the release build and its artifact; the first runs of the workflow "Upstream versions" and of Dependabot;
+   - the per-ABI APKs in the release build and its artifact; the first runs of the workflows "Upstream versions" and "Website pages" and of Dependabot. "Website pages" fails every week until kolaente has published the pages ([step 6](#6-the-apps-pages-on-vikunjaio)), which no commit fixes; as a workflow of its own, its failure does not hide one of "Upstream versions";
    - Gradle's dependency verification on Linux, whose `aapt2` is trusted without a checksum, and of the Sentry artifacts ([releasing.md](releasing.md#gradle-dependency-verification));
    - the workflow "Contract matrix", whose nightly run starts with the push and which pulls six server images from Docker Hub per run ([Servers](decisions.md#servers));
    - the release build taking the repository variable `VIKUNJA_APP_SENTRY_DSN`, whose log shows the OK line of `check_sentry_dsn` or its notice, and the DSN itself in the step's environment, as GitHub masks no variable ([releasing.md](releasing.md#crash-reports));
