@@ -73,7 +73,7 @@ check "the previous app's widget provider is disabled" component_disabled "$old_
 section "Signing in"
 cleartext=""
 if [[ "$server" == http://* ]]; then cleartext=", allow the unencrypted connection"; fi
-owner \
+tester \
   "Enter ${server}, tap Continue${cleartext} and $(sign_in_hint)." \
   "Come back here once the app is back from the browser."
 expect_shell "the first sync shows the tasks" 180 synced "${synced[@]}"

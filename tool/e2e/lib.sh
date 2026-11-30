@@ -233,8 +233,8 @@ sign_in_hint() {
   fi
 }
 
-# owner <step>...: shows the owner's steps and waits for Enter.
-owner() {
+# tester <step>...: shows the tester's steps and waits for Enter.
+tester() {
   local step reply
   echo
   echo ">>> Your turn on ${avd} (${serial}):"
@@ -246,15 +246,15 @@ owner() {
   guard_device
 }
 
-# owner_confirms <description> <question>: a check the owner judges.
-owner_confirms() {
+# tester_confirms <description> <question>: a check the tester judges.
+tester_confirms() {
   local reply
   read -r -p "??? $2 [y/n] " reply </dev/tty
   echo "${reply}"
   guard_device
   case "$reply" in
-    y | Y | j | J) pass "$1 (seen by the owner)" ;;
-    *) fail "$1 (not seen by the owner)" ;;
+    y | Y | j | J) pass "$1 (seen by the tester)" ;;
+    *) fail "$1 (not seen by the tester)" ;;
   esac
 }
 
@@ -338,7 +338,7 @@ wait_for() {
 }
 
 # expect_screen <description> <seconds> <name> <find arguments...>: when the
-# dump holds no text of the app at all, the owner judges the screenshot.
+# dump holds no text of the app at all, the tester judges the screenshot.
 expect_screen() {
   local description="$1" seconds="$2" name="$3"
   shift 3
@@ -347,7 +347,7 @@ expect_screen() {
   elif ui has-app-text "${out}/${name}.xml"; then
     fail "${description} (see ${name}.png)"
   else
-    owner_confirms "$description" "The dump of ${name} has no text of the app. Does ${out}/${name}.png show it? (${description})"
+    tester_confirms "$description" "The dump of ${name} has no text of the app. Does ${out}/${name}.png show it? (${description})"
   fi
 }
 
@@ -360,7 +360,7 @@ expect_absent() {
   elif ui has-app-text "${out}/${name}.xml"; then
     pass "$description"
   else
-    owner_confirms "$description" "The dump of ${name} has no text of the app. Is that so in ${out}/${name}.png? (${description})"
+    tester_confirms "$description" "The dump of ${name} has no text of the app. Is that so in ${out}/${name}.png? (${description})"
   fi
 }
 
@@ -402,7 +402,7 @@ expect_theme() {
       fail "the theme is $1 on $2 (mean brightness ${mean}, see $2.png)"
     fi
   else
-    owner_confirms "the theme is $1 on $2" "Is the app $1 in ${out}/$2.png?"
+    tester_confirms "the theme is $1 on $2" "Is the app $1 in ${out}/$2.png?"
   fi
 }
 
@@ -545,7 +545,7 @@ expect_no_crash() {
   elif (($1)); then
     pass "no uncaught Dart error"
   else
-    owner_confirms "no uncaught Dart error" \
+    tester_confirms "no uncaught Dart error" \
       "A release build logs its Dart errors only in its own log. On the Account tab tap the version line at the bottom, then $(ui string en supportDetailsTitle) ($(ui string de supportDetailsTitle)): does its log have no line with 'SEVERE Uncaught' or 'SEVERE Flutter'?"
   fi
 }

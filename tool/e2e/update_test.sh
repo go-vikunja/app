@@ -93,7 +93,7 @@ expect_reminders_channel() {
   if [[ "$name" == "$want" ]]; then
     pass "the channel reminders is named ${want}"
   else
-    owner_confirms "the channel reminders is named ${want}" \
+    tester_confirms "the channel reminders is named ${want}" \
       "dumpsys shows its name as '${name}'. Does Settings > Apps > Vikunja > Notifications list '${want}'?"
   fi
 }
@@ -104,7 +104,7 @@ address_unlocked() {
 
 # first-frame.png is taken as `am start -W` returns, which waits for the
 # first frame. The launch screen before it follows the system's mode, so
-# unless a light system shows a dark screenshot, the owner judges the
+# unless a light system shows a dark screenshot, the tester judges the
 # recording.
 expect_dark_first_frame() {
   local mean frames="${out}/first-start.mp4"
@@ -116,12 +116,12 @@ expect_dark_first_frame() {
     frames="${out}/first-frames.png (the first 4 s, 8 frames a second, row by row)"
   fi
   if [[ "$(shell_ cmd uimode night 2>/dev/null)" != *"mode: no"* ]]; then
-    owner_confirms "dark from the first frame" \
+    tester_confirms "dark from the first frame" \
       "The system is not in light mode, so first-frame.png cannot tell the launch screen from the app. Look at ${frames}: is the app dark from its first own frame, right after the launch screen with the logo, without a light frame of the app?"
   elif mean="$(brightness first-frame)" && looks dark "$mean"; then
     pass "dark from the first frame (first-frame.png, mean brightness ${mean})"
   else
-    owner_confirms "dark from the first frame" \
+    tester_confirms "dark from the first frame" \
       "first-frame.png, taken as the start returned, is not dark (mean brightness ${mean:-unknown}); it may still show the launch screen, which follows the light system (decision log: Look and layout). Look at ${frames}: is the app dark from its first own frame, right after the launch screen with the logo, without a light frame of the app?"
   fi
 }
@@ -142,7 +142,7 @@ confirm_wipe
 reinstall "$old_apk"
 [[ "$(installed_version_code)" == "$old_code" ]] || die "the previous app did not install"
 start_app
-owner \
+tester \
   "The previous app is open: enter ${server} and $(sign_in_hint)." \
   "$old_settings" \
   "Optional: place its widget on the home screen and add its Quick Settings tile." \
@@ -201,7 +201,7 @@ if ((kept)); then
   if ((seen_progress)); then
     pass "Connect showed the progress line while it kept the session"
   else
-    owner_confirms "Connect showed the progress line while it kept the session" \
+    tester_confirms "Connect showed the progress line while it kept the session" \
       "Does ${out}/first-start.mp4 show $(label previousAppSigningIn) (host ${host_port}) with Cancel?"
   fi
   if ((seen_note)); then
@@ -210,7 +210,7 @@ if ((kept)); then
       check "the note asks to set up the previous app's widgets" shows note previousAppNoteWidgets
     fi
   else
-    owner_confirms "the first-sync screen showed the note that you're still signed in" \
+    tester_confirms "the first-sync screen showed the note that you're still signed in" \
       "Does ${out}/first-start.mp4 show $(label previousAppNoteSignedIn)?"
   fi
   check "the previous app's session was kept and the first sync shows the tasks" test "$shell_shown" = 1
@@ -256,7 +256,7 @@ if ((!kept)); then
   expect_absent "after a force-stop no progress line shows" restart previousAppSigningIn
 
   section "Signing in again"
-  owner \
+  tester \
     "Tap $(ui string de connectContinue), allow the unencrypted connection and $(sign_in_hint)." \
     "Come back here once the app is back from the browser."
   expect_shell "the first sync shows the tasks" 180 synced "${synced[@]}"
@@ -266,10 +266,10 @@ fi
 
 section "Settings and widgets"
 if ((kept)); then choice=appearanceThemeLight colors=on; else choice=appearanceThemeDark colors=off; fi
-owner_confirms "the previous app's theme and colors carried over" \
+tester_confirms "the previous app's theme and colors carried over" \
   "Account tab > $(label appearanceHeading): is $(label "$choice") chosen with $(label appearanceOnThisDevice) under it, and $(label appearanceSystemColors) ${colors}?"
 if ((old_widgets > 0)); then
-  owner_confirms "the previous app's widget waits for its setup" \
+  tester_confirms "the previous app's widget waits for its setup" \
     "Does the Widgets page list $(label widgetsPlacedPreviousApp) as not set up, and does a tap on the placed widget open its setup?"
 fi
 
