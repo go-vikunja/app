@@ -215,6 +215,27 @@ abstract interface class AttachmentsPort {
     int? size,
     CancelToken? cancel,
   });
+
+  /// The original as it arrives, each chunk added to [into] and none kept,
+  /// so a file too large for [fetch] can be checked in constant memory.
+  /// Reading stops at the first byte past [maxBytes], by the answer's
+  /// `Content-Length` or by what arrives, and closes the connection; the
+  /// result is the number of bytes the body had, or a number above
+  /// [maxBytes] when it stopped there, with only the bytes within it in
+  /// [into]. [into] is never closed.
+  ///
+  /// A missing attachment is `NotFound` code 4011, a foreign one
+  /// `Forbidden`; a request that gets no answer is a `NetworkFailure`, and a
+  /// body that breaks off or times out after the answer arrived an
+  /// `UnexpectedResponse` with its status. [cancel] closes the connection,
+  /// also while the body arrives, and the read ends with dio's cancel.
+  Future<int> stream(
+    int taskId,
+    int attachmentId, {
+    required Sink<List<int>> into,
+    required int maxBytes,
+    CancelToken? cancel,
+  });
 }
 
 final class AttachmentBlob {

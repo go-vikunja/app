@@ -260,7 +260,7 @@ Because of this, the Vikunja mobile app currently has to:
 
 - **Tasks:** never resend a task create that may have arrived. The app shows it as an unconfirmed create for the user to resolve by hand, and holds back every queued change that depends on it (edits, labels, uploads). A 5xx on a create is handled the same way, because the server may have committed before it failed.
 - **Labels:** recover a lost label create by searching the user's labels for the same title created around the time of the attempt. This can adopt a label that was made on the web at the same moment.
-- **Attachments:** recover a lost upload by matching name, size, uploader and time, then downloading the file and comparing it byte for byte. Above 25 MiB the app gives up and leaves the upload to the user.
+- **Attachments:** recover a lost upload by matching name, size, uploader and time, then downloading the whole file again, up to 50 MiB, and comparing it byte for byte.
 - **Duplicates and comments:** keep task duplication and comments online-only, because a lost response there cannot be told apart reliably.
 - **Teams:** recover a lost team create by listing the user's teams of that name before and after the attempt. This can take a team made on the web at the same moment, and a team stored only after the lookup is still created twice.
 - **Repeating tasks:** make sure the Done on a repeating task goes out only once, because a second one skips an occurrence.

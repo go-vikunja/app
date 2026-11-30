@@ -291,6 +291,20 @@ final class _AttachmentsApi implements AttachmentsPort {
     size: size,
     cancel: cancel,
   );
+
+  @override
+  Future<int> stream(
+    int taskId,
+    int attachmentId, {
+    required Sink<List<int>> into,
+    required int maxBytes,
+    CancelToken? cancel,
+  }) => _transport.stream(
+    '/tasks/$taskId/attachments/$attachmentId',
+    into,
+    maxBytes: maxBytes,
+    cancel: cancel,
+  );
 }
 
 final class _AvatarsApi implements AvatarsPort {
@@ -959,6 +973,70 @@ final class _ReadTransport {
       return await download(path, target, size: size, cancel: cancel);
     }
     await part.rename(target.path);
+  }
+
+  /// See [AttachmentsPort.stream].
+  Future<int> stream(
+    String path,
+    Sink<List<int>> into, {
+    required int maxBytes,
+    CancelToken? cancel,
+  }) async {
+    // Only a cancel closes the connection, see [getCappedBytes]; the
+    // caller's token must not be cancelled for a stop of this one.
+    final connection = CancelToken();
+    unawaited(
+      cancel?.whenCancel.then((error) {
+        if (!connection.isCancelled) connection.cancel(error.error);
+      }),
+    );
+    final Response<ResponseBody> response;
+    try {
+      response = await _dio.get<ResponseBody>(
+        _base.replace(path: '${_base.path}$path').toString(),
+        cancelToken: connection,
+        options: Options(
+          responseType: ResponseType.stream,
+          headers: {'Accept': '*/*'},
+          // Capped below, where a longer body is a result, not a failure.
+          extra: {maxBodyBytesKey: null},
+        ),
+      );
+    } on DioException catch (error) {
+      if (error.type == DioExceptionType.cancel) rethrow;
+      throw normalizeError(await _withReadErrorBody(error, connection));
+    }
+    final body = response.data;
+    if (body == null) {
+      throw UnexpectedResponse(response.statusCode, message: 'no body');
+    }
+    final declared = int.tryParse(
+      response.headers.value(Headers.contentLengthHeader) ?? '',
+    );
+    if (declared != null && declared > maxBytes) {
+      connection.cancel();
+      return declared;
+    }
+    var received = 0;
+    try {
+      await for (final chunk in body.stream) {
+        received += chunk.length;
+        if (received > maxBytes) break;
+        into.add(chunk);
+      }
+    } on Exception catch (error) {
+      if (error is DioException && error.type == DioExceptionType.cancel) {
+        rethrow;
+      }
+      // Not offline, as the server answered: a caller that waited on it
+      // would download the whole file again at every attempt.
+      throw UnexpectedResponse(
+        response.statusCode,
+        message: 'a body that broke off: ${error.runtimeType}',
+      );
+    }
+    if (received > maxBytes) connection.cancel();
+    return received;
   }
 
   static const _partialContent = 206;

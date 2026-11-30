@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -104,6 +105,22 @@ final class _Endless {
       },
     );
   }
+}
+
+/// What [AttachmentsPort.stream] handed on.
+final class _Collected implements Sink<List<int>> {
+  final bytes = BytesBuilder(copy: false);
+  int chunks = 0;
+  bool closed = false;
+
+  @override
+  void add(List<int> data) {
+    bytes.add(data);
+    chunks++;
+  }
+
+  @override
+  void close() => closed = true;
 }
 
 /// A few bytes and then nothing, never closed: a client that reads the
@@ -426,6 +443,243 @@ void main() {
           throwsA(isA<UnexpectedResponse>()),
         );
         expect(kept.isCancelled, isFalse);
+      });
+
+      group('stream', () {
+        test('the original into the sink, which stays open; neither the cap '
+            'of other answers nor the one of fetch applies', () async {
+          final bytes = Uint8List.fromList([
+            for (var i = 0; i < 64 * 1024 + 7; i++) i % 251,
+          ]);
+          final adapter = FakeHttpAdapter({
+            '$base/tasks/17/attachments/14': _file(bytes, 'text/html'),
+          });
+          final dio = Dio()
+            ..httpClientAdapter = BodyCapAdapter(
+              adapter,
+              defaultMaxBytes: 1024,
+            );
+          final into = _Collected();
+
+          final length = await _attachments(
+            dio,
+            hasV2: hasV2,
+          ).stream(17, 14, into: into, maxBytes: bytes.length);
+
+          expect(length, bytes.length);
+          expect(into.bytes.takeBytes(), bytes);
+          expect(into.closed, isFalse);
+          final request = adapter.requests.single;
+          expect(request.method, 'GET');
+          expect(request.uri.toString(), '$base/tasks/17/attachments/14');
+          expect(request.headers['Accept'], '*/*');
+          expect(request.extra.containsKey(maxBodyBytesKey), isTrue);
+          expect(request.extra[maxBodyBytesKey], isNull);
+        });
+
+        test('a body above 25 MB arrives whole, chunk by chunk', () async {
+          const total = maxAttachmentBytes + 5 * _Endless.chunkSize;
+          final endless = _Endless(total: total, declared: total);
+          final dio = fakeDio({'$base/tasks/17/attachments/14': endless.call});
+          final into = _Collected();
+
+          final length = await _attachments(
+            dio,
+            hasV2: hasV2,
+          ).stream(17, 14, into: into, maxBytes: total);
+
+          expect(length, total);
+          expect(into.bytes.length, total);
+          expect(into.chunks, total ~/ _Endless.chunkSize);
+        });
+
+        test('stops by the Content-Length past maxBytes before reading and '
+            'closes the connection', () async {
+          const maxBytes = 10 * 1024 * 1024;
+          final endless = _Endless(
+            total: 64 * 1024 * 1024,
+            declared: maxBytes + 1,
+          );
+          final dio = fakeDio({'$base/tasks/17/attachments/14': endless.call});
+          final into = _Collected();
+
+          final length = await _attachments(
+            dio,
+            hasV2: hasV2,
+          ).stream(17, 14, into: into, maxBytes: maxBytes);
+
+          expect(length, maxBytes + 1);
+          expect(into.chunks, 0);
+          await pumpEventQueue();
+          expect(endless.sent, lessThan(8 * _Endless.chunkSize));
+          expect(endless.cancelled, isTrue);
+        });
+
+        for (final declared in const [null, 100]) {
+          test('stops by what arrives past maxBytes (Content-Length '
+              '$declared) and closes the connection; only the bytes within '
+              'it reach the sink', () async {
+            const maxBytes = 3 * _Endless.chunkSize + 5;
+            final endless = _Endless(
+              total: 64 * 1024 * 1024,
+              declared: declared,
+            );
+            final dio = fakeDio({
+              '$base/tasks/17/attachments/14': endless.call,
+            });
+            final into = _Collected();
+
+            final length = await _attachments(
+              dio,
+              hasV2: hasV2,
+            ).stream(17, 14, into: into, maxBytes: maxBytes);
+
+            expect(length, greaterThan(maxBytes));
+            expect(into.bytes.length, 3 * _Endless.chunkSize);
+            await pumpEventQueue();
+            expect(endless.sent, lessThan(8 * _Endless.chunkSize));
+            expect(endless.cancelled, isTrue);
+          });
+        }
+
+        test('errors keep their codes; no answer is a network failure, a body '
+            'that breaks off or times out after the answer an unexpected '
+            'one', () async {
+          ResponseBody breaksOff(Object error) {
+            final controller = StreamController<Uint8List>()
+              ..add(Uint8List(10))
+              ..addError(error);
+            unawaited(controller.close());
+            return ResponseBody(
+              controller.stream,
+              200,
+              headers: {
+                Headers.contentLengthHeader: ['100'],
+              },
+            );
+          }
+
+          final dio = fakeDio({
+            '$base/tasks/17/attachments/99': json({
+              'code': 4011,
+              'message': 'This task attachment does not exist.',
+            }, status: 404),
+            '$base/tasks/21/attachments/22': json({
+              'code': 1,
+              'message': "You're not allowed to do this.",
+            }, status: 403),
+            '$base/tasks/17/attachments/97': json({
+              'message': 'Internal Server Error',
+            }, status: 500),
+            '$base/tasks/17/attachments/96': (_) =>
+                breaksOff(const SocketException('Connection reset by peer')),
+            '$base/tasks/17/attachments/95': (request) => breaksOff(
+              DioException.receiveTimeout(
+                timeout: const Duration(seconds: 30),
+                requestOptions: request,
+              ),
+            ),
+            '$base/tasks/17/attachments/94': refused,
+            '$base/tasks/17/attachments/93': failsWith(
+              (request) => DioException.receiveTimeout(
+                timeout: const Duration(seconds: 30),
+                requestOptions: request,
+              ),
+            ),
+          });
+          final attachments = _attachments(dio, hasV2: hasV2);
+
+          Future<int> stream(int taskId, int attachmentId) => attachments
+              .stream(taskId, attachmentId, into: _Collected(), maxBytes: 100);
+
+          await expectLater(
+            stream(17, 99),
+            throwsA(isA<NotFound>().having((f) => f.code, 'code', 4011)),
+          );
+          await expectLater(stream(21, 22), throwsA(isA<Forbidden>()));
+          await expectLater(stream(17, 97), throwsA(isA<ServerFailure>()));
+          for (final brokeOff in const [96, 95]) {
+            await expectLater(
+              stream(17, brokeOff),
+              throwsA(
+                isA<UnexpectedResponse>().having(
+                  (f) => f.statusCode,
+                  'statusCode',
+                  200,
+                ),
+              ),
+            );
+          }
+          await expectLater(
+            stream(17, 94),
+            throwsA(
+              isA<NetworkFailure>().having(
+                (f) => f.problem,
+                'problem',
+                NetworkProblem.unreachable,
+              ),
+            ),
+          );
+          await expectLater(
+            stream(17, 93),
+            throwsA(
+              isA<NetworkFailure>().having(
+                (f) => f.problem,
+                'problem',
+                NetworkProblem.timeout,
+              ),
+            ),
+          );
+        });
+
+        test("the caller's cancel ends it while the body arrives and closes "
+            "the connection; a stop leaves the caller's token alone", () async {
+          final stalled = _Stalled('application/octet-stream');
+          final endless = _Endless(total: 64 * 1024 * 1024);
+          final dio = fakeDio({
+            '$base/tasks/17/attachments/14': stalled.call,
+            '$base/tasks/17/attachments/15': endless.call,
+          });
+          final attachments = _attachments(dio, hasV2: hasV2);
+          final cancel = CancelToken();
+
+          final streamed = attachments.stream(
+            17,
+            14,
+            into: _Collected(),
+            maxBytes: 100,
+            cancel: cancel,
+          );
+          await pumpEventQueue();
+          expect(stalled.cancelled, isFalse);
+          cancel.cancel();
+
+          await expectLater(
+            streamed,
+            throwsA(
+              isA<DioException>().having(
+                (e) => e.type,
+                'type',
+                DioExceptionType.cancel,
+              ),
+            ),
+          );
+          await pumpEventQueue();
+          expect(stalled.cancelled, isTrue);
+
+          final kept = CancelToken();
+          expect(
+            await attachments.stream(
+              17,
+              15,
+              into: _Collected(),
+              maxBytes: 100,
+              cancel: kept,
+            ),
+            greaterThan(100),
+          );
+          expect(kept.isCancelled, isFalse);
+        });
       });
     });
   }

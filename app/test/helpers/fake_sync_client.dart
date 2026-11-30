@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:dio/dio.dart';
 import 'package:vikunja_api/vikunja_api.dart';
@@ -788,6 +789,61 @@ final class FakeAttachmentsPort implements AttachmentsPort {
     await target.parent.create(recursive: true);
     await target.writeAsBytes(blob.bytes);
   }
+
+  /// The longest chunk [stream] hands on.
+  static const int streamChunkBytes = 64 * 1024;
+
+  /// Where [stream] goes instead of `attachmentBlobs` when set, such as the
+  /// real read client over a test adapter.
+  AttachmentsPort? streamOver;
+
+  /// Hands the original of `attachmentBlobs` to [into] in chunks, logged as
+  /// the request for the original it stands for, and stops past [maxBytes]
+  /// like the real one, recorded in [streamedMaxBytes]; a cancelled token
+  /// fails like dio.
+  @override
+  Future<int> stream(
+    int taskId,
+    int attachmentId, {
+    required Sink<List<int>> into,
+    required int maxBytes,
+    CancelToken? cancel,
+  }) async {
+    await _client._request('attachment $taskId $attachmentId original');
+    streamedMaxBytes.add(maxBytes);
+    if (streamOver case final port?) {
+      return await port.stream(
+        taskId,
+        attachmentId,
+        into: into,
+        maxBytes: maxBytes,
+        cancel: cancel,
+      );
+    }
+    final blob =
+        _client.attachmentBlobs[(taskId, attachmentId, null)] ??
+        (throw const NotFound(code: 4011));
+    final bytes = blob.bytes;
+    var received = 0;
+    while (received < bytes.length) {
+      if (cancel?.isCancelled ?? false) {
+        throw DioException.requestCancelled(
+          requestOptions: RequestOptions(),
+          reason: cancel!.cancelError,
+        );
+      }
+      final end = min(received + streamChunkBytes, bytes.length);
+      final chunk = bytes.sublist(received, end);
+      received = end;
+      if (received > maxBytes) return received;
+      into.add(chunk);
+      await Future<void>.value();
+    }
+    return received;
+  }
+
+  /// The `maxBytes` of each [stream], in order.
+  final List<int> streamedMaxBytes = [];
 }
 
 final class FakeSavedFiltersReadPort implements SavedFiltersReadPort {

@@ -26,18 +26,25 @@ import 'helpers.dart';
 // Per API version, attachments through the repository and the outbox
 // against the real server: files queued offline (for a synced task and for
 // one created offline) arrive once the connection is back and equal the
-// server's attachments byte for byte; the cover goes through the queue; a
-// cover deleted on the server no longer blocks an edit made in the app. One
-// user for the whole file.
+// server's attachments byte for byte; an upload whose answer was lost is
+// found by its bytes and not sent again; the cover goes through the queue;
+// a cover deleted on the server no longer blocks an edit made in the app.
+// One user for the whole file.
 const _pace = Duration(milliseconds: 500);
 
 /// The real write client behind a connection that is down while [offline]
-/// is set; only the calls these tests make are switched.
+/// is set, or that loses the answer of each upload the server took while
+/// [losesUploadAnswers] is set; only the calls these tests make are
+/// switched.
 final class _SwitchableWriteClient implements VikunjaWriteClient {
   new(this._real);
 
   final VikunjaWriteClient _real;
   bool offline = false;
+  bool losesUploadAnswers = false;
+
+  /// The uploads that reached the server.
+  int uploads = 0;
 
   @override
   late final TasksWritePort tasks = _SwitchableTasks(this);
@@ -140,9 +147,9 @@ final class _SwitchableAttachments implements AttachmentsWritePort {
     String? mimeType,
     Duration? timeout,
     CancelToken? cancel,
-  }) {
+  }) async {
     _client._check();
-    return _client._real.attachments.upload(
+    final stored = await _client._real.attachments.upload(
       taskId,
       fileName: fileName,
       bytes: bytes,
@@ -151,6 +158,14 @@ final class _SwitchableAttachments implements AttachmentsWritePort {
       timeout: timeout,
       cancel: cancel,
     );
+    _client.uploads++;
+    if (_client.losesUploadAnswers) {
+      throw const NetworkFailure(
+        NetworkProblem.timeout,
+        cause: 'the answer was lost',
+      );
+    }
+    return stored;
   }
 
   @override
@@ -358,6 +373,48 @@ void main() {
               final downloaded = await attachments.download(taskId, onServer);
               expect(downloaded.readAsBytesSync(), bytes);
             }
+          });
+
+          test('an upload whose answer was lost is found by its bytes, read '
+              'from the server as they arrive, and not sent again', () async {
+            final random = Random(10 + apiVersion.index);
+            final bytes = [
+              for (var i = 0; i < 300000; i++) random.nextInt(256),
+            ];
+            final taskId = await seedTask('Lost upload answer');
+            await syncIn(taskId);
+            final uploaded = <TaskAttachment>[];
+            final subscription = tasks.uploadedAttachments.listen(uploaded.add);
+            addTearDown(subscription.cancel);
+            final uploadsBefore = writes.uploads;
+
+            writes.losesUploadAnswers = true;
+            await tasks.queueUpload(
+              taskId,
+              sourcePath: picked('lost', bytes).path,
+              fileName: 'lost.bin',
+            );
+            await sender.drain();
+            writes.losesUploadAnswers = false;
+            expect(writes.uploads, uploadsBefore + 1);
+            final lost = (await db.outboxDao.all()).single;
+            expect(lost.sentAt, isNotNull);
+            expect(uploadsFolder.listSync(), hasLength(1));
+            await Future<void>.delayed(_pace);
+
+            await sender.sendNow();
+            await _until(() async => await db.outboxDao.count() == 0);
+
+            expect(await db.outboxDao.loadProblems(), isEmpty);
+            expect(writes.uploads, uploadsBefore + 1);
+            expect(uploadsFolder.listSync(), isEmpty);
+            final onServer = (await patiently(
+              () => reads.tasks.readDetails(taskId),
+            )).attachments.single;
+            expect(onServer.name, 'lost.bin');
+            expect(onServer.size, bytes.length);
+            await _until(() async => uploaded.isNotEmpty);
+            expect(uploaded, [onServer]);
           });
 
           test('a cover set and cleared through the queue reaches the server; '

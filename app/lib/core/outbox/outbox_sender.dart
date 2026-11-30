@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert' show ChunkedConversionSink;
 import 'dart:io';
 import 'dart:math';
 
@@ -1543,8 +1544,7 @@ final class OutboxSender {
   }
 
   /// Metadata only narrows the search. Only an original with the same
-  /// bytes can satisfy the upload. The read port caps downloads in memory;
-  /// larger uploads and ambiguous matches become sync problems.
+  /// bytes can satisfy the upload; ambiguous matches become sync problems.
   Future<TaskAttachment?> _recoverUpload(
     OutboxRow op,
     QueuedUpload upload,
@@ -1552,7 +1552,6 @@ final class OutboxSender {
     int length,
     CancelToken cancel,
   ) async {
-    if (length > maxAttachmentBytes) return null;
     final details = await _read.tasks.readDetails(op.taskId);
     final userId = _currentUserId();
     final (:from, :until) = await _lostAnswerWindow(op, op.sentAt!);
@@ -1573,27 +1572,52 @@ final class OutboxSender {
         continue;
       }
       queued ??= await sha256.bind(file.openRead()).single;
-      final AttachmentBlob original;
+      final Digest? original;
       try {
-        original = await _read.attachments.fetch(
+        original = await _originalDigest(
           op.taskId,
           candidate.id,
-          cancel: cancel,
+          length,
+          cancel,
         );
       } on NotFound catch (failure) {
         if (failure.code != 4011) rethrow;
         // It disappeared between reading the task and opening the file.
         continue;
       }
-      if (original.bytes.length != length ||
-          sha256.convert(original.bytes) != queued) {
-        continue;
-      }
+      if (original != queued) continue;
       if (found != null && found.id != candidate.id) return null;
       found = candidate;
     }
     if (found != null) _log.info('Verified an upload to task ${op.taskId}');
     return found;
+  }
+
+  /// The SHA-256 of the attachment's original, hashed as it arrives, so an
+  /// upload of any size the app sends can be checked; null when the body is
+  /// not [length] bytes long, which reading stops at.
+  Future<Digest?> _originalDigest(
+    int taskId,
+    int attachmentId,
+    int length,
+    CancelToken cancel,
+  ) async {
+    late final Digest digest;
+    final hashing = sha256.startChunkedConversion(
+      ChunkedConversionSink<Digest>.withCallback(
+        (digests) => digest = digests.single,
+      ),
+    );
+    final received = await _read.attachments.stream(
+      taskId,
+      attachmentId,
+      into: hashing,
+      maxBytes: length,
+      cancel: cancel,
+    );
+    if (received != length) return null;
+    hashing.close();
+    return digest;
   }
 
   Future<void> _deleteStoredCopy(String name) async {

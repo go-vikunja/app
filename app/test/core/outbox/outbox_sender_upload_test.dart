@@ -3,13 +3,24 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart'
-    show Dio, Headers, HttpClientAdapter, RequestOptions, ResponseBody;
+    show
+        Dio,
+        DioException,
+        Headers,
+        HttpClientAdapter,
+        RequestOptions,
+        ResponseBody;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 import 'package:vikunja_api/vikunja_api.dart'
-    show AttachmentBlob, ClientClosed, VikunjaWriteClient;
+    show
+        AttachmentBlob,
+        ClientClosed,
+        VikunjaWriteClient,
+        createReadClient,
+        maxAttachmentBytes;
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/core/attachments/upload_files.dart';
 import 'package:vikunja_mobile/core/attachments/upload_policy.dart';
@@ -1003,6 +1014,226 @@ void main() {
         expect(await storedCopies(), hasLength(1));
       },
     );
+
+    TaskAttachment lostVideo(int id, int size) => TaskAttachment(
+      id: id,
+      taskId: 1,
+      name: 'video.mp4',
+      size: size,
+      created: now,
+      createdBy: me,
+    );
+
+    test('a lost answer of a file as large as the app uploads, above what a '
+        'fetch holds in memory, is checked as it streams in: a candidate '
+        'differing only in its last byte is passed over, the identical one '
+        'adopted', () async {
+      final bytes = Uint8List(appMaxUploadBytes)..fillRange(0, 4096, 7);
+      expect(bytes.length, greaterThan(maxAttachmentBytes));
+      final id = await queueUpload(1, name: 'video.mp4', bytes: bytes);
+      await db.outboxDao.markUncertain(id, sentAt: now);
+      final differing = lostVideo(10, bytes.length);
+      final identical = lostVideo(11, bytes.length);
+      serverHasBytes(differing, Uint8List.fromList(bytes)..last = 1);
+      serverHasBytes(identical, bytes);
+      read.taskDetails[1] = TaskDetails(attachments: [differing, identical]);
+      final outbox = sender();
+      final uploaded = <TaskAttachment>[];
+      final subscription = outbox.uploadedAttachments.listen(uploaded.add);
+      addTearDown(subscription.cancel);
+
+      await outbox.drain();
+      await pumpEventQueue();
+
+      expect(write.requests, isEmpty);
+      expect(read.requests, [
+        'task details 1',
+        'attachment 1 10 original',
+        'attachment 1 11 original',
+      ]);
+      expect(read.attachments.streamedMaxBytes, [bytes.length, bytes.length]);
+      expect(uploaded, [identical]);
+      expect(await db.outboxDao.count(), 0);
+      expect(await storedCopies(), isEmpty);
+    });
+
+    test('a candidate whose body runs past its listed size is not taken: '
+        "reading stops at the queued file's length", () async {
+      final id = await queueUpload(1, bytes: const [1, 2, 3, 4]);
+      await db.outboxDao.markUncertain(id, sentAt: now);
+      final longer = TaskAttachment(
+        id: 9,
+        taskId: 1,
+        name: 'photo.png',
+        size: 4,
+        created: now,
+        createdBy: me,
+      );
+      serverHasBytes(longer, [1, 2, 3, 4, 5]);
+      read.taskDetails[1] = TaskDetails(attachments: [longer]);
+
+      await sender().drain();
+
+      expect(read.attachments.streamedMaxBytes, [4]);
+      expect(write.requests, isEmpty);
+      expect(
+        isUnconfirmedWrite((await db.outboxDao.loadProblems()).single.failure),
+        isTrue,
+      );
+      expect(await storedCopies(), hasLength(1));
+    });
+
+    test('the streamed check of a file above what a fetch holds counts like '
+        "any lookup: its 5xx gives up after the upload's limit, and the file "
+        'is never sent again', () async {
+      final bytes = Uint8List(maxAttachmentBytes + 1);
+      final id = await queueUpload(1, name: 'video.mp4', bytes: bytes);
+      await db.outboxDao.markUncertain(id, sentAt: now);
+      final stored = lostVideo(9, bytes.length);
+      serverHasBytes(stored, bytes);
+      read.taskDetails[1] = TaskDetails(attachments: [stored]);
+      read.beforeRequest = (request) async {
+        if (request == 'attachment 1 9 original') {
+          throw const ServerFailure(500);
+        }
+      };
+      final outbox = sender();
+      await outbox.drain();
+      for (
+        var attempt = 2;
+        attempt <= OutboxSender.maxFailedUploadAnswersInARow;
+        attempt++
+      ) {
+        expect(await db.outboxDao.loadProblems(), isEmpty);
+        now = now.add(timers.pendingWait);
+        await fireNextAndSettle(outbox);
+      }
+
+      expect(write.requests, isEmpty);
+      expect(
+        read.requests.where((r) => r == 'attachment 1 9 original'),
+        hasLength(OutboxSender.maxFailedUploadAnswersInARow),
+      );
+      final problem = (await db.outboxDao.loadProblems()).single;
+      expect(problem.failure, isA<ServerFailure>());
+      expect(await storedCopies(), hasLength(1));
+      expect(timers.active, isEmpty);
+    });
+
+    /// The read client's own stream of an original, over a transport that
+    /// answers as [answer] does.
+    void originalsAnswer(ResponseBody Function(RequestOptions) answer) =>
+        read.attachments.streamOver = createReadClient(
+          dio: Dio()..httpClientAdapter = _Answering(answer),
+          connection: fullServer270(),
+        ).attachments;
+
+    test('a lookup whose download breaks off after the server answered '
+        "counts: after the upload's limit it is a sync problem, and the file "
+        'is neither downloaded again nor sent', () async {
+      final bytes = List.filled(1000, 7);
+      final id = await queueUpload(1, name: 'video.mp4', bytes: bytes);
+      await db.outboxDao.markUncertain(id, sentAt: now);
+      read.taskDetails[1] = TaskDetails(
+        attachments: [lostVideo(9, bytes.length)],
+      );
+      originalsAnswer((_) {
+        final body = StreamController<Uint8List>()
+          ..add(Uint8List.fromList(bytes.sublist(0, 400)))
+          ..addError(const SocketException('Connection reset by peer'));
+        unawaited(body.close());
+        return ResponseBody(
+          body.stream,
+          200,
+          headers: {
+            Headers.contentLengthHeader: ['${bytes.length}'],
+          },
+        );
+      });
+      final outbox = sender();
+      await outbox.drain();
+      for (
+        var attempt = 2;
+        attempt <= OutboxSender.maxFailedUploadAnswersInARow;
+        attempt++
+      ) {
+        expect(await db.outboxDao.loadProblems(), isEmpty);
+        now = now.add(timers.pendingWait);
+        await fireNextAndSettle(outbox);
+      }
+
+      expect(write.requests, isEmpty);
+      expect(
+        read.requests.where((r) => r == 'attachment 1 9 original'),
+        hasLength(OutboxSender.maxFailedUploadAnswersInARow),
+      );
+      final problem = (await db.outboxDao.loadProblems()).single;
+      expect(problem.failure, isA<UnexpectedResponse>());
+      expect(await storedCopies(), hasLength(1));
+      expect(timers.active, isEmpty);
+    });
+
+    for (final (what, noAnswer) in [
+      (
+        'no connection',
+        (RequestOptions request) => DioException.connectionError(
+          requestOptions: request,
+          reason: 'Connection refused',
+          error: const SocketException('Connection refused'),
+        ),
+      ),
+      (
+        'a timeout before the answer',
+        (RequestOptions request) => DioException.receiveTimeout(
+          timeout: const Duration(seconds: 30),
+          requestOptions: request,
+        ),
+      ),
+    ]) {
+      test('a lookup that gets no answer ($what) waits without counting, '
+          'however often, and adopts the file once the server '
+          'answers', () async {
+        final bytes = List.filled(1000, 7);
+        final id = await queueUpload(1, name: 'video.mp4', bytes: bytes);
+        await db.outboxDao.markUncertain(id, sentAt: now);
+        final stored = lostVideo(9, bytes.length);
+        read.taskDetails[1] = TaskDetails(attachments: [stored]);
+        originalsAnswer((request) => throw noAnswer(request));
+        final outbox = sender();
+        final uploaded = <TaskAttachment>[];
+        final subscription = outbox.uploadedAttachments.listen(uploaded.add);
+        addTearDown(subscription.cancel);
+        await outbox.drain();
+        for (var i = 0; i < OutboxSender.maxFailedUploadAnswersInARow; i++) {
+          expect(await db.outboxDao.loadProblems(), isEmpty);
+          now = now.add(timers.pendingWait);
+          await fireNextAndSettle(outbox);
+        }
+        expect(await db.outboxDao.loadProblems(), isEmpty);
+        expect(
+          read.requests.where((r) => r == 'attachment 1 9 original'),
+          hasLength(OutboxSender.maxFailedUploadAnswersInARow + 1),
+        );
+
+        originalsAnswer(
+          (_) => ResponseBody.fromBytes(
+            Uint8List.fromList(bytes),
+            200,
+            headers: {
+              Headers.contentLengthHeader: ['${bytes.length}'],
+            },
+          ),
+        );
+        now = now.add(timers.pendingWait);
+        await fireNextAndSettle(outbox);
+        await pumpEventQueue();
+
+        expect(write.requests, isEmpty);
+        expect(uploaded, [stored]);
+        expect(await db.outboxDao.count(), 0);
+        expect(await storedCopies(), isEmpty);
+      });
+    }
 
     for (final failure in const [Forbidden(), NotFound()]) {
       test('a lookup the server answers with ${failure.runtimeType} is no '
@@ -2046,6 +2277,24 @@ final class _ProxyPage implements HttpClientAdapter {
       Headers.contentTypeHeader: ['text/plain; charset=utf-8'],
     },
   );
+
+  @override
+  void close({bool force = false}) {}
+}
+
+/// The server behind a read client's transport, answering every request as
+/// [answer] does.
+final class _Answering implements HttpClientAdapter {
+  new(this.answer);
+
+  final ResponseBody Function(RequestOptions request) answer;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async => answer(options);
 
   @override
   void close({bool force = false}) {}
