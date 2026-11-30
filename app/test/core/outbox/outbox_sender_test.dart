@@ -19,6 +19,7 @@ import 'package:vikunja_mobile/core/outbox/outbox_sender.dart';
 import 'package:vikunja_mobile/core/outbox/sync_problem.dart';
 import 'package:vikunja_mobile/core/outbox/task_changes_json.dart';
 import 'package:vikunja_mobile/core/outbox/task_deletion.dart';
+import 'package:vikunja_mobile/core/sync/sync_checkpoint.dart';
 import 'package:vikunja_mobile/core/sync/sync_engine_impl.dart';
 import 'package:vikunja_mobile/core/sync/sync_status.dart';
 
@@ -937,7 +938,8 @@ void main() {
     }
 
     for (final (what, failure) in <(String, VikunjaFailure)>[
-      ('a 5xx', const ServerFailure(502)),
+      ('a 500', const ServerFailure(500)),
+      ("a 502 with Vikunja's error code", const ServerFailure(502, code: 1)),
       ("an access gate's 401", const UnexpectedResponse(401)),
     ]) {
       test('an answer that keeps being $what becomes a problem after the '
@@ -993,7 +995,7 @@ void main() {
         failure: const NetworkFailure(NetworkProblem.unreachable),
         nextAttemptAt: now,
       );
-      write.beforeRequest = (_) => fail(const ServerFailure(503));
+      write.beforeRequest = (_) => fail(const ServerFailure(500));
       final outbox = sender();
 
       await outbox.drain();
@@ -1018,6 +1020,195 @@ void main() {
         expect((await ops()).single.attempts, 201);
         expect(await db.outboxDao.loadProblems(), isEmpty);
       }
+    });
+
+    group("a proxy's 502, 503 or 504", () {
+      test('waits as long as the server answers nothing else: a long outage '
+          'never fails the op, and it goes once the server is back', () async {
+        const failures = [
+          ServerFailure(502),
+          ServerFailure(503),
+          ServerFailure(504),
+        ];
+        var failed = 0;
+        write.beforeRequest = (request) =>
+            fail(failures[failed++ % failures.length]);
+        await queue(1, done);
+        await queue(2, favorite);
+        final start = now;
+        final outbox = sender();
+        await outbox.drain();
+
+        for (var attempt = 1; attempt < 40; attempt++) {
+          final op = (await ops()).first;
+          expect(op.attempts, attempt);
+          expect(op.state, OutboxState.pending.name);
+          expect(outbox.state, OutboxSenderState.waiting);
+          expect(outbox.blockedBy, isA<ServerFailure>());
+          await retryWhenDue();
+        }
+
+        expect(now.difference(start), greaterThan(const Duration(hours: 7)));
+        expect(timers.pendingWait, OutboxSender.maxBackoff);
+        expect(await db.outboxDao.loadProblems(), isEmpty);
+        expect(write.requests, List.filled(40, 'update 1'));
+
+        write.beforeRequest = null;
+        await retryWhenDue();
+
+        expect(write.serverTasks[1]!.done, isTrue);
+        expect(write.serverTasks[2]!.isFavorite, isTrue);
+        expect(await db.outboxDao.count(), 0);
+      });
+
+      test('counts once the server answered something else since the '
+          "op's previous attempt: the server is up, the op fails behind the "
+          'proxy', () async {
+        write.beforeRequest = (request) => request == 'update 1'
+            ? fail(const ServerFailure(502))
+            : Future.value();
+        await queue(1, done);
+        await queue(2, favorite);
+        final outbox = sender();
+        // An answer before the first attempt is no answer since it.
+        sync.emit(SyncIdle(lastSyncedAt: now));
+        await outbox.drain();
+        expect((await ops()).first.attempts, 1);
+
+        for (
+          var counted = 1;
+          counted <= OutboxSender.maxFailedAnswersInARow;
+          counted++
+        ) {
+          expect(await db.outboxDao.loadProblems(), isEmpty);
+          now = now.add(timers.pendingWait);
+          sync.emit(SyncIdle(lastSyncedAt: now));
+          timers.fireNext();
+          await pumpEventQueue();
+        }
+
+        expect(write.requests, [
+          ...List.filled(OutboxSender.maxFailedAnswersInARow + 1, 'update 1'),
+          'update 2',
+        ]);
+        final problem = (await db.outboxDao.loadProblems()).single;
+        expect(problem.taskId, 1);
+        expect('${problem.failure}', '${const ServerFailure(502)}');
+        expect(write.serverTasks[2]!.isFavorite, isTrue);
+      });
+
+      test('counts once a sync this sender never saw stored its time after '
+          "the op's previous attempt: another isolate's, or an earlier "
+          "background run's", () async {
+        write.beforeRequest = (_) => fail(const ServerFailure(502));
+        await queue(1, done);
+        await db.outboxDao.scheduleRetry(
+          (await ops()).single.id,
+          attempts: OutboxSender.maxFailedAnswersInARow - 1,
+          failure: const ServerFailure(500),
+          nextAttemptAt: now,
+        );
+        final outbox = sender();
+        await outbox.drain();
+        expect(await db.outboxDao.loadProblems(), isEmpty);
+
+        await db.syncStateDao.write({
+          SyncStateKeys.lastSyncedAt: now
+              .add(const Duration(seconds: 1))
+              .toIso8601String(),
+        });
+        await retryWhenDue();
+
+        expect(write.requests, ['update 1', 'update 1']);
+        final problem = (await db.outboxDao.loadProblems()).single;
+        expect('${problem.failure}', '${const ServerFailure(502)}');
+      });
+
+      for (final (what, stored) in [
+        ('stored by another isolate', true),
+        ('seen by this sender', false),
+      ]) {
+        test('still waits after a sync time ahead of the clock, $what: one '
+            'taken before the clock was set back stays after every '
+            'attempt', () async {
+          write.beforeRequest = (_) => fail(const ServerFailure(502));
+          await queue(1, done);
+          await db.outboxDao.scheduleRetry(
+            (await ops()).single.id,
+            attempts: OutboxSender.maxFailedAnswersInARow - 1,
+            failure: const ServerFailure(500),
+            nextAttemptAt: now,
+          );
+          final ahead = now.add(const Duration(hours: 1));
+          final outbox = sender();
+          if (stored) {
+            await db.syncStateDao.write({
+              SyncStateKeys.lastSyncedAt: ahead.toIso8601String(),
+            });
+          } else {
+            sync.emit(SyncIdle(lastSyncedAt: ahead));
+          }
+
+          await outbox.drain();
+          await retryWhenDue();
+          await retryWhenDue();
+
+          expect(write.requests, List.filled(3, 'update 1'));
+          expect(await db.outboxDao.loadProblems(), isEmpty);
+          expect((await ops()).single.state, OutboxState.pending.name);
+          expect(outbox.state, OutboxSenderState.waiting);
+        });
+      }
+
+      test('that waits keeps the count in a row: alternating with 500s, the '
+          'op still reaches the limit', () async {
+        var failed = 0;
+        write.beforeRequest = (request) => request == 'update 1'
+            ? fail(ServerFailure((failed++).isEven ? 500 : 502))
+            : Future.value();
+        await queue(1, done);
+        await queue(2, favorite);
+        final outbox = sender();
+        await outbox.drain();
+
+        while ((await db.outboxDao.loadProblems()).isEmpty) {
+          expect(failed, lessThan(2 * OutboxSender.maxFailedAnswersInARow));
+          // A 502 adds an attempt for the backoff, the 500 after it goes on
+          // from the count the 502 kept.
+          expect((await ops()).first.attempts, failed ~/ 2 + 1);
+          await retryWhenDue();
+        }
+
+        expect(failed, 2 * OutboxSender.maxFailedAnswersInARow - 1);
+        final problem = (await db.outboxDao.loadProblems()).single;
+        expect('${problem.failure}', '${const ServerFailure(500)}');
+        expect(write.serverTasks[2]!.isFavorite, isTrue);
+      });
+
+      test('a network failure ends the count in a row one of them kept: the '
+          'next 500 is the first again', () async {
+        var failures = <VikunjaFailure>[
+          const ServerFailure(500),
+          const ServerFailure(502),
+          const NetworkFailure(NetworkProblem.unreachable),
+          const ServerFailure(503),
+          const ServerFailure(500),
+        ];
+        write.beforeRequest = (_) => fail(failures.removeAt(0));
+        await queue(1, done);
+        final outbox = sender();
+        await outbox.drain();
+        while (failures.isNotEmpty) {
+          await retryWhenDue();
+        }
+
+        final op = (await ops()).single;
+        expect(op.attempts, 1);
+        expect(timers.pendingWait, OutboxSender.initialBackoff);
+        failures = [const ServerFailure(500)];
+        await retryWhenDue();
+        expect((await ops()).single.attempts, 2);
+      });
     });
 
     for (final (what, failure) in [
@@ -2365,7 +2556,8 @@ void main() {
 
     for (final (what, answer) in [
       ('a timeout', () => fail(const NetworkFailure(NetworkProblem.timeout))),
-      ('a 5xx', () => fail(const ServerFailure(504))),
+      ('a 500', () => fail(const ServerFailure(500))),
+      ("a proxy's 504", () => fail(const ServerFailure(504))),
       (
         'a 2xx whose body cannot be read',
         () => fail(const UnexpectedResponse(201, message: 'task without id')),
@@ -2459,7 +2651,8 @@ void main() {
     // a bare one, which proves nothing (decision log: Creates).
     for (final (what, failure) in const <(String, VikunjaFailure)>[
       ('a timeout', NetworkFailure(NetworkProblem.timeout)),
-      ('a 5xx', ServerFailure(502)),
+      ('a 500', ServerFailure(500)),
+      ("a proxy's 502", ServerFailure(502)),
       ("a captive portal's page", NotJsonResponse(200, message: 'text/html')),
     ]) {
       test('$what on the read of its project before a create holds the '
@@ -2558,6 +2751,30 @@ void main() {
       expect(read.requests, hasLength(3));
       expect(write.requests.last, 'create Jam');
       expect(await db.outboxDao.count(), 0);
+    });
+
+    test('a sync time ahead of the clock spares no read before a create; a '
+        'sync after the clock was set back replaces it', () async {
+      final ahead = now.add(const Duration(hours: 1));
+      final outbox = sender();
+      sync.emit(SyncIdle(lastSyncedAt: ahead));
+      await pumpEventQueue();
+      await create();
+
+      await outbox.drain();
+
+      expect(read.requests, ['project 7']);
+      expect(write.requests, ['create Buy milk']);
+
+      sync.emit(SyncIdle(lastSyncedAt: ahead));
+      await pumpEventQueue();
+      sync.emit(SyncIdle(lastSyncedAt: now));
+      await pumpEventQueue();
+      await create(const NewTask(projectId: 7, title: 'Bread'));
+      await outbox.sendNow();
+
+      expect(read.requests, ['project 7']);
+      expect(write.requests.last, 'create Bread');
     });
 
     test(

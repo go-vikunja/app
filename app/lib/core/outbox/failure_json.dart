@@ -6,9 +6,17 @@ import 'package:vikunja_mobile/core/auth/token_store.dart';
 
 /// A `VikunjaFailure` as stored in `outbox.last_error`. The cause of a
 /// network failure is not kept: it is a platform exception without value
-/// after a restart.
-String encodeFailure(VikunjaFailure failure) =>
-    jsonEncode(failureToJson(failure));
+/// after a restart. [countedInARow] goes with a failure the outbox let wait
+/// although its kind counts (a proxy's gateway failure): the op's counted
+/// failures in a row it left as they were.
+String encodeFailure(VikunjaFailure failure, {int? countedInARow}) =>
+    jsonEncode({...failureToJson(failure), 'counted_in_a_row': ?countedInARow});
+
+/// What [encodeFailure] got as `countedInARow`; null without it.
+int? countedInARowOf(String json) => switch (jsonDecode(json)) {
+  {'counted_in_a_row': final int count} => count,
+  _ => null,
+};
 
 VikunjaFailure decodeFailure(String json) => switch (jsonDecode(json)) {
   final Map<String, Object?> map => failureFromJson(map),

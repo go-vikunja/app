@@ -892,19 +892,21 @@ final class OutboxDao extends DatabaseAccessor<AppDatabase>
           ))
           .write(OutboxCompanion(state: Value(OutboxState.pending.name)));
 
-  /// [attempts] is the count including the one that just failed.
+  /// [attempts] is the count including the one that just failed;
+  /// [countedInARow] as for [encodeFailure].
   Future<void> scheduleRetry(
     String id, {
     required int attempts,
     required VikunjaFailure failure,
     required DateTime nextAttemptAt,
+    int? countedInARow,
   }) => _write(
     id,
     OutboxCompanion(
       state: Value(OutboxState.pending.name),
       attempts: Value(attempts),
       nextAttemptAt: Value(nextAttemptAt.toUtc()),
-      lastError: Value(encodeFailure(failure)),
+      lastError: Value(encodeFailure(failure, countedInARow: countedInARow)),
     ),
   );
 

@@ -671,6 +671,17 @@ void main() {
       });
     }
 
+    test('a wait keeps the count in a row it left beside the failure, which '
+        'reads back as it was', () {
+      const gateway = ServerFailure(502);
+      final kept = encodeFailure(gateway, countedInARow: 3);
+
+      expect(countedInARowOf(kept), 3);
+      expect(countedInARowOf(encodeFailure(gateway, countedInARow: 0)), 0);
+      expect(countedInARowOf(encodeFailure(gateway)), isNull);
+      expect('${decodeFailure(kept)}', '$gateway');
+    });
+
     test('a request that got no token is stored as unreachable, with why it '
         'never left, and reads back as unreachable alone '
         '(decision log: Sessions)', () {

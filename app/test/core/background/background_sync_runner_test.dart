@@ -24,6 +24,7 @@ import 'package:vikunja_mobile/core/notifications/local_notification_gateway_pro
 import 'package:vikunja_mobile/core/notifications/notification_gateway.dart';
 import 'package:vikunja_mobile/core/notifications/notification_os_ids.dart';
 import 'package:vikunja_mobile/core/notifications/session_reminders.dart';
+import 'package:vikunja_mobile/core/outbox/outbox_sender.dart';
 import 'package:vikunja_mobile/core/platform/app_part.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/sync/sync_checkpoint.dart';
@@ -299,6 +300,85 @@ void main() {
       expect(readOf(down.id).requests, isEmpty);
       expect(readOf(up.id).requests, contains('notifications 1'));
       expect(await databases[down.id]!.outboxDao.count(), 1);
+    });
+
+    for (final (what, failure) in const [
+      ("a proxy's 502", ServerFailure(502)),
+      ("the server's own 500", ServerFailure(500)),
+    ]) {
+      test("$what that still blocks the queue leaves the account's sync and "
+          'activity', () async {
+        final entry = await signedIn(
+          1,
+          syncedAt: monday.subtract(const Duration(hours: 2)),
+        );
+        await queueDone(entry);
+        writeOf(entry.id).beforeRequest = (request) async {
+          order.add(request);
+          throw failure;
+        };
+        readOf(entry.id).serverNotifications = [sampleNotification(id: 3)];
+
+        await runner().run();
+
+        expect(order, ['update 1', 'sync ${entry.id}']);
+        expect(readOf(entry.id).requests, contains('notifications 1'));
+        expect(await databases[entry.id]!.outboxDao.count(), 1);
+        expect(
+          (await BackgroundRunLog(auth.preferences).lastOutcome(entry.id))
+              ?.outcome,
+          BackgroundAccountOutcome.synced,
+        );
+      });
+    }
+
+    test("a proxy's 502 waits while nothing else got through since the op's "
+        'previous attempt; once a run synced after it, the next run counts '
+        'it', () async {
+      databasesOutliveContainers();
+      final entry = await signedIn(
+        1,
+        syncedAt: monday.subtract(const Duration(hours: 2)),
+      );
+      await queueDone(entry);
+      final db = databases[entry.id]!;
+      await db.outboxDao.scheduleRetry(
+        (await db.outboxDao.all()).single.id,
+        attempts: OutboxSender.maxFailedAnswersInARow - 1,
+        failure: const ServerFailure(500),
+        nextAttemptAt: monday,
+      );
+      // Each request takes a moment, so the sync ends after the attempt.
+      writeOf(entry.id).beforeRequest = (request) async {
+        order.add(request);
+        now = now.add(const Duration(seconds: 2));
+        throw const ServerFailure(502);
+      };
+      engineOf(entry.id).onRefresh = () async {
+        order.add('sync ${entry.id}');
+        await databases[entry.id]!.syncStateDao.write({
+          SyncStateKeys.lastSyncedAt: now.toIso8601String(),
+        });
+      };
+
+      await runner().run();
+
+      expect(order, ['update 1', 'sync ${entry.id}']);
+      expect(await db.outboxDao.loadProblems(), isEmpty);
+
+      // The next run, in a container of its own, whose sender saw no sync.
+      now = monday.add(const Duration(minutes: 30));
+      order.clear();
+      databases.clear();
+      engines.clear();
+      container = newContainer();
+
+      await runner().run();
+
+      expect(order, ['update 1', 'sync ${entry.id}']);
+      final problem =
+          (await databases[entry.id]!.outboxDao.loadProblems()).single;
+      expect('${problem.failure}', '${const ServerFailure(502)}');
     });
 
     test('and stops at the deadline rule, before any sync', () async {
@@ -737,6 +817,21 @@ void main() {
     expect(order, ['sync ${entry.id}']);
     expect(readOf(entry.id).requests, isEmpty);
     expect(writeOf(entry.id).requests, isEmpty);
+  });
+
+  test("a proxy's 503 on the sync skips the activity like an unreachable "
+      'server', () async {
+    final entry = await signedIn(1, syncedAt: monday);
+    engineOf(entry.id).onRefresh = () async => throw const ServerFailure(503);
+    readOf(entry.id).serverNotifications = [sampleNotification(id: 3)];
+
+    expect(await runner().run(), BackgroundRunOutcome.partial);
+
+    expect(readOf(entry.id).requests, isEmpty);
+    expect(
+      (await BackgroundRunLog(auth.preferences).lastOutcome(entry.id))?.outcome,
+      BackgroundAccountOutcome.unreachable,
+    );
   });
 
   test('the accounts take turns: the one whose last turn is oldest goes '

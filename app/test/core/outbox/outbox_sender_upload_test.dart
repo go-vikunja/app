@@ -24,6 +24,7 @@ import 'package:vikunja_mobile/core/outbox/outbox_sender.dart';
 import 'package:vikunja_mobile/core/outbox/set_aside_upload_json.dart';
 import 'package:vikunja_mobile/core/outbox/sync_problem.dart';
 import 'package:vikunja_mobile/core/outbox/upload_json.dart';
+import 'package:vikunja_mobile/core/sync/sync_status.dart';
 
 import '../../helpers/auth_fakes.dart';
 import '../../helpers/fake_sync_client.dart';
@@ -444,12 +445,12 @@ void main() {
         'without sending the file again', () async {
       await queueUpload(1);
       write.beforeRequest = (request) async {
-        if (request.startsWith('upload')) throw const ServerFailure(502);
+        if (request.startsWith('upload')) throw const ServerFailure(500);
       };
       read.taskDetails[1] = const TaskDetails();
       final outbox = sender();
       await outbox.drain();
-      read.beforeRequest = (_) async => throw const ServerFailure(502);
+      read.beforeRequest = (_) async => throw const ServerFailure(500);
       for (
         var attempt = 2;
         attempt <= OutboxSender.maxFailedUploadAnswersInARow;
@@ -469,6 +470,52 @@ void main() {
       expect(problem.kind, OutboxOperationKind.uploadAttachment);
       expect(problem.failure, isA<ServerFailure>());
       expect(timers.active, isEmpty);
+    });
+
+    test("a proxy's 502 on an upload and its verification waits while the "
+        'server answers nothing else; once another upload got through it '
+        'counts', () async {
+      await queueUpload(1);
+      write.beforeRequest = (request) async {
+        if (request == 'upload 1 photo.png') throw const ServerFailure(502);
+      };
+      read.taskDetails[1] = const TaskDetails();
+      final outbox = sender();
+      await outbox.drain();
+      expect((await db.outboxDao.all()).single.sentAt, now);
+      read.beforeRequest = (request) async {
+        if (request == 'task details 1') throw const ServerFailure(502);
+      };
+      for (
+        var attempt = 2;
+        attempt <= 3 * OutboxSender.maxFailedUploadAnswersInARow;
+        attempt++
+      ) {
+        now = now.add(timers.pendingWait);
+        await fireNextAndSettle(outbox);
+        expect((await db.outboxDao.all()).single.attempts, attempt);
+      }
+      expect(await db.outboxDao.loadProblems(), isEmpty);
+
+      now = now.add(const Duration(seconds: 1));
+      await queueUpload(2, name: 'b.txt', bytes: const [9]);
+      await outbox.drain();
+      expect(write.serverAttachments[2]!.single.name, 'b.txt');
+      for (
+        var counted = 1;
+        counted <= OutboxSender.maxFailedUploadAnswersInARow;
+        counted++
+      ) {
+        expect(await db.outboxDao.loadProblems(), isEmpty);
+        now = now.add(timers.pendingWait);
+        if (counted > 1) sync.emit(SyncIdle(lastSyncedAt: now));
+        await fireNextAndSettle(outbox);
+      }
+
+      expect(write.requests, ['upload 1 photo.png', 'upload 2 b.txt']);
+      final problem = (await db.outboxDao.loadProblems()).single;
+      expect(problem.kind, OutboxOperationKind.uploadAttachment);
+      expect('${problem.failure}', '${const ServerFailure(502)}');
     });
 
     test(

@@ -23,6 +23,7 @@ import 'package:vikunja_mobile/core/outbox/sync_problem.dart';
 import 'package:vikunja_mobile/core/outbox/task_changes_json.dart';
 import 'package:vikunja_mobile/core/outbox/task_deletion.dart';
 import 'package:vikunja_mobile/core/outbox/upload_json.dart';
+import 'package:vikunja_mobile/core/sync/sync_checkpoint.dart';
 import 'package:vikunja_mobile/core/sync/sync_engine.dart';
 import 'package:vikunja_mobile/core/sync/sync_status.dart';
 import 'package:vikunja_mobile/core/time/moments.dart';
@@ -61,10 +62,17 @@ enum OutboxSenderState {
 /// the op becomes a `SyncProblem` after [maxFailedAnswersInARow] of them in
 /// a row (an upload after [maxFailedUploadAnswersInARow]); a network
 /// failure, a captive portal's page, a 429 or a rejected token never does,
-/// as nothing else could go meanwhile either. A session that ended pauses
-/// the sender with the op still queued. Everything else is final, an
-/// exception without an answer and a 2xx whose JSON cannot be read too,
-/// except for a create or an upload, which may already have been stored.
+/// as nothing else could go meanwhile either. Nor does a proxy's 502, 503
+/// or 504 without a Vikunja error code while the server has answered
+/// nothing else since the op's previous attempt: a restart or an upgrade
+/// behind the proxy may take hours, and such a wait leaves the op's count
+/// in a row as it was. Once anything else got an answer meanwhile (a
+/// sync of any isolate or run, another op, the read before a create), the
+/// server is up, and the gateway failure counts like any 5xx. A session
+/// that ended pauses the sender with the op still queued. Everything else
+/// is final, an exception without an answer and a 2xx whose JSON cannot be
+/// read too, except for a create or an upload, which may already have been
+/// stored.
 /// After a drain that sent something the sync engine refreshes,
 /// so server-computed fields arrive, unless its caller syncs itself
 /// ([sendNow]); and a sync that reaches the server while an op waits out a
@@ -221,11 +229,11 @@ final class OutboxSender {
   static const maxBackoff = Duration(minutes: 15);
 
   /// The backoff reaches [maxBackoff] after the 10th, so the 16th comes one
-  /// to two hours after the first: long enough to ride out a server's
-  /// restart or upgrade behind a proxy that answers 502 meanwhile, short
-  /// enough that a change the server never takes holds back the queue no
-  /// longer. Send now and the background runs skip the backoff and get
-  /// there sooner, each attempt still an answer of the server.
+  /// to two hours after the first: short enough that a change the server
+  /// never takes holds back the queue no longer. A proxy's gateway failure
+  /// uses none of them up while the server answers nothing else. Send now
+  /// and the background runs skip the backoff and get there sooner, each
+  /// attempt still an answer of the server.
   static const maxFailedAnswersInARow = 16;
 
   /// Lower for the separate upload lane: a verification may download
@@ -296,7 +304,7 @@ final class OutboxSender {
   late final StreamSubscription<SyncStatus> _syncStatus;
 
   // When the server last answered, and when a request last got no answer
-  // to rely on ([_serverAnswers]).
+  // to rely on ([_serverAnswers], [_answeredSincePreviousAttempt]).
   DateTime? _answeredAt;
   DateTime? _unansweredAt;
 
@@ -718,8 +726,11 @@ final class OutboxSender {
   /// older one is past [answeredRecently]).
   void _onSyncStatus(SyncStatus status) {
     if (status is! SyncIdle) return;
+    // A time ahead of the clock was taken before it was set back.
     if (_answeredAt case final at
-        when at == null || status.lastSyncedAt.isAfter(at)) {
+        when at == null ||
+            status.lastSyncedAt.isAfter(at) ||
+            at.isAfter(_now())) {
       _answeredAt = status.lastSyncedAt;
     }
     if (blockedBy is! NetworkFailure && blockedBy is! NotJsonResponse) {
@@ -779,6 +790,7 @@ final class OutboxSender {
           final due = next.nextAttemptAt?.difference(_now());
           if (due == null || due <= Duration.zero) {
             // Claimed as it is now: an edit merged in since the read goes too.
+            _queueLane.previousAttemptAt = next.lastAttemptAt;
             final op = await _db.outboxDao.claim(next.id, at: _now());
             if (op != null && await _send(op)) sent++;
             continue;
@@ -849,6 +861,7 @@ final class OutboxSender {
       } else {
         final due = upload.nextAttemptAt?.difference(now);
         if (due == null || due <= Duration.zero) {
+          _uploadLane.previousAttemptAt = upload.lastAttemptAt;
           final op = await _db.outboxDao.claim(upload.id, at: now);
           if (op != null) await _sendUpload(op);
           return (sent: true, wait: null);
@@ -1047,6 +1060,7 @@ final class OutboxSender {
       );
       return false;
     }
+    _answeredAt = _now();
     if (_disposed) return true;
     switch (answer) {
       case final label? when kind == OutboxOperationKind.createLabel:
@@ -1191,9 +1205,11 @@ final class OutboxSender {
   Future<bool> _serverAnswers(OutboxRow op, _Clients clients) async {
     final at = _answeredAt;
     final failedAt = _unansweredAt;
+    final now = _now();
     if (at != null &&
+        !at.isAfter(now) &&
         (failedAt == null || at.isAfter(failedAt)) &&
-        _now().difference(at) < answeredRecently) {
+        now.difference(at) < answeredRecently) {
       return true;
     }
     try {
@@ -1479,6 +1495,7 @@ final class OutboxSender {
     } finally {
       if (_uploading.remove(op.id) != null) _uploadingChanged();
     }
+    _answeredAt = _now();
     if (_disposed || cancel.isCancelled) return;
     final stored = await _db.outboxDao.removeUpload(
       op.id,
@@ -1833,20 +1850,24 @@ final class OutboxSender {
   Future<void> _markUncertain(OutboxRow op) =>
       _db.outboxDao.markUncertain(op.id, sentAt: op.lastAttemptAt ?? _now());
 
-  /// A counted failure after one that is not counted starts again from
-  /// one, so a day offline uses up none of the op's answers.
+  /// A counted failure continues the op's counted failures in a row
+  /// ([_countedInARow]), so a day offline uses up none of them and a
+  /// gateway failure that waits between two 500s spares none. A failure
+  /// that is not counted goes on from the op's attempts, for the backoff.
   Future<void> _handleFailure(OutboxRow op, VikunjaFailure failure) async {
     _noteUnanswered(failure);
     if (_disposed) return;
     final retry = _retryOf(op, failure);
     if (retry != FailureRetry.never) {
-      final failed = retry == FailureRetry.counted && !_followsCounted(op)
-          ? 1
-          : op.attempts + 1;
+      final countedBefore = _countedInARow(op);
+      final waitsOutGateway =
+          isGatewayFailure(failure) && !await _answeredSincePreviousAttempt(op);
+      final counts = retry == FailureRetry.counted && !waitsOutGateway;
+      final failed = counts ? countedBefore + 1 : op.attempts + 1;
       final limit = op.kind == OutboxOperationKind.uploadAttachment.name
           ? maxFailedUploadAnswersInARow
           : maxFailedAnswersInARow;
-      if (retry == FailureRetry.counted && failed >= limit) {
+      if (counts && failed >= limit) {
         _log.warning(
           '${op.kind} for task ${op.taskId} failed with '
           '${failure.runtimeType} $failed times in a row; given up',
@@ -1866,11 +1887,14 @@ final class OutboxSender {
         attempts: failed,
         failure: failure,
         nextAttemptAt: _now().add(delay),
+        countedInARow: waitsOutGateway ? countedBefore : null,
       );
       _laneOf(op).blockedBy = failure;
       _log.info(
         '${op.kind} for task ${op.taskId} failed with '
-        '${failure.runtimeType}, attempt $failed; next in $delay',
+        '${failure.runtimeType}, attempt $failed'
+        '${waitsOutGateway ? ' (a gateway failure, not counted)' : ''}; '
+        'next in $delay',
       );
       return;
     }
@@ -1929,10 +1953,36 @@ final class OutboxSender {
         unreadableIsFinal: !OutboxDao.createKinds.contains(op.kind),
       );
 
-  static bool _followsCounted(OutboxRow op) => switch (op.lastError) {
-    final json? => _retryOf(op, decodeFailure(json)) == FailureRetry.counted,
-    null => false,
-  };
+  /// None after a failure that is not counted, as many as the attempts
+  /// after a counted one, and what a gateway failure that waited left.
+  static int _countedInARow(OutboxRow op) {
+    final json = op.lastError;
+    if (json == null) return 0;
+    if (countedInARowOf(json) case final kept?) return kept;
+    return _retryOf(op, decodeFailure(json)) == FailureRetry.counted
+        ? op.attempts
+        : 0;
+  }
+
+  /// Since the op's previous attempt began, or this one for its first: a
+  /// sync, another op or a read before a create that got through. A sender
+  /// built since (a background run, a notification action, a restart) saw
+  /// no sync of its own, so the one last stored, by any isolate, counts too.
+  Future<bool> _answeredSincePreviousAttempt(OutboxRow op) async {
+    final since = _laneOf(op).previousAttemptAt ?? op.lastAttemptAt;
+    if (since == null) return false;
+    final now = _now();
+    // A time ahead of the clock was taken before it was set back, and would
+    // stay after every later attempt.
+    bool inBetween(DateTime? at) =>
+        at != null && at.isAfter(since) && !at.isAfter(now);
+    if (inBetween(_answeredAt)) return true;
+    return inBetween(
+      DateTime.tryParse(
+        (await _db.syncStateDao.readAll())[SyncStateKeys.lastSyncedAt] ?? '',
+      ),
+    );
+  }
 
   /// [attempts] failed so far: 2 s, 4 s, 8 s, … up to [maxBackoff], each
   /// shortened by up to half at random.
@@ -2026,6 +2076,10 @@ final class _Lane {
 
   /// What the lane waits out while it is `waiting`.
   VikunjaFailure? blockedBy;
+
+  /// When the op this lane sends now was tried before, as it was before its
+  /// claim; null for its first attempt.
+  DateTime? previousAttemptAt;
 
   /// Set by [request]; the run clears it before each pass and passes once
   /// more while it is set again.

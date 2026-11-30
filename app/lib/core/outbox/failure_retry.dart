@@ -5,7 +5,9 @@ enum FailureRetry {
   /// session): it waits as long as that lasts.
   waits,
 
-  /// An answer that is neither success nor the server's last word.
+  /// An answer that is neither success nor the server's last word. The
+  /// outbox lets a gateway failure ([isGatewayFailure]) wait instead while
+  /// the server answers nothing else.
   counted,
 
   /// The server's last word, or a failure a retry would only repeat.
@@ -43,4 +45,11 @@ FailureRetry failureRetry(
   UnexpectedResponse() =>
     unreadableIsFinal ? FailureRetry.never : FailureRetry.counted,
   _ => FailureRetry.never,
+};
+
+/// A 502, 503 or 504 without a Vikunja error code: a reverse proxy's answer
+/// for a server behind it that it could not reach.
+bool isGatewayFailure(Object? failure) => switch (failure) {
+  ServerFailure(code: null, statusCode: 502 || 503 || 504) => true,
+  _ => false,
 };

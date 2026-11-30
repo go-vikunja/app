@@ -14,6 +14,7 @@ import 'package:vikunja_mobile/core/background/background_run_log.dart';
 import 'package:vikunja_mobile/core/background/background_runner_channel.dart';
 import 'package:vikunja_mobile/core/notifications/notification_providers.dart';
 import 'package:vikunja_mobile/core/notifications/session_reminders.dart';
+import 'package:vikunja_mobile/core/outbox/failure_retry.dart';
 import 'package:vikunja_mobile/core/repositories/activity_repository_providers.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/sync/sync_checkpoint.dart';
@@ -487,10 +488,11 @@ final class _Run {
   /// In a sync run the queue went before the turns ([queueSent], null when
   /// it was not sent); a restored account's goes in its turn, before the
   /// sync, and so does one the queue phase left to the turn. The turn
-  /// syncs, then fetches the activity. Once the
-  /// server proved unreachable the account's other network steps are
-  /// skipped, each would wait for its own timeout. A drain run only drains,
-  /// then plans the notifications and redraws the widgets.
+  /// syncs, then fetches the activity. Once the server proved unreachable,
+  /// or a proxy answered the sync for it with a gateway failure, the
+  /// account's other network steps are skipped, each would wait for its own
+  /// timeout or get the same answer. A drain run only drains, then plans the
+  /// notifications and redraws the widgets.
   Future<void> _account(
     RegisteredAccount entry,
     DateTime? lastSyncedAt, {
@@ -660,7 +662,9 @@ final class _Run {
   /// with an expired token) would otherwise make it skip the very op it
   /// was started for. The sender keeps a failed request to itself; one
   /// that could not reach the server is reported here. In a sync run the
-  /// turn syncs right after, so the sender does not.
+  /// turn syncs right after, so the sender does not. A proxy's gateway
+  /// failure on an op does not skip that sync: it shows whether the server
+  /// is up, and once it was, the op's next attempt counts.
   Future<void> _drain(Account account) async {
     final blockedBy = await container
         .read(outboxSenderProvider(account.id))
@@ -717,6 +721,15 @@ final class _Run {
       return step;
     } on Object catch (error) {
       _failed = true;
+      if (isGatewayFailure(error)) {
+        if (!_stopped) {
+          _log.info(
+            '$what of account ${account.id}: its proxy could not reach the '
+            'server',
+          );
+        }
+        return _Step.unreachable;
+      }
       if (!_stopped) {
         _log.info(
           '$what of account ${account.id} failed: ${error.runtimeType}',
