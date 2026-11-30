@@ -2,6 +2,11 @@
 <resources>
     <!-- Matches the Flutter theme's light surface colour (app_theme.dart). -->
     <color name="launch_background">#F8F9FF</color>
+    <!-- launch_background of values and values-night for the launch themes
+         that keep their colours whatever the system's dark mode; never
+         redefined in values-night. -->
+    <color name="launch_background_light">#F8F9FF</color>
+    <color name="launch_background_dark">#0E141C</color>
     <!-- Widget picker previews: the brand scheme (AppTheme.brandScheme). -->
     <color name="widget_surface">#F8F9FF</color>
     <color name="widget_on_surface">#161C24</color>

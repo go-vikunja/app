@@ -7,11 +7,15 @@ import 'package:vikunja_mobile/app/theme/app_theme.dart';
 
 // The native launch screens cannot read the Flutter theme, so they repeat its
 // surface colours. This keeps them in sync when the seed colour changes.
-Color _androidLaunchColor(String valuesDir) {
-  final xml = File('android/app/src/main/res/$valuesDir/colors.xml')
-      .readAsStringSync();
-  final hex = RegExp('name="launch_background">#([0-9A-Fa-f]{6})<')
-      .firstMatch(xml)!
+String _androidColors(String valuesDir) =>
+    File('android/app/src/main/res/$valuesDir/colors.xml').readAsStringSync();
+
+Color _androidLaunchColor(
+  String valuesDir, [
+  String name = 'launch_background',
+]) {
+  final hex = RegExp('name="$name">#([0-9A-Fa-f]{6})<')
+      .firstMatch(_androidColors(valuesDir))!
       .group(1)!;
   return Color(int.parse('FF$hex', radix: 16));
 }
@@ -69,6 +73,22 @@ void main() {
     final ios = _iosLaunchColors();
     expect(ios.light, light);
     expect(ios.dark, dark);
+  });
+
+  test("Android 12's launch themes for Light and Dark keep the theme surface "
+      "colours whatever the system's dark mode", () {
+    expect(
+      _androidLaunchColor('values', 'launch_background_light'),
+      AppTheme.light().colorScheme.surface,
+    );
+    expect(
+      _androidLaunchColor('values', 'launch_background_dark'),
+      AppTheme.dark().colorScheme.surface,
+    );
+    expect(
+      _androidColors('values-night'),
+      isNot(contains(RegExp('launch_background_(light|dark)'))),
+    );
   });
 
   test('the iOS launch screen takes its background from the colour set', () {

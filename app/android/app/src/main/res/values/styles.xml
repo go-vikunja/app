@@ -16,4 +16,20 @@
     <style name="NormalTheme" parent="Theme.AppCompat.Light.NoActionBar">
         <item name="android:windowBackground">@color/launch_background</item>
     </style>
+    <!-- The splash screen of Android 12 and later for an app set to Light or
+         Dark (LaunchTheme.kt): LaunchTheme of values-v27 and values-night-v27
+         in colours the system's dark mode does not change. The system keeps
+         the style by its name, so the names must stay. -->
+    <style name="LightLaunchTheme" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:windowBackground">@color/launch_background_light</item>
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/launch_background_light</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
+    </style>
+    <style name="DarkLaunchTheme" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/launch_background_dark</item>
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/launch_background_dark</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
+    </style>
 </resources>

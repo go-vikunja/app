@@ -26,6 +26,7 @@ import 'package:vikunja_mobile/core/notifications/local_notification_gateway_pro
 import 'package:vikunja_mobile/core/notifications/notification_entry_points.dart';
 import 'package:vikunja_mobile/core/platform/app_part.dart';
 import 'package:vikunja_mobile/core/platform/backup_exclusion.dart';
+import 'package:vikunja_mobile/core/platform/launch_theme.dart';
 import 'package:vikunja_mobile/core/previous_app/previous_app_import.dart';
 import 'package:vikunja_mobile/core/security/app_lock_controller.dart';
 import 'package:vikunja_mobile/core/security/privacy_providers.dart';
@@ -107,6 +108,7 @@ Future<void> prepareFirstFrame(ProviderContainer container) async {
   }
   container
     ..listen(deviceLanguageFollowerProvider, (_, _) {})
+    ..listen(launchThemeFollowerProvider, (_, _) {})
     ..listen(foregroundHeartbeatProvider, (_, _) {})
     ..listen(appLockControllerProvider, (_, _) {});
 }

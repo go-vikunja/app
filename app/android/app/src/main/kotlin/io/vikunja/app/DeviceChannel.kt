@@ -60,6 +60,7 @@ internal class DeviceChannel(
             "moveTaskToBack" -> result.success(activity?.moveTaskToBack(true) ?: false)
             "setBackMovesTaskToBack" ->
                 setBackMovesTaskToBack(call.argument<Boolean>("enabled"), result)
+            "setLaunchTheme" -> setLaunchTheme(call.argument<String>("theme"), result)
             "canOpenAppLocaleSettings" -> result.success(canOpenAppLocaleSettings())
             "openAppLocaleSettings" -> result.success(openAppLocaleSettings())
             "openAppSettings" -> result.success(openAppSettings())
@@ -171,6 +172,21 @@ internal class DeviceChannel(
         windowState.backMovesTaskToBack = enabled
         activity?.applyWindowState()
         result.success(null)
+    }
+
+    // Without an activity nothing is told, so the next start tells it.
+    private fun setLaunchTheme(theme: String?, result: MethodChannel.Result) {
+        val activity = activity
+        val known = LaunchTheme.tell(theme) { style ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && activity != null) {
+                activity.splashScreen.setSplashScreenTheme(style)
+            }
+        }
+        if (known) {
+            result.success(null)
+        } else {
+            result.error("invalid_arguments", "theme is missing or unknown", null)
+        }
     }
 
     // Dart waits for the answer, so it comes whatever goes wrong.

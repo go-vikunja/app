@@ -796,7 +796,7 @@ How the code carries this out: [architecture 3](architecture.md#3-inside-the-app
 - **Selecting on the Overview** is by long press alone, with no header menu ([Tasks](#tasks)).
 
 Limits:
-- *Platform:* The native launch screen follows the system's dark mode, not the app's theme, until the first frame.
+- *Platform:* Below Android 12 and on iOS the native launch screen follows the system's dark mode, not the app's theme, until the first frame, as neither lets an app choose it while it runs; on Android 12 and later only [the first start after the update](#the-first-start-after-the-update) does, before the app has handed the system its theme, and the first start after a device restart that came before the system saved that theme, which it holds in memory until it saves its package settings for some other change.
 - *App:* The account's `language` and `timezone` are not used for display; the device's are.
 - *App:* Windows 600–839 dp wide and 480–899 dp high (split screens in portrait) get no caps.
 - *App:* Pages over the shell cover the rail or the tab bar and get no pane.

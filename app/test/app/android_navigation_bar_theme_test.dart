@@ -55,4 +55,21 @@ void main() {
       }
     });
   }
+
+  for (final (name, versioned, color) in const [
+    ('LightLaunchTheme', 'values-v27', 'launch_background_light'),
+    ('DarkLaunchTheme', 'values-night-v27', 'launch_background_dark'),
+  ]) {
+    test('$name is the LaunchTheme of $versioned in colours no night '
+        'qualifier changes', () {
+      expect(_styles('values')[name], {
+        ..._styles(versioned)['LaunchTheme']!,
+        'android:windowBackground': '@color/$color',
+        'android:windowSplashScreenBackground': '@color/$color',
+      });
+      for (final folder in ['values-night', 'values-v27', 'values-night-v27']) {
+        expect(_styles(folder), isNot(contains(name)), reason: folder);
+      }
+    });
+  }
 }

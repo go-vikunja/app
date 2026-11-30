@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:vikunja_mobile/core/platform/app_backgrounding.dart';
 import 'package:vikunja_mobile/core/platform/backup_exclusion.dart';
 import 'package:vikunja_mobile/core/platform/device_channel.dart';
+import 'package:vikunja_mobile/core/platform/launch_theme.dart';
 import 'package:vikunja_mobile/core/platform/location_removal.dart';
 import 'package:vikunja_mobile/core/platform/recents_screenshots.dart';
 import 'package:vikunja_mobile/core/platform/secure_display.dart';
@@ -229,6 +231,33 @@ void main() {
         await PlatformRecentsScreenshots(android: false).setEnabled(false),
         isFalse,
       );
+      expect(deviceCalls, isEmpty);
+    });
+  });
+
+  group('the launch theme', () {
+    test('on Android hands each theme to the activity by its name', () async {
+      final launch = PlatformLaunchTheme(android: true);
+
+      for (final mode in ThemeMode.values) {
+        await launch.follow(mode);
+      }
+
+      expect(deviceCalls.map((call) => call.method), [
+        'setLaunchTheme',
+        'setLaunchTheme',
+        'setLaunchTheme',
+      ]);
+      expect(deviceCalls.map((call) => call.arguments), [
+        {'theme': 'system'},
+        {'theme': 'light'},
+        {'theme': 'dark'},
+      ]);
+    });
+
+    test('on iOS does nothing', () async {
+      await PlatformLaunchTheme(android: false).follow(ThemeMode.dark);
+
       expect(deviceCalls, isEmpty);
     });
   });

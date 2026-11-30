@@ -11,13 +11,16 @@ import 'package:vikunja_mobile/core/auth/account_registry.dart';
 import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/core/auth/previous_install.dart';
 import 'package:vikunja_mobile/core/crash_reports/crash_report_providers.dart';
+import 'package:vikunja_mobile/core/platform/launch_theme.dart';
 import 'package:vikunja_mobile/core/previous_app/previous_app_record.dart';
+import 'package:vikunja_mobile/core/settings/appearance_settings.dart';
 import 'package:vikunja_mobile/features/onboarding/application/previous_app.dart';
 import 'package:vikunja_mobile/features/onboarding/presentation/connect/connect_server_screen.dart';
 
 import '../helpers/auth_fakes.dart';
 import '../helpers/crash_report_fakes.dart';
 import '../helpers/fakes.dart';
+import '../helpers/launch_theme_fakes.dart';
 import '../helpers/previous_app_fakes.dart';
 import '../helpers/pump_app.dart';
 import '../helpers/server_connections.dart';
@@ -76,6 +79,35 @@ void main() {
     await prepareFirstFrame(container);
 
     expect(container.read(previousAppProvider).value?.record?.server, server);
+  });
+
+  test("the device's theme reaches the launch screen at the start and with "
+      'each change after it', () async {
+    final auth = AuthFakes();
+    auth.preferences.values
+      ..[installMarkerKey] = '1'
+      ..[themeModeKey] = 'dark';
+    final launch = RecordingLaunchTheme();
+    final container = createAppContainer(
+      overrides: [
+        ...appOverrides(auth: auth),
+        previousAppPlatformProvider.overrideWithValue(
+          FakePreviousAppPlatform(),
+        ),
+        launchThemeProvider.overrideWithValue(launch),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await prepareFirstFrame(container);
+    await pumpEventQueue();
+
+    expect(launch.followed, [ThemeMode.dark]);
+
+    await container.read(themeChoiceProvider.notifier).set(ThemeMode.light);
+    await pumpEventQueue();
+
+    expect(launch.followed, [ThemeMode.dark, ThemeMode.light]);
   });
 
   testWidgets('a start whose account list cannot be read still reaches a '
