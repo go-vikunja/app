@@ -36,6 +36,20 @@ final class ErrorBody {
     return '';
   }
 
+  /// v2's own problem+json: its `$schema` names `VikunjaErrorModel.json`,
+  /// and it has no `message`, which v1's and Echo's bodies carry.
+  bool get isV2ErrorModel => switch (_json[r'$schema']) {
+    final String schema =>
+      schema.endsWith('/VikunjaErrorModel.json') &&
+          !_json.containsKey('message'),
+    _ => false,
+  };
+
+  /// Echo's own 404 for a route the server lacks, on v1 and v2 alike:
+  /// `{"message":"Not Found"}` and nothing else.
+  bool get isRouteNotFound =>
+      _json.length == 1 && _json['message'] == 'Not Found';
+
   /// Since 2.8.0 a 404 for something in the trash (codes 4040 and 3018)
   /// describes it here, in v1 and v2 alike. Null when absent or not an
   /// object.

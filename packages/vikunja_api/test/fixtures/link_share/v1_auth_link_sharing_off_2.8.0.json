@@ -1,0 +1,10 @@
+{
+  "server": "2.8.0",
+  "request": "POST /api/v1/shares/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/auth",
+  "sent": {},
+  "status": 404,
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": "{\"message\":\"Not Found\"}\n"
+}

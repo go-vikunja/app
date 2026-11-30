@@ -427,7 +427,10 @@ void main() {
         currentUserOver(
           _CountingAdapter(
             status: 401,
-            body: '{"title":"Unauthorized","status":401}',
+            body:
+                r'{"$schema":"https://tasks.example.org/vikunja/api/v2/'
+                'schemas/VikunjaErrorModel.json","title":"Unauthorized",'
+                '"status":401,"detail":"invalid or missing authentication"}',
             contentType: 'application/problem+json',
           ),
         ),

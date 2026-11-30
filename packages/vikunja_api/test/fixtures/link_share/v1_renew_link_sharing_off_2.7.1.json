@@ -1,0 +1,19 @@
+{
+  "server": "2.7.1",
+  "request": "POST /api/v1/user/token",
+  "status": 200,
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": "{\"token\":\"eyJ_placeholder_not_a_jwt\"}\n",
+  "token_claims": {
+    "exp": 1796300906,
+    "hash": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "iat": 1796041706,
+    "id": 6,
+    "permission": 0,
+    "project_id": 6,
+    "sharedByID": 3,
+    "type": 2
+  }
+}

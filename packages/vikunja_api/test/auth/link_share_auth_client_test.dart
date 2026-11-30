@@ -38,9 +38,9 @@ final Matcher _unexpected401 = isA<UnexpectedResponse>().having(
 );
 
 // A reverse proxy's own answers while the server is away, such as Traefik's
-// 404 for a missing backend or an access gate's sign-in page: only Vikunja's
-// own JSON answer means the link is gone (decision log: Accounts and
-// sign-in).
+// 404 for a missing backend, a gateway's JSON or an access gate's sign-in
+// page: only Vikunja's own answer means the link is gone (decision log:
+// Accounts and sign-in).
 final List<(String, FakeRoute, Matcher)> _proxyPages = [
   (
     'plain-text 404',
@@ -60,7 +60,27 @@ final List<(String, FakeRoute, Matcher)> _proxyPages = [
     _unexpected401,
   ),
   ('401 without a body', status(401), _unexpected401),
+  (
+    'JSON 404',
+    json({'message': 'no Route matched with those values'}, status: 404),
+    _routeAbsent,
+  ),
+  ('JSON 401', json({'message': 'Unauthorized'}, status: 401), _unexpected401),
+  (
+    'problem+json 401',
+    json({
+      r'$schema': 'https://gate.example/schemas/ErrorModel.json',
+      'title': 'Unauthorized',
+      'status': 401,
+      'detail': 'Sign in first',
+    }, status: 401),
+    _unexpected401,
+  ),
 ];
+
+// Echo's own 404 for a missing route, which Vikunja sends for the sign-in
+// with link sharing off, and a proxy may send too.
+final FakeRoute _routeNotFound = json({'message': 'Not Found'}, status: 404);
 
 void main() {
   for (final version in ['v1', 'v2']) {
@@ -143,12 +163,51 @@ void main() {
         );
       });
 
-      test('without the route (link sharing off) it is gone too', () async {
-        final dio = fakeDio({url: errorFixture('v1_404_route_2.7.0')});
+      test('without the route (link sharing off) it is gone too, once /info '
+          'says link sharing is off', () async {
+        final dio = fakeDio({
+          url: linkShareFixture('${version}_auth_link_sharing_off_2.8.0'),
+          '${_api(version)}/info': linkShareFixture(
+            '${version}_info_link_sharing_off_2.8.0',
+          ),
+        });
 
         await expectLater(
           _client(dio, version).authenticate(_hash),
           throwsA(_gone(null)),
+        );
+        expect(adapterOf(dio).requestedUrls, [url, '${_api(version)}/info']);
+      });
+
+      test("Echo's 404 is no gone link while /info says link sharing is on "
+          'or is not answered', () async {
+        for (final info in <FakeRoute?>[
+          fixture('info_${version}_2.8.0.json'),
+          _routeNotFound,
+          plainText('404 page not found\n', status: 404),
+          null,
+        ]) {
+          final dio = fakeDio({
+            url: _routeNotFound,
+            '${_api(version)}/info': ?info,
+          });
+
+          await expectLater(
+            _client(dio, version).authenticate(_hash),
+            throwsA(_routeAbsent),
+          );
+          expect(adapterOf(dio).requestedUrls, [url, '${_api(version)}/info']);
+        }
+      });
+
+      test("a 401, even v2's own, is no gone link", () async {
+        final dio = fakeDio({
+          url: linkShareFixture('v2_renew_share_gone_2.8.0'),
+        });
+
+        await expectLater(
+          _client(dio, version).authenticate(_hash),
+          throwsA(_unexpected401),
         );
       });
 
@@ -304,6 +363,17 @@ void main() {
         });
       }
 
+      test("Echo's 404 is no gone link: the renewal's route is always "
+          'there', () async {
+        final dio = fakeDio({url: _routeNotFound});
+
+        await expectLater(
+          _client(dio, version).renew(current),
+          throwsA(_routeAbsent),
+        );
+        expect(adapterOf(dio).requests, hasLength(1));
+      });
+
       test("a user's token is refused with a 400", () async {
         final dio = fakeDio({url: _captured('${version}_renew_user_token')});
 
@@ -320,6 +390,80 @@ void main() {
       });
     });
   }
+
+  group('every release from 2.3.0, as captured', () {
+    void expectAllReleases(List<LinkShareCapture> captures) =>
+        expect(capturedOn(captures), containsAll(goneCaptures));
+
+    test('a deleted link is gone (3006)', () async {
+      final captures = linkShareCaptures('auth', 'share_gone');
+      expectAllReleases(captures);
+      for (final (:name, :api, release: _) in captures) {
+        final dio = fakeDio({
+          '${_api(api)}/shares/$_hash/auth': linkShareFixture(name),
+        });
+
+        await expectLater(
+          _client(dio, api).authenticate(_hash),
+          throwsA(_gone(3006)),
+          reason: name,
+        );
+      }
+    });
+
+    test('with link sharing off the sign-in is gone, as /info says '
+        'so', () async {
+      final captures = linkShareCaptures('auth', 'link_sharing_off');
+      expectAllReleases(captures);
+      for (final (:name, :api, :release) in captures) {
+        final dio = fakeDio({
+          '${_api(api)}/shares/$_hash/auth': linkShareFixture(name),
+          '${_api(api)}/info': linkShareFixture(
+            '${api}_info_link_sharing_off_$release',
+          ),
+        });
+
+        await expectLater(
+          _client(dio, api).authenticate(_hash),
+          throwsA(_gone(null)),
+          reason: name,
+        );
+      }
+    });
+
+    test("a deleted link's token is gone at the renewal", () async {
+      final captures = linkShareCaptures('renew', 'share_gone');
+      expectAllReleases(captures);
+      for (final (:name, :api, release: _) in captures) {
+        final dio = fakeDio({
+          '${_api(api)}/user/token': linkShareFixture(name),
+        });
+
+        await expectLater(
+          _client(dio, api).renew(fakeLinkShareJwt()),
+          throwsA(_gone(api == 'v1' ? 3006 : null)),
+          reason: name,
+        );
+      }
+    });
+
+    test('with link sharing off v1 still renews, and v2 is gone', () async {
+      final captures = linkShareCaptures('renew', 'link_sharing_off');
+      expectAllReleases(captures);
+      for (final (:name, :api, release: _) in captures) {
+        final dio = fakeDio({
+          '${_api(api)}/user/token': linkShareFixture(name),
+        });
+        final renewal = _client(dio, api).renew(fakeLinkShareJwt());
+
+        if (api == 'v1') {
+          expect((await renewal).jwt, recordedToken(name), reason: name);
+        } else {
+          await expectLater(renewal, throwsA(_gone(null)), reason: name);
+        }
+      }
+    });
+  });
 
   test('v1 renew answered 13003 is gone too', () async {
     final dio = fakeDio({

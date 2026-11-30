@@ -1,0 +1,9 @@
+{
+  "server": "2.4.0",
+  "request": "GET /api/v1/projects",
+  "status": 500,
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": "{\"message\":\"Could not determine the current user.\"}\n"
+}

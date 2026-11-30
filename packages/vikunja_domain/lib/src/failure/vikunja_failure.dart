@@ -93,7 +93,7 @@ final class SessionEnded extends VikunjaFailure {
 /// The link share behind a guest's token no longer works: deleted on its
 /// own or with its project (v1 400 code 13003 on any request, v2 401
 /// without a code), or unknown to the share endpoints (404 code 3006), or
-/// link sharing is off (their routes answer 404 without a code). Only a new
+/// link sharing is off (the sign-in's route is missing). Only a new
 /// link helps; a password cannot. Never a 401 code 11, which is an expired
 /// token ([TokenRejected]).
 final class LinkShareGone extends SessionEnded {

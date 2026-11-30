@@ -13,7 +13,9 @@ import '../helpers/link_share_fixtures.dart';
 import '../helpers/server_connection.dart';
 
 // A guest's token after the owner deleted its link: v1 answers 400 code
-// 13003, v2 401 without a code (tool/capture_link_share_fixtures.dart).
+// 13003 (a 500 before 2.7), v2 401 without a code as its own problem+json
+// (tool/capture_link_share_fixtures.dart and
+// tool/capture_link_share_gone_fixtures.dart).
 String _projects(String version) =>
     '$testServerRoot/api/$version/projects?page=1&expand=permissions';
 
@@ -43,6 +45,9 @@ _guest(
   );
 }
 
+Matcher _goneWith(Object? code) =>
+    isA<LinkShareGone>().having((f) => f.code, 'code', code);
+
 void main() {
   test('v1 400 code 13003 for a guest is gone', () async {
     final guest = _guest(
@@ -70,6 +75,41 @@ void main() {
     );
     expect(guest.gone, hasLength(1));
     expect(guest.tokens.rejectedTokens, isEmpty);
+  });
+
+  test('every release from 2.3.0 answers as captured, after the share was '
+      'deleted and with link sharing turned off', () async {
+    for (final situation in ['share_gone', 'link_sharing_off']) {
+      for (final request in ['projects', 'user']) {
+        final captures = linkShareCaptures(request, situation);
+        expect(
+          capturedOn(captures),
+          containsAll(goneCaptures),
+          reason: '${request}_$situation',
+        );
+        for (final (:name, :api, release: _) in captures) {
+          final status = fixtureJson('link_share/$name.json')['status'];
+          final (matcher, goneCalls) = switch (status) {
+            400 => (_goneWith(13003), 1),
+            401 => (_goneWith(isNull), 1),
+            500 => (
+              isA<ServerFailure>().having((f) => f.statusCode, 'status', 500),
+              0,
+            ),
+            _ => throw StateError('$name answers $status'),
+          };
+          final guest = _guest(api, linkShareFixture(name));
+
+          await expectLater(
+            guest.projects.list(),
+            throwsA(matcher),
+            reason: name,
+          );
+          expect(guest.gone, hasLength(goneCalls), reason: name);
+          expect(guest.tokens.rejectedTokens, isEmpty, reason: name);
+        }
+      }
+    }
   });
 
   test("a user's 401 without a code stays what it was", () async {
@@ -102,6 +142,23 @@ void main() {
         ),
         (plainText('Unauthorized\n', status: 401), unexpected401),
         (status(401), unexpected401),
+        (json({'message': 'Unauthorized'}, status: 401), unexpected401),
+        (
+          json({
+            'title': 'Unauthorized',
+            'status': 401,
+            'detail': 'invalid or missing authentication',
+          }, status: 401),
+          unexpected401,
+        ),
+        (
+          json({
+            r'$schema': 'https://gate.example/schemas/ErrorModel.json',
+            'title': 'Unauthorized',
+            'status': 401,
+          }, status: 401),
+          unexpected401,
+        ),
         (
           plainText('404 page not found\n', status: 404),
           isA<NotFound>().having((f) => f.code, 'code', isNull),

@@ -1,0 +1,9 @@
+{
+  "server": "2.3.0",
+  "request": "GET /api/v1/user",
+  "status": 500,
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": "{\"message\":\"Error getting current user.\"}\n"
+}

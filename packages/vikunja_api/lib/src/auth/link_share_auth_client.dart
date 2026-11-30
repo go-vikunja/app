@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:meta/meta.dart';
 import 'package:vikunja_api/src/auth/link_share_claims.dart';
 import 'package:vikunja_api/src/errors/error_body.dart';
 import 'package:vikunja_api/src/errors/normalize_error.dart';
+import 'package:vikunja_api/src/negotiation/info_probe.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 
 /// A link share JWT with its claims.
@@ -72,13 +75,14 @@ final class LinkShareAuthClient {
   /// ignored. Throws a `DomainError` 412 code 13001 when the share needs a
   /// [password] and none was given, a `Forbidden` code 13002 for a wrong
   /// one, and [LinkShareGone] for an unknown or deleted share (404 code
-  /// 3006) or with link sharing turned off (404 without a code), both as
-  /// Vikunja's JSON. Another 404, such as a proxy's page, stays a
-  /// `NotFound`.
+  /// 3006) or with link sharing turned off (Echo's 404 for the missing
+  /// route, once `/info` says link sharing is off). Another 404, such as a
+  /// proxy's page, stays a `NotFound`.
   Future<LinkShareAuth> authenticate(String hash, {String? password}) async {
     final response = await _post(
       'shares/${Uri.encodeComponent(hash)}/auth',
       body: {if (password != null && password.isNotEmpty) 'password': password},
+      isGone: _signInGone,
     );
     final json = response.data;
     if (json is! Map<String, Object?>) {
@@ -107,14 +111,44 @@ final class LinkShareAuthClient {
   /// `POST /user/token` with [token]: a new token for the same share with a
   /// fresh lifetime; [token] stays valid until it expires. An expired
   /// [token] is a `TokenRejected`, a deleted share a [LinkShareGone] (v1
-  /// 404 code 3006, v2 401 without a code, both as Vikunja's JSON).
+  /// 404 code 3006, v2 401 without a code as v2's own problem+json).
   Future<LinkShareToken> renew(String token) async {
-    final response = await _post('user/token', bearer: token);
+    final response = await _post(
+      'user/token',
+      bearer: token,
+      isGone: _renewalGone,
+    );
     return _tokenOf(response);
+  }
+
+  // A deleted share is 404 code 3006. With link sharing off the route is
+  // missing, and Echo's 404 for it is a body a proxy may send too, so only
+  // `/info` saying so counts (decision log: Accounts and sign-in).
+  Future<bool> _signInGone(VikunjaFailure failure, ErrorBody? body) async =>
+      switch (failure) {
+        NotFound(code: _shareDoesNotExist) => true,
+        NotFound(code: null) when body?.isRouteNotFound ?? false =>
+          await _linkSharingOff(),
+        _ => false,
+      };
+
+  Future<bool> _linkSharingOff() async {
+    final info = await probeInfo(
+      _dio,
+      _connection.rootUri,
+      _connection.preferredApiVersion,
+      timeout: timeout,
+    );
+    return switch (info) {
+      InfoAnswer(vikunjaInfo: {'link_sharing_enabled': false}) => true,
+      _ => false,
+    };
   }
 
   Future<Response<Object?>> _post(
     String path, {
+    required FutureOr<bool> Function(VikunjaFailure failure, ErrorBody? body)
+    isGone,
     Map<String, Object?>? body,
     String? bearer,
   }) async {
@@ -140,7 +174,11 @@ final class LinkShareAuthClient {
       );
     } on DioException catch (error) {
       if (error.type == DioExceptionType.cancel) rethrow;
-      throw _shareFailure(normalizeError(error), error.response?.data);
+      final failure = normalizeError(error);
+      if (await isGone(failure, ErrorBody.tryParse(error.response?.data))) {
+        throw LinkShareGone(code: failure.code, message: failure.message);
+      }
+      throw failure;
     }
   }
 
@@ -164,16 +202,11 @@ bool _isSuccess(int? status) => status != null && status >= 200 && status < 300;
 
 const _shareDoesNotExist = 3006;
 
-// Both endpoints are about one share, so a 404 is that share, and a 401
-// without a code is v2's answer to a token whose share is gone. Only
-// Vikunja's own answer, always a JSON object, counts: a reverse proxy's page
-// while the server restarts or an access gate's 401 says nothing about the
-// share (decision log: Accounts and sign-in).
-VikunjaFailure _shareFailure(VikunjaFailure failure, Object? body) =>
-    switch (failure) {
-      NotFound(code: null || _shareDoesNotExist) ||
-      UnexpectedResponse(statusCode: 401)
-          when ErrorBody.tryParse(body) != null =>
-        LinkShareGone(code: failure.code, message: failure.message),
-      _ => failure,
-    };
+// v1 answers a deleted share's renewal with 404 code 3006 and v2 with its
+// codeless 401; a proxy's own 404 or 401, JSON or not, says nothing about
+// the share (decision log: Accounts and sign-in).
+bool _renewalGone(VikunjaFailure failure, ErrorBody? body) => switch (failure) {
+  NotFound(code: _shareDoesNotExist) => true,
+  UnexpectedResponse(statusCode: 401) => body?.isV2ErrorModel ?? false,
+  _ => false,
+};

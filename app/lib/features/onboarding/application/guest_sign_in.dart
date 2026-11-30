@@ -204,7 +204,8 @@ final class GuestSignIn {
     }
     // A stored account's `/info` can be hours old (it is read again at most
     // every few hours while signed in), so only a fresh probe may save the
-    // request; the server's 404 without a code says the same.
+    // request; else the sign-in reads `/info` afresh when its route is
+    // missing.
     if (!connection.capabilities.has(Capability.linkSharing) &&
         !await _hasStoredAccountOn(connection.rootUri)) {
       return const GuestLinkGone(sharingOff: true);

@@ -322,7 +322,12 @@ void main() {
           );
         }
         if (path.endsWith('/tasks/8')) {
-          return _json(401, {'message': 'Unauthorized'});
+          return _json(401, {
+            r'$schema': '${_base}api/v2/schemas/VikunjaErrorModel.json',
+            'title': 'Unauthorized',
+            'status': 401,
+            'detail': 'invalid or missing authentication',
+          });
         }
         return _json(200, {'ok': true, 'email': _email});
       });
