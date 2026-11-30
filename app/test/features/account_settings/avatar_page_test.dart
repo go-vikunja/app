@@ -265,6 +265,141 @@ void main() {
     ]);
   });
 
+  VoidCallback? cropButton(WidgetTester tester, String tooltip) => tester
+      .widget<IconButton>(
+        find.ancestor(
+          of: find.byTooltip(tooltip),
+          matching: find.byType(IconButton),
+        ),
+      )
+      .onPressed;
+
+  Future<int> tapUntilOff(WidgetTester tester, String tooltip) async {
+    var taps = 0;
+    while (cropButton(tester, tooltip) != null && taps < 20) {
+      await tester.tap(find.byTooltip(tooltip));
+      await tester.pumpAndSettle();
+      taps++;
+    }
+    return taps;
+  }
+
+  /// The uploaded square's side and its pixels at (x, y), without alpha.
+  Future<(int, List<int> Function(int x, int y))> uploadedSquare(
+    WidgetTester tester,
+  ) async {
+    final image = await tester.runAsync(() async {
+      final codec = await ui.instantiateImageCodec(files.written.single);
+      return (await codec.getNextFrame()).image;
+    });
+    final pixels = await tester.runAsync(() => image!.toByteData());
+    expect(image!.height, image.width);
+    final rgba = pixels!.buffer.asUint8List();
+    final side = image.width;
+    return (
+      side,
+      (int x, int y) =>
+          rgba.sublist((side * y + x) * 4, (side * y + x) * 4 + 3).toList(),
+    );
+  }
+
+  testWidgets('the square is framed with buttons too, without dragging or '
+      'pinching', (tester) async {
+    await pumpAvatarPage(tester);
+    await pickAndCrop(tester, en.avatarChoosePhoto);
+
+    // 20 pixels high, the photo is never zoomed in on, and its height
+    // fills the square.
+    expect(cropButton(tester, en.avatarCropZoomIn), isNull);
+    expect(cropButton(tester, en.avatarCropZoomOut), isNull);
+    expect(cropButton(tester, en.avatarCropShowAbove), isNull);
+    expect(cropButton(tester, en.avatarCropShowBelow), isNull);
+    expect(cropButton(tester, en.avatarCropShowRight), isNotNull);
+
+    // From the middle to the left edge, a quarter of the square at a time.
+    expect(await tapUntilOff(tester, en.avatarCropShowLeft), 2);
+    expect(cropButton(tester, en.avatarCropShowRight), isNotNull);
+
+    await tester.tap(find.text(en.avatarCropUpload));
+    await letTheEngineWork(tester);
+
+    expect(repository().calls, ['refresh', 'uploadAvatar avatar.png']);
+    final (side, at) = await uploadedSquare(tester);
+    expect(side, 20);
+    // The photo's left square: its red side, then the green middle.
+    expect(at(2, 10), [255, 0, 0]);
+    expect(at(17, 10), [0, 255, 0]);
+  });
+
+  testWidgets('the zoom buttons zoom about the middle, at most until 128 of '
+      "the photo's pixels fill the square", (tester) async {
+    // 256 pixels a side: red outside, a blue ring from 48 to 80 pixels in,
+    // green inside it.
+    files.picked = (await tester.runAsync(() async {
+      final recorder = ui.PictureRecorder();
+      final canvas = ui.Canvas(recorder);
+      for (final (inset, color) in [
+        (0.0, const ui.Color(0xFFFF0000)),
+        (48.0, const ui.Color(0xFF0000FF)),
+        (80.0, const ui.Color(0xFF00FF00)),
+      ]) {
+        canvas.drawRect(
+          ui.Rect.fromLTRB(inset, inset, 256 - inset, 256 - inset),
+          ui.Paint()..color = color,
+        );
+      }
+      final image = await recorder.endRecording().toImage(256, 256);
+      try {
+        final data = await image.toByteData(format: ui.ImageByteFormat.png);
+        return data!.buffer.asUint8List();
+      } finally {
+        image.dispose();
+      }
+    }))!;
+    await pumpAvatarPage(tester);
+    await pickAndCrop(tester, en.avatarChoosePhoto);
+
+    // The square photo fills the square: nothing to zoom out of or move.
+    expect(cropButton(tester, en.avatarCropZoomIn), isNotNull);
+    expect(cropButton(tester, en.avatarCropZoomOut), isNull);
+    expect(cropButton(tester, en.avatarCropShowLeft), isNull);
+
+    await tester.tap(find.byTooltip(en.avatarCropZoomIn));
+    await tester.pumpAndSettle();
+    expect(cropButton(tester, en.avatarCropZoomOut), isNotNull);
+    expect(cropButton(tester, en.avatarCropShowLeft), isNotNull);
+
+    await tester.tap(find.byTooltip(en.avatarCropZoomOut));
+    await tester.pumpAndSettle();
+    expect(cropButton(tester, en.avatarCropZoomOut), isNull);
+    expect(cropButton(tester, en.avatarCropShowLeft), isNull);
+
+    // 1.25 times a step, the fourth stopped at twice the size.
+    expect(await tapUntilOff(tester, en.avatarCropZoomIn), 4);
+    expect(cropButton(tester, en.avatarCropZoomOut), isNotNull);
+
+    await tester.tap(find.text(en.avatarCropUpload));
+    await letTheEngineWork(tester);
+
+    expect(repository().calls, ['refresh', 'uploadAvatar avatar.png']);
+    final (side, at) = await uploadedSquare(tester);
+    // The middle 128 pixels: the blue ring along every edge, green inside.
+    expect(side, 128);
+    for (final (x, y) in [
+      (4, 4),
+      (64, 4),
+      (123, 4),
+      (4, 64),
+      (123, 64),
+      (4, 123),
+      (64, 123),
+      (123, 123),
+    ]) {
+      expect(at(x, y), [0, 0, 255], reason: '($x, $y)');
+    }
+    expect(at(64, 64), [0, 255, 0]);
+  });
+
   testWidgets('a photo can be taken with the camera', (tester) async {
     picker.camera = const PickedFile(
       path: '/picked/camera.png',

@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
+import 'package:vikunja_mobile/app/theme/legible_color.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/sync/sync_status.dart';
 import 'package:vikunja_mobile/features/common/presentation/project_icon.dart';
@@ -36,12 +37,12 @@ void main() {
         .buildTextSpan(context: context, withComposing: false);
     final kinds = {
       for (final kind in MagicSpanKind.values)
-        MagicColors.of(context, kind).$2: kind,
+        MagicColors.accentOf(context, kind): kind,
     };
     return [
       for (final child in span.children ?? const <InlineSpan>[])
         if (child case TextSpan(:final text?, :final style?))
-          (text, kinds[style.backgroundColor], style.fontWeight),
+          (text, kinds[style.color], style.fontWeight),
     ];
   }
 
@@ -99,6 +100,36 @@ void main() {
       ]);
     });
 
+    for (final brightness in Brightness.values) {
+      testWidgets('no part gets a background, which would be painted over the '
+          'caret and the selection, and its colour reads on the sheet '
+          '(${brightness.name})', (tester) async {
+        tester.platformDispatcher.platformBrightnessTestValue = brightness;
+        addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+        await harness.open(tester);
+        await typeLine(tester, mixed);
+
+        final context = tester.element(composerField());
+        expect(Theme.of(context).brightness, brightness);
+        final surface = surfaceBehind(context);
+        final parts = composerController(tester)
+            .buildTextSpan(context: context, withComposing: false)
+            .children!
+            .cast<TextSpan>();
+        expect(parts.where((part) => part.style != null), hasLength(7));
+        for (final part in parts) {
+          expect(part.style?.backgroundColor, isNull, reason: part.text);
+          if (part.style?.color case final color?) {
+            expect(
+              contrastRatio(color, surface),
+              greaterThanOrEqualTo(4.5),
+              reason: part.text,
+            );
+          }
+        }
+      });
+    }
+
     testWidgets('an unknown project is underlined, warned about and the '
         'fallback project stays choosable', (tester) async {
       await harness.open(tester);
@@ -129,7 +160,7 @@ void main() {
         final context = tester.element(composerField());
         final kinds = {
           for (final kind in MagicSpanKind.values)
-            MagicColors.of(context, kind).$2: kind,
+            MagicColors.accentOf(context, kind): kind,
         };
         final editable = tester
             .state<EditableTextState>(
@@ -145,7 +176,7 @@ void main() {
             if (child case TextSpan(:final text?))
               (
                 text,
-                kinds[child.style?.backgroundColor],
+                kinds[child.style?.color],
                 child.style?.decoration?.contains(TextDecoration.underline) ??
                     false,
               ),
@@ -208,7 +239,7 @@ void main() {
         final context = tester.element(composerField());
         final kinds = {
           for (final kind in MagicSpanKind.values)
-            MagicColors.of(context, kind).$2: kind,
+            MagicColors.accentOf(context, kind): kind,
         };
 
         final span = stale.buildTextSpan(context: context, withComposing: true);
@@ -216,11 +247,7 @@ void main() {
         expect(
           [
             for (final child in span.children!.cast<TextSpan>())
-              (
-                child.text,
-                kinds[child.style?.backgroundColor],
-                child.style?.decoration,
-              ),
+              (child.text, kinds[child.style?.color], child.style?.decoration),
           ],
           [('Buy 牛乳 ', null, null), ('*緊急', MagicSpanKind.label, null)],
         );

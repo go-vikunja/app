@@ -794,7 +794,7 @@ How the code carries this out: [architecture 3](architecture.md#3-inside-the-app
 - **The new-task sheet:** headline, title, Quick Add preview, project, then due date and priority as two chip rows that scroll sideways, both in view above the keyboard on a 360 × 740 phone; its date and priority are fallbacks in every mode that a line's own date or `!n` overrides. More options expands the sheet in place; nothing, new labels included, is created before Add. Its bottom clears the system bars, and the keyboard while it shows.
 - **The pin "Keep open after adding"** empties title and description after an add (why a mode: Enter adds, so only a mode lets the keyboard add task after task). Leaving with text typed asks first ([Tasks](#tasks)).
 - **The edit page** takes the sheet's form, with one priority row starting at Unset so a priority can be cleared.
-- **The task detail header** shows the project chip with its parents, never cut off.
+- **The task detail header** shows the project chip with its parents, on a line of their own when they do not fit beside the buttons. The chip keeps one line and fades out what does not fit; screen readers read the whole name.
 - **The Account tab's order:** banners and header; Account settings, Organize, Accounts; Sync; Home screen, Notifications, Privacy, Appearance; Server; Sign out; the About row above the version line.
 - **Appearance** holds Theme, "Use system colors" and App language, with "On this device" at the end of its header like Home screen, Notifications and Privacy (why: the same mark as the other sections kept on the device, once per section instead of under every row).
 - **"Show saved filters"** in the Projects tab's menu is on by default, per account, not offered to guests.
@@ -822,11 +822,11 @@ How the code carries this out: [architecture 3](architecture.md#3-inside-the-app
 - **Toggles keep their names** and say their state (why: a name that changes with the state sounds like two controls).
 - **A button that shows or hides something is named by what a tap does,** such as "Hide subtasks of …" or "Show password", where a switch or chip keeps its name; one that shows or hides rows or options also says expanded or collapsed, which Android 16 and later read (why: iOS reads no expanded state, so a fixed name would not tell VoiceOver users what a tap does).
 - **Targets are 48 dp:** chips take the standard density (why: the compact density shrinks a chip's tap target); the Tasks widget's Done is a 48 dp button named after its task (why: Glance's own checkbox is 32 dp and has no name).
-- **Single-pointer ways** exist to move a card to another column, move a column, and change a project's parent or a task's project.
+- **Single-pointer ways** exist to move a card to another column, move a column, change a project's parent or a task's project, and frame the avatar's crop (zoom and arrow buttons beside dragging and pinching).
 
 ### Deviations from WCAG 2.2 AA
 
-- **1.4.4 Resize Text:** below 200 % for the navigation labels, the inbox badge, the offline banner, the session strip and Upcoming's date column (1.3×), Upcoming's day strip and the Gantt header (1.5×), and Flutter's app bar title (1.34×). Avatar initials, reaction emoji and inline pills do not scale.
+- **1.4.4 Resize Text:** below 200 % for the navigation labels, the inbox badge, the offline banner, the session strip and Upcoming's date column (1.3×), Upcoming's day strip and the Gantt header (1.5×), and Flutter's app bar title (1.34×). Avatar initials, reaction emoji and inline pills do not scale. The task sheet's project chip keeps one line and fades out a name that does not fit.
 - **2.5.7 Dragging Movements:** moving a card within its column, a task in a manually sorted list or a project among its siblings takes a drag or a screen reader's actions.
 - **1.4.11 Non-text Contrast:** the light brand scheme's amber highlight is about 1.82:1; it only supplements the star's outline and the priority's name.
 - **1.4.3 on iOS alerts:** Apple's system colors measure 2.86 to 4.40:1; under Increase Contrast the insecure-connection alert's "Continue anyway" stays at 4.23:1.

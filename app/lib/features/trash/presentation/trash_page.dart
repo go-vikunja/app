@@ -7,6 +7,7 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
+import 'package:vikunja_mobile/app/layout/large_text.dart';
 import 'package:vikunja_mobile/app/layout/readable_app_bar.dart';
 import 'package:vikunja_mobile/app/layout/readable_width.dart';
 import 'package:vikunja_mobile/app/widgets/status_card.dart';
@@ -344,6 +345,7 @@ class _TrashPageState extends ConsumerState<TrashPage>
           bottom: _TrashTabBar(
             label: l10n.trashTabsLabel,
             titles: [l10n.trashTasksTab, l10n.trashProjectsTab],
+            textScaler: MediaQuery.textScalerOf(context),
           ),
         ),
         body: TabBarView(
@@ -410,19 +412,23 @@ class _TrashPageState extends ConsumerState<TrashPage>
 /// the app bar; they scroll sideways when a title would not fit its half,
 /// e.g. at large text.
 class _TrashTabBar extends StatelessWidget implements PreferredSizeWidget {
-  const new({required this.label, required this.titles});
+  const new({
+    required this.label,
+    required this.titles,
+    required this.textScaler,
+  });
 
   final String label;
   final List<String> titles;
+  final TextScaler textScaler;
 
   @override
-  Size get preferredSize => const Size.fromHeight(kTextTabBarHeight);
+  Size get preferredSize => Size.fromHeight(textTabBarHeight(textScaler));
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final style = theme.tabBarTheme.labelStyle ?? theme.textTheme.titleSmall;
-    final textScaler = MediaQuery.textScalerOf(context);
     final direction = Directionality.of(context);
     double widthOf(String title) {
       final painter = TextPainter(
@@ -457,7 +463,10 @@ class _TrashTabBar extends StatelessWidget implements PreferredSizeWidget {
                 isScrollable: scrolls,
                 tabAlignment: scrolls ? TabAlignment.start : TabAlignment.fill,
                 dividerColor: Colors.transparent,
-                tabs: [for (final title in titles) Tab(text: title)],
+                tabs: [
+                  for (final title in titles)
+                    Tab(text: title, height: textTabHeight(textScaler)),
+                ],
               );
             },
           ),

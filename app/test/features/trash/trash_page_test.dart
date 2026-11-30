@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
@@ -1171,6 +1172,26 @@ void main() {
       expect(reads('projects'), 3);
     });
   });
+
+  testWidgets("at iOS's largest text the tabs grow with their titles, "
+      'which Flutter would fade out', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = ax5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpPage(tester);
+
+    final labels = find.descendant(
+      of: find.byType(Tab),
+      matching: find.byType(RichText),
+    );
+    expect(labels, findsNWidgets(2));
+    for (final label in labels.evaluate()) {
+      expect(
+        (label.renderObject! as RenderParagraph).debugHasOverflowShader,
+        isFalse,
+      );
+    }
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('German, at 200 % text on a small phone', (tester) async {
     final de = lookupAppLocalizations(const Locale('de'));

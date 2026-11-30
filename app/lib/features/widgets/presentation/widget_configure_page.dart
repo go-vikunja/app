@@ -23,6 +23,7 @@ import 'package:vikunja_mobile/features/accounts/presentation/account_identity.d
 import 'package:vikunja_mobile/features/common/presentation/app_bar_text_action.dart';
 import 'package:vikunja_mobile/features/common/presentation/centered_scroll_view.dart';
 import 'package:vikunja_mobile/features/common/presentation/empty_state.dart';
+import 'package:vikunja_mobile/features/common/presentation/loading_placeholder.dart';
 import 'package:vikunja_mobile/features/common/presentation/project_icon.dart';
 import 'package:vikunja_mobile/features/common/presentation/screen_title.dart';
 import 'package:vikunja_mobile/features/common/presentation/section_card.dart';
@@ -348,7 +349,9 @@ class _WidgetConfigurePageState extends ConsumerState<WidgetConfigurePage> {
       body: SafeArea(
         top: false,
         child: kind == null || registry == null
-            ? const Center(child: CircularProgressIndicator.adaptive())
+            ? Center(
+                child: LoadingPlaceholder(label: l10n.widgetConfigureLoading),
+              )
             : ReadableWidth.builder(
                 maxWidth: ReadableWidth.form,
                 builder: (_, _, inset) => ListView(
@@ -648,9 +651,17 @@ class _PreviewView extends StatelessWidget {
       future: preview,
       builder: (context, result) {
         if (result.connectionState != ConnectionState.done) {
-          return const Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: CircularProgressIndicator.adaptive()),
+          return Padding(
+            padding: const EdgeInsets.all(24),
+            child: Center(
+              child: Semantics(
+                container: true,
+                label: l10n.widgetConfigurePreviewLoading,
+                child: const ExcludeSemantics(
+                  child: CircularProgressIndicator.adaptive(),
+                ),
+              ),
+            ),
           );
         }
         final snapshot = result.data;

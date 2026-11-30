@@ -1444,6 +1444,40 @@ void main() {
       expect(find.byType(Image), findsOneWidget);
     });
 
+    testWidgets(
+      'while the original loads without a preview, screen readers '
+      'hear that the viewer is loading it',
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        data.attachmentImages.beforeLoad = (_) => Completer<void>().future;
+        await pumpRichText(tester, settle: false, const [photo]);
+        unawaited(
+          showAttachmentImage(
+            tester.element(find.byType(RichTextView)),
+            taskId: 5,
+            attachmentId: 3,
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(data.attachmentImages.loads, ['5 3 xl', '5 3 original']);
+        expect(
+          find.descendant(
+            of: find.byType(AttachmentImageViewer),
+            matching: find.byType(Image),
+          ),
+          findsNothing,
+        );
+        expect(find.bySemanticsLabel(en.imageViewerLoading), findsOneWidget);
+        semantics.dispose();
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.android,
+        TargetPlatform.iOS,
+      }),
+    );
+
     testWidgets('the viewer says so when the original does not decode', (
       tester,
     ) async {

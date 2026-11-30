@@ -42,6 +42,9 @@ void useDevice24HourClock(WidgetTester tester) {
   addTearDown(tester.platformDispatcher.clearAlwaysUse24HourTestValue);
 }
 
+/// iOS's largest accessibility text size (AX5), as the engine maps it.
+const double ax5 = 53 / 17;
+
 void useAccessibilityExtremes(WidgetTester tester) {
   tester.platformDispatcher
     ..textScaleFactorTestValue = 2

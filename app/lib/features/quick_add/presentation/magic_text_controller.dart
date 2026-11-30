@@ -3,8 +3,9 @@ import 'package:vikunja_mobile/features/quick_add/presentation/magic_spans.dart'
 
 typedef MagicHighlighter = List<MagicSpan> Function(String text);
 
-/// Colours of the recognised parts, shared by the field and the preview
-/// chips so that each chip matches its part of the text.
+/// The colour of each recognised part, shared by the field and the icons of
+/// the preview chips and the help, so that each chip matches its part of
+/// the text.
 abstract final class MagicColors {
   static const Map<MagicSpanKind, Color> _seeds = {
     MagicSpanKind.label: Color(0xFF8338EC),
@@ -17,24 +18,7 @@ abstract final class MagicColors {
 
   static final Map<(Brightness, MagicSpanKind), ColorScheme> _schemes = {};
 
-  /// The text colour and background of [kind]'s highlight.
-  static (Color, Color) of(BuildContext context, MagicSpanKind kind) {
-    final theme = Theme.of(context);
-    if (kind == MagicSpanKind.unmatchedProject) {
-      final colors = theme.colorScheme;
-      return (colors.onErrorContainer, colors.errorContainer);
-    }
-    final scheme = _schemes.putIfAbsent(
-      (theme.brightness, kind),
-      () => ColorScheme.fromSeed(
-        seedColor: _seeds[kind]!,
-        brightness: theme.brightness,
-      ),
-    );
-    return (scheme.onPrimaryContainer, scheme.primaryContainer);
-  }
-
-  /// For icons on the surface.
+  /// For text and icons on the surface.
   static Color accentOf(BuildContext context, MagicSpanKind kind) {
     final theme = Theme.of(context);
     if (kind == MagicSpanKind.unmatchedProject) return theme.colorScheme.error;
@@ -48,9 +32,10 @@ abstract final class MagicColors {
   }
 }
 
-/// Shows what Quick Add Magic recognised: each part in its colour, on a
-/// tinted background and in a heavier weight, so colour is never the only
-/// cue. An unmatched project gets a wavy underline.
+/// Shows what Quick Add Magic recognised: each part in its colour and a
+/// heavier weight, so colour is never the only cue; an unmatched project
+/// gets a wavy underline. No part gets a background, which would be painted
+/// over the selection and, on Android, the caret.
 class MagicTextEditingController extends TextEditingController {
   new({super.text});
 
@@ -114,11 +99,9 @@ class MagicTextEditingController extends TextEditingController {
   }
 
   TextStyle _styleOf(BuildContext context, MagicSpanKind kind) {
-    final (foreground, background) = MagicColors.of(context, kind);
     final unmatched = kind == MagicSpanKind.unmatchedProject;
     return TextStyle(
-      color: foreground,
-      backgroundColor: background,
+      color: MagicColors.accentOf(context, kind),
       fontWeight: FontWeight.w700,
       decoration: unmatched ? TextDecoration.underline : null,
       decorationStyle: unmatched ? TextDecorationStyle.wavy : null,

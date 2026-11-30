@@ -67,6 +67,9 @@ final class FakeWidgetHost implements WidgetHost {
   /// Thrown by [configs] while set.
   Exception? configsFailure;
 
+  /// Held by [configs] until it completes, while set.
+  Future<void>? configsGate;
+
   WidgetSnapshot? snapshot(String key) => switch (snapshots[key]) {
     final json? => WidgetSnapshot.decode(json),
     null => null,
@@ -126,6 +129,7 @@ final class FakeWidgetHost implements WidgetHost {
 
   @override
   Future<Map<int, WidgetConfig?>> configs() async {
+    await configsGate;
     if (configsFailure case final failure?) throw failure;
     return Map.of(placed);
   }
@@ -181,7 +185,8 @@ final class FakeWidgetHost implements WidgetHost {
 }
 
 /// Records what the app asked of the widgets; [previews] answers
-/// [preview], which fails for the configs in [failingPreviews].
+/// [preview], which fails for the configs in [failingPreviews] and waits
+/// for [previewGate] while it is set.
 final class FakeWidgetRefresher implements WidgetRefresher {
   final refreshed = <String>[];
   int refreshedAll = 0;
@@ -189,6 +194,7 @@ final class FakeWidgetRefresher implements WidgetRefresher {
   final previewed = <WidgetConfig>[];
   final previews = <WidgetConfig, WidgetSnapshot>{};
   final failingPreviews = <WidgetConfig>{};
+  Future<void>? previewGate;
 
   @override
   Future<void> refresh(String accountId) async => refreshed.add(accountId);
@@ -202,6 +208,7 @@ final class FakeWidgetRefresher implements WidgetRefresher {
   @override
   Future<WidgetSnapshot?> preview(WidgetConfig config) async {
     previewed.add(config);
+    await previewGate;
     if (failingPreviews.contains(config)) throw StateError('no preview');
     return previews[config];
   }

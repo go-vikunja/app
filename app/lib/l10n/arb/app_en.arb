@@ -4061,6 +4061,10 @@
     }
   },
   "imageViewerClose": "Close image",
+  "imageViewerLoading": "Loading the image…",
+  "@imageViewerLoading": {
+    "description": "Screen reader: the spinner of the full-screen image viewer while it loads the original image."
+  },
   "taskDetailDetailsOffline": "Attachments, comments and reactions need a connection",
   "taskDetailDetailsFailed": "Attachments, comments and reactions couldn't be loaded",
   "taskDetailDetailsStored": "Attachments and reactions as of {when}; updating them needs a connection",
@@ -5451,7 +5455,34 @@
   "avatarChanged": "Avatar changed",
   "avatarUploaded": "Photo uploaded",
   "avatarCropTitle": "Your new avatar",
-  "avatarCropHint": "Drag to move the photo and pinch to zoom. The square becomes your avatar.",
+  "avatarCropHint": "Drag to move the photo and pinch to zoom, or use the buttons. The square becomes your avatar.",
+  "@avatarCropHint": {
+    "description": "Hint below the photo and its zoom and arrow buttons on the page that crops a new avatar."
+  },
+  "avatarCropZoomOut": "Zoom out",
+  "@avatarCropZoomOut": {
+    "description": "Button on the avatar crop page that shows more of the photo in the square."
+  },
+  "avatarCropZoomIn": "Zoom in",
+  "@avatarCropZoomIn": {
+    "description": "Button on the avatar crop page that shows less of the photo, larger, in the square."
+  },
+  "avatarCropShowLeft": "Show more on the left",
+  "@avatarCropShowLeft": {
+    "description": "Arrow button on the avatar crop page that shifts the photo so that more of its left side is in the square."
+  },
+  "avatarCropShowAbove": "Show more above",
+  "@avatarCropShowAbove": {
+    "description": "Arrow button on the avatar crop page that shifts the photo so that more of its top is in the square."
+  },
+  "avatarCropShowBelow": "Show more below",
+  "@avatarCropShowBelow": {
+    "description": "Arrow button on the avatar crop page that shifts the photo so that more of its bottom is in the square."
+  },
+  "avatarCropShowRight": "Show more on the right",
+  "@avatarCropShowRight": {
+    "description": "Arrow button on the avatar crop page that shifts the photo so that more of its right side is in the square."
+  },
   "avatarCropUpload": "Upload",
   "avatarUploading": "Uploading…",
   "avatarImageUnusable": "This picture cannot be used. Choose a PNG or JPEG photo.",
@@ -8185,6 +8216,10 @@
   "@widgetConfigureTitle": {
     "description": "Title of the page that sets up a placed widget (Android)."
   },
+  "widgetConfigureLoading": "Loading the widget…",
+  "@widgetConfigureLoading": {
+    "description": "Shown on the widget setup page while it reads the widget's setup and the accounts."
+  },
   "widgetConfigureAccountHeading": "Account",
   "@widgetConfigureAccountHeading": {
     "description": "Heading of the account choice on the widget setup page."
@@ -8220,6 +8255,10 @@
   "widgetConfigurePreviewNone": "No preview yet",
   "@widgetConfigurePreviewNone": {
     "description": "When the widget's preview cannot be built."
+  },
+  "widgetConfigurePreviewLoading": "Loading the preview…",
+  "@widgetConfigurePreviewLoading": {
+    "description": "Screen reader: the spinner of the widget setup page's preview while the preview is built."
   },
   "widgetConfigureSave": "Save",
   "@widgetConfigureSave": {

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_logic/vikunja_logic.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
+import 'package:vikunja_mobile/app/layout/large_text.dart';
 import 'package:vikunja_mobile/app/layout/readable_width.dart';
 import 'package:vikunja_mobile/app/layout/window_layout.dart';
 import 'package:vikunja_mobile/core/repositories/task_lists.dart';
@@ -14,7 +15,8 @@ import 'package:vikunja_mobile/features/sync/presentation/sync_progress_bar.dart
 /// when there is something to show, above the sync indicator.
 class ProjectAppBarBottom extends StatelessWidget
     implements PreferredSizeWidget {
-  /// [textScaler] sizes the progress line, whose text grows with it.
+  /// [textScaler] sizes the progress line and the view tabs, whose text
+  /// grows with it.
   const new({
     required this.progress,
     required this.textScaler,
@@ -28,8 +30,6 @@ class ProjectAppBarBottom extends StatelessWidget
   final TextScaler textScaler;
   final Widget? tabs;
 
-  static const _tabsHeight = 48.0;
-
   /// A phone in landscape keeps its few lines for the tasks.
   static bool showsProgressIn(BuildContext context) =>
       !WindowLayout.of(context).compactHeight;
@@ -39,7 +39,7 @@ class ProjectAppBarBottom extends StatelessWidget
   @override
   Size get preferredSize => Size.fromHeight(
     (_showsProgress ? ProjectProgressLine.heightFor(textScaler) : 0) +
-        (tabs == null ? 0 : _tabsHeight) +
+        (tabs == null ? 0 : textTabBarHeight(textScaler)) +
         SyncProgressBar.height,
   );
 
@@ -74,7 +74,7 @@ class ProjectAppBarBottom extends StatelessWidget
                     child: ProjectProgressLine(progress: progress),
                   ),
                 if (tabs case final tabs?)
-                  SizedBox(height: _tabsHeight, child: tabs),
+                  SizedBox(height: textTabBarHeight(textScaler), child: tabs),
               ],
             ),
           ),
@@ -236,7 +236,10 @@ class _ProjectViewTabsState extends State<ProjectViewTabs>
             // ProjectAppBarBottom draws it across the whole app bar.
             dividerColor: Colors.transparent,
             onTap: (index) => widget.onSelected(widget.views[index].id),
-            tabs: [for (final title in titles) Tab(text: title)],
+            tabs: [
+              for (final title in titles)
+                Tab(text: title, height: textTabHeight(textScaler)),
+            ],
           );
         },
       ),

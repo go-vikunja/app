@@ -57,6 +57,74 @@ ui.Rect cropInViewport({
   return ui.Rect.fromLTWH(left, top, side, side);
 }
 
+/// How far the viewer zooms in on a [imageWidth] × [imageHeight] picture:
+/// until 128 of its pixels fill the square, at most 8 times, and not at all
+/// for a smaller picture.
+double avatarMaxZoom(int imageWidth, int imageHeight) => math
+    .max(1, math.min(8, math.min(imageWidth, imageHeight) / 128))
+    .toDouble();
+
+/// [transform] zoomed by [factor] about the viewport's centre, at a scale
+/// from 1 to [maxScale], then moved as far as needed for the picture to
+/// cover the viewport again; for the picture and viewport of
+/// [cropInViewport].
+Matrix4 zoomCrop(
+  Matrix4 transform, {
+  required double factor,
+  required double maxScale,
+  required double viewportSide,
+  required int imageWidth,
+  required int imageHeight,
+}) {
+  final scale = transform.getMaxScaleOnAxis();
+  final zoomed = (scale * factor).clamp(1, math.max(1, maxScale)).toDouble();
+  final translation = transform.getTranslation();
+  final centre = viewportSide / 2;
+  return _covering(
+    scale: zoomed,
+    dx: centre - (centre - translation.x) / scale * zoomed,
+    dy: centre - (centre - translation.y) / scale * zoomed,
+    viewportSide: viewportSide,
+    imageWidth: imageWidth,
+    imageHeight: imageHeight,
+  );
+}
+
+/// [transform] moved by [by], as far as the picture still covers the
+/// viewport; for the picture and viewport of [cropInViewport].
+Matrix4 panCrop(
+  Matrix4 transform, {
+  required ui.Offset by,
+  required double viewportSide,
+  required int imageWidth,
+  required int imageHeight,
+}) {
+  final translation = transform.getTranslation();
+  return _covering(
+    scale: transform.getMaxScaleOnAxis(),
+    dx: translation.x + by.dx,
+    dy: translation.y + by.dy,
+    viewportSide: viewportSide,
+    imageWidth: imageWidth,
+    imageHeight: imageHeight,
+  );
+}
+
+Matrix4 _covering({
+  required double scale,
+  required double dx,
+  required double dy,
+  required double viewportSide,
+  required int imageWidth,
+  required int imageHeight,
+}) {
+  final laidOut = viewportSide / math.min(imageWidth, imageHeight) * scale;
+  double within(double offset, int length) =>
+      offset.clamp(math.min(0, viewportSide - length * laidOut), 0).toDouble();
+  return Matrix4.diagonal3Values(scale, scale, scale)
+    ..setTranslationRaw(within(dx, imageWidth), within(dy, imageHeight), 0);
+}
+
 /// [crop] of [image] as a PNG of at most [avatarMaxSide] pixels a side,
 /// what the web uploads too.
 Future<Uint8List> encodeSquareAvatar(ui.Image image, ui.Rect crop) async {

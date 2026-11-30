@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
@@ -18,9 +19,6 @@ import '../helpers/sample_data.dart';
 import '../helpers/sync_fakes.dart';
 import 'sweep_data.dart';
 import 'sweep_harness.dart';
-
-/// iOS's largest accessibility text size (AX5), as the engine maps it.
-const double ax5 = 53 / 17;
 
 /// The smallest current iPhone, and the 1st-generation SE that the
 /// deployment target (iOS 15) still runs on.
@@ -52,7 +50,12 @@ final _screens = <(String, Future<void> Function(WidgetTester), Finder)>[
   ('Overview', (_) async {}, find.byType(OverviewScreen)),
   (
     'a project list',
-    (tester) async => goTo(tester, AppRoutes.project(workProjectId)),
+    (tester) async {
+      goTo(tester, AppRoutes.project(workProjectId));
+      await tester.pumpAndSettle();
+      // Its views as tabs, whose labels _expectNoTabFades checks.
+      expect(find.byType(Tab), findsWidgets);
+    },
     find.byType(ProjectListBody),
   ),
   (
@@ -95,6 +98,22 @@ final _screens = <(String, Future<void> Function(WidgetTester), Finder)>[
     find.byType(AccountTab),
   ),
 ];
+
+/// Flutter's tab fades out a label taller than the tab, which raises no
+/// layout error.
+void _expectNoTabFades(WidgetTester tester) {
+  final labels = find.descendant(
+    of: find.byType(Tab),
+    matching: find.byType(RichText),
+  );
+  for (final label in labels.evaluate()) {
+    expect(
+      (label.renderObject! as RenderParagraph).debugHasOverflowShader,
+      isFalse,
+      reason: (label.widget as RichText).text.toPlainText(),
+    );
+  }
+}
 
 /// Pages through every vertical list in front to its end; a layout
 /// overflow on the way fails.
@@ -143,6 +162,7 @@ void main() {
             await tester.pumpAndSettle();
             expect(tester.takeException(), isNull);
             expect(screen, findsOneWidget);
+            _expectNoTabFades(tester);
 
             await _scrollEveryListToEnd(tester);
           },

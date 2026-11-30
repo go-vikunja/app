@@ -117,14 +117,21 @@ class _PreviewWhileLoading extends ConsumerWidget {
       children: [
         if (preview != null && AttachmentImageLoaded(preview).drawable)
           _Zoomable(label: label, bytes: preview.bytes),
-        // The Cupertino indicator takes its colour from the background
-        // colour, the Material one from the colour.
-        CircularProgressIndicator.adaptive(
-          valueColor: const AlwaysStoppedAnimation(Colors.white),
-          backgroundColor: switch (Theme.of(context).platform) {
-            TargetPlatform.iOS || TargetPlatform.macOS => Colors.white,
-            _ => null,
-          },
+        // The adaptive spinner's own label is dropped on iOS.
+        Semantics(
+          container: true,
+          label: context.l10n.imageViewerLoading,
+          child: ExcludeSemantics(
+            // The Cupertino indicator takes its colour from the background
+            // colour, the Material one from the colour.
+            child: CircularProgressIndicator.adaptive(
+              valueColor: const AlwaysStoppedAnimation(Colors.white),
+              backgroundColor: switch (Theme.of(context).platform) {
+                TargetPlatform.iOS || TargetPlatform.macOS => Colors.white,
+                _ => null,
+              },
+            ),
+          ),
         ),
       ],
     );

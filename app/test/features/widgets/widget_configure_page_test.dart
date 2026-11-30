@@ -208,6 +208,42 @@ void main() {
     expect(harness.host.placed[3]?.kind, const TodayKind());
   });
 
+  testWidgets('screen readers hear that the setup and then its preview '
+      'are loading', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final configs = Completer<void>();
+    final preview = Completer<void>();
+    harness.host.configsGate = configs.future;
+    harness.refresher.previewGate = preview.future;
+    // Tall enough for the preview to be on screen.
+    usePhoneSurface(tester, logicalSize: const Size(400, 2400));
+    await harness.pump(tester);
+    unawaited(harness.routerOf(tester).push(AppRoutes.widgetConfigure(12)));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.bySemanticsLabel(en.widgetConfigureLoading), findsOneWidget);
+    expect(find.text(en.widgetConfigureLoading), findsOneWidget);
+
+    configs.complete();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.bySemanticsLabel(en.widgetConfigureLoading), findsNothing);
+    expect(
+      find.bySemanticsLabel(en.widgetConfigurePreviewLoading),
+      findsOneWidget,
+    );
+
+    preview.complete();
+    await tester.pumpAndSettle();
+    expect(
+      find.bySemanticsLabel(en.widgetConfigurePreviewLoading),
+      findsNothing,
+    );
+    expect(find.text(en.widgetConfigurePreviewNone), findsOneWidget);
+    semantics.dispose();
+  });
+
   testWidgets('a failed save says so and stays', (tester) async {
     await harness.pump(tester, location: AppRoutes.widgetConfigure(3));
     harness.host.failure = Exception('disk full');

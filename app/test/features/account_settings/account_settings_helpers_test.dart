@@ -254,6 +254,73 @@ void main() {
       );
     });
 
+    group('framed by buttons', () {
+      // A 400 × 200 photo covers a 200 dp square at its own size, centred
+      // at the start.
+      Matrix4 centred() => Matrix4.translationValues(-100, 0, 0);
+      (double, double, double) placed(Matrix4 transform) {
+        final translation = transform.getTranslation();
+        return (transform.getMaxScaleOnAxis(), translation.x, translation.y);
+      }
+
+      Matrix4 zoom(Matrix4 transform, double factor) => zoomCrop(
+        transform,
+        factor: factor,
+        maxScale: 2,
+        viewportSide: 200,
+        imageWidth: 400,
+        imageHeight: 200,
+      );
+      Matrix4 pan(Matrix4 transform, double dx, double dy) => panCrop(
+        transform,
+        by: ui.Offset(dx, dy),
+        viewportSide: 200,
+        imageWidth: 400,
+        imageHeight: 200,
+      );
+
+      test('zooming keeps the middle of the square on the same point of '
+          'the photo, from 1 to the largest zoom', () {
+        final closer = zoom(centred(), 1.5);
+        expect(placed(closer), (1.5, -200, -50));
+        expect(
+          cropInViewport(
+            transform: closer,
+            viewportSide: 200,
+            imageWidth: 400,
+            imageHeight: 200,
+          ).center,
+          const ui.Offset(200, 100),
+        );
+        expect(placed(zoom(closer, 4)), (2, -300, -100));
+        expect(placed(zoom(closer, 0.1)), (1, -100, 0));
+      });
+
+      test('zooming out at an edge moves the photo back over the square', () {
+        // Twice as close, at the photo's bottom right corner.
+        final corner = Matrix4.translationValues(-600, -200, 0)
+          ..multiply(Matrix4.diagonal3Values(2, 2, 2));
+        expect(placed(zoom(corner, 0.5)), (1, -200, 0));
+      });
+
+      test('moving stops at each edge of the photo', () {
+        expect(placed(pan(centred(), 50, 0)), (1, -50, 0));
+        expect(placed(pan(centred(), 150, 0)), (1, 0, 0));
+        expect(placed(pan(centred(), -150, 0)), (1, -200, 0));
+        expect(placed(pan(centred(), 0, 50)), (1, -100, 0));
+        expect(placed(pan(centred(), 0, -50)), (1, -100, 0));
+        final closer = zoom(centred(), 2);
+        expect(placed(pan(closer, 0, -500)), (2, -300, -200));
+      });
+
+      test('the largest zoom keeps 128 of the photo pixels across the '
+          'square, at most 8 times', () {
+        expect(avatarMaxZoom(40, 20), 1);
+        expect(avatarMaxZoom(4000, 512), 4);
+        expect(avatarMaxZoom(4096, 3072), 8);
+      });
+    });
+
     testWidgets('a PNG of the square, at most 1024 pixels', (tester) async {
       final image = await tester.runAsync(
         () => decodeAvatarSource(wideTestPng),

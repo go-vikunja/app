@@ -18,11 +18,11 @@ import 'package:vikunja_mobile/features/common/presentation/screen_title.dart';
 
 final _log = Logger('AvatarCrop');
 
-/// The picked photo in a square the user moves and zooms, which becomes the
-/// avatar, as the web crops it before the upload (the server keeps any
-/// shape). Upload gives the square as a PNG to [onUpload]; once it is done
-/// the page closes with true, and when it throws the page stays with the
-/// reason.
+/// The picked photo in a square the user moves and zooms, by gestures or
+/// buttons, which becomes the avatar, as the web crops it before the upload
+/// (the server keeps any shape). Upload gives the square as a PNG to
+/// [onUpload]; once it is done the page closes with true, and when it throws
+/// the page stays with the reason.
 class AvatarCropPage extends StatefulWidget {
   const new({required this.source, required this.onUpload, super.key});
 
@@ -212,6 +212,13 @@ class _AvatarCropPageState extends State<AvatarCropPage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            _CropButtons(
+                              image: image,
+                              side: side,
+                              transform: _transform,
+                              enabled: !_uploading,
+                            ),
+                            const SizedBox(height: 8),
                             Text(
                               l10n.avatarCropHint,
                               style: theme.textTheme.bodyMedium?.copyWith(
@@ -262,10 +269,6 @@ class _SquareViewer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cover = side / math.min(image.width, image.height);
-    // Never closer than 128 of the photo's pixels across the square.
-    final maxZoom = math
-        .max(1, math.min(8, math.min(image.width, image.height) / 128))
-        .toDouble();
     return SizedBox.square(
       dimension: side,
       child: Stack(
@@ -275,7 +278,7 @@ class _SquareViewer extends StatelessWidget {
             transformationController: transform,
             constrained: false,
             minScale: 1,
-            maxScale: maxZoom,
+            maxScale: avatarMaxZoom(image.width, image.height),
             panEnabled: enabled,
             scaleEnabled: enabled,
             child: SizedBox(
@@ -289,6 +292,105 @@ class _SquareViewer extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Zooms and moves the square without dragging or pinching, for a single
+/// pointer, a switch, a keyboard or a screen reader: each button is off
+/// where it would change nothing.
+class _CropButtons extends StatelessWidget {
+  const new({
+    required this.image,
+    required this.side,
+    required this.transform,
+    required this.enabled,
+  });
+
+  static const _zoomStep = 1.25;
+
+  final ui.Image image;
+  final double side;
+  final TransformationController transform;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return ListenableBuilder(
+      listenable: transform,
+      builder: (context, _) {
+        final current = transform.value;
+        Matrix4 zoom(double factor) => zoomCrop(
+          current,
+          factor: factor,
+          maxScale: avatarMaxZoom(image.width, image.height),
+          viewportSide: side,
+          imageWidth: image.width,
+          imageHeight: image.height,
+        );
+        Matrix4 pan(double dx, double dy) => panCrop(
+          current,
+          by: Offset(dx, dy) * (side / 4),
+          viewportSide: side,
+          imageWidth: image.width,
+          imageHeight: image.height,
+        );
+        Widget button(IconData icon, String tooltip, Matrix4 next) =>
+            IconButton(
+              onPressed: enabled && _differs(current, next)
+                  ? () => transform.value = next
+                  : null,
+              tooltip: tooltip,
+              icon: Icon(icon),
+            );
+        return Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 16,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                button(
+                  Icons.zoom_out,
+                  l10n.avatarCropZoomOut,
+                  zoom(1 / _zoomStep),
+                ),
+                button(Icons.zoom_in, l10n.avatarCropZoomIn, zoom(_zoomStep)),
+              ],
+            ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                button(
+                  Icons.keyboard_arrow_left,
+                  l10n.avatarCropShowLeft,
+                  pan(1, 0),
+                ),
+                button(
+                  Icons.keyboard_arrow_up,
+                  l10n.avatarCropShowAbove,
+                  pan(0, 1),
+                ),
+                button(
+                  Icons.keyboard_arrow_down,
+                  l10n.avatarCropShowBelow,
+                  pan(0, -1),
+                ),
+                button(
+                  Icons.keyboard_arrow_right,
+                  l10n.avatarCropShowRight,
+                  pan(-1, 0),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  static bool _differs(Matrix4 from, Matrix4 to) =>
+      (to.getTranslation() - from.getTranslation()).length > 0.5 ||
+      (to.getMaxScaleOnAxis() - from.getMaxScaleOnAxis()).abs() > 0.001;
 }
 
 class _CircleGuide extends CustomPainter {
