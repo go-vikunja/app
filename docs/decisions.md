@@ -73,7 +73,7 @@ How the code carries this out: [architecture 2](architecture.md#2-the-repository
 - **Rejected:** a key prefix `account.<id>.` for per-account preferences, and one stored shape for the user settings and the wire's (why: each needs a migration of every install; the account wipe test gives the guarantee without one, [Security and privacy](#security-and-privacy)).
 
 Limits:
-- *Platform:* `webview_flutter`, `flutter_riverpod` and `flutter_web_auth_2` import the SDK's legacy libraries internally.
+- *Platform:* `webview_flutter`, `flutter_riverpod`, `sentry_flutter` and `file_selector_android` import the SDK's legacy libraries internally.
 - *App:* No check of the DTOs against the server's OpenAPI spec.
 - *App:* The parity suite has no Kanban case and no second user.
 
@@ -217,7 +217,6 @@ Limits:
 - *Server:* Any app with a `vikunja-…` scheme can get a token from a web login in the system browser.
 - *Server:* A proxy that answers a guest with a JSON object of its own, as a codeless 404 or 401, is taken for the server.
 - *Platform:* Browsers the plugin takes to lack ephemeral sessions (Chrome and Edge before 141, Samsung Internet before 28, Firefox before 143) can reuse a web login, which signing out of the app does not end.
-- *Platform:* flutter_web_auth_2 5.x predates its UIScene and Kotlin migrations.
 - *Platform:* iOS has deprecated ASWebAuthenticationSession for `http://` pages.
 - *App:* A user who continues past the link card unread, or a look-alike host, still sends the link and its password (the threat model's [R41](threat-model.md#7-residual-and-accepted-risks)).
 

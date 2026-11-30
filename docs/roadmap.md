@@ -17,7 +17,6 @@ Steps 1 to 46, 47a to 47i and 48a to 48p are built, except the ones listed below
 ## After 1.0.0
 
 - **The DTOs against the OpenAPI spec:** commit the OpenAPI 3.0 spec of the pinned test server image and a contract test that every DTO field exists in it and every write field is writable, so that spec drift is caught ([Stack and structure](decisions.md#stack-and-structure)).
-- **flutter_web_auth_2 6.x:** raise it once 6.0 is stable, for its UIScene and Kotlin migrations ([Accounts and sign-in](decisions.md#accounts-and-sign-in)).
 - **Quick Add Magic upstream:** propose to Vikunja's web frontend the fixes among the deviations QA-1 to QA-21 that are bugs of the web too ([Quick add](decisions.md#quick-add)).
 - **Native texts on Crowdin:** the native texts (the Android widgets', iOS's) move to Crowdin once a third language is about to ship ([Languages](decisions.md#languages)).
 - **A sign-in restored on a new device:** Google wants one from April 2027, which would reverse keeping tokens only on the device; decide after 1.0.0 ([Releases](decisions.md#releases), [Sessions](decisions.md#sessions)).
