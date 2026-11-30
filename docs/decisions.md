@@ -385,6 +385,7 @@ How the code carries this out: [architecture 3](architecture.md#3-inside-the-app
 - **The filter engine** (`vikunja_logic`) implements the server's grammar, translated from its fexpr reader (BSD 3-Clause) and go-datemath (ISC), notices in `packages/vikunja_logic/THIRD_PARTY_NOTICES.md`. Filters the server answers with a 500 are refused with 4019; one the engine refuses, or one naming `bucket_id`, falls back to the server's list with a notice. A date equal to a bound matches as written, where the server on SQLite is off by one. Dates use the user's timezone setting, else the device's zone (server fact: a filter stores none).
 - **The filter builder is a text field in the web's syntax** with suggestions (why: it keeps every filter the web can write).
 - **Search ignores case and accents on every server,** in the global search and every field that filters on the device; `like` filters and stored searches are not folded, as the server applies them (why: the device would otherwise find tasks the server does not).
+- **Accents go as PostgreSQL's unaccent drops them,** with which 2.8.0 searches: the Latin and Greek letters lose theirs and ё becomes е, while й and the other Cyrillic letters but ё keep their marks, as do other scripts (why: folding more would find tasks the server does not).
 - **Text comparison is SQLite's, documented rather than matched** (why: the server leaves it to its database, which no answer names, and matching another database would be wrong on SQLite servers, the default).
 
 ### Opening a task
@@ -425,7 +426,7 @@ Limits:
 - *Server:* On PostgreSQL or MySQL a text filter can match differently on the device than on the server, as no answer names the server's database.
 - *App:* Tasks more than five levels deep are missing from the List view, as on the web.
 - *App:* Upcoming uses the phone's zone, which can differ from the account's timezone setting.
-- *App:* The accent fold covers Latin letters only.
+- *App:* Search does not write out the symbols and letter forms that unaccent does, such as “ ” as ", – as - or fullwidth letters as plain ones, so the web on a server with it can find a task by them that the device does not.
 - *App:* A trash list shows at most 200 pages (10,000 items at the server's default page size), the most recently deleted, and says so below its last row; older items show only once newer ones have left the trash.
 - *Not built:* Collapsing the subtask tree; the server's full-text search; searching comments and attachments; selecting on a board, in the timeline or in search.
 

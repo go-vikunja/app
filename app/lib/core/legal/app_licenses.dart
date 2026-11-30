@@ -20,6 +20,9 @@ abstract final class LegalAssets {
 
   static const materialIcons = 'assets/legal/material_icons.md';
 
+  /// PostgreSQL's unaccent rules, from which `foldAccents` takes its table.
+  static const unaccentRules = 'assets/legal/unaccent.md';
+
   /// The Android libraries, from `tool/build_android_notices.py`.
   static const android = 'assets/legal/android.md';
 
@@ -57,6 +60,7 @@ Stream<LicenseEntry> appLicenses(
     LegalAssets.editor,
     LegalAssets.portedCode,
     LegalAssets.materialIcons,
+    LegalAssets.unaccentRules,
     if (platform == TargetPlatform.android) LegalAssets.android,
     if (platform == TargetPlatform.iOS) LegalAssets.ios,
   ]) {

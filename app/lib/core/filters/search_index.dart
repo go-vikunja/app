@@ -6,36 +6,12 @@ import 'package:vikunja_mobile/core/text/title_order.dart';
 
 /// [text] for a comparison that ignores case and accents, so that "cafe"
 /// finds "Café" on every server, as Vikunja 2.8.0 searches on PostgreSQL
-/// with unaccent: lower case, plus the full case foldings lower-casing
-/// leaves out (`ß` and `ss`, `ς` and `σ`, the Latin ligatures), then
-/// [foldAccents].
+/// with unaccent: lower case, `ς` as `σ` as full case folding writes it,
+/// then [foldAccents], which also writes out `ß` and the Latin ligatures.
 String foldForSearch(String text) {
   final lower = text.toLowerCase();
-  return foldAccents(
-    lower.contains(_beyondLowerCase)
-        ? lower.replaceAllMapped(
-            _beyondLowerCase,
-            (match) => _fullFoldings[match[0]]!,
-          )
-        : lower,
-  );
+  return foldAccents(lower.contains('ς') ? lower.replaceAll('ς', 'σ') : lower);
 }
-
-const _fullFoldings = {
-  'ß': 'ss',
-  'ẞ': 'ss',
-  'ς': 'σ',
-  'ſ': 's',
-  'ﬀ': 'ff',
-  'ﬁ': 'fi',
-  'ﬂ': 'fl',
-  'ﬃ': 'ffi',
-  'ﬄ': 'ffl',
-  'ﬅ': 'st',
-  'ﬆ': 'st',
-};
-
-final _beyondLowerCase = RegExp('[ßẞςſﬀ-ﬆ]');
 
 /// A query of the search page, parsed once: the folded text, the index of a
 /// `#12` in it, and the identifier and index when the whole query is one

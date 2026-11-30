@@ -87,6 +87,8 @@ Between the folders, `core/` sits below `features/` and `app/`, which use each o
 | `security/`, `logging/`, `storage/` | App lock and screen protection ([Security and privacy](decisions.md#security-and-privacy)), logging that redacts secrets and personal data (set up in every entry point by `configureLogging`), local preferences. |
 | `settings/`, `text/`, `time/`, `async/` | The user's settings as stored and the device's appearance preferences (`appearance_settings.dart`); shared helpers for text (the server's address as shown), the clock and today, and streams. |
 
+**Folding text:** search and the order by title drop accents with `foldAccents` (`core/text/title_order.dart`). Its table holds the Latin, Greek and Cyrillic letters PostgreSQL 16's `unaccent.rules` folds, lower-cased as Dart lowers them, since the device folds after lower-casing. It leaves out the rules' letterlike symbols and fullwidth forms, such as ℓ, ℝ and ａ (see the Tasks limits), and the four letters the rules fold in one case only: ƕ, ƞ and ʀ, and the capital Ɩ, whose lower case ɩ they keep. It drops the combining marks the rules drop, U+0300 to U+0362 and U+20DD to U+20E4 but U+20E1, and keeps the rest ([Tasks](decisions.md#tasks)). The licence page shows the notices of the rules and of the Unicode data they are generated from (`app/assets/legal/unaccent.md`).
+
 ## 4. Server, accounts and sessions
 
 ### 4.1 Connecting

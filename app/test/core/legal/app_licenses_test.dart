@@ -169,8 +169,8 @@ Text
       expect(own, isNot(contains('Permission is hereby granted')));
     });
 
-    test('the editor, the ported code and the Material Icons on both '
-        'platforms', () {
+    test('the editor, the ported code, the Material Icons and the unaccent '
+        'rules on both platforms', () {
       for (final packages in [android, ios]) {
         expect(
           packages.keys,
@@ -181,12 +181,26 @@ Text
             'fexpr',
             'go-datemath',
             'Material Icons',
+            'PostgreSQL',
+            'Unicode data',
           ]),
         );
       }
       expect(_text(android['fexpr']!.single), contains('BSD 3-Clause'));
       expect(android['prosemirror-model'], hasLength(2));
       expect(_text(android['Material Icons']!.single), contains('Google'));
+      expect(
+        _text(ios['PostgreSQL']!.single),
+        allOf(
+          contains('unaccent.rules'),
+          contains('PostgreSQL Global Development Group'),
+          contains('The Regents of the University of California'),
+        ),
+      );
+      expect(
+        _text(ios['Unicode data']!.single),
+        allOf(contains('CLDR'), contains('Unicode, Inc. All rights reserved.')),
+      );
     });
 
     test('the Android libraries on Android only', () {
@@ -376,6 +390,7 @@ Text
             LegalAssets.ownNotice,
             LegalAssets.editor,
             LegalAssets.materialIcons,
+            LegalAssets.unaccentRules,
             LegalAssets.android,
           ])
             asset: appFile(asset),

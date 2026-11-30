@@ -140,6 +140,22 @@ void main() {
     expect(await find('arger').then(ids), [11]);
   });
 
+  test('Greek, Vietnamese and ё lose their accents as on a server with '
+      'unaccent; й keeps its breve', () async {
+    await db.tasksDao.upsertAll([
+      task(70, 'Οδός Ερμού'),
+      task(71, 'Ăn phở bò'),
+      task(72, 'Ёлка'),
+      task(73, 'Йогурт'),
+    ], syncRunId: 'run');
+
+    expect(await find('ΟΔΟΣ ΕΡΜΟΥ').then(ids), [70]);
+    expect(await find('an pho bo').then(ids), [71]);
+    expect(await find('елка').then(ids), [72]);
+    expect(await find('йогурт').then(ids), [73]);
+    expect(await find('иогурт').then(ids), isEmpty);
+  });
+
   test('#12 finds index 12 in any project and the titles holding it; a '
       'bare number only titles', () async {
     expect(await find('#12').then(ids), [20, 10, 12]);
