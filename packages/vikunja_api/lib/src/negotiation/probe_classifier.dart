@@ -72,7 +72,7 @@ CandidateOutcome classifyProbes(
   };
   final infoJson = v2Info ?? v1Info;
   if (infoJson != null) {
-    final info = parseServerInfo(infoJson);
+    final info = parseServerInfo(infoJson, serverRoot: root);
     return VikunjaFound(
       ServerConnection(
         rootUri: root,

@@ -127,30 +127,42 @@ bool neverReachedServer(NetworkFailure failure) => switch (failure.problem) {
 bool mentionsClientCertificateRefusal(String errorText) =>
     _clientCertificateMarkers.hasMatch(errorText.toLowerCase());
 
-/// Whether an HTTP answer is nginx's own page for a client certificate it
-/// asked for and did not get (`ssl_verify_client on`, its 496) or could not
-/// verify (its 495). nginx finishes the handshake either way and answers
-/// both with a 400, so no TLS error names them.
+/// Whether an HTTP answer is nginx's for a client certificate it asked for
+/// and did not get (`ssl_verify_client on`, its 496) or could not verify
+/// (its 495); nginx finishes the handshake either way, so no TLS error names
+/// them. nginx's own pages and a server's `error_page` for them come as a
+/// 400, as nginx rewrites both statuses unless the `error_page` sets one;
+/// the status itself comes from a `return` with a text or an `error_page`
+/// that sets it. A 400 or 403 counts as an HTML page that names a
+/// certificate.
 bool isClientCertificateAnswer(int status, Object? body) {
-  if (status != 400) return false;
+  if (status == 495 || status == 496) return true;
+  if (!_errorPageStatuses.contains(status)) return false;
   final text = switch (body) {
-    final String text => text,
+    final String text =>
+      text.length > _scannedLength ? text.substring(0, _scannedLength) : text,
     final List<int> bytes => utf8.decode(
-      bytes.take(_nginxPageBytes).toList(),
+      bytes.take(_scannedLength).toList(),
       allowMalformed: true,
     ),
     _ => null,
   };
-  return text != null && _nginxClientCertificatePage.hasMatch(text);
+  return text != null &&
+      text.trimLeft().startsWith('<') &&
+      _namesCertificate.hasMatch(text);
 }
 
-// nginx's error pages are below 300 bytes.
-const _nginxPageBytes = 1024;
+// nginx sends a 400 unless the `error_page` sets a status, and 403 is the one
+// that refuses; a page of any other status that mentions a certificate is too
+// likely something else.
+const _errorPageStatuses = {400, 403};
 
-final _nginxClientCertificatePage = RegExp(
-  '<title>400 (No required SSL certificate was sent|'
-  'The SSL certificate error)</title>',
-);
+// An admin's own page may carry its styles inline.
+const int _scannedLength = 64 * 1024;
+
+// The admin writes the page in any language: English and the Romance
+// languages share the stem, German spells it with a z.
+final _namesCertificate = RegExp('certifica|zertifikat', caseSensitive: false);
 
 /// Whether nothing answered at the address, so another port or scheme may
 /// still reach Vikunja. A rejected certificate, server or client, means a

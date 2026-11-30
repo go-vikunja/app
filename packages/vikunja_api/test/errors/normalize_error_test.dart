@@ -574,6 +574,81 @@ void main() {
       }
     });
 
+    test("nginx's 495 and 496 sent as they are, as a `return` with a text "
+        'sends them, are a refused client certificate', () async {
+      for (final route in [
+        plainText('client certificate required', status: 496),
+        html('<h1>Bad certificate</h1>', status: 495),
+        status(496),
+      ]) {
+        for (final responseType in [ResponseType.json, ResponseType.bytes]) {
+          expect(
+            await _failureFor(route, responseType: responseType),
+            isA<NetworkFailure>().having(
+              (f) => f.problem,
+              'problem',
+              NetworkProblem.clientCertificate,
+            ),
+          );
+        }
+      }
+    });
+
+    test("a server's own error_page for 495 and 496, as nginx's 400 or a "
+        '403, is a refused client certificate', () async {
+      final styles = '<style>${'p { margin: 0 }\n' * 400}</style>';
+      for (final route in [
+        html(
+          '\uFEFF <!doctype html><html><head>$styles</head><body>\n'
+          '<h1>Client certificate required</h1></body></html>',
+          status: 400,
+        ),
+        html(
+          '<html><body><h1>403</h1>'
+          '<p>Kein gültiges Client-Zertifikat.</p></body></html>',
+          status: 403,
+        ),
+        html('<p>Certificat client invalide</p>', status: 400),
+      ]) {
+        for (final responseType in [ResponseType.json, ResponseType.bytes]) {
+          expect(
+            await _failureFor(route, responseType: responseType),
+            isA<NetworkFailure>().having(
+              (f) => f.problem,
+              'problem',
+              NetworkProblem.clientCertificate,
+            ),
+          );
+        }
+      }
+    });
+
+    test('a page that names a certificate counts only as HTML with a 400 or '
+        'a 403', () async {
+      expect(
+        await _failureFor(
+          html('<h1>Not found</h1><a href="/certificate">CA</a>', status: 404),
+        ),
+        isA<NotFound>(),
+      );
+      expect(
+        await _failureFor(plainText('certificate expired', status: 400)),
+        isA<UnexpectedResponse>().having((f) => f.statusCode, 'status', 400),
+      );
+      expect(
+        await _failureFor(
+          html('<p>Sign in with your certificate</p>', status: 401),
+        ),
+        isA<UnexpectedResponse>().having((f) => f.statusCode, 'status', 401),
+      );
+      expect(
+        await _failureFor(
+          html('<p>Certificate pinning is not allowed</p>', status: 500),
+        ),
+        isA<ServerFailure>(),
+      );
+    });
+
     test('another 400 page stays unexpected', () async {
       expect(
         await _failureFor(

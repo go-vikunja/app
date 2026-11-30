@@ -626,7 +626,11 @@ RegisteredAccount _decodeAccount(Object? json) {
   if (apiVersions.isEmpty) {
     throw const FormatException('Stored connection has no API version');
   }
-  final info = parseServerInfo(connection['info']! as Map<String, Object?>);
+  final rootUri = Uri.parse(connection['root_uri']! as String);
+  final info = parseServerInfo(
+    connection['info']! as Map<String, Object?>,
+    serverRoot: rootUri,
+  );
   final id = map['id']! as String;
   final serverRoot = Uri.parse(map['server_root']! as String);
   final displayName = map['display_name']! as String;
@@ -656,7 +660,7 @@ RegisteredAccount _decodeAccount(Object? json) {
       final kind => throw FormatException('Unknown account kind $kind'),
     },
     connection: ServerConnection(
-      rootUri: Uri.parse(connection['root_uri']! as String),
+      rootUri: rootUri,
       apiVersions: Set.unmodifiable(apiVersions),
       info: info,
       capabilities: ServerCapabilities.derive(

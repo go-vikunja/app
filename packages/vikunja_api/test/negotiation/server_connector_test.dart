@@ -363,6 +363,32 @@ void main() {
       },
     );
 
+    test('relative legal addresses resolve against the web under the '
+        'sub-path', () async {
+      final info = {
+        'version': 'v2.8.0',
+        'frontend_url': '',
+        'legal': {
+          'imprint_url': 'imprint.html',
+          'privacy_policy_url': '/privacy',
+        },
+      };
+      final dio = fakeDio(_both('https://example.com/vikunja', json(info)));
+
+      final connection = await _connect(dio, 'https://example.com/vikunja');
+
+      expect(connection.info.legal.links, [
+        LegalLink(
+          text: LegalLink.imprintText,
+          url: Uri.parse('https://example.com/vikunja/imprint.html'),
+        ),
+        LegalLink(
+          text: LegalLink.privacyPolicyText,
+          url: Uri.parse('https://example.com/privacy'),
+        ),
+      ]);
+    });
+
     test('a pasted /info URL is probed at its root', () async {
       final dio = fakeDio(_vikunja27('https://example.com'));
 
@@ -739,6 +765,24 @@ void main() {
       (
         'as the page nginx answers for one it cannot verify',
         html(_nginxCertificateError, status: 400),
+      ),
+      (
+        "as nginx's 496 sent as it is, by a `return` with a text",
+        plainText('No client certificate', status: 496),
+      ),
+      ("as nginx's 495 without a body", status(495)),
+      (
+        "as the server's own error_page, which nginx answers as a 400",
+        html(
+          '<!DOCTYPE html>\n<html lang="en"><head>\n'
+          '<title>Access denied</title></head>\n'
+          '<body><h1>A client certificate is required</h1></body></html>\n',
+          status: 400,
+        ),
+      ),
+      (
+        "as the server's own error_page with the 403 it sets",
+        html('<h1>Ungültiges Zertifikat</h1>', status: 403),
       ),
     ]) {
       test('a refused client certificate, $description, probes no other '
@@ -1146,6 +1190,21 @@ void main() {
       ('a JSON array', json(['v2.7.0']), 200),
       ('an empty body', status(200), 200),
       ('a 403 without a challenge', html('<h1>Blocked</h1>', status: 403), 403),
+      (
+        'an HTML 404 that mentions a certificate',
+        html('<h1>Not found</h1><p>Our SSL certificate</p>', status: 404),
+        404,
+      ),
+      (
+        'a 400 that names a certificate, but is no HTML page',
+        plainText('certificate', status: 400),
+        400,
+      ),
+      (
+        'a 400 page without a certificate',
+        html('<h1>Bad</h1>', status: 400),
+        400,
+      ),
       ('a redirect without Location', status(302), 302),
       ('a redirect within the host', redirect('/api/v2/info/'), 302),
     ]) {

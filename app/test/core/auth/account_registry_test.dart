@@ -189,6 +189,38 @@ void main() {
     );
   });
 
+  test('a stored /info is read like a fresh one, at its root', () async {
+    await registry.upsert(_entry('a1', fullServer270()));
+    final json = jsonDecode(
+      preferences.values[AccountRegistry.storageKey]!,
+    ) as Map<String, Object?>;
+    final account =
+        (json['accounts']! as List<Object?>).single! as Map<String, Object?>;
+    final connection = account['connection']! as Map<String, Object?>;
+    connection['info'] = {
+      ...connection['info']! as Map<String, Object?>,
+      'frontend_url': 'https://user@web.example.org/',
+      'legal': {
+        'links': [
+          {'text': 'Imprint', 'url': 'imprint'},
+        ],
+      },
+    };
+    preferences.values[AccountRegistry.storageKey] = jsonEncode(json);
+
+    final info = (await AccountRegistry(
+      preferences,
+    ).load()).accounts.single.connection.info;
+
+    expect(info.frontendUrl, isNull);
+    expect(info.legal.links, [
+      LegalLink(
+        text: 'Imprint',
+        url: Uri.parse('https://tasks.example.org/vikunja/imprint'),
+      ),
+    ]);
+  });
+
   test(
     'the first account becomes active, later ones only on request',
     () async {

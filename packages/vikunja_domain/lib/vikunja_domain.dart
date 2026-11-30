@@ -36,6 +36,7 @@ export 'src/server/server_connection.dart';
 export 'src/server/server_connection_failure.dart';
 export 'src/server/server_info.dart';
 export 'src/server/server_version.dart';
+export 'src/server/web_frontend_base.dart';
 export 'src/sharing/link_share.dart';
 export 'src/sharing/project_share.dart';
 export 'src/task/checklist_toggle.dart';

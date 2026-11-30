@@ -3,7 +3,10 @@ import 'package:vikunja_domain/vikunja_domain.dart';
 
 /// Reads a `GET /info` body. Missing, null or mistyped fields fall back to
 /// defaults, so only a missing `version` string throws a [FormatException].
-ServerInfo parseServerInfo(Map<String, Object?> json) {
+/// A relative legal address resolves against the web frontend of
+/// [serverRoot], as the web resolves it against its own page; without
+/// [serverRoot] it is dropped.
+ServerInfo parseServerInfo(Map<String, Object?> json, {Uri? serverRoot}) {
   final version = json['version'];
   if (version is! String) {
     throw FormatException('/info has no string "version"', version);
@@ -14,6 +17,7 @@ ServerInfo parseServerInfo(Map<String, Object?> json) {
     final num size => size.toString(),
     _ => null,
   };
+  final frontendUrl = _webUri(json['frontend_url']);
   final legal = _map(json['legal']);
   final auth = _map(json['auth']);
   final local = _map(auth['local']);
@@ -22,7 +26,7 @@ ServerInfo parseServerInfo(Map<String, Object?> json) {
   return ServerInfo(
     version: ServerVersion.tryParse(version),
     rawVersion: version.trim(),
-    frontendUrl: _webUri(json['frontend_url']),
+    frontendUrl: frontendUrl,
     motd: _string(json['motd']),
     linkSharingEnabled: _bool(json['link_sharing_enabled']),
     maxFileSize: maxFileSize ?? '',
@@ -37,7 +41,12 @@ ServerInfo parseServerInfo(Map<String, Object?> json) {
     taskAttachmentsEnabled: _bool(json['task_attachments_enabled']),
     enabledBackgroundProviders: _strings(json['enabled_background_providers']),
     totpEnabled: _bool(json['totp_enabled']),
-    legal: _legalLinks(legal),
+    legal: _legalLinks(
+      legal,
+      base: serverRoot == null
+          ? null
+          : webFrontendBase(serverRoot: serverRoot, frontendUrl: frontendUrl),
+    ),
     caldavEnabled: _bool(json['caldav_enabled']),
     auth: AuthMethods(
       localEnabled: _bool(local['enabled']),
@@ -63,13 +72,13 @@ ServerInfo parseServerInfo(Map<String, Object?> json) {
   );
 }
 
-LegalLinks _legalLinks(Map<String, Object?> legal) {
-  final imprint = _webUri(legal['imprint_url']);
-  final privacy = _webUri(legal['privacy_policy_url']);
+LegalLinks _legalLinks(Map<String, Object?> legal, {required Uri? base}) {
+  final imprint = _webUri(legal['imprint_url'], base: base);
+  final privacy = _webUri(legal['privacy_policy_url'], base: base);
   final candidates = switch (legal['links']) {
     final List<Object?> listed => [
       for (final link in listed.map(_map))
-        (_string(link['text']).trim(), _webUri(link['url'])),
+        (_string(link['text']).trim(), _webUri(link['url'], base: base)),
     ],
     _ => [
       (LegalLink.imprintText, imprint),
@@ -124,13 +133,18 @@ List<String> _strings(Object? value) => value is List<Object?>
     ? List.unmodifiable(value.whereType<String>())
     : const [];
 
-// Links are shown to the user and opened externally, so only web links count.
-Uri? _webUri(Object? value) {
-  if (value is! String) return null;
-  final uri = Uri.tryParse(value.trim());
+// Links are shown to the user and opened externally, so only web links count,
+// and none with user info, which makes one host read like another.
+Uri? _webUri(Object? value, {Uri? base}) {
+  final text = value is String ? value.trim() : '';
+  final parsed = text.isEmpty ? null : Uri.tryParse(text);
+  final uri = parsed == null || parsed.hasScheme
+      ? parsed
+      : base?.resolveUri(parsed);
   if (uri == null ||
       !(uri.isScheme('http') || uri.isScheme('https')) ||
-      uri.host.isEmpty) {
+      uri.host.isEmpty ||
+      uri.userInfo.isNotEmpty) {
     return null;
   }
   return uri;

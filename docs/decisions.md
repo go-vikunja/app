@@ -85,6 +85,7 @@ How the code carries this out: [architecture 4.1](architecture.md#41-connecting)
 
 - **Probing:** `/api/v2/info` and `/api/v1/info`, each counting only as a 200 with a JSON body whose `version` is a string, and every API version that counts is recorded (why: `/api/v2` exists only from 2.4.0, and proxies can hide it). The probe follows at most one redirect, never one from `https` to `http`.
 - **Capabilities, never version strings alone:** features check what the API versions, version thresholds, `/info` flags and `enabled_pro_features` allow (why: development builds report `dev` or `unstable`, and admins and licenses switch features).
+- **Addresses in `/info`** (`frontend_url`, the legal links, the OpenID providers') count only as `http(s)` with a host and without user info (why: the app shows and opens them, and user info makes one host read like another, as in a shared link).
 - **`/info` is read again while signed in,** for the active account in front, at most every 6 hours. An answer from another root or an unsupported server is not stored, and an API version the account has is only ever added, never dropped (why: a timed-out `/api/v1/info` would otherwise move attachment previews to v2). A changed server or API version rebuilds the account's API clients and sync engine, as a new sign-in does, but its sync status goes on (why: a status that started over would send the router to the first-sync screen, over whatever the user was editing).
 
 ### The support floor
@@ -107,7 +108,7 @@ How the code carries this out: [architecture 4.1](architecture.md#41-connecting)
 - **Gone stays gone:** a task is gone on 4002 or 4040 (in the trash), a project on 3001 or 3018; deletes complete on either code, queued ones too.
 - **Its limits hold on every server** (why: far beyond use, and one rule keeps the outbox from producing a refusal anywhere): titles of at most 1000 code points, a longer pasted or quick-added text cut at the last space that fits, the rest starting the description; at most 100 reminders; business-day offsets in a filter up to 10000.
 - **U+0000 is removed from every JSON write** (why: 2.8.0 refuses such a body with 400), and the outbox's lookups compare without it, so a pasted NUL neither duplicates a task nor fails a write for good.
-- **Legal links:** every one the server lists with a text and an http(s) address with a host shows, in the server's order, on the server overview and in the Account tab; "Imprint" and "Privacy Policy" in the app's words, every other text as its admin wrote it.
+- **Legal links:** every one the server lists with a text and an address that counts shows, in the server's order, on the server overview and in the Account tab; "Imprint" and "Privacy Policy" in the app's words, every other text as its admin wrote it. A relative address counts once resolved against the server's web frontend, as on the web's sign-in page (why: the web shows it).
 
 ### Contract tests
 
@@ -120,7 +121,6 @@ How the code carries this out: [architecture 4.1](architecture.md#41-connecting)
 Limits:
 - *App:* The older releases run only at night and on tags; the matrix is no required check and holds a release only through its reviewer.
 - *App:* A stored server version stays until `/info` is read again: an account stored as 2.3 after an upgrade keeps the filtered read by index, which does not follow v2's 307 for a moved task.
-- *App:* Relative legal addresses, which the web shows, are not shown.
 
 ## Connections
 
@@ -148,6 +148,7 @@ How the code carries this out: [architecture 4.3](architecture.md#43-network).
 - **Pin:** the SHA-256 of the leaf's DER, checked in the handshake before any HTTP byte, never by dio's `validateCertificate` (why: it runs after the request was sent); trust on first use, and a changed certificate stops every request until the user accepts it.
 - **CA:** on iOS the leaf must name the server and be valid for at most 825 days (Apple's rule). A pin and a CA exclude each other (why: the CA would verify the chain before the pin is asked).
 - **Client certificate:** a `.p12` or `.pfx` with its password (why: `dart:io` needs it for every context); a private-CA server then needs its CA or a pin in the app (why: device-installed certificates do not reach `dart:io`). Platform fact: under TLS 1.3 `dart:io` reports a refused certificate only at the first read, and `SSLV3_ALERT_HANDSHAKE_FAILURE` comes with any mismatch, so it never counts as a refusal.
+- **nginx refuses over HTTP:** it finishes the handshake without the client certificate it asked for, or with one it cannot verify, and refuses with an HTTP answer: its 495 and 496 count as a refused certificate, and so does a 400 or 403 HTML page that names a certificate, nginx's own or a server's `error_page` (why: a page of another status that mentions a certificate is too likely something else).
 - **Secrets** (header values, the PKCS#12 file and its password) in secure storage, the rest in the preferences, so settings without secrets work before the first unlock.
 - **Fail closed, and no outage:** no request leaves without its origin's settings, and one they stopped never counts as a connection failure: nothing falls back to `http`, queued writes stay queued, no offline state shows, and the pages that read the server themselves offer the settings (why: retrying does not help; a change of the settings does, or the device's unlock).
 - **No secret in a message:** an error quoting a stored header value or password of 8 characters or more loses its text (why: shorter values turn up by chance in ports and host names).
@@ -164,7 +165,7 @@ Limits:
 - *Platform:* `NSAllowsArbitraryLoads` also drops ATS's TLS 1.2 and forward-secrecy minimums for `https`.
 - *App:* An `http` account's unsent changes go with it unless sent before it is removed.
 - *App:* WebSocket messages and downloads to a file have no size cap ([threat model](threat-model.md) R49, R50).
-- *App:* A `frontend_url` or legal link with user info is still accepted, and a server's own `error_page` for 495 and 496 is not recognized.
+- *App:* nginx's refusal of a client certificate reads as another answer, such as no Vikunja server, an access proxy or a refused request, when it comes with a status other than 400, 403, 495 or 496 (such as an `error_page` that redirects or sets another status), when its 400 or 403 is no HTML page (a body that does not begin with `<`, such as the text or JSON a `return` sends), or when its page does not name a certificate in its first 64 KiB the way English, German, Dutch or a Romance language spells it (`certifica…`, `Zertifikat`), such as nginx's own 403 page for a `return 403;` behind `ssl_verify_client optional`; at the probe, a 403 with a challenge or a page with a password field reads as an access proxy first.
 - *App:* A settings failure still reads as a missing connection in the task details and comments, inline attachment images, the assignee picker, the task reads of project views and smart lists, and the account settings and avatar pages.
 - *Not built:* SPKI pins, `Proxy-Authorization`, client certificates from the OS key store, a SOCKS proxy.
 

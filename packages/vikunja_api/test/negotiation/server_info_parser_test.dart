@@ -233,22 +233,30 @@ void main() {
         'a padded link', () {
       final legalPage = Uri.parse('https://example.org/legal');
       final privacyPage = Uri.parse('https://example.org/privacy');
-      final legal = legalOf({
-        'imprint_url': '$legalPage',
-        'privacy_policy_url': '',
-        'links': [
-          {'text': 'Imprint', 'url': '$legalPage'},
-          {'text': 'Impressum', 'url': '$legalPage'},
-          {'text': 'Privacy Policy', 'url': '$privacyPage'},
-          {'text': 'Relative', 'url': '/relative'},
-          {'text': '  Padded  ', 'url': 'https://example.org/padded'},
-        ],
-      });
+      final legal = parseServerInfo({
+        'version': 'v2.8.0',
+        'frontend_url': 'https://example.org/',
+        'legal': {
+          'imprint_url': '$legalPage',
+          'privacy_policy_url': '',
+          'links': [
+            {'text': 'Imprint', 'url': '$legalPage'},
+            {'text': 'Impressum', 'url': '$legalPage'},
+            {'text': 'Privacy Policy', 'url': '$privacyPage'},
+            {'text': 'Relative', 'url': '/relative'},
+            {'text': '  Padded  ', 'url': 'https://example.org/padded'},
+          ],
+        },
+      }, serverRoot: Uri.parse('https://example.org')).legal;
 
       expect(legal.links, [
         LegalLink(text: 'Imprint', url: legalPage),
         LegalLink(text: 'Impressum', url: legalPage),
         LegalLink(text: 'Privacy Policy', url: privacyPage),
+        LegalLink(
+          text: 'Relative',
+          url: Uri.parse('https://example.org/relative'),
+        ),
         LegalLink(text: 'Padded', url: Uri.parse('https://example.org/padded')),
       ]);
       expect(legal.imprintUrl, legalPage);
@@ -276,6 +284,165 @@ void main() {
       expect(
         () => legal.links.add(LegalLink(text: 'x', url: terms)),
         throwsUnsupportedError,
+      );
+    });
+  });
+
+  group('relative legal addresses', () {
+    final root = Uri.parse('https://tasks.example.org/vikunja');
+
+    LegalLinks legalOf(
+      Map<String, Object?> legal, {
+      String? frontendUrl,
+      Uri? serverRoot,
+    }) => parseServerInfo({
+      'version': 'v2.8.0',
+      'frontend_url': ?frontendUrl,
+      'legal': legal,
+    }, serverRoot: serverRoot ?? root).legal;
+
+    List<String> urlsOf(LegalLinks legal) => [
+      for (final link in legal.links) '${link.url}',
+    ];
+
+    test('resolve against the server root as a directory, as the web does on '
+        'its sign-in page', () {
+      final legal = legalOf({
+        'links': [
+          {'text': 'A', 'url': '/imprint'},
+          {'text': 'B', 'url': ' privacy.html '},
+          {'text': 'C', 'url': './terms'},
+          {'text': 'D', 'url': '../about'},
+        ],
+      });
+
+      expect(urlsOf(legal), [
+        'https://tasks.example.org/imprint',
+        'https://tasks.example.org/vikunja/privacy.html',
+        'https://tasks.example.org/vikunja/terms',
+        'https://tasks.example.org/about',
+      ]);
+    });
+
+    test('the deprecated fields resolve against the frontend_url', () {
+      final legal = legalOf({
+        'imprint_url': 'imprint',
+        'privacy_policy_url': '/privacy',
+      }, frontendUrl: 'https://web.example.org/app');
+
+      expect(
+        legal.imprintUrl,
+        Uri.parse('https://web.example.org/app/imprint'),
+      );
+      expect(
+        legal.privacyPolicyUrl,
+        Uri.parse('https://web.example.org/privacy'),
+      );
+      expect(urlsOf(legal), [
+        'https://web.example.org/app/imprint',
+        'https://web.example.org/privacy',
+      ]);
+    });
+
+    test('never against an http frontend for an https server; an http '
+        'server keeps http', () {
+      expect(
+        legalOf({
+          'imprint_url': '/imprint',
+        }, frontendUrl: 'http://tasks.example.org/').imprintUrl,
+        Uri.parse('https://tasks.example.org/imprint'),
+      );
+      expect(
+        legalOf({
+          'imprint_url': 'imprint',
+        }, serverRoot: Uri.parse('http://192.168.1.5:3456')).imprintUrl,
+        Uri.parse('http://192.168.1.5:3456/imprint'),
+      );
+    });
+
+    test('an address without a scheme may name another host, as in the '
+        'web', () {
+      expect(
+        legalOf({'imprint_url': '//legal.example.com/imprint'}).imprintUrl,
+        Uri.parse('https://legal.example.com/imprint'),
+      );
+    });
+
+    test('other schemes, user info and empty addresses stay refused', () {
+      final legal = legalOf({
+        'imprint_url': '',
+        'privacy_policy_url': '   ',
+        'links': [
+          {'text': 'Empty', 'url': ''},
+          {'text': 'Blank', 'url': '  '},
+          {'text': 'Script', 'url': 'javascript:alert(1)'},
+          {'text': 'Mail', 'url': 'mailto:legal@example.com'},
+          {'text': 'No host', 'url': 'https:/imprint'},
+          {'text': 'User info', 'url': '//tasks.example.org@evil.example/x'},
+        ],
+      });
+
+      expect(legal.imprintUrl, isNull);
+      expect(legal.privacyPolicyUrl, isNull);
+      expect(legal.links, isEmpty);
+    });
+
+    test('are dropped without a server root', () {
+      final info = parseServerInfo({
+        'version': 'v2.8.0',
+        'frontend_url': 'https://tasks.example.org/',
+        'legal': {'imprint_url': '/imprint'},
+      });
+
+      expect(info.legal.imprintUrl, isNull);
+      expect(info.legal.links, isEmpty);
+    });
+  });
+
+  group('addresses with user info', () {
+    test('are refused for the frontend, the legal links and the OpenID '
+        'providers', () {
+      final info = parseServerInfo({
+        'version': 'v2.8.0',
+        'frontend_url': 'https://tasks.example.org@evil.example/',
+        'legal': {
+          'imprint_url': 'https://user:secret@example.org/imprint',
+          'links': [
+            {'text': 'Terms', 'url': 'https://example.org@evil.example/terms'},
+          ],
+        },
+        'auth': {
+          'openid_connect': {
+            'enabled': true,
+            'providers': [
+              {
+                'key': 'sso',
+                'auth_url': 'https://sso.example.org@evil.example/auth',
+                'logout_url': 'https://user@sso.example.org/logout',
+              },
+            ],
+          },
+        },
+      }, serverRoot: Uri.parse('https://tasks.example.org'));
+
+      expect(info.frontendUrl, isNull);
+      expect(info.legal.imprintUrl, isNull);
+      expect(info.legal.links, isEmpty);
+      final [provider] = info.auth.openIdProviders;
+      expect(provider.authUrl, isNull);
+      expect(provider.logoutUrl, isNull);
+    });
+
+    test('a frontend_url with user info is no base for relative addresses', () {
+      final info = parseServerInfo({
+        'version': 'v2.8.0',
+        'frontend_url': 'https://user@web.example.org/',
+        'legal': {'imprint_url': '/imprint'},
+      }, serverRoot: Uri.parse('https://tasks.example.org'));
+
+      expect(
+        info.legal.imprintUrl,
+        Uri.parse('https://tasks.example.org/imprint'),
       );
     });
   });
