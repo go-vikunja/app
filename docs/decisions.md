@@ -842,7 +842,7 @@ How the code carries this out: [architecture 3](architecture.md#3-inside-the-app
 
 Limits:
 - *App:* The sweep sees only what its scenarios show.
-- *App:* The emulator scan covers neither the largest font nor the Kanban board.
+- *App:* Nothing checks the contrast of the home-screen widgets, which the sweep does not render.
 
 ## Languages
 

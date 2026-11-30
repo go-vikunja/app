@@ -5,9 +5,11 @@
   python3 -I tool/e2e/ui.py fields [--enabled] DUMP
   python3 -I tool/e2e/ui.py point DUMP TEXT...
   python3 -I tool/e2e/ui.py has-app-text DUMP
+  python3 -I tool/e2e/ui.py scan DUMP DENSITY
   python3 -I tool/e2e/ui.py string LANG KEY
   python3 -I tool/e2e/ui.py keys KEY...
   python3 -I tool/e2e/ui.py demo-titles
+  python3 -I tool/e2e/ui.py demo-column INDEX
   python3 -I tool/e2e/ui.py --self-test
 
 find exits 0 when a node of the app shows one of the TEXTs: a message key of
@@ -22,7 +24,13 @@ and exits 1 when there is none; has-app-text exits 0 when any node of the
 app has a text (Flutter builds its accessibility tree only once asked, so
 an early dump can have none); string prints one message; keys fails unless
 every KEY has a usable text in both languages; demo-titles prints the
-titles of the open tasks of tool/seed_demo_data.py in both languages.
+titles of the open tasks of tool/seed_demo_data.py in both languages, and
+demo-column the titles of one column of its board.
+scan prints, one per line, what the Accessibility Scanner would flag among
+the app's targets (its clickable or long-clickable nodes) and exits 1 when
+there is any: a target without a name of its own or of a node inside it (a
+text field or a WebView aside), a target smaller than 48 × 48 dp at DENSITY dpi that no edge of the screen or
+of a scroll view cuts off, and two targets with the same name and place.
 """
 import contextlib
 import importlib.util
@@ -42,6 +50,12 @@ BOUNDS = re.compile(r'^\[(\d+),(\d+)\]\[(\d+),(\d+)\]$')
 PACKAGE = 'io.vikunja.app'
 BREAKS = re.compile('\\{[^}]*\\}|[—–\'’…“”„]')
 MIN_FRAGMENT = 6
+MIN_TARGET_DP = 48
+# Flutter puts a text field's label and hint into the node's hint text, which
+# the dump leaves out, so an empty field shows no name; its label is for the
+# route sweep. The dump holds none of the description editor's WebView either,
+# and whether TalkBack enters it is for the TalkBack pass.
+UNNAMED_TARGETS = ('android.widget.EditText', 'android.webkit.WebView')
 _arb_cache = {}
 
 
@@ -116,15 +130,72 @@ def find(path, arguments):
     return any(text in shown for text in wanted for shown in texts)
 
 
+def bounds_of(node):
+    bounds = BOUNDS.match(node.get('bounds') or '')
+    return tuple(map(int, bounds.groups())) if bounds else None
+
+
 def point(path, arguments):
     """The center of the first node of the app showing one of the texts."""
     wanted = wanted_from(arguments)
     for node in app_nodes(path):
-        bounds = BOUNDS.match(node.get('bounds') or '')
+        bounds = bounds_of(node)
         if bounds and any(text in shown for text in wanted for shown in node_texts(node)):
-            left, top, right, bottom = map(int, bounds.groups())
+            left, top, right, bottom = bounds
             return (left + right) // 2, (top + bottom) // 2
     return None
+
+
+def is_target(node):
+    return node.get('clickable') == 'true' or node.get('long-clickable') == 'true'
+
+
+def spoken_name(node):
+    return ' '.join(node_texts(node) or [text for inner in node.iter('node') for text in node_texts(inner)])
+
+
+def cut_off(box, frames, axis):
+    """Whether an edge of the screen or of a scroll view cuts the box along
+    the axis, 0 across and 1 down."""
+    return any(box[axis] <= frame[axis] or box[axis + 2] >= frame[axis + 2] for frame in frames)
+
+
+def scan(path, density):
+    try:
+        root = ElementTree.parse(path).getroot()
+    except (OSError, ElementTree.ParseError) as error:
+        raise UsageError(f'cannot read {path}: {error}') from error
+    parents = {child: parent for parent in root.iter() for child in parent}
+    boxes = [box for box in map(bounds_of, root.iter('node')) if box]
+    if not boxes:
+        return []
+    screen = (min(box[0] for box in boxes), min(box[1] for box in boxes),
+              max(box[2] for box in boxes), max(box[3] for box in boxes))
+    # Bounds are whole pixels, so a 48 dp target may come out a pixel short.
+    least = MIN_TARGET_DP * density / 160 - 1
+    findings, places = [], {}
+    for node in root.iter('node'):
+        box = bounds_of(node)
+        if node.get('package') != PACKAGE or not is_target(node) or not box or box[0] >= box[2] or box[1] >= box[3]:
+            continue
+        name = spoken_name(node)
+        where = f'"{name}" at {node.get("bounds")}' if name else f'{node.get("class")} at {node.get("bounds")}'
+        if not name and node.get('class') not in UNNAMED_TARGETS:
+            findings.append(f'a target without a name: {where}')
+        width, height = box[2] - box[0], box[3] - box[1]
+        if width < least or height < least:
+            frames, ancestor = [screen], parents.get(node)
+            while ancestor is not None:
+                if ancestor.get('scrollable') == 'true' and bounds_of(ancestor):
+                    frames.append(bounds_of(ancestor))
+                ancestor = parents.get(ancestor)
+            if (width < least and not cut_off(box, frames, 0)) or (height < least and not cut_off(box, frames, 1)):
+                findings.append(f'a target of {width * 160 / density:.0f} × {height * 160 / density:.0f} dp: {where}')
+        if name:
+            places.setdefault((name, box), []).append(where)
+    findings.extend(f'{len(same)} targets with the same name and place: {same[0]}'
+                    for same in places.values() if len(same) > 1)
+    return findings
 
 
 def fields(path, enabled_only=False):
@@ -140,12 +211,25 @@ def check_keys(keys):
                 raise UsageError(f'{key} in app_{lang}.arb is too short to find on the screen')
 
 
-def demo_titles():
+def seed_module():
     spec = importlib.util.spec_from_file_location('seed_demo_data', os.path.join(ROOT, 'tool', 'seed_demo_data.py'))
     seed = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(seed)
+    return seed
+
+
+def demo_titles():
+    seed = seed_module()
     return [texts[key] for texts in seed.TEXTS.values()
             for _, key, _, _, fields_ in seed.TASKS if not fields_.get('done')]
+
+
+def demo_column(index):
+    seed = seed_module()
+    try:
+        return [texts['columns'][index] for texts in seed.TEXTS.values()]
+    except IndexError as error:
+        raise UsageError(f'the demo board has no column {index}') from error
 
 
 def self_test():
@@ -193,8 +277,74 @@ def self_test():
     _arb_cache.clear()
     titles = demo_titles()
     assert 'Pay the rent' in titles and 'Miete überweisen' in titles and 'Send the kickoff notes' not in titles
+    assert demo_column(0) == ['Offen', 'To do'] and demo_column(-1) == ['Erledigt', 'Done']
+    self_test_scan()
     print('ui.py self-test passed')
     return 0
+
+
+def self_test_scan():
+    # At 420 dpi 48 dp are 126 px.
+    def target(bounds, desc='', cls='android.view.View', package=PACKAGE, clickable='true', inner=''):
+        return (f'<node class="{cls}" package="{package}" clickable="{clickable}" content-desc="{desc}" '
+                f'bounds="{bounds}">{inner}</node>')
+
+    dump = ''.join((
+        '<?xml version="1.0" encoding="UTF-8"?><hierarchy rotation="0">',
+        f'<node class="android.widget.FrameLayout" package="{PACKAGE}" bounds="[0,0][1080,2400]">',
+        target('[0,100][126,226]', 'Close'),
+        target('[900,100][1025,225]', 'Rounded down'),
+        target('[200,100][326,226]', cls='android.widget.Button'),
+        target('[400,100][800,226]', inner=f'<node class="android.view.View" package="{PACKAGE}" '
+                                           'content-desc="Fix the dishwasher" bounds="[420,110][780,216]"/>'),
+        target('[100,300][300,405]', 'Project'),
+        f'<node class="android.view.View" package="{PACKAGE}" scrollable="true" bounds="[0,500][1080,1500]">',
+        target('[0,500][1080,560]', 'Cut off by the list'),
+        target('[0,700][1080,900]', 'Dismiss'),
+        target('[0,700][1080,900]', 'Dismiss'),
+        target('[0,1000][1080,1200]', 'Dismiss'),
+        '</node>',
+        target('[0,1600][1080,2000]', cls='android.webkit.WebView'),
+        f'<node class="android.widget.EditText" package="{PACKAGE}" text="" clickable="true" content-desc="" '
+        'bounds="[42,2180][900,2306]"/>',
+        target('[0,0][10,10]', package='com.android.systemui'),
+        f'<node class="android.view.View" package="{PACKAGE}" clickable="false" long-clickable="true" '
+        'content-desc="Hold" bounds="[0,2100][126,2160]"/>',
+        target('[0,2350][1080,2400]', 'Cut off by the screen'),
+        target('[300,2300][400,2400]', 'Narrow at the edge'),
+        target('[500,2300][600,2300]', 'Not on the screen'),
+        '</node></hierarchy>'))
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, 'scan.xml')
+        with open(path, 'w', encoding='utf-8') as file:
+            file.write(dump)
+        assert scan(path, 420) == [
+            'a target without a name: android.widget.Button at [200,100][326,226]',
+            'a target of 76 × 40 dp: "Project" at [100,300][300,405]',
+            'a target of 48 × 23 dp: "Hold" at [0,2100][126,2160]',
+            'a target of 38 × 38 dp: "Narrow at the edge" at [300,2300][400,2400]',
+            '2 targets with the same name and place: "Dismiss" at [0,700][1080,900]',
+        ], scan(path, 420)
+        assert scan(path, 320) == [
+            'a target without a name: android.widget.Button at [200,100][326,226]',
+            'a target of 63 × 30 dp: "Hold" at [0,2100][126,2160]',
+            '2 targets with the same name and place: "Dismiss" at [0,700][1080,900]',
+        ], scan(path, 320)
+        with contextlib.redirect_stdout(io.StringIO()) as printed:
+            assert main(['scan', path, '420']) == 1
+        assert printed.getvalue().startswith('a target without a name: android.widget.Button')
+        clean = os.path.join(folder, 'clean.xml')
+        with open(clean, 'w', encoding='utf-8') as file:
+            file.write(f'<hierarchy>{target("[0,0][126,126]", "Close")}</hierarchy>')
+        with contextlib.redirect_stdout(io.StringIO()) as printed:
+            assert main(['scan', clean, '420']) == 0
+        assert printed.getvalue() == ''
+        for density in ('0', 'x'):
+            try:
+                main(['scan', clean, density])
+                raise AssertionError(f'density {density}')
+            except UsageError:
+                pass
 
 
 def main(arguments):
@@ -216,6 +366,16 @@ def main(arguments):
         return 0 if values else 1
     if command == 'has-app-text' and len(rest) == 1:
         return 0 if app_texts(rest[0]) else 1
+    if command == 'scan' and len(rest) == 2:
+        if not rest[1].isdigit() or int(rest[1]) == 0:
+            raise UsageError(f'the density is a number of dpi, not {rest[1]}')
+        findings = scan(rest[0], int(rest[1]))
+        for finding in findings:
+            print(finding)
+        return 1 if findings else 0
+    if command == 'demo-column' and len(rest) == 1 and re.fullmatch(r'-?\d+', rest[0]):
+        print('\n'.join(demo_column(int(rest[0]))))
+        return 0
     if command == 'string' and len(rest) == 2 and rest[0] in LANGUAGES:
         print(message(rest[0], rest[1]))
         return 0
