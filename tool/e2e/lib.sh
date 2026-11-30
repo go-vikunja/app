@@ -554,7 +554,12 @@ expect_no_crash() {
 open_output() {
   mkdir -p "$out"
   out="$(cd "$out" && pwd)"
-  exec > >(tee -a "${out}/log.txt") 2>&1
+  # Ctrl-C reaches the whole process group: a tee that died with it would
+  # break the output under the script's INT and EXIT traps.
+  exec > >(
+    trap '' INT TERM
+    exec tee -a "${out}/log.txt"
+  ) 2>&1
   echo "$(basename "$0") $(date '+%Y-%m-%d %H:%M:%S'), repository at $(git -C "$repo_root" rev-parse --short HEAD 2>/dev/null || echo '?')"
 }
 
