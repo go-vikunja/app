@@ -328,6 +328,7 @@ tool/e2e/update_test.sh --server https://try.vikunja.io emulator-5554 <old.apk> 
 - [Beta](beta.md): how a beta runs, from the steps before the first tag to the testers, the feedback and the final release.
 - [Store listings](store-listing.md): what both stores' listings say, every form of the Play Console and App Store Connect with its answer and why, the graphics and the screenshot session.
 - [Drafts for vikunja.io](vikunja-io-drafts.md): the privacy section "Mobile app", the help page `/help/mobile` and the imprint's scope sentence.
+- [Drafts of server issues](server-issue-drafts.md): the server changes that would close the gaps the decision log marks *Server:*, written for Vikunja's maintainers.
 - [Glossary](glossary.md): the terms and the style of the app's texts in English and German, which every string follows.
 - [Accessibility checklist](accessibility-checklist.md): the manual pass with TalkBack, Switch Access and VoiceOver that goes with the automated accessibility sweep.
 - [Roadmap](roadmap.md): what is left before 1.0.
