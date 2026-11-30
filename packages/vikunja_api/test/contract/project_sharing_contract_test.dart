@@ -249,6 +249,7 @@ void main() {
                   teamId: team.id,
                   teamName: 'Sharers $suffix',
                   memberCount: 2,
+                  memberIds: {owner.id, guest.id},
                   permission: Permission.write,
                 ),
               ]);
@@ -264,6 +265,7 @@ void main() {
                     teamId: team.id,
                     teamName: 'Sharers $suffix',
                     memberCount: 2,
+                    memberIds: {owner.id, guest.id},
                     permission: Permission.write,
                   ),
               ]);

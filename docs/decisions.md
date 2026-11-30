@@ -443,6 +443,7 @@ How the code carries this out: [architecture 5.6](architecture.md#56-projects-an
 
 - **Each project's permission comes with the sync's project list** (why: no extra request) and is compared on every sync (why: a permission change alone does not move `updated`). While it is unknown, the app offers the change and words the refusal. A guest's is read from the shared project, never from the token's claim.
 - **It gates every screen as the server does:** write for editing a project and its tasks, manual order and board moves; admin for Views, Delete, the done and default column and a project's parent, and on the new parent too (why: every server from 2.3.0 asks for admin on both); read for Duplicate. Read-only projects are in no project picker and no `+project`.
+- **The Overview, Upcoming and saved filters offer New task, and the launcher its shortcut, only while a project takes new tasks,** for guests and users alike, as the widgets' Add (why: the sheet could only refuse).
 
 ### Projects and views
 
@@ -479,6 +480,7 @@ How the code carries this out: [architecture 5.6](architecture.md#56-projects-an
 - **Teams are online only and never stored** (why: membership changes bump neither `updated` nor the ETag), with guards the server lacks: nobody demotes or removes themselves; the only admin of a team with other members makes someone else admin first; Make admin and Make member send the server's toggle only while a fresh read shows the role still differs (why: the server only toggles, so a stale page would demote).
 - **A team create that may have reached the server looks for its team** (the outbox's rule, [Sending](#sending)): the user's one team of exactly that name and public flag that a list read just before the request did not hold is taken for it; none or several show the failure. A later create of the same team while the app runs and the account stays signed in looks first: it takes the one it finds, sends when it finds none and shows the failure again when it finds several (why: the server has no idempotency key and allows teams of the same name, and only the read before tells an older team apart, as the server's clock and the device's differ).
 - **Sharing is offered** for every project that is not archived, never to guests; Read only by default, link shares for admins only.
+- **Lowering a share that gives the user access asks first, and removing it says they lose access too,** their own or that of a team they are in, unless they own the project; afterwards the share page says their access is gone, not the project (why: they may lose the right to undo it).
 - **A share's hash shows only** in the link on screen, its QR code, the share sheet and the sensitive clipboard, its password only in its field and the create request; neither is logged, put in a route or stored. Screenshots stay possible there (why: the link is meant to be shared).
 
 Limits:
@@ -569,6 +571,7 @@ How the code carries this out: [architecture 5.4](architecture.md#54-online-only
 - **Drafts** are written while the user types and at once when the app goes to the background (why: when the WebView's renderer goes, Android ends the whole app), kept per account and description, out of backups, and discarded at sign-out. "Restore unsaved changes?" takes only Discard or Restore (why: a tap beside it or Back would discard a draft the user never saw).
 - **No silent overwrite** (why: a tick on the phone must not erase a paragraph written on the web): a queued description change is checked against the server's text first; if that text changed, queued checklist ticks alone are applied to it again, and an edit becomes a sync problem with Compare versions, Keep my version and Use the web version.
 - **Checklist items are ticked in place,** one at a time, through the outbox, offline too.
+- **`@` suggests people only in a task's description and in comments,** as on the web (why: the server notifies no other mention, and the web's project info drops it); a mention already stored elsewhere stays.
 
 ### Comments
 

@@ -306,6 +306,111 @@ void main() {
       expect(find.text(en.projectGoneTitle), findsNothing);
     });
 
+    group('a team they are in', () {
+      void shareWithMyTeam(Permission permission) =>
+          data.sharing.projects[1]!.teams = [
+            ProjectTeamShare(
+              teamId: 30,
+              teamName: 'Design',
+              memberCount: 2,
+              memberIds: {me.id, ben.id},
+              permission: permission,
+            ),
+          ];
+
+      Future<void> choose(WidgetTester tester, String option) async {
+        await tester.tap(find.text('Design'));
+        await tester.pumpAndSettle();
+        await tester.tap(sheetText(option));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('lowering its share asks first, as for their own share', (
+        tester,
+      ) async {
+        shareWithMyTeam(Permission.admin);
+        await pumpSharePage(tester);
+
+        await choose(tester, en.sharePermissionRead);
+        expect(dialogText(en.shareLowerOwnAccessTitle), findsOneWidget);
+        expect(dialogText(en.shareLowerOwnAccessAdminBody), findsOneWidget);
+        await tester.tap(dialogText(en.cancel));
+        await tester.pumpAndSettle();
+        expect(
+          data.sharing.calls,
+          isNot(contains('setTeamPermission 1 30 read')),
+        );
+
+        await choose(tester, en.sharePermissionRead);
+        await tester.tap(dialogText(en.shareLowerOwnAccessConfirm));
+        await tester.pumpAndSettle();
+        expect(data.sharing.calls, contains('setTeamPermission 1 30 read'));
+      });
+
+      testWidgets('removing its share says they lose access too and ends on '
+          'having no access, not on a deleted project', (tester) async {
+        shareWithMyTeam(Permission.admin);
+        await pumpSharePage(tester);
+
+        await choose(tester, en.shareRemove);
+        expect(
+          find.descendant(
+            of: find.byType(Dialog),
+            matching: find.textContaining(en.shareRemoveOwnTeamBody('Design')),
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(dialogText(en.shareRemove));
+        await tester.pumpAndSettle();
+        expect(data.sharing.calls, contains('removeTeamShare 1 30'));
+
+        data.projects.all = [];
+        await tester.pumpAndSettle();
+
+        expect(find.text(en.shareNoAccessTitle), findsOneWidget);
+        expect(find.text(en.projectGoneTitle), findsNothing);
+      });
+
+      testWidgets('a removal that failed is no loss of access', (tester) async {
+        shareWithMyTeam(Permission.admin);
+        data.sharing.failures['removeTeamShare'] = const ServerFailure(502);
+        await pumpSharePage(tester);
+
+        await choose(tester, en.shareRemove);
+        await tester.tap(dialogText(en.shareRemove));
+        await tester.pumpAndSettle();
+        data.projects.all = [];
+        await tester.pumpAndSettle();
+
+        expect(find.text(en.shareNoAccessTitle), findsNothing);
+        expect(find.text(en.projectGoneTitle), findsOneWidget);
+      });
+
+      testWidgets('as the project owner, its share changes without a '
+          'question', (tester) async {
+        data.projects.all = [project().copyWith(owner: me)];
+        shareWithMyTeam(Permission.admin);
+        await pumpSharePage(tester);
+
+        await choose(tester, en.sharePermissionRead);
+
+        expect(find.byType(Dialog), findsNothing);
+        expect(data.sharing.calls, contains('setTeamPermission 1 30 read'));
+      });
+    });
+
+    testWidgets('lowering a team they are not in asks nothing', (tester) async {
+      await pumpSharePage(tester);
+
+      await tester.tap(find.text('Design'));
+      await tester.pumpAndSettle();
+      await tester.tap(sheetText(en.sharePermissionRead));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(Dialog), findsNothing);
+      expect(data.sharing.calls, contains('setTeamPermission 1 30 read'));
+    });
+
     testWidgets('a team synced from a sign-in provider shows its initials '
         'without the provider, in the list and when adding', (tester) async {
       data.sharing.projects[1]!.teams = [

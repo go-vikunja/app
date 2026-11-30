@@ -82,6 +82,15 @@ void main() {
 
   bool shown(String label) => find.text(label).evaluate().isNotEmpty;
 
+  void storePermission(int projectId, Permission permission) =>
+      data.projects.all = [
+        for (final stored in data.projects.all)
+          if (stored.id == projectId)
+            stored.copyWith(maxPermission: permission)
+          else
+            stored,
+      ];
+
   Finder inSheet(Finder finder) =>
       find.descendant(of: find.byType(TaskDetailSheet), matching: finder);
 
@@ -230,6 +239,26 @@ void main() {
       expect(find.byTooltip(en.taskEdit), findsNothing);
       expect(sheetWidget<FavouriteButton>(tester).onChanged, isNull);
     });
+
+    testWidgets('the open task sheet unlocks once a sync stores a raised '
+        'permission', (tester) async {
+      data.details.detailsByTask[1] = const TaskDetails(
+        maxPermission: Permission.read,
+      );
+      await pumpProject(tester, 1);
+      await tester.tap(find.text('Read me'));
+      await tester.pumpAndSettle();
+      expect(find.text(en.taskDetailMarkDone), findsNothing);
+
+      data.details.detailsByTask[1] = const TaskDetails(
+        maxPermission: Permission.write,
+      );
+      storePermission(1, Permission.write);
+      await tester.pumpAndSettle();
+
+      expect(find.text(en.taskDetailMarkDone), findsOneWidget);
+      expect(sheetWidget<FavouriteButton>(tester).onChanged, isNotNull);
+    });
   });
 
   group('a project the user may write', () {
@@ -265,6 +294,33 @@ void main() {
       expect(sheetWidget<FavouriteButton>(tester).onChanged, isNotNull);
       await scrollSheetTo(tester, inSheet(find.byType(RelatedTasksSection)));
       expect(sheetWidget<RelatedTasksSection>(tester).onAdd, isNotNull);
+    });
+
+    testWidgets('the open task sheet locks once a sync stores a lowered '
+        "permission, although the server's earlier answer said write", (
+      tester,
+    ) async {
+      data.details.detailsByTask[2] = const TaskDetails(
+        maxPermission: Permission.write,
+      );
+      await pumpProject(tester, 3);
+      await tester.tap(find.text('Write me'));
+      await tester.pumpAndSettle();
+      expect(find.text(en.taskDetailMarkDone), findsOneWidget);
+
+      data.details.detailsByTask[2] = const TaskDetails(
+        maxPermission: Permission.read,
+      );
+      storePermission(3, Permission.read);
+      await tester.pumpAndSettle();
+
+      expect(find.text(en.taskDetailMarkDone), findsNothing);
+      expect(find.byTooltip(en.taskEdit), findsNothing);
+      expect(sheetWidget<FavouriteButton>(tester).onChanged, isNull);
+      expect(
+        data.details.calls.where((call) => call == 'details 2'),
+        hasLength(2),
+      );
     });
 
     testWidgets("a subtask's checkbox follows its own project", (tester) async {

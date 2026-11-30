@@ -476,6 +476,7 @@ final class FakeProjectSharingRepository
             teamId: teamId,
             teamName: share.teamName,
             memberCount: share.memberCount,
+            memberIds: share.memberIds,
             permission: permission,
           )
         else

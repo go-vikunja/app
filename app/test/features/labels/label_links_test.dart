@@ -155,7 +155,7 @@ void main() {
       expect(find.text(en.labelsNotCreator), findsOneWidget);
     });
 
-    testWidgets('suggests the people this device knows for a mention', (
+    testWidgets('an @ suggests nobody, as the web offers no mentions there', (
       tester,
     ) async {
       harness.data.shared.users.everyone = const [];
@@ -169,7 +169,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(harness.users.searches, isEmpty);
-      expect(find.text('Kim Lee'), findsOneWidget);
+      expect(find.text('Kim Lee'), findsNothing);
     });
 
     testWidgets('of a label created here stays open when its create is '

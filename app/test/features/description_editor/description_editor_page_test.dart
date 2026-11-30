@@ -1491,15 +1491,18 @@ void main() {
       expect(find.byType(DescriptionEditorPage), findsOneWidget);
     });
 
-    testWidgets("mentions search the project's own people", (tester) async {
+    testWidgets('an @ suggests nobody, as the web offers no mentions there', (
+      tester,
+    ) async {
       await openEditor(tester, route: AppRoutes.projectDescription(1));
 
       bridges.last.emit(const MentionQuery('jo'));
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pumpAndSettle();
 
-      expect(users.searches, [(1, 'jo')]);
-      expect(find.text('john'), findsOneWidget);
+      expect(find.byType(MentionBar), findsNothing);
+      expect(users.searches, isEmpty);
+      expect(find.text('john'), findsNothing);
     });
   });
 

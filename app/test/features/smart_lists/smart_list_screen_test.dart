@@ -892,5 +892,22 @@ void main() {
         isNull,
       );
     });
+
+    testWidgets('no New task without a project that takes new tasks', (
+      tester,
+    ) async {
+      data.projects.all = [
+        for (final project in data.projects.all)
+          project.copyWith(maxPermission: Permission.read),
+      ];
+      data.tasks.setSavedFilterSnapshot(
+        filter.projectId,
+        ListSnapshot(loadedAt: now),
+      );
+      await openList(tester, filter.projectId);
+
+      expect(find.byType(SmartListScreen), findsOneWidget);
+      expect(find.byTooltip(en.newTask), findsNothing);
+    });
   });
 }

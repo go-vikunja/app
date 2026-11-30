@@ -14,6 +14,7 @@ import 'package:vikunja_mobile/features/quick_add/presentation/magic_text_contro
 import 'package:vikunja_mobile/features/quick_add/presentation/quick_add_help_sheet.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/create/new_task_sheet.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/create/project_field.dart';
+import 'package:vikunja_mobile/features/tasks/presentation/open/task_opener.dart';
 
 import '../../../helpers/pump_app.dart';
 import '../../../helpers/sample_data.dart';
@@ -1486,7 +1487,11 @@ void main() {
       tester,
     ) async {
       harness.data.projects.all = [];
-      await harness.open(tester);
+      await harness.pumpApp(tester);
+      // No screen offers New task then; a home-screen widget or a launcher
+      // shortcut from before still opens the sheet.
+      unawaited(containerOf(tester).read(taskOpenerProvider).showNewTask());
+      await tester.pumpAndSettle();
       await typeLine(tester, 'Fix bike');
 
       expect(find.text(en.newTaskNoProjectError), findsOneWidget);

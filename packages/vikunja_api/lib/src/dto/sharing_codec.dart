@@ -18,12 +18,17 @@ ProjectUserShare parseProjectUserShare(Object? json) {
 ProjectTeamShare parseProjectTeamShare(Object? json) {
   final map = objectOf(json, 'team share');
   final name = stringOr(map, 'name', '');
+  final members = switch (map['members']) {
+    final List<Object?> members => members,
+    _ => null,
+  };
   return ProjectTeamShare(
     teamId: requireInt(map, 'id', 'team share'),
     teamName: name.isEmpty ? null : name,
-    memberCount: switch (map['members']) {
-      final List<Object?> members => members.length,
-      _ => null,
+    memberCount: members?.length,
+    memberIds: {
+      for (final member in objectListOf(members))
+        if (member['id'] case final int id) id,
     },
     permission: _permissionOf(map, 'team share'),
   );

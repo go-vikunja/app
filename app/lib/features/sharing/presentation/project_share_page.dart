@@ -88,8 +88,9 @@ class _ProjectSharePageState extends ConsumerState<ProjectSharePage>
   /// The view each link opens, as picked on this page.
   final _linkViewIds = <int, int>{};
 
-  /// The user removed their own share here; the project may go with the
-  /// next sync, which is no sign that it was deleted.
+  /// The user removed their own share, or one of a team they are in, here;
+  /// the project may go with the next sync, which is no sign that it was
+  /// deleted.
   bool _removedSelf = false;
 
   @override
@@ -324,7 +325,8 @@ class _ProjectSharePageState extends ConsumerState<ProjectSharePage>
     }
   }
 
-  /// The user's own share loses rights the user may need to undo it.
+  /// The user's own share, or one of a team they are in, loses rights the
+  /// user may need to undo it.
   Future<bool> _confirmLoweringOwn(Permission current) {
     final l10n = context.l10n;
     return confirmAdaptive(
@@ -360,7 +362,10 @@ class _ProjectSharePageState extends ConsumerState<ProjectSharePage>
     );
   }
 
-  Future<void> _changeTeam(ProjectTeamShare share) async {
+  Future<void> _changeTeam(
+    ProjectTeamShare share, {
+    required bool includesMe,
+  }) async {
     final l10n = context.l10n;
     final name = share.teamName ?? l10n.shareHiddenTeam;
     final choice = await _chooseChange(name, share.permission);
@@ -370,19 +375,31 @@ class _ProjectSharePageState extends ConsumerState<ProjectSharePage>
       case null:
         final confirmed = await _confirmRemoval(
           name,
-          loss: l10n.shareRemoveTeamBody(name),
+          loss: includesMe
+              ? l10n.shareRemoveOwnTeamBody(name)
+              : l10n.shareRemoveTeamBody(name),
         );
         if (!confirmed || !mounted) return;
-        await _change(
+        if (includesMe) setState(() => _removedSelf = true);
+        final removed = await _change(
           busy,
           ShareChange.removeTeam,
           done: l10n.shareRemoved(name),
           send: (repository) =>
               repository.removeTeamShare(widget.projectId, share.teamId),
         );
+        if (includesMe && !removed && mounted) {
+          setState(() => _removedSelf = false);
+        }
       case final permission when permission == share.permission:
         return;
       case final permission:
+        if (includesMe &&
+            permission.value < share.permission.value &&
+            !await _confirmLoweringOwn(share.permission)) {
+          return;
+        }
+        if (!mounted) return;
         await _change(
           busy,
           ShareChange.changeTeam,
@@ -620,7 +637,16 @@ class _ProjectSharePageState extends ConsumerState<ProjectSharePage>
                         share: share,
                         busy: busy == 'team:${share.teamId}',
                         onTap: admin && idle
-                            ? () => unawaited(_changeTeam(share))
+                            ? () => unawaited(
+                                _changeTeam(
+                                  share,
+                                  // The owner keeps every right without it.
+                                  includesMe:
+                                      me != null &&
+                                      me != project?.owner?.id &&
+                                      share.memberIds.contains(me),
+                                ),
+                              )
                             : null,
                       ),
                     if (teams.isEmpty) _NoteRow(text: l10n.shareTeamsEmpty),

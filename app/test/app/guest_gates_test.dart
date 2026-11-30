@@ -286,6 +286,45 @@ void main() {
     expect(find.text(en.newTaskNoProjectError), findsNothing);
   });
 
+  testWidgets('a read-only guest gets no New task button on the Overview or '
+      'Upcoming, and an empty Overview does not point to it', (tester) async {
+    data.tasks.all = [];
+    usePhoneSurface(tester);
+    await pumpGuestApp(tester, auth: auth, data: data);
+
+    expect(find.byType(OverviewScreen), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(find.text(en.overviewEmptyQuietBody), findsOneWidget);
+    expect(find.text(en.overviewEmptyBody), findsNothing);
+
+    await openTab(tester, en.tabUpcoming);
+    expect(find.byType(FloatingActionButton), findsNothing);
+  });
+
+  testWidgets('a write guest keeps the New task button on the Overview and '
+      'Upcoming', (tester) async {
+    data.tasks.all = [];
+    usePhoneSurface(tester);
+    await pumpGuestApp(
+      tester,
+      auth: auth,
+      data: data,
+      permission: Permission.write,
+    );
+
+    expect(
+      find.widgetWithText(FloatingActionButton, en.newTask),
+      findsOneWidget,
+    );
+    expect(find.text(en.overviewEmptyBody), findsOneWidget);
+
+    await openTab(tester, en.tabUpcoming);
+    expect(
+      find.widgetWithText(FloatingActionButton, en.newTask),
+      findsOneWidget,
+    );
+  });
+
   testWidgets("the Projects tab's empty state offers a guest nothing to "
       'create', (tester) async {
     data.projects.all = [guestProject().copyWith(isArchived: true)];

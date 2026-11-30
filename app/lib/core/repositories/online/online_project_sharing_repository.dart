@@ -62,8 +62,8 @@ final class OnlineProjectSharingRepository implements ProjectSharingRepository {
     Permission permission,
   ) => _port.addTeam(projectId, teamId, permission);
 
-  // Whether the user is in the team would cost a request of its own; a
-  // quiet sync after every team share change costs about as much.
+  // Every team share change settles: the user may be in the team, which only
+  // the share list read before says.
   @override
   Future<void> setTeamPermission(
     int projectId,

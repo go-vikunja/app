@@ -30,6 +30,7 @@ import 'package:vikunja_mobile/features/sync/application/outbox_providers.dart';
 import 'package:vikunja_mobile/features/sync/presentation/sync_progress_bar.dart';
 import 'package:vikunja_mobile/features/tasks/application/display_settings.dart';
 import 'package:vikunja_mobile/features/tasks/application/minimum_priority_provider.dart';
+import 'package:vikunja_mobile/features/tasks/application/new_task_offered.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/bulk_task_actions.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/create/new_task_sheet.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_detail_pane.dart';
@@ -210,7 +211,8 @@ class _UpcomingScreenState extends ConsumerState<UpcomingScreen>
     };
     final selectableIds = {for (final task in selectable) task.id};
 
-    final newTask = selecting
+    final offersNewTask = ref.watch(newTaskOfferedProvider) != false;
+    final newTask = selecting || !offersNewTask
         ? null
         : MainAction(
             icon: Icons.add,

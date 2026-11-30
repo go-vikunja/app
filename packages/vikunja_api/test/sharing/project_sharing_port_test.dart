@@ -200,7 +200,7 @@ void main() {
     });
 
     group('$version team shares', () {
-      test('listed with names and member counts', () async {
+      test('listed with names and members', () async {
         final dio = fakeDio({
           '$shares/teams?page=1&per_page=50': _captured(
             '${version}_project_teams',
@@ -214,12 +214,14 @@ void main() {
             teamId: 9,
             teamName: 'Fixture team one',
             memberCount: 2,
+            memberIds: {145, 146},
             permission: Permission.read,
           ),
           ProjectTeamShare(
             teamId: 10,
             teamName: 'Fixture team renamed',
             memberCount: 2,
+            memberIds: {145, 146},
             permission: Permission.write,
           ),
         ]);
@@ -239,6 +241,7 @@ void main() {
           ProjectTeamShare(teamId: 10, permission: Permission.write),
         ]);
         expect(teams.every((share) => share.isHidden), isTrue);
+        expect(teams.every((share) => share.memberIds.isEmpty), isTrue);
       });
 
       test('added by team id', () async {

@@ -32,6 +32,7 @@ final class ProjectTeamShare {
     required this.permission,
     this.teamName,
     this.memberCount,
+    this.memberIds = const {},
   });
 
   final int teamId;
@@ -42,6 +43,9 @@ final class ProjectTeamShare {
 
   /// Null when the server sent no members (a hidden team).
   final int? memberCount;
+
+  /// The user ids of the members; empty for a hidden team.
+  final Set<int> memberIds;
   final Permission permission;
 
   bool get isHidden => teamName == null;
@@ -52,10 +56,18 @@ final class ProjectTeamShare {
       other.teamId == teamId &&
       other.teamName == teamName &&
       other.memberCount == memberCount &&
+      other.memberIds.length == memberIds.length &&
+      other.memberIds.containsAll(memberIds) &&
       other.permission == permission;
 
   @override
-  int get hashCode => Object.hash(teamId, teamName, memberCount, permission);
+  int get hashCode => Object.hash(
+    teamId,
+    teamName,
+    memberCount,
+    Object.hashAllUnordered(memberIds),
+    permission,
+  );
 
   @override
   String toString() => 'ProjectTeamShare($teamId, ${permission.name})';

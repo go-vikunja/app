@@ -70,6 +70,42 @@ void main() {
     expect(named.toString(), 'ProjectTeamShare(9, read)');
   });
 
+  test('team shares with the same members are equal in any order', () {
+    const first = ProjectTeamShare(
+      teamId: 9,
+      permission: Permission.read,
+      memberIds: {1, 2},
+    );
+    const second = ProjectTeamShare(
+      teamId: 9,
+      permission: Permission.read,
+      memberIds: {2, 1},
+    );
+
+    expect(first, second);
+    expect(first.hashCode, second.hashCode);
+    expect(
+      first,
+      isNot(
+        const ProjectTeamShare(
+          teamId: 9,
+          permission: Permission.read,
+          memberIds: {1},
+        ),
+      ),
+    );
+    expect(
+      first,
+      isNot(
+        const ProjectTeamShare(
+          teamId: 9,
+          permission: Permission.read,
+          memberIds: {1, 3},
+        ),
+      ),
+    );
+  });
+
   test('user shares are equal by user and permission', () {
     const user = User(id: 2, username: 'b');
 

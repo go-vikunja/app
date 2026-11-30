@@ -48,14 +48,17 @@ final Label roadTrip = sampleLabel(
 const sam = User(id: 5, username: 'sam', name: 'Sam Example');
 const alex = User(id: 6, username: 'alex', name: 'Alex Doe');
 
-/// Records what the app registers and lets a test open it with a shortcut;
-/// [launchAction] is reported as soon as the app initializes, like a
-/// shortcut that launched it.
+/// Records what the app registers ([titles]) and how often it removes the
+/// shortcuts ([clears]), with what the launcher shows in [shown], and lets
+/// a test open it with a shortcut; [launchAction] is reported as soon as
+/// the app initializes, like a shortcut that launched it.
 final class FakeAppShortcuts implements AppShortcuts {
   new({this.launchAction});
 
   final String? launchAction;
   final List<String> titles = [];
+  int clears = 0;
+  String? shown;
   late void Function(String type) _onAction;
 
   @override
@@ -65,8 +68,16 @@ final class FakeAppShortcuts implements AppShortcuts {
   }
 
   @override
-  Future<void> setNewTaskShortcut(String localizedTitle) async =>
-      titles.add(localizedTitle);
+  Future<void> setNewTaskShortcut(String localizedTitle) async {
+    titles.add(localizedTitle);
+    shown = localizedTitle;
+  }
+
+  @override
+  Future<void> clearShortcuts() async {
+    clears++;
+    shown = null;
+  }
 
   void trigger(String type) => _onAction(type);
 }

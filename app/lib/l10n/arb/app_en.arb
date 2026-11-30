@@ -681,6 +681,10 @@
   "@overviewEmptyBody": {
     "description": "Body of the Overview's empty state when no task is open. New task is the name of the button that adds a task."
   },
+  "overviewEmptyQuietBody": "No open tasks right now. Enjoy the quiet.",
+  "@overviewEmptyQuietBody": {
+    "description": "Body of the Overview's empty state when no task is open and no project takes new tasks, so there is no New task button (for example a guest on a read-only link)."
+  },
   "sectionOverdue": "Overdue",
   "sectionToday": "Today",
   "sectionNextSevenDays": "Next 7 days",
@@ -6382,6 +6386,16 @@
       }
     }
   },
+  "shareRemoveOwnTeamBody": "The members of {name}, you included, lose access to this project and the projects under it at once, unless they have it in another way.",
+  "@shareRemoveOwnTeamBody": {
+    "description": "Body of the confirmation for removing the access of a team the user is in to a project; name is the team's name, for example Design.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Design"
+      }
+    }
+  },
   "shareCleanupOthersIntro": "In the projects they can no longer reach, the server also deletes:",
   "shareCleanupOthersAssignments": "their task assignments",
   "shareCleanupOthersSubscriptions": "their subscriptions to tasks and projects",
@@ -7234,19 +7248,19 @@
   },
   "shareLowerOwnAccessTitle": "Lower your own access?",
   "@shareLowerOwnAccessTitle": {
-    "description": "Confirmation title when admins choose a lower permission on their own share row."
+    "description": "Confirmation title when admins choose a lower permission on their own share row, or on the row of a team they are in."
   },
   "shareLowerOwnAccessAdminBody": "You may no longer be able to change who has access to this project, nor undo this yourself.",
   "@shareLowerOwnAccessAdminBody": {
-    "description": "Body of the confirmation when users lower their own share from admin."
+    "description": "Body of the confirmation when users lower their own share, or that of a team they are in, from admin."
   },
   "shareLowerOwnAccessWriteBody": "You may no longer be able to change this project or its tasks.",
   "@shareLowerOwnAccessWriteBody": {
-    "description": "Body of the confirmation when users lower their own share from read & write to read only."
+    "description": "Body of the confirmation when users lower their own share, or that of a team they are in, from read & write to read only."
   },
   "shareLowerOwnAccessConfirm": "Lower access",
   "@shareLowerOwnAccessConfirm": {
-    "description": "Confirm button of the dialog that lowers the user's own share."
+    "description": "Confirm button of the dialog that lowers the user's own share, or that of a team they are in."
   },
   "shareRemovedSelf": "You removed yourself",
   "@shareRemovedSelf": {
@@ -7254,7 +7268,7 @@
   },
   "shareNoAccessTitle": "You no longer have access to this project",
   "@shareNoAccessTitle": {
-    "description": "Share page title text once the project is gone from the device after users removed their own share."
+    "description": "Share page title text once the project is gone from the device after users removed their own share, or that of a team they are in."
   },
   "shareNoAccessBody": "It is gone from this device. Someone with access can share it with you again.",
   "@shareNoAccessBody": {

@@ -12,6 +12,8 @@ abstract interface class AppShortcuts {
   Future<void> initialize(void Function(String type) onAction);
 
   Future<void> setNewTaskShortcut(String localizedTitle);
+
+  Future<void> clearShortcuts();
 }
 
 final class QuickActionsAppShortcuts implements AppShortcuts {
@@ -33,6 +35,9 @@ final class QuickActionsAppShortcuts implements AppShortcuts {
           icon: 'shortcut_new_task',
         ),
       ]);
+
+  @override
+  Future<void> clearShortcuts() => _quickActions.clearShortcutItems();
 }
 
 @Riverpod(keepAlive: true)

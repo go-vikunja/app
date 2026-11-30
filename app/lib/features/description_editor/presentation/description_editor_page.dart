@@ -84,8 +84,8 @@ final class _ChangedOnWeb extends _Outcome {
   final String current;
 }
 
-/// The description as it is stored now and the project whose people can
-/// be mentioned in it; without one, the people this device knows.
+/// The description as it is stored now and its project, whose people can
+/// be mentioned where the page offers mentions.
 typedef _Subject = ({String description, int? projectId});
 
 /// Edits a task's, project's, label's or team's description, or the user's
@@ -299,11 +299,14 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
     CommentTarget(:final comment) => comment.html,
   };
 
-  bool get _projectPeople => switch (widget.target) {
+  // Only where the web offers mentions and the server notifies them; the
+  // web's other descriptions drop one.
+  bool get _offersMentions => switch (widget.target) {
+    TaskDescriptionTarget() || CommentTarget() => true,
+    ProjectDescriptionTarget() ||
     LabelDescriptionTarget() ||
     SavedFilterDescriptionTarget() ||
     TeamDescriptionTarget() => false,
-    _ => true,
   };
 
   void _stop() {
@@ -476,7 +479,7 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
           );
         }
       case MentionQuery(:final query):
-        _mentions.query(query);
+        if (_offersMentions) _mentions.query(query);
       case MentionEnd():
         _mentions.end();
       case EditorImagesWanted(:final urls):
@@ -753,7 +756,7 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
 
   Future<List<User>> _searchPeople(String query) async {
     // The server's user search refuses a link-share guest.
-    if (!_projectPeople || ref.read(activeAccountIsGuestProvider)) {
+    if (ref.read(activeAccountIsGuestProvider)) {
       return filterUsers(await _knownPeople(), query);
     }
     final users = ref.read(userRepositoryProvider);

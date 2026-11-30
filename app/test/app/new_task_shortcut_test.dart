@@ -3,11 +3,14 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/router/app_router.dart';
 import 'package:vikunja_mobile/core/platform/app_shortcuts.dart';
+import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/sync/sync_status.dart';
 import 'package:vikunja_mobile/features/about/presentation/about_page.dart';
 import 'package:vikunja_mobile/features/onboarding/presentation/connect/connect_server_screen.dart';
+import 'package:vikunja_mobile/features/session/application/sign_out_providers.dart';
 import 'package:vikunja_mobile/features/sync/presentation/first_sync_screen.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/create/new_task_sheet.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/create/project_field.dart';
@@ -50,6 +53,61 @@ void main() {
     await harness.pumpApp(tester);
 
     expect(harness.shortcuts.titles, [de.newTask]);
+  });
+
+  group('like the widgets, it is offered only while a project takes new '
+      'tasks', () {
+    List<Project> readOnly(List<Project> projects) => [
+      for (final project in projects)
+        project.copyWith(maxPermission: Permission.read),
+    ];
+
+    testWidgets('with read-only projects only, the launcher has none', (
+      tester,
+    ) async {
+      final writable = harness.data.projects.all;
+      harness.data.projects.all = readOnly(writable);
+      await harness.pumpApp(tester);
+
+      expect(harness.shortcuts.titles, isEmpty);
+      expect(harness.shortcuts.clears, 1);
+
+      harness.data.projects.all = writable;
+      await tester.pumpAndSettle();
+
+      expect(harness.shortcuts.titles, [en.newTask]);
+      expect(harness.shortcuts.shown, en.newTask);
+    });
+
+    testWidgets('a project lowered to read only takes it away, once', (
+      tester,
+    ) async {
+      await harness.pumpApp(tester);
+      expect(harness.shortcuts.shown, en.newTask);
+
+      harness.data.projects.all = readOnly(harness.data.projects.all);
+      await tester.pumpAndSettle();
+      harness.data.projects.all = [...harness.data.projects.all];
+      await tester.pumpAndSettle();
+
+      expect(harness.shortcuts.shown, isNull);
+      expect(harness.shortcuts.clears, 1);
+      expect(harness.shortcuts.titles, [en.newTask]);
+    });
+
+    testWidgets('signing out takes it away', (tester) async {
+      await harness.pumpApp(tester);
+      final container = containerOf(tester);
+
+      await container.read(signOutProvider)(
+        container.read(activeAccountIdProvider)!,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ConnectServerScreen), findsOneWidget);
+      expect(harness.shortcuts.shown, isNull);
+      expect(harness.shortcuts.clears, 1);
+    });
   });
 
   testWidgets('opens the New task sheet over the overview, once', (
@@ -135,7 +193,8 @@ void main() {
     expect(find.byType(NewTaskSheet), findsNothing);
   });
 
-  testWidgets('signed out the shortcut is ignored', (tester) async {
+  testWidgets('signed out the shortcut is ignored and taken off the '
+      'launcher', (tester) async {
     await pumpVikunjaApp(tester, overrides: harness.overrides);
 
     harness.shortcuts.trigger(newTaskShortcutType);
@@ -143,6 +202,8 @@ void main() {
 
     expect(find.byType(ConnectServerScreen), findsOneWidget);
     expect(find.byType(NewTaskSheet), findsNothing);
+    expect(harness.shortcuts.titles, isEmpty);
+    expect(harness.shortcuts.clears, 1);
   });
 
   testWidgets('during the first sync the shortcut waits for the shell', (

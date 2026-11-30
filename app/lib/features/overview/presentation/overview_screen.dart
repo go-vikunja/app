@@ -23,6 +23,7 @@ import 'package:vikunja_mobile/features/sync/application/offline_state.dart';
 import 'package:vikunja_mobile/features/sync/application/outbox_providers.dart';
 import 'package:vikunja_mobile/features/sync/presentation/sync_progress_bar.dart';
 import 'package:vikunja_mobile/features/tasks/application/minimum_priority_provider.dart';
+import 'package:vikunja_mobile/features/tasks/application/new_task_offered.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/bulk_task_actions.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/create/new_task_sheet.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/relative_time.dart';
@@ -91,7 +92,10 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen>
     ];
     final selectableIds = {for (final task in selectable) task.id};
 
-    final newTask = selecting
+    // While the projects load it shows, so it does not flicker for the many
+    // who may add.
+    final offersNewTask = ref.watch(newTaskOfferedProvider) != false;
+    final newTask = selecting || !offersNewTask
         ? null
         : MainAction(
             icon: Icons.add,
@@ -137,6 +141,7 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen>
                         offline: offline,
                         header: header(tasksLeft: _tasksLeftToday(sections)),
                         notice: notice,
+                        offersNewTask: offersNewTask,
                         onDoneChanged: (task, {required done}) =>
                             unawaited(setTaskDone(task, done: done)),
                         onFavoriteChanged: (task, {required favorite}) =>
@@ -194,6 +199,7 @@ class _TaskSections extends StatelessWidget {
     required this.offline,
     required this.header,
     required this.notice,
+    required this.offersNewTask,
     required this.onDoneChanged,
     required this.onFavoriteChanged,
     required this.onDueDate,
@@ -214,6 +220,7 @@ class _TaskSections extends StatelessWidget {
   /// The search bar and the greeting, above the notes.
   final Widget header;
   final Widget? notice;
+  final bool offersNewTask;
   final void Function(Task task, {required bool done}) onDoneChanged;
   final void Function(Task task, {required bool favorite}) onFavoriteChanged;
   final void Function(Task task) onDueDate;
@@ -279,7 +286,9 @@ class _TaskSections extends StatelessWidget {
         null => EmptyState(
           icon: Icons.task_alt,
           title: l10n.overviewEmptyTitle,
-          body: l10n.overviewEmptyBody,
+          body: offersNewTask
+              ? l10n.overviewEmptyBody
+              : l10n.overviewEmptyQuietBody,
         ),
       },
       onDoneChanged: onDoneChanged,

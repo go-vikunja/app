@@ -139,6 +139,28 @@ void main() {
     expect(data.listPreferences.saves, isEmpty);
   });
 
+  testWidgets('offers New task only while a project takes new tasks', (
+    tester,
+  ) async {
+    final projects = data.projects.all;
+    data.projects.all = [
+      for (final project in projects)
+        project.copyWith(maxPermission: Permission.read),
+    ];
+    await pumpUpcoming(tester);
+
+    expect(find.byType(UpcomingScreen), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsNothing);
+
+    data.projects.all = projects;
+    await tester.pumpAndSettle();
+
+    expect(
+      find.widgetWithText(FloatingActionButton, en.newTask),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('the range button in the app bar reads as one button with the '
       'range', (tester) async {
     final semantics = tester.ensureSemantics();

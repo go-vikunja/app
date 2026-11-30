@@ -1112,6 +1112,13 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
     });
     final project = ref.watch(projectByIdProvider(task.projectId));
     final projectAccess = ref.watch(projectAccessProvider(task.projectId));
+    // A permission change alone does not move the task's `updated`, so the
+    // server's answer would otherwise keep the old permission while open.
+    ref.listen(projectAccessProvider(task.projectId), (previous, next) {
+      if (previous != null && previous.isKnown && previous != next) {
+        unawaited(_details.refresh());
+      }
+    });
     final projects = ref.watch(projectsProvider).value ?? const <Project>[];
     final projectTitles = {
       for (final project in projects) project.id: project.displayTitle(l10n),

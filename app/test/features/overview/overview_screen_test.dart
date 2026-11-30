@@ -522,6 +522,33 @@ void main() {
 
     expect(find.text(en.overviewEmptyTitle), findsOneWidget);
     expect(find.text(en.overviewEmptyBody), findsOneWidget);
+    expect(
+      find.widgetWithText(FloatingActionButton, en.newTask),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('without a project that takes new tasks there is no New task '
+      'button, and the empty state does not point to it', (tester) async {
+    data.projects.all = [
+      work.copyWith(maxPermission: Permission.read),
+      home.copyWith(isArchived: true),
+    ];
+    data.tasks.all = [];
+    await pumpOverview(tester);
+
+    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(find.text(en.overviewEmptyQuietBody), findsOneWidget);
+    expect(find.text(en.overviewEmptyBody), findsNothing);
+
+    data.projects.all = [work, home];
+    await tester.pumpAndSettle();
+
+    expect(
+      find.widgetWithText(FloatingActionButton, en.newTask),
+      findsOneWidget,
+    );
+    expect(find.text(en.overviewEmptyBody), findsOneWidget);
   });
 
   testWidgets('a change in the local data shows without a refresh', (

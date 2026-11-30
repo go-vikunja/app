@@ -177,6 +177,7 @@ void main() {
             expect(shares.single.teamId, team.id);
             expect(shares.single.teamName, 'Builders $name');
             expect(shares.single.memberCount, 1);
+            expect(shares.single.memberIds, {owner.id});
             expect(shares.single.permission, Permission.read);
 
             await expectLater(
