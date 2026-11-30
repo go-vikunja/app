@@ -45,6 +45,13 @@ final class ActivityTray {
   Future<void> withdrawSession(String accountId) =>
       _gateway.cancel(notificationOsIdFor(accountId, sessionKey(accountId)));
 
+  /// False once the user dismissed it. Matched by the id [withdrawSession]
+  /// cancels, as Android may have lost the payload.
+  Future<bool> showsSession(String accountId) async {
+    final osId = notificationOsIdFor(accountId, sessionKey(accountId));
+    return (await _gateway.delivered()).any((shown) => shown.osId == osId);
+  }
+
   /// Sign-out: whatever the account still has in the tray, reminders
   /// included, whose taps would find no account any more.
   Future<void> withdrawAll(String accountId) async {
@@ -54,9 +61,11 @@ final class ActivityTray {
   }
 
   /// What notifications show became more private: the account's reminders
-  /// and activity notifications go from the tray. The "Sign in again"
-  /// notification and the reminder to open the app before the session
-  /// ends hold no task data and stay.
+  /// and activity notifications go from the tray. The session notices stay
+  /// here: a user's "Sign in again" notification and the reminder to open
+  /// the app before the session ends hold no task data; a guest's notice of
+  /// its ended access is withdrawn separately ([withdrawSession]) when the
+  /// notification content shows less.
   Future<void> withdrawTaskNotifications(String accountId) async {
     for (final (osId, payload) in await _delivered()) {
       if (payload.accountId == accountId &&

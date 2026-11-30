@@ -9,9 +9,12 @@ import 'package:vikunja_mobile/core/auth/browser_sign_in.dart';
 import 'package:vikunja_mobile/core/auth/web_authenticator.dart';
 import 'package:vikunja_mobile/core/db/account_database_files.dart';
 import 'package:vikunja_mobile/core/db/open_account_database.dart';
+import 'package:vikunja_mobile/core/network/network_profile_providers.dart';
 import 'package:vikunja_mobile/core/network/network_providers.dart';
+import 'package:vikunja_mobile/core/network/origin_key.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/sync/sync_providers.dart';
+import 'package:vikunja_mobile/features/connection/application/cleartext_consent.dart';
 import 'package:vikunja_mobile/features/session/application/session_check.dart';
 import 'package:vikunja_mobile/features/session/application/sign_in_hosts.dart';
 
@@ -71,7 +74,11 @@ final class SignInSucceeded extends SignInState {
 /// What the user is asked right before the browser opens the sign-in page.
 @immutable
 final class BrowserLeg {
-  const new(this.connection, {this.otherHost});
+  const new(
+    this.connection, {
+    this.otherHost,
+    this.needsCleartextConsent = false,
+  });
 
   final ServerConnection connection;
 
@@ -79,6 +86,11 @@ final class BrowserLeg {
   /// has not signed in there yet after confirming it; always for an account
   /// being added, which is not known before the browser returns.
   final OtherSignInHost? otherHost;
+
+  /// The server is http and its origin lacks the permission for
+  /// unencrypted connections, never given or revoked since; a true answer
+  /// grants it before the browser opens (decision log: Connections).
+  final bool needsCleartextConsent;
 }
 
 /// False ends the sign-in before the browser opens.
@@ -102,16 +114,25 @@ class SignInController extends _$SignInController {
     final browserSignIn = ref.read(browserSignInProvider);
     final hosts = ConfirmedSignInHosts(ref.read(preferencesStoreProvider));
     final files = ref.read(accountDatabaseFilesProvider);
+    final profiles = ref.read(networkProfilesProvider);
     final container = ref.container;
     final otherHost = otherSignInHost(connection);
+    final cleartext = await needsCleartextConsent(profiles, connection);
     final confirmed = await confirm(
-      BrowserLeg(connection, otherHost: otherHost),
+      BrowserLeg(
+        connection,
+        otherHost: otherHost,
+        needsCleartextConsent: cleartext,
+      ),
     );
     if (!confirmed || !ref.mounted) return;
     if (hasSignOutLeftovers && !await _settle(connection.rootUri, files)) {
       return;
     }
     return await _run(connection.rootUri, () async {
+      if (cleartext) {
+        await profiles.consentToCleartext(OriginKey.of(connection.rootUri));
+      }
       final known = await registry.load();
       final account = await browserSignIn.signIn(
         connection,
@@ -145,6 +166,7 @@ class SignInController extends _$SignInController {
     final browserSignIn = ref.read(browserSignInProvider);
     final hosts = ConfirmedSignInHosts(ref.read(preferencesStoreProvider));
     final files = ref.read(accountDatabaseFilesProvider);
+    final profiles = ref.read(networkProfilesProvider);
     return _run(entry.connection.rootUri, () async {
       // A stale entry of an account signed out meanwhile would otherwise
       // be registered again onto a database that is still closing.
@@ -154,10 +176,18 @@ class SignInController extends _$SignInController {
       final otherHost = otherSignInHost(connection);
       final ask =
           otherHost != null && !await hosts.isConfirmed(entry.id, otherHost);
+      final cleartext = await needsCleartextConsent(profiles, connection);
       final confirmed = await confirm(
-        BrowserLeg(connection, otherHost: ask ? otherHost : null),
+        BrowserLeg(
+          connection,
+          otherHost: ask ? otherHost : null,
+          needsCleartextConsent: cleartext,
+        ),
       );
       if (!confirmed) return null;
+      if (cleartext) {
+        await profiles.consentToCleartext(OriginKey.of(connection.rootUri));
+      }
       final account = await browserSignIn.signIn(
         connection,
         expectedAccount: entry.account,

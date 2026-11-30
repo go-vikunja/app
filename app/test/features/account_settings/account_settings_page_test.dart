@@ -9,6 +9,8 @@ import 'package:vikunja_mobile/app/router/app_router.dart';
 import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/core/auth/session_manager.dart';
 import 'package:vikunja_mobile/core/auth/token_store.dart';
+import 'package:vikunja_mobile/core/network/network_profiles.dart';
+import 'package:vikunja_mobile/core/network/origin_key.dart';
 import 'package:vikunja_mobile/core/repositories/account_settings_repository.dart';
 import 'package:vikunja_mobile/core/repositories/task_lists.dart';
 import 'package:vikunja_mobile/core/sync/sync_status.dart';
@@ -20,6 +22,7 @@ import 'package:vikunja_mobile/features/home/presentation/reauth_banner.dart';
 import '../../helpers/account_settings_fakes.dart';
 import '../../helpers/announcer_region.dart';
 import '../../helpers/auth_fakes.dart';
+import '../../helpers/connection_fakes.dart';
 import '../../helpers/fakes.dart';
 import '../../helpers/pump_app.dart';
 import '../../helpers/sample_data.dart';
@@ -1184,6 +1187,60 @@ void main() {
       await tapRow(tester, en.accountSettingsChangeEmail);
 
       expect(find.text(en.accountSettingsWebNotOpened), findsOneWidget);
+    });
+
+    group('of an http server whose permission for unencrypted connections '
+        'was revoked', () {
+      final server = fullServer270(root: 'http://192.168.1.20:3456');
+      final origin = OriginKey.of(server.rootUri);
+
+      Future<void> revoked(WidgetTester tester) async {
+        await pumpPage(tester, connection: server);
+        final profiles = profilesOver(auth);
+        await profiles.consentToCleartext(origin);
+        await profiles.revokeCleartext(origin);
+      }
+
+      Future<bool> consented() async =>
+          (await profilesOver(auth).metadataFor(origin))?.hasCleartextConsent ??
+          false;
+
+      testWidgets('ask it again, as before the sign-in: Cancel opens nothing, '
+          'Continue anyway grants it and opens the page', (tester) async {
+        await revoked(tester);
+
+        await tapRow(tester, en.accountSettingsChangePassword);
+        expect(find.text(en.insecureDialogTitle), findsOneWidget);
+        await tester.tap(find.text(en.insecureDialogCancel));
+        await tester.pumpAndSettle();
+        expect(links.opened, isEmpty);
+        expect(await consented(), isFalse);
+
+        await tapRow(tester, en.accountSettingsChangePassword);
+        await tester.tap(find.text(en.insecureDialogContinue));
+        await tester.pumpAndSettle();
+        expect(links.opened, [
+          Uri.parse('http://192.168.1.20:3456/user/settings/password-update'),
+        ]);
+        expect(await consented(), isTrue);
+
+        await tapRow(tester, en.accountSettingsChangeEmail);
+        expect(find.text(en.insecureDialogTitle), findsNothing);
+        expect(links.opened, hasLength(2));
+      });
+
+      testWidgets('a permission that cannot be written opens nothing and '
+          'says so', (tester) async {
+        await revoked(tester);
+        auth.preferences.failWrites.add(NetworkProfiles.storageKey);
+
+        await tapRow(tester, en.accountSettingsChangePassword);
+        await tester.tap(find.text(en.insecureDialogContinue));
+        await tester.pumpAndSettle();
+
+        expect(links.opened, isEmpty);
+        expect(find.text(en.connectionSaveFailed), findsOneWidget);
+      });
     });
 
     void resume(WidgetTester tester) => [

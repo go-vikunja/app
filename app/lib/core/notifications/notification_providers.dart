@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:vikunja_mobile/core/activity/activity_notifier.dart';
 import 'package:vikunja_mobile/core/activity/activity_tray.dart';
 import 'package:vikunja_mobile/core/auth/account_registry.dart';
 import 'package:vikunja_mobile/core/auth/auth_providers.dart';
@@ -22,6 +23,7 @@ import 'package:vikunja_mobile/core/notifications/subscriber_reminders.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/security/privacy_providers.dart';
 import 'package:vikunja_mobile/core/security/privacy_settings.dart';
+import 'package:vikunja_mobile/core/storage/preferences_store.dart';
 import 'package:vikunja_mobile/core/time/clock_provider.dart';
 import 'package:vikunja_mobile/core/widgets/widget_providers.dart';
 import 'package:vikunja_mobile/l10n/generated/app_localizations.dart';
@@ -64,19 +66,25 @@ NotificationPreferencesStore notificationPreferencesStore(Ref ref) {
 /// to the front after it was hidden, and rescheduling everything when the
 /// notification content, the app lock or the app's language changes; a
 /// content that shows less also withdraws what the account has in the
-/// tray. Built again, and so reconciling at once, when a refreshed `/info`
-/// moves the server to one whose reminders follow the subscriptions, and
-/// when the number of accounts changes their share of the window (on
-/// Android from five accounts on). Null once the account is gone. Disposed
-/// with the account's database on sign-out, after which
-/// [NotificationSchedulers] still holds it for the wipe.
+/// tray, a guest's notice of its ended access included, which the next
+/// background run posts again in the new form. Built again, and so
+/// reconciling at once, when a refreshed `/info` moves the server to one
+/// whose reminders follow the subscriptions, and when the number of
+/// accounts changes their share of the window (on Android from five
+/// accounts on). Null once the account is gone. Disposed with the
+/// account's database on sign-out, after which [NotificationSchedulers]
+/// still holds it for the wipe.
 @Riverpod(keepAlive: true)
 NotificationScheduler? notificationScheduler(Ref ref, String accountId) {
   final user = ref.watch(
     accountsProvider.select((accounts) {
       final entry = accounts.value?.find(accountId);
       if (entry == null) return null;
-      return (userId: entry.account.userId, follow: entry.subscriberId != null);
+      return (
+        userId: entry.account.userId,
+        follow: entry.subscriberId != null,
+        guest: entry.account.isLinkShare,
+      );
     }),
   );
   if (user == null) return null;
@@ -120,6 +128,15 @@ NotificationScheduler? notificationScheduler(Ref ref, String accountId) {
       }
       if (_showsLess(previous?.value, next.value)) {
         unawaited(_withdrawShown(gateway, accountId));
+      }
+      if (user.guest && _guestNoticeShowsLess(previous?.value, next.value)) {
+        unawaited(
+          _withdrawGuestNotice(
+            gateway,
+            ref.read(preferencesStoreProvider),
+            accountId,
+          ),
+        );
       }
     })
     ..listen(
@@ -216,11 +233,21 @@ bool _changesWhatIsScheduled(PrivacySettings? before, PrivacySettings? after) =>
 /// Turning the app lock on counts: a reminder already shown keeps a Done
 /// that runs without the unlock.
 bool _showsLess(PrivacySettings? before, PrivacySettings? after) =>
+    _contentShowsLess(before, after) ||
+    (before != null && after != null && !before.appLock && after.appLock);
+
+bool _contentShowsLess(PrivacySettings? before, PrivacySettings? after) =>
     before != null &&
     after != null &&
-    ((before.notificationContent != after.notificationContent &&
-            after.notificationContent != NotificationContent.all) ||
-        (!before.appLock && after.appLock));
+    before.notificationContent != after.notificationContent &&
+    after.notificationContent != NotificationContent.all;
+
+/// iOS leaves the lock screen to its own settings, so there only hiding
+/// the titles changes the guest's notice.
+bool _guestNoticeShowsLess(PrivacySettings? before, PrivacySettings? after) =>
+    _contentShowsLess(before, after) &&
+    (defaultTargetPlatform != TargetPlatform.iOS ||
+        after!.notificationContent == NotificationContent.noTitles);
 
 /// Delivered notifications keep the texts and the visibility they were
 /// shown with.
@@ -233,6 +260,30 @@ Future<void> _withdrawShown(
   } on Object catch (error) {
     _log.warning(
       'Could not withdraw the notifications of account $accountId: '
+      '${error.runtimeType}',
+    );
+  }
+}
+
+/// A notice the user dismissed keeps its key, so no run posts it again.
+/// Withdrawn before the key goes: a background run in between would
+/// otherwise post the notice in the new form, and the withdrawal would then
+/// take it away for good.
+Future<void> _withdrawGuestNotice(
+  NotificationGateway gateway,
+  PreferencesStore store,
+  String accountId,
+) async {
+  final key = ActivityNotifier.sessionEndedKey(accountId);
+  final tray = ActivityTray(gateway);
+  try {
+    if (await store.getString(key) == null) return;
+    if (!await tray.showsSession(accountId)) return;
+    await tray.withdrawSession(accountId);
+    await store.remove(key);
+  } on Object catch (error) {
+    _log.warning(
+      'Could not withdraw the guest notice of account $accountId: '
       '${error.runtimeType}',
     );
   }

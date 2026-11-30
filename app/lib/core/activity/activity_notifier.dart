@@ -20,7 +20,8 @@ final _log = Logger('ActivityNotifier');
 /// channel, and tells the user once when an account's session has ended.
 /// Headless, so the background runner uses it like the UI does. The
 /// device's privacy choice of what notifications show is read for every
-/// run; the session notification holds no task data and ignores it.
+/// run. A user's session notification holds no task data and ignores it
+/// (threat model R12); a guest's names the shared project and follows it.
 final class ActivityNotifier {
   new({
     required this._gateway,
@@ -57,7 +58,9 @@ final class ActivityNotifier {
   final int keptPerAccount;
 
   /// Set while the "Sign in again" notification of the account's ended
-  /// session has been shown; cleared once the account works again.
+  /// session has been shown; cleared once the account works again, and for
+  /// a guest whose notification is still shown once notifications show
+  /// less, so that the next run posts it again in the new form.
   static String sessionEndedKey(String accountId) =>
       'notifications.sessionEnded.$accountId';
 
@@ -167,11 +170,16 @@ final class ActivityNotifier {
     if (!await _permitted()) return;
     final payloadKey = ActivityTray.sessionKey(account.id);
     final host = _host(account.serverRoot);
+    final content = account.isLinkShare
+        ? await _content()
+        : NotificationContent.all;
     await _gateway.showActivity(
       osId: notificationOsIdFor(account.id, payloadKey),
-      title: account.isLinkShare
-          ? _l10n.guestAccessEndedNotificationTitle(accountTitle(account))
-          : _l10n.sessionEndedNotificationTitle(host),
+      title: !account.isLinkShare
+          ? _l10n.sessionEndedNotificationTitle(host)
+          : content == NotificationContent.noTitles
+          ? _l10n.notificationContentGuestAccessEndedTitle
+          : _l10n.guestAccessEndedNotificationTitle(accountTitle(account)),
       body: !account.isLinkShare
           ? _l10n.sessionEndedNotificationBody(account.username)
           : await _endedOnDevice(account.id)
@@ -183,6 +191,9 @@ final class ActivityNotifier {
         key: payloadKey,
         linkKey: await readWidgetLinkKey(_store),
       ).toJson(),
+      privacy: NotificationPrivacy(
+        hiddenOnLockScreen: content == NotificationContent.hiddenOnLockScreen,
+      ),
     );
     await _store.setString(key, 'true');
     _log.info('Asked to sign in again to account ${account.id}');

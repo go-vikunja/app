@@ -64,12 +64,14 @@ String _$notificationPreferencesStoreHash() =>
 /// to the front after it was hidden, and rescheduling everything when the
 /// notification content, the app lock or the app's language changes; a
 /// content that shows less also withdraws what the account has in the
-/// tray. Built again, and so reconciling at once, when a refreshed `/info`
-/// moves the server to one whose reminders follow the subscriptions, and
-/// when the number of accounts changes their share of the window (on
-/// Android from five accounts on). Null once the account is gone. Disposed
-/// with the account's database on sign-out, after which
-/// [NotificationSchedulers] still holds it for the wipe.
+/// tray, a guest's notice of its ended access included, which the next
+/// background run posts again in the new form. Built again, and so
+/// reconciling at once, when a refreshed `/info` moves the server to one
+/// whose reminders follow the subscriptions, and when the number of
+/// accounts changes their share of the window (on Android from five
+/// accounts on). Null once the account is gone. Disposed with the
+/// account's database on sign-out, after which [NotificationSchedulers]
+/// still holds it for the wipe.
 
 @ProviderFor(notificationScheduler)
 final notificationSchedulerProvider = NotificationSchedulerFamily._();
@@ -80,12 +82,14 @@ final notificationSchedulerProvider = NotificationSchedulerFamily._();
 /// to the front after it was hidden, and rescheduling everything when the
 /// notification content, the app lock or the app's language changes; a
 /// content that shows less also withdraws what the account has in the
-/// tray. Built again, and so reconciling at once, when a refreshed `/info`
-/// moves the server to one whose reminders follow the subscriptions, and
-/// when the number of accounts changes their share of the window (on
-/// Android from five accounts on). Null once the account is gone. Disposed
-/// with the account's database on sign-out, after which
-/// [NotificationSchedulers] still holds it for the wipe.
+/// tray, a guest's notice of its ended access included, which the next
+/// background run posts again in the new form. Built again, and so
+/// reconciling at once, when a refreshed `/info` moves the server to one
+/// whose reminders follow the subscriptions, and when the number of
+/// accounts changes their share of the window (on Android from five
+/// accounts on). Null once the account is gone. Disposed with the
+/// account's database on sign-out, after which [NotificationSchedulers]
+/// still holds it for the wipe.
 
 final class NotificationSchedulerProvider
     extends
@@ -101,12 +105,14 @@ final class NotificationSchedulerProvider
   /// to the front after it was hidden, and rescheduling everything when the
   /// notification content, the app lock or the app's language changes; a
   /// content that shows less also withdraws what the account has in the
-  /// tray. Built again, and so reconciling at once, when a refreshed `/info`
-  /// moves the server to one whose reminders follow the subscriptions, and
-  /// when the number of accounts changes their share of the window (on
-  /// Android from five accounts on). Null once the account is gone. Disposed
-  /// with the account's database on sign-out, after which
-  /// [NotificationSchedulers] still holds it for the wipe.
+  /// tray, a guest's notice of its ended access included, which the next
+  /// background run posts again in the new form. Built again, and so
+  /// reconciling at once, when a refreshed `/info` moves the server to one
+  /// whose reminders follow the subscriptions, and when the number of
+  /// accounts changes their share of the window (on Android from five
+  /// accounts on). Null once the account is gone. Disposed with the
+  /// account's database on sign-out, after which [NotificationSchedulers]
+  /// still holds it for the wipe.
   NotificationSchedulerProvider._({
     required NotificationSchedulerFamily super.from,
     required String super.argument,
@@ -160,7 +166,7 @@ final class NotificationSchedulerProvider
 }
 
 String _$notificationSchedulerHash() =>
-    r'e79df430fc5044f77c77358e41517608aa4f3935';
+    r'53014a41b931b9be2fc908224da29d913757dd7d';
 
 /// One account's scheduler, reconciling when built (app start, and the
 /// first run of a background action; the app's first build in a process
@@ -168,12 +174,14 @@ String _$notificationSchedulerHash() =>
 /// to the front after it was hidden, and rescheduling everything when the
 /// notification content, the app lock or the app's language changes; a
 /// content that shows less also withdraws what the account has in the
-/// tray. Built again, and so reconciling at once, when a refreshed `/info`
-/// moves the server to one whose reminders follow the subscriptions, and
-/// when the number of accounts changes their share of the window (on
-/// Android from five accounts on). Null once the account is gone. Disposed
-/// with the account's database on sign-out, after which
-/// [NotificationSchedulers] still holds it for the wipe.
+/// tray, a guest's notice of its ended access included, which the next
+/// background run posts again in the new form. Built again, and so
+/// reconciling at once, when a refreshed `/info` moves the server to one
+/// whose reminders follow the subscriptions, and when the number of
+/// accounts changes their share of the window (on Android from five
+/// accounts on). Null once the account is gone. Disposed with the
+/// account's database on sign-out, after which [NotificationSchedulers]
+/// still holds it for the wipe.
 
 final class NotificationSchedulerFamily extends $Family
     with $FunctionalFamilyOverride<NotificationScheduler?, String> {
@@ -192,12 +200,14 @@ final class NotificationSchedulerFamily extends $Family
   /// to the front after it was hidden, and rescheduling everything when the
   /// notification content, the app lock or the app's language changes; a
   /// content that shows less also withdraws what the account has in the
-  /// tray. Built again, and so reconciling at once, when a refreshed `/info`
-  /// moves the server to one whose reminders follow the subscriptions, and
-  /// when the number of accounts changes their share of the window (on
-  /// Android from five accounts on). Null once the account is gone. Disposed
-  /// with the account's database on sign-out, after which
-  /// [NotificationSchedulers] still holds it for the wipe.
+  /// tray, a guest's notice of its ended access included, which the next
+  /// background run posts again in the new form. Built again, and so
+  /// reconciling at once, when a refreshed `/info` moves the server to one
+  /// whose reminders follow the subscriptions, and when the number of
+  /// accounts changes their share of the window (on Android from five
+  /// accounts on). Null once the account is gone. Disposed with the
+  /// account's database on sign-out, after which [NotificationSchedulers]
+  /// still holds it for the wipe.
 
   NotificationSchedulerProvider call(String accountId) =>
       NotificationSchedulerProvider._(argument: accountId, from: this);

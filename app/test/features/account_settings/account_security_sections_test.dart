@@ -5,6 +5,7 @@ import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/app/router/app_router.dart';
 import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/core/auth/session_manager.dart';
+import 'package:vikunja_mobile/core/network/origin_key.dart';
 import 'package:vikunja_mobile/core/sync/sync_status.dart';
 import 'package:vikunja_mobile/features/account_settings/presentation/account_deletion.dart';
 import 'package:vikunja_mobile/features/account_settings/presentation/account_settings_page.dart';
@@ -16,6 +17,7 @@ import 'package:vikunja_mobile/features/common/presentation/section_card.dart';
 
 import '../../helpers/account_security_fakes.dart';
 import '../../helpers/account_settings_fakes.dart';
+import '../../helpers/connection_fakes.dart';
 import '../../helpers/fakes.dart';
 import '../../helpers/pump_app.dart';
 import '../../helpers/sync_fakes.dart';
@@ -300,10 +302,10 @@ void main() {
 
     testWidgets('over http to a server before 2.7 it is not read at all, and '
         'the web page still opens', (tester) async {
-      await harness.pump(
-        tester,
-        connection: securityServer(insecure: true, version: 'v2.6.0'),
-      );
+      final server = securityServer(insecure: true, version: 'v2.6.0');
+      await harness.pump(tester, connection: server);
+      await profilesOver(harness.auth)
+          .consentToCleartext(OriginKey.of(server.rootUri));
 
       await scrollTo(tester, find.text(en.accountSettingsTotp));
       expect(find.text(en.accountSettingsTotpNotChecked), findsOneWidget);

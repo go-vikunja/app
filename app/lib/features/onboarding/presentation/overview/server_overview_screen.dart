@@ -107,6 +107,7 @@ class _ServerOverviewScreenState extends ConsumerState<ServerOverviewScreen> {
     final l10n = context.l10n;
     final profiles = ref.read(networkProfilesProvider);
     Future<bool> confirm(BrowserLeg leg) async {
+      if (!await confirmCleartextLeg(context, leg)) return false;
       final otherHost = leg.otherHost;
       final hint = await browserLegHint(
         l10n,

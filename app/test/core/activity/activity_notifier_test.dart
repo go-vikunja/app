@@ -668,18 +668,37 @@ void main() {
       );
     });
 
-    test('unchanged without titles: it holds no task data', () async {
-      await ActivityNotifier(
-        gateway: gateway,
-        preferences: preferences,
-        store: store,
-        l10n: en,
-        content: () async => NotificationContent.noTitles,
-      ).sessionEnded(account);
+    test("a user's notice ignores the notification content: it holds no "
+        'task data (threat model R12)', () async {
+      for (final (id, content) in [
+        ('a', NotificationContent.noTitles),
+        ('b', NotificationContent.hiddenOnLockScreen),
+      ]) {
+        await ActivityNotifier(
+          gateway: gateway,
+          preferences: preferences,
+          store: store,
+          l10n: en,
+          content: () async => content,
+        ).sessionEnded(
+          Account(
+            id: id,
+            serverRoot: account.serverRoot,
+            userId: me,
+            username: 'ben',
+            displayName: 'Ben',
+            addedAt: DateTime.utc(2026, 10),
+          ),
+        );
+      }
 
-      expect(
-        gateway.activities.single.title,
+      expect(gateway.activities.map((a) => a.title), [
         'Sign in again to tasks.example.com',
+        'Sign in again to tasks.example.com',
+      ]);
+      expect(
+        gateway.activities.map((a) => a.privacy),
+        everyElement(const NotificationPrivacy()),
       );
     });
 
@@ -709,6 +728,48 @@ void main() {
       for (final notice in gateway.activities) {
         expect('${notice.title} ${notice.body}', isNot(contains('link-share')));
       }
+    });
+
+    test("a guest's notice follows the notification content: without titles "
+        'it names neither the project nor the share, hidden on the lock screen '
+        'it is posted hidden there', () async {
+      Account guest(String id) => Account.linkShare(
+        id: id,
+        serverRoot: Uri.parse('https://tasks.example.com'),
+        shareId: 84,
+        projectId: 1378,
+        shareName: 'Helper',
+        displayName: 'Garden',
+        addedAt: DateTime.utc(2026, 10),
+      );
+      for (final (id, content) in [
+        ('a', NotificationContent.noTitles),
+        ('b', NotificationContent.hiddenOnLockScreen),
+        ('c', NotificationContent.all),
+      ]) {
+        await ActivityNotifier(
+          gateway: gateway,
+          preferences: preferences,
+          store: store,
+          l10n: en,
+          content: () async => content,
+        ).sessionEnded(guest(id));
+      }
+      final [generic, hidden, everything] = gateway.activities;
+
+      expect(generic.title, en.notificationContentGuestAccessEndedTitle);
+      expect(
+        generic.body,
+        en.guestAccessEndedNotificationBody('tasks.example.com'),
+      );
+      for (final name in ['Garden', 'Helper']) {
+        expect('${generic.title} ${generic.body}', isNot(contains(name)));
+      }
+      expect(generic.privacy.hiddenOnLockScreen, isFalse);
+      expect(hidden.title, en.guestAccessEndedNotificationTitle('Helper'));
+      expect(hidden.privacy.hiddenOnLockScreen, isTrue);
+      expect(everything.title, en.guestAccessEndedNotificationTitle('Helper'));
+      expect(everything.privacy, const NotificationPrivacy());
     });
 
     test('tells a guest whose link this device lost that it ended here, not '

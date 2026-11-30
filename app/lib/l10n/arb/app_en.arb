@@ -7933,7 +7933,7 @@
   },
   "guestAccessEndedOnDeviceNotificationBody": "The guest access to {host} on this device ended. The app can't sync the project until you open the shared link again.",
   "@guestAccessEndedOnDeviceNotificationBody": {
-    "description": "Body of the OS notification (title guestAccessEndedNotificationTitle) when a link-share guest's access ended on this device, not on the server: its secure storage held the shared link no more or could not read it for a day; host is the server's address, for example tasks.example.com.",
+    "description": "Body of the OS notification (title guestAccessEndedNotificationTitle, or notificationContentGuestAccessEndedTitle while the privacy setting hides task titles) when a link-share guest's access ended on this device, not on the server: its secure storage held the shared link no more or could not read it for a day; host is the server's address, for example tasks.example.com.",
     "placeholders": {
       "host": {
         "type": "String",
@@ -8254,6 +8254,10 @@
   "notificationContentActivityTitle": "New activity",
   "@notificationContentActivityTitle": {
     "description": "Title of an activity notification (comment, assignment, mention) while the privacy setting hides task titles from notifications."
+  },
+  "notificationContentGuestAccessEndedTitle": "Guest access ended",
+  "@notificationContentGuestAccessEndedTitle": {
+    "description": "Title of the OS notification when a link-share guest's access ended, on the server or on this device, while the privacy setting hides task titles from notifications: it names neither the share nor the shared project (guestAccessEndedNotificationTitle names them otherwise)."
   },
   "privacyTitle": "Privacy",
   "@privacyTitle": {

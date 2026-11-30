@@ -2,7 +2,7 @@
 
 The app's privacy policy, help page and legal notice belong on vikunja.io ([Releases](decisions.md#releases)). This page holds the drafts of their texts for kolaente, who puts them into [go-vikunja/website](https://github.com/go-vikunja/website); nothing here is prepared as a pull request for that repository. Until kolaente publishes them, the addresses that the app's About page and both store listings link lead to a policy without the app's section and to a missing help page, so no build is distributed before then ([store-listing.md](store-listing.md#the-website) lists the addresses).
 
-The drafts are in vikunja.io's voice: "we" is the Vikunja project, and the controller is the one vikunja.io's privacy policy names. They are English only, like vikunja.io, in US English and with the app's own labels as `app/lib/l10n/arb/app_en.arb` has them on 2026-11-17. They follow the former privacy policy and support page of the app, which were on the maintainer's website until step 38f, and the writing rules of the website's help pages (second person, short sentences, labels in bold, relative links).
+The drafts are in vikunja.io's voice: "we" is the Vikunja project, and the controller is the one vikunja.io's privacy policy names. They are English only, like vikunja.io, in US English and with the app's own labels as `app/lib/l10n/arb/app_en.arb` has them on 2026-11-30. They follow the former privacy policy and support page of the app, which were on the maintainer's website until step 38f, and the writing rules of the website's help pages (second person, short sentences, labels in bold, relative links).
 
 | File in go-vikunja/website | Change | Linked by |
 |---|---|---|
@@ -51,14 +51,14 @@ Links in tasks and comments open in your browser or another app only when you ta
 
 You sign in on your server's own sign-in page, which the app opens in your device's browser. The app never sees your password or your two-factor code. The server gives the app tokens for your session, which the app keeps in the device's secure storage (the Keychain on iOS, storage protected by the Android Keystore on Android). Creating an account, resetting or changing your password, changing your email address and deleting your account also happen on your server's web pages, which the app opens.
 
-If you open a project that someone shared with you by link, the app signs you in as a guest and keeps the link and the guest's token in the secure storage. If the link has a password, the app asks for it and never saves it.
+If you open a project that someone shared with you by link, the app signs you in as a guest and keeps the link and the guest's token in the secure storage. If the link has a password, the app asks for it. It keeps the password in the secure storage only if you check **Remember the password on this device**, and deletes it when you remove the guest access or when the server no longer accepts it.
 
 #### Data on your device
 
 So that the app works offline, it keeps the following in its own storage on your device:
 
 - for each account, a copy of your projects, tasks and notifications, the attachments list, reactions and comments of tasks you opened, changes and uploads not sent yet, drafts of comments and descriptions, attachments you opened (cached for up to three days after their last use), and the images and profile pictures you saw (up to 100 MB, each kept for up to 30 days after its last use);
-- the sign-in tokens and, if you set them up, your servers' access headers and client certificates, in the secure storage;
+- the sign-in tokens, the shared links you opened as a guest with their tokens and the link passwords you chose to remember, and, if you set them up, your servers' access headers and client certificates, in the secure storage;
 - the list of your accounts with server address, username and name, the connection settings, and your settings on this device.
 
 The app sends none of this anywhere but to your server. It does not encrypt this data itself and relies on your device's encryption, so please use a screen lock. The app lock, if you turn it on, guards the screen, not the stored data.
@@ -242,7 +242,7 @@ Vikunja deletes your account with all projects and tasks you own; what you share
 
 To keep the account on the server but remove it from the app, tap **Sign out** at the bottom of the **Account** tab, or **Remove…** beside an account under **Accounts**. As a guest of a shared link, tap **Remove guest access**. The app then deletes that account's data from your device. Changes not sent yet are lost, and the app warns you first.
 
-Uninstalling the app deletes its data from your device, but not your account on the server. On iPhone and iPad the system can keep the secure storage (sign-in tokens, access headers and client certificates) after the app is deleted; the app clears it the first time it starts after being installed again.
+Uninstalling the app deletes its data from your device, but not your account on the server. On iPhone and iPad the system can keep the secure storage (sign-in tokens, shared links with their tokens and remembered passwords, access headers and client certificates) after the app is deleted; the app clears it the first time it starts after being installed again.
 
 ## Report a bug
 

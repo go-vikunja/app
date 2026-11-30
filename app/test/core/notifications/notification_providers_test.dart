@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
+import 'package:vikunja_mobile/core/activity/activity_notifier.dart';
 import 'package:vikunja_mobile/core/activity/activity_providers.dart';
 import 'package:vikunja_mobile/core/activity/activity_tray.dart';
 import 'package:vikunja_mobile/core/auth/account_registry.dart';
@@ -904,6 +905,144 @@ void main() {
         expect(gateway.tray.keys, unorderedEquals([103, 104, 105, 301]));
       },
     );
+
+    test("a content that shows less withdraws a guest's notice of its ended "
+        'access, which names the shared project, and lets the next run post '
+        "it again; a user's notice stays, and so does the guest's when only "
+        'the app lock goes on', () async {
+      final alice = await auth.seedAccount(
+        fullServer270(),
+        tokens: issueTokens(issuedAt: now),
+        needsReauth: true,
+      );
+      final guest = await auth.seedGuest(
+        fullServer270(root: 'https://other.example.org'),
+        token: null,
+        needsReauth: true,
+        activate: false,
+      );
+      await container.read(accountsProvider.future);
+      container.listen(accountNotificationSchedulersProvider, (_, _) {});
+      await pumpEventQueue();
+      final notices = container.read(activityNoticesProvider);
+      await notices.sessionEnded(alice.account);
+      await notices.sessionEnded(guest.account);
+      final aliceNotice = notificationOsIdFor(
+        alice.id,
+        ActivityTray.sessionKey(alice.id),
+      );
+      final guestNotice = notificationOsIdFor(
+        guest.id,
+        ActivityTray.sessionKey(guest.id),
+      );
+      final aliceReminder = notificationOsIdFor(
+        alice.id,
+        SessionReminders.key(alice.id),
+      );
+      gateway.tray[aliceReminder] = NotificationPayload(
+        accountId: alice.id,
+        taskId: 0,
+        key: SessionReminders.key(alice.id),
+      ).toJson();
+      final guestKey = ActivityNotifier.sessionEndedKey(guest.id);
+      final aliceKey = ActivityNotifier.sessionEndedKey(alice.id);
+
+      await change((settings) => settings.copyWith(appLock: true));
+      await pumpEventQueue();
+      expect(
+        gateway.tray.keys,
+        unorderedEquals([aliceNotice, guestNotice, aliceReminder]),
+      );
+
+      await change(
+        (settings) => settings.copyWith(
+          notificationContent: NotificationContent.noTitles,
+        ),
+      );
+      await pumpEventQueue();
+      expect(gateway.tray.keys, unorderedEquals([aliceNotice, aliceReminder]));
+      expect(auth.preferences.values, isNot(contains(guestKey)));
+      expect(auth.preferences.values, contains(aliceKey));
+
+      await notices.sessionEnded(guest.account);
+      expect(gateway.activities.last.title, 'Guest access ended');
+
+      await change(
+        (settings) =>
+            settings.copyWith(notificationContent: NotificationContent.all),
+      );
+      await pumpEventQueue();
+      expect(
+        gateway.tray.keys,
+        unorderedEquals([aliceNotice, guestNotice, aliceReminder]),
+      );
+      expect(auth.preferences.values, contains(guestKey));
+    });
+
+    Future<(Account, int)> guestNoticeShown() async {
+      final guest = await auth.seedGuest(
+        fullServer270(root: 'https://other.example.org'),
+        token: null,
+        needsReauth: true,
+      );
+      await container.read(accountsProvider.future);
+      container.listen(accountNotificationSchedulersProvider, (_, _) {});
+      await pumpEventQueue();
+      await container.read(activityNoticesProvider).sessionEnded(guest.account);
+      final notice = notificationOsIdFor(
+        guest.id,
+        ActivityTray.sessionKey(guest.id),
+      );
+      expect(gateway.tray.keys, contains(notice));
+      return (guest.account, notice);
+    }
+
+    test("a guest's notice the user dismissed stays dismissed when the "
+        'content shows less: no run posts it again', () async {
+      final (guest, notice) = await guestNoticeShown();
+      gateway.tray.remove(notice);
+      final posted = gateway.activities.length;
+
+      await change(
+        (settings) => settings.copyWith(
+          notificationContent: NotificationContent.noTitles,
+        ),
+      );
+      await pumpEventQueue();
+      await container.read(activityNoticesProvider).sessionEnded(guest);
+
+      expect(
+        auth.preferences.values,
+        contains(ActivityNotifier.sessionEndedKey(guest.id)),
+      );
+      expect(gateway.activities, hasLength(posted));
+    });
+
+    test('on iOS, which leaves the lock screen to its own settings, only '
+        "hiding the titles withdraws a guest's notice", () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final (guest, notice) = await guestNoticeShown();
+      final key = ActivityNotifier.sessionEndedKey(guest.id);
+
+      await change(
+        (settings) => settings.copyWith(
+          notificationContent: NotificationContent.hiddenOnLockScreen,
+        ),
+      );
+      await pumpEventQueue();
+      expect(gateway.tray.keys, contains(notice));
+      expect(auth.preferences.values, contains(key));
+
+      await change(
+        (settings) => settings.copyWith(
+          notificationContent: NotificationContent.noTitles,
+        ),
+      );
+      await pumpEventQueue();
+      expect(gateway.tray.keys, isNot(contains(notice)));
+      expect(auth.preferences.values, isNot(contains(key)));
+    });
 
     test('a headless container reads them anew for every run, since the '
         'app may have changed them meanwhile', () async {

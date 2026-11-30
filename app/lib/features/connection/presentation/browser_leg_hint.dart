@@ -10,6 +10,7 @@ import 'package:vikunja_mobile/core/network/network_profile_providers.dart';
 import 'package:vikunja_mobile/core/network/network_profiles.dart';
 import 'package:vikunja_mobile/core/network/origin_key.dart';
 import 'package:vikunja_mobile/features/connection/presentation/fingerprint_view.dart';
+import 'package:vikunja_mobile/features/onboarding/presentation/connect/insecure_connection_dialog.dart';
 import 'package:vikunja_mobile/features/session/application/sign_in_controller.dart';
 import 'package:vikunja_mobile/features/session/application/sign_in_hosts.dart';
 
@@ -103,9 +104,22 @@ ConfirmBrowserLeg browserLegConfirmation(BuildContext context, WidgetRef ref) {
 String otherSignInHostWarning(AppLocalizations l10n, OtherSignInHost host) =>
     l10n.signInOtherHostBody(host.server, host.signInPage);
 
-/// Before the browser opens for [leg]'s sign-in: the warning about a
-/// sign-in page on another host and the hint, with Cancel and Sign in or,
-/// for the hint alone, Continue;
+/// The "Unencrypted connection" question of an http server whose
+/// permission is missing, as when the server was added, before any other
+/// question about [leg]; every caller of the sign-in asks it first. True at
+/// once without it, false when the page is gone.
+Future<bool> confirmCleartextLeg(BuildContext context, BrowserLeg leg) async {
+  if (!leg.needsCleartextConsent) return true;
+  if (!context.mounted) return false;
+  return await confirmInsecureConnection(
+    context,
+    rootUri: leg.connection.rootUri,
+  );
+}
+
+/// Before the browser opens for [leg]'s sign-in: [confirmCleartextLeg],
+/// then the warning about a sign-in page on another host and the hint,
+/// with Cancel and Sign in or, for the hint alone, Continue;
 /// true at once when there is nothing to say, false when there is but the
 /// page is gone.
 Future<bool> confirmBrowserLeg(
@@ -114,6 +128,7 @@ Future<bool> confirmBrowserLeg(
   NetworkProfiles profiles,
   BrowserLeg leg,
 ) async {
+  if (!await confirmCleartextLeg(context, leg)) return false;
   final otherHost = leg.otherHost;
   final hint = await browserLegHint(
     l10n,

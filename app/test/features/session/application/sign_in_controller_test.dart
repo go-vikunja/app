@@ -10,12 +10,15 @@ import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/core/auth/oauth_client.dart';
 import 'package:vikunja_mobile/core/db/account_database_files.dart';
 import 'package:vikunja_mobile/core/db/open_account_database.dart';
+import 'package:vikunja_mobile/core/network/network_profiles.dart';
 import 'package:vikunja_mobile/core/network/network_providers.dart';
+import 'package:vikunja_mobile/core/network/origin_key.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/features/session/application/sign_in_controller.dart';
 import 'package:vikunja_mobile/features/session/application/sign_in_hosts.dart';
 
 import '../../../helpers/auth_fakes.dart';
+import '../../../helpers/connection_fakes.dart';
 import '../../../helpers/fakes.dart';
 import '../../../helpers/server_connections.dart';
 
@@ -458,6 +461,104 @@ void main() {
         auth.preferences.values[confirmedSignInHostsKey],
         '{"${alice.id}":"https://auth.example.org:443"}',
       );
+    });
+  });
+
+  group('an http server without the permission for unencrypted '
+      'connections', () {
+    final origin = OriginKey.of(insecureServer().rootUri);
+    late List<BrowserLeg> legs;
+    late bool answer;
+
+    setUp(() {
+      legs = [];
+      answer = true;
+      auth.serveUser(_alice, now: DateTime.now().toUtc());
+    });
+
+    Future<bool> ask(BrowserLeg leg) async {
+      legs.add(leg);
+      return answer;
+    }
+
+    Future<bool> consented() async =>
+        (await profilesOver(auth).metadataFor(origin))?.hasCleartextConsent ??
+        false;
+
+    test('is asked about, and Cancel opens no browser and grants '
+        'nothing', () async {
+      answer = false;
+
+      await controller().signIn(insecureServer(), confirm: ask);
+
+      expect(legs.single.needsCleartextConsent, isTrue);
+      expect(auth.webAuthenticator.urls, isEmpty);
+      expect(signIn.read(), isA<SignInIdle>());
+      expect(await consented(), isFalse);
+    });
+
+    test('Continue anyway grants it before the browser opens', () async {
+      final complete = completingSignIn();
+      bool? consentedWhenOpened;
+      auth.webAuthenticator.handler = (url, scheme) async {
+        consentedWhenOpened = await consented();
+        return await complete(url, scheme);
+      };
+
+      await controller().signIn(insecureServer(), confirm: ask);
+
+      expect(legs.single.needsCleartextConsent, isTrue);
+      expect(consentedWhenOpened, isTrue);
+      expect(signIn.read(), isA<SignInSucceeded>());
+    });
+
+    test('signing in again after a revoke asks again: Cancel opens nothing, '
+        'Continue anyway grants it and signs in', () async {
+      final alice = await auth.seedAccount(
+        insecureServer(),
+        tokens: issueTokens(issuedAt: DateTime.now().toUtc()),
+        needsReauth: true,
+      );
+      final profiles = profilesOver(auth);
+      await profiles.consentToCleartext(origin);
+      await profiles.revokeCleartext(origin);
+      connector.handler = (_) async => insecureServer();
+      answer = false;
+
+      await controller().signInAgain(alice, confirm: ask);
+
+      expect(legs.removeAt(0).needsCleartextConsent, isTrue);
+      expect(auth.webAuthenticator.urls, isEmpty);
+      expect(signIn.read(), isA<SignInIdle>());
+      expect(await consented(), isFalse);
+
+      answer = true;
+      await controller().signInAgain(alice, confirm: ask);
+
+      expect(legs.single.needsCleartextConsent, isTrue);
+      expect(auth.webAuthenticator.urls, hasLength(1));
+      expect(signIn.read(), isA<SignInSucceeded>());
+      expect(await consented(), isTrue);
+    });
+
+    test('is no question over https, nor with the permission', () async {
+      await profilesOver(auth).consentToCleartext(origin);
+
+      await controller().signIn(oauthServer230(), confirm: ask);
+      await controller().signIn(insecureServer(), confirm: ask);
+
+      expect(legs.map((leg) => leg.needsCleartextConsent), [isFalse, isFalse]);
+      expect(auth.webAuthenticator.urls, hasLength(2));
+    });
+
+    test('a permission that cannot be written fails the sign-in before the '
+        'browser opens', () async {
+      auth.preferences.failWrites.add(NetworkProfiles.storageKey);
+
+      await controller().signIn(insecureServer(), confirm: ask);
+
+      expect(signIn.read(), isA<SignInFailed>());
+      expect(auth.webAuthenticator.urls, isEmpty);
     });
   });
 }

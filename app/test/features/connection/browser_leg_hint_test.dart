@@ -184,5 +184,54 @@ void main() {
       );
       expect(find.text(en.connectionBrowserHintTitle), findsNothing);
     });
+
+    testWidgets('an http server whose permission for unencrypted connections '
+        'was revoked asks it again; Cancel opens nothing, Continue anyway '
+        'grants it and opens the browser', (tester) async {
+      final server = insecureServer();
+      final origin = OriginKey.of(server.rootUri);
+      await pumpServerOverview(tester, server, auth: auth);
+      final profiles = profilesOver(auth);
+      await profiles.consentToCleartext(origin);
+      await profiles.revokeCleartext(origin);
+      Future<bool> consented() async =>
+          (await profilesOver(auth).metadataFor(origin))?.hasCleartextConsent ??
+          false;
+
+      await tester.tap(continueButton);
+      await tester.pumpAndSettle();
+      expect(find.text(en.insecureDialogTitle), findsOneWidget);
+      await tester.tap(find.text(en.insecureDialogCancel));
+      await tester.pumpAndSettle();
+      expect(auth.webAuthenticator.urls, isEmpty);
+      expect(await consented(), isFalse);
+
+      await tester.tap(continueButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(en.insecureDialogContinue));
+      await tester.pumpAndSettle();
+      expect(find.text(en.connectionBrowserHintTitle), findsNothing);
+      expect(auth.webAuthenticator.urls, hasLength(1));
+      expect(await consented(), isTrue);
+    });
+
+    testWidgets('creating an account on an http server without the '
+        'permission asks it before its own question', (tester) async {
+      await pumpServerOverview(
+        tester,
+        accountPagesServer270(root: 'http://192.168.1.20:3456'),
+        auth: auth,
+      );
+
+      await tester.tap(find.text(en.overviewCreateAccount));
+      await tester.pumpAndSettle();
+      expect(find.text(en.insecureDialogTitle), findsOneWidget);
+      expect(find.text(en.overviewCreateAccountHint), findsNothing);
+
+      await tester.tap(find.text(en.insecureDialogContinue));
+      await tester.pumpAndSettle();
+      expect(find.text(en.insecureDialogTitle), findsNothing);
+      expect(find.text(en.overviewCreateAccountHint), findsOneWidget);
+    });
   });
 }

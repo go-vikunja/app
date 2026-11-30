@@ -9,6 +9,7 @@ import 'package:vikunja_mobile/core/network/network_profile_providers.dart';
 import 'package:vikunja_mobile/core/network/network_providers.dart';
 import 'package:vikunja_mobile/core/network/origin_key.dart';
 import 'package:vikunja_mobile/core/sync/sync_providers.dart';
+import 'package:vikunja_mobile/features/connection/application/cleartext_consent.dart';
 import 'package:vikunja_mobile/features/connection/application/connection_fix.dart';
 import 'package:vikunja_mobile/features/onboarding/application/connect_server_state.dart';
 import 'package:vikunja_mobile/features/onboarding/application/current_server.dart';
@@ -317,22 +318,12 @@ class ConnectServerController extends _$ConnectServerController {
         httpsFailed: true,
       );
     }
-    return await _hasCleartextConsent(connection)
-        ? null
-        : ConnectServerAwaitingInsecureConsent(connection);
-  }
-
-  /// A consent that cannot be read asks again.
-  Future<bool> _hasCleartextConsent(ServerConnection connection) async {
-    try {
-      final profile = await ref
-          .read(networkProfilesProvider)
-          .metadataFor(OriginKey.of(connection.rootUri));
-      return profile?.hasCleartextConsent ?? false;
-    } on Object catch (error) {
-      _log.info('Reading the consent failed: ${error.runtimeType}');
-      return false;
-    }
+    return await needsCleartextConsent(
+          ref.read(networkProfilesProvider),
+          connection,
+        )
+        ? ConnectServerAwaitingInsecureConsent(connection)
+        : null;
   }
 
   Future<Uri?> _serverClaiming(ParsedLinkShareUrl share) async {
