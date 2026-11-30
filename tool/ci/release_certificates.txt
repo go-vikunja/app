@@ -5,6 +5,6 @@
 # APK. ios: the Apple Distribution certificate that tool/ci/ios_publish.sh
 # signs with, shasum -a 256 of its .cer from the developer account. Change
 # only in a reviewed commit.
-upload=
+upload=fe249e50d77b6932bce33f994ac7592ca61e3d3a9aa0a9fd41780f6aa16bba5d
 apk=
 ios=
