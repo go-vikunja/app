@@ -9,6 +9,7 @@ import 'package:vikunja_mobile/core/auth/session_manager.dart';
 import 'package:vikunja_mobile/core/auth/token_store.dart';
 import 'package:vikunja_mobile/core/sync/sync_status.dart';
 import 'package:vikunja_mobile/core/time/clock_provider.dart';
+import 'package:vikunja_mobile/features/connection/presentation/connection_page.dart';
 import 'package:vikunja_mobile/features/sync/presentation/offline_notice.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_detail_sheet.dart';
 
@@ -107,6 +108,18 @@ void main() {
 
       expect(
         inSheet(find.text(en.taskDetailDetailsStored(asOf))),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find
+              .ancestor(
+                of: inSheet(find.text(en.taskDetailDetailsStored(asOf))),
+                matching: find.byType(Row),
+              )
+              .first,
+          matching: find.byIcon(Icons.cloud_off_outlined),
+        ),
         findsOneWidget,
       );
       // The comments have a time and a note of their own.
@@ -363,6 +376,86 @@ void main() {
 
       expect(inSheet(find.text(en.taskDetailDetailsFailed)), findsOneWidget);
       expect(inSheet(find.text('boarding-pass.pdf')), findsNothing);
+    });
+  });
+
+  group('a read the connection settings stopped', () {
+    const settings = NetworkFailure(NetworkProblem.clientCertificate);
+
+    setUp(() {
+      data.details
+        ..detailsFailure = settings
+        ..commentsFailure = settings;
+    });
+
+    testWidgets('keeps the stored ones with notes that point to the '
+        'settings, never to a connection', (tester) async {
+      final asOf = en.relativeHoursAgo(2);
+      await openDetail(tester);
+
+      expect(
+        inSheet(
+          find.text(
+            '${en.taskDetailDetailsStoredFailed(asOf)}\n'
+            '${en.actionFailureConnectionSettings}',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        inSheet(find.text(en.taskDetailDetailsStored(asOf))),
+        findsNothing,
+      );
+      expect(inSheet(find.byType(OfflineNotice)), findsNothing);
+      expect(inSheet(find.byIcon(Icons.cloud_off_outlined)), findsNothing);
+      expect(inSheet(find.text('boarding-pass.pdf')), findsOneWidget);
+      expect(inSheet(find.text(en.connectionOpenSettings)), findsOneWidget);
+
+      // The way to the settings takes room of its own.
+      await tester.scrollUntilVisible(
+        inSheet(find.text(en.taskDetailShowComments)),
+        200,
+        scrollable: inSheet(find.byType(Scrollable)).first,
+      );
+      await tester.tap(inSheet(find.text(en.taskDetailShowComments)));
+      await tester.pumpAndSettle();
+
+      expect(
+        inSheet(
+          find.text(
+            '${en.commentsStoredFailed(asOf)}\n'
+            '${en.actionFailureConnectionSettings}',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(inSheet(find.text(en.commentsStored(asOf))), findsNothing);
+      expect(inSheet(find.text(en.connectionOpenSettings)), findsNWidgets(2));
+      expect(inSheet(find.byIcon(Icons.cloud_off_outlined)), findsNothing);
+    });
+
+    testWidgets('with nothing stored, says they could not be loaded and '
+        'opens the settings', (tester) async {
+      data.details
+        ..storedDetailsByTask.clear()
+        ..storedCommentsByTask.clear();
+      await openDetail(tester);
+
+      expect(
+        inSheet(
+          find.text(
+            '${en.taskDetailDetailsFailed}\n'
+            '${en.actionFailureConnectionSettings}',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(inSheet(find.text(en.taskDetailDetailsOffline)), findsNothing);
+
+      await tester.tap(inSheet(find.text(en.connectionOpenSettings)));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ConnectionPage), findsOneWidget);
     });
   });
 

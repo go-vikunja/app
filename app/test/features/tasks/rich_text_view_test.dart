@@ -1310,6 +1310,31 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('an image the connection settings stopped points to them, '
+        'not to a connection, and a tap asks again', (tester) async {
+      const key = (5, 3, AttachmentPreviewSize.extraLarge);
+      data.attachmentImages.failures[key] = const NetworkFailure(
+        NetworkProblem.cleartextBlocked,
+      );
+      await pumpRichText(tester, const [photo]);
+      final text =
+          '${en.richTextImageFailed}\n${en.actionFailureConnectionSettings}';
+
+      expect(find.byType(Image), findsNothing);
+      expect(find.text(en.richTextImageOffline), findsNothing);
+      expect(find.text(text), findsOneWidget);
+      expect(find.byIcon(Icons.cloud_off_outlined), findsNothing);
+
+      data.attachmentImages
+        ..failures.remove(key)
+        ..images[key] = samplePngImage;
+      await tester.tap(find.text(text));
+      await tester.pumpAndSettle();
+
+      expect(data.attachmentImages.loads, ['5 3 xl', '5 3 xl']);
+      expect(find.byType(Image), findsOneWidget);
+    });
+
     testWidgets('an image a page answered in place of, such as a Wi-Fi '
         'sign-in page, says it could not load and a tap asks again once the '
         'page is gone', (tester) async {

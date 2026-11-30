@@ -79,6 +79,11 @@ class _AccountSettingsPageState extends ConsumerState<AccountSettingsPage>
   /// Whether the server answered this page's last request; null before
   /// one, while the last sync run's outcome decides.
   bool? _reachable;
+
+  /// The page's last request, which the connection settings stopped: no
+  /// outage, so neither an earlier one nor the last sync run's shows the
+  /// page offline while it stands.
+  Object? _settingsFailure;
   final _totp = LatestRead<TotpStatus>();
   final _sessionCount = LatestRead<int>();
   final _apiTokenCount = LatestRead<int>();
@@ -171,14 +176,25 @@ class _AccountSettingsPageState extends ConsumerState<AccountSettingsPage>
     try {
       await repository.refresh();
       _readAt = startedAt;
-      if (mounted) setState(() => _reachable = true);
+      if (mounted) setState(_noteReached);
     } on Object catch (error) {
-      if (failedOnTheNetwork(error)) {
-        if (mounted) setState(() => _reachable = false);
-        return;
+      if (!failedAsOutage(error)) {
+        _log.info(
+          'Refreshing the account settings failed: ${error.runtimeType}',
+        );
       }
-      _log.info('Refreshing the account settings failed: ${error.runtimeType}');
+      if (mounted) setState(() => _noteFailure(error));
     }
+  }
+
+  void _noteReached() {
+    _reachable = true;
+    _settingsFailure = null;
+  }
+
+  void _noteFailure(Object error) {
+    if (failedAsOutage(error)) _reachable = false;
+    _settingsFailure = failedOnConnectionSettings(error) ? error : null;
   }
 
   /// Each part on its own and never throwing: the latest read of a part
@@ -286,7 +302,7 @@ class _AccountSettingsPageState extends ConsumerState<AccountSettingsPage>
       if (mounted) {
         switch (outcome) {
           case AccountSettingsSaved():
-            setState(() => _reachable = true);
+            setState(_noteReached);
           case AccountSettingsRefused(:final message):
             setState(() => _errors[field] = message);
           case AccountSettingsNotSaved(
@@ -294,7 +310,10 @@ class _AccountSettingsPageState extends ConsumerState<AccountSettingsPage>
                     final error,
               )
               when !failedWithoutToken(error):
-            setState(() => _reachable = false);
+            setState(() => _noteFailure(error));
+          case AccountSettingsNotSaved(:final error)
+              when failedOnConnectionSettings(error):
+            setState(() => _noteFailure(error));
           case AccountSettingsNotSaved():
             break;
         }
@@ -383,10 +402,12 @@ class _AccountSettingsPageState extends ConsumerState<AccountSettingsPage>
     );
     final state = ref.watch(accountSettingsProvider).value;
     final lastSyncOffline = ref.watch(offlineProvider) != null;
-    final offline = switch (_reachable) {
-      null => lastSyncOffline,
-      final reachable => !reachable,
-    };
+    final offline =
+        _settingsFailure == null &&
+        switch (_reachable) {
+          null => lastSyncOffline,
+          final reachable => !reachable,
+        };
     final saving = _saving != null;
     final signingIn = ref.watch(signInControllerProvider) is SignInInProgress;
 
@@ -410,6 +431,7 @@ class _AccountSettingsPageState extends ConsumerState<AccountSettingsPage>
             nameController: _name,
             nameDirty: _nameDirty,
             offline: offline,
+            settingsFailure: _settingsFailure,
             errors: _errors,
             canChange: !offline && !saving && !entry.account.needsReauth,
             onRetry: () => unawaited(_refresh()),
@@ -445,6 +467,7 @@ class _Settings extends ConsumerWidget {
     required this.nameController,
     required this.nameDirty,
     required this.offline,
+    required this.settingsFailure,
     required this.errors,
     required this.canChange,
     required this.onRetry,
@@ -467,6 +490,7 @@ class _Settings extends ConsumerWidget {
   final TextEditingController nameController;
   final bool nameDirty;
   final bool offline;
+  final Object? settingsFailure;
   final Map<AccountSettingsField, String> errors;
   final bool canChange;
   final VoidCallback onRetry;
@@ -512,6 +536,7 @@ class _Settings extends ConsumerWidget {
         profile: profile,
         isLocalUser: isLocalUser,
         offline: offline,
+        settingsFailure: settingsFailure,
         onRetry: onRetry,
         onSignInAgain: onSignInAgain,
         onOpenWeb: onOpenWeb,

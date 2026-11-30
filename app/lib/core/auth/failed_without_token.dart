@@ -20,11 +20,15 @@ bool failedWithoutToken(Object? error) =>
 bool failedOnTheNetwork(Object? error) =>
     error is NetworkFailure && !failedWithoutToken(error);
 
+/// A request the stored connection settings stopped, which retrying at once
+/// does not get through: no outage (decision log: Connections).
+bool failedOnConnectionSettings(Object? error) =>
+    error is NetworkFailure && error.problem.concernsConnectionSettings;
+
 /// A request that failed for a reason that may pass, which shows as offline:
-/// not one the stored connection settings stopped, which retrying at once
-/// does not get through, nor one that got no token (decision log:
-/// Connections).
+/// not one the stored connection settings stopped, nor one that got no
+/// token (decision log: Connections).
 bool failedAsOutage(Object? error) =>
     error is NetworkFailure &&
-    !error.problem.concernsConnectionSettings &&
+    !failedOnConnectionSettings(error) &&
     !failedWithoutToken(error);

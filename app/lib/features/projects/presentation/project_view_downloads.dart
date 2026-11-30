@@ -12,8 +12,9 @@ import 'package:vikunja_mobile/features/projects/presentation/project_view_conte
 /// The downloads of a project's views: the refresh the user starts, and
 /// quiet ones beside it for a view that has a download, once when it opens
 /// stale, shortly after its own queued moves left the queue, and back
-/// online. A quiet download's failure is kept by view; it is not the
-/// user's to handle and only picks the words of a view never downloaded.
+/// online. A quiet download's failure is kept by view; it picks the words
+/// of a view never downloaded, and only one the connection settings
+/// stopped, which the user alone can fix, has a notice.
 mixin ProjectViewDownloads<W extends ConsumerStatefulWidget>
     on RefreshableList<W> {
   /// A view's tasks and positions older than this download again when the
@@ -170,10 +171,11 @@ mixin ProjectViewDownloads<W extends ConsumerStatefulWidget>
   }
 
   /// Offline the list shows the local data with the offline notice; a
-  /// failure here is not the user's to handle, it only picks the words of
-  /// a view never downloaded. One asked for while another of the view
-  /// runs follows it: the one running may have read the server before a
-  /// move was sent, and its write would then put the card or row back.
+  /// failure here picks the words of a view never downloaded, and only one
+  /// the connection settings stopped has a notice. One asked for while
+  /// another of the view runs follows it: the one running may have read
+  /// the server before a move was sent, and its write would then put the
+  /// card or row back.
   Future<void> _refreshQuietly(int viewId, {required bool board}) async {
     if (!_quietlyRefreshing.add(viewId)) {
       _quietAgain.add(viewId);

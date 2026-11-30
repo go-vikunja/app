@@ -49,6 +49,11 @@ class _AvatarPageState extends ConsumerState<AvatarPage> {
   /// one, while the last sync run's outcome decides.
   bool? _reachable;
 
+  /// The page's last request, which the connection settings stopped: no
+  /// outage, so neither an earlier one nor the last sync run's shows the
+  /// page offline while it stands.
+  Object? _settingsFailure;
+
   @override
   void initState() {
     super.initState();
@@ -61,14 +66,23 @@ class _AvatarPageState extends ConsumerState<AvatarPage> {
     if (repository == null) return;
     try {
       await repository.refresh();
-      if (mounted) setState(() => _reachable = true);
+      if (mounted) setState(_noteReached);
     } on Object catch (error) {
-      if (failedOnTheNetwork(error)) {
-        if (mounted) setState(() => _reachable = false);
-        return;
+      if (!failedAsOutage(error)) {
+        _log.info('Refreshing the avatar failed: ${error.runtimeType}');
       }
-      _log.info('Refreshing the avatar failed: ${error.runtimeType}');
+      if (mounted) setState(() => _noteFailure(error));
     }
+  }
+
+  void _noteReached() {
+    _reachable = true;
+    _settingsFailure = null;
+  }
+
+  void _noteFailure(Object error) {
+    if (failedAsOutage(error)) _reachable = false;
+    _settingsFailure = failedOnConnectionSettings(error) ? error : null;
   }
 
   void _show(ScaffoldMessengerState messenger, String text) => messenger
@@ -83,14 +97,18 @@ class _AvatarPageState extends ConsumerState<AvatarPage> {
     setState(() => _saving = provider);
     try {
       await repository.setAvatarProvider(provider);
-      if (mounted) setState(() => _reachable = true);
+      if (mounted) setState(_noteReached);
       _show(messenger, l10n.avatarChanged);
     } on Object catch (error) {
       _log.warning('Changing the avatar failed: ${error.runtimeType}');
       unawaited(HapticFeedback.heavyImpact());
-      if (error case NetworkFailure(problem: NetworkProblem.unreachable)
-          when !failedWithoutToken(error)) {
-        if (mounted) setState(() => _reachable = false);
+      final unreachable = switch (error) {
+        NetworkFailure(problem: NetworkProblem.unreachable) =>
+          !failedWithoutToken(error),
+        _ => false,
+      };
+      if ((unreachable || failedOnConnectionSettings(error)) && mounted) {
+        setState(() => _noteFailure(error));
       }
       _show(messenger, accountSettingsFailureText(l10n, error));
     } finally {
@@ -160,10 +178,12 @@ class _AvatarPageState extends ConsumerState<AvatarPage> {
     );
     final state = ref.watch(accountSettingsProvider).value;
     final lastSyncOffline = ref.watch(offlineProvider) != null;
-    final offline = switch (_reachable) {
-      null => lastSyncOffline,
-      final reachable => !reachable,
-    };
+    final offline =
+        _settingsFailure == null &&
+        switch (_reachable) {
+          null => lastSyncOffline,
+          final reachable => !reachable,
+        };
     final saving = _saving != null;
     final signingIn = ref.watch(signInControllerProvider) is SignInInProgress;
 
@@ -184,6 +204,7 @@ class _AvatarPageState extends ConsumerState<AvatarPage> {
           state: state,
           saving: _saving,
           offline: offline,
+          settingsFailure: _settingsFailure,
           needsReauth: entry.account.needsReauth,
           canChange: !offline && !saving && !entry.account.needsReauth,
           onRetry: () => unawaited(_refresh()),
@@ -209,6 +230,7 @@ class _AvatarChoices extends StatelessWidget {
     required this.state,
     required this.saving,
     required this.offline,
+    required this.settingsFailure,
     required this.needsReauth,
     required this.canChange,
     required this.onRetry,
@@ -222,6 +244,7 @@ class _AvatarChoices extends StatelessWidget {
   final AccountSettingsState state;
   final AvatarProvider? saving;
   final bool offline;
+  final Object? settingsFailure;
   final bool needsReauth;
   final bool canChange;
   final VoidCallback onRetry;
@@ -291,6 +314,8 @@ class _AvatarChoices extends StatelessWidget {
                 child: Text(l10n.reauthAction),
               ),
             )
+          else if (settingsFailure case final failure?)
+            ConnectionSettingsNote(failure: failure, onRetry: onRetry)
           else if (offline)
             SettingsNote(
               text: l10n.accountSettingsOffline,

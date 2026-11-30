@@ -9,6 +9,7 @@ import 'package:vikunja_mobile/core/auth/token_store.dart';
 import 'package:vikunja_mobile/core/repositories/task_lists.dart';
 import 'package:vikunja_mobile/core/sync/sync_status.dart';
 import 'package:vikunja_mobile/core/time/clock_provider.dart';
+import 'package:vikunja_mobile/features/common/presentation/data_failure_card.dart';
 import 'package:vikunja_mobile/features/common/presentation/list_section_header.dart';
 import 'package:vikunja_mobile/features/quick_add/application/quick_add_service_provider.dart';
 import 'package:vikunja_mobile/features/smart_lists/presentation/smart_list_screen.dart';
@@ -607,6 +608,67 @@ void main() {
 
       expect(find.text(en.smartListFilterDownloadFailedTitle), findsOneWidget);
       expect(find.text(en.overviewFilterNotLoadedTitle), findsNothing);
+      expect(find.byType(DataFailureCard), findsNothing);
+    });
+
+    testWidgets('a download the connection settings stopped says it failed, '
+        'under a notice that offers the settings, not that it loads once '
+        'online', (tester) async {
+      data.tasks.refreshSavedFilterFailure = const NetworkFailure(
+        NetworkProblem.cleartextBlocked,
+      );
+      await openList(tester, filter.projectId);
+
+      expect(find.text(en.smartListFilterDownloadFailedTitle), findsOneWidget);
+      expect(find.text(en.overviewFilterNotLoadedTitle), findsNothing);
+      expect(find.byType(DataFailureCard), findsOneWidget);
+      expect(find.text(en.connectionOpenSettings), findsOneWidget);
+    });
+
+    testWidgets('the notice of the connection settings goes once its Retry '
+        'gets through', (tester) async {
+      data.tasks.refreshSavedFilterFailure = const NetworkFailure(
+        NetworkProblem.cleartextBlocked,
+      );
+      await openList(tester, filter.projectId);
+      expect(find.byType(DataFailureCard), findsOneWidget);
+
+      data.tasks.refreshSavedFilterFailure = null;
+      serveFilter([4]);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(DataFailureCard),
+          matching: find.text(en.retry),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(rowTitles(tester), ['Plain']);
+      expect(find.byType(DataFailureCard), findsNothing);
+    });
+
+    testWidgets('over stale tasks, the notice of the connection settings goes '
+        'once pulling down gets through', (tester) async {
+      data.tasks.setSavedFilterSnapshot(
+        filter.projectId,
+        ListSnapshot(
+          positions: const {2: 0},
+          loadedAt: now.subtract(const Duration(minutes: 6)),
+        ),
+      );
+      data.tasks.refreshSavedFilterFailure = const NetworkFailure(
+        NetworkProblem.clientCertificate,
+      );
+      await openList(tester, filter.projectId);
+      expect(rowTitles(tester), ['Inbox star']);
+      expect(find.byType(DataFailureCard), findsOneWidget);
+
+      data.tasks.refreshSavedFilterFailure = null;
+      serveFilter([4]);
+      await pullToRefresh(tester, find.byType(CustomScrollView));
+
+      expect(rowTitles(tester), ['Plain']);
+      expect(find.byType(DataFailureCard), findsNothing);
     });
 
     testWidgets('a download the server fails says so; pulling down tries '

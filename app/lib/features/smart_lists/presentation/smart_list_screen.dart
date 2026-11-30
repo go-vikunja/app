@@ -94,12 +94,21 @@ class _SmartListScreenState extends ConsumerState<SmartListScreen>
   @override
   Future<void>? startRefresh() {
     final repository = ref.read(taskRepositoryProvider);
-    return _isLocal
+    final load = _isLocal
         ? repository?.refreshOpenTasks()
         : repository?.refreshSavedFilter(
             widget.pseudoProjectId,
             inNewRun: true,
           );
+    return load?.then((_) => _downloaded());
+  }
+
+  /// A refresh got through: the quiet download's failure no longer stands,
+  /// nor the notice of the connection settings that stopped it.
+  void _downloaded() {
+    if (mounted && _quietFailure != null) {
+      setState(() => _quietFailure = null);
+    }
   }
 
   @override
@@ -156,8 +165,8 @@ class _SmartListScreenState extends ConsumerState<SmartListScreen>
     unawaited(_refreshQuietly());
   }
 
-  /// Offline the banner says so; a failure only picks the words of a
-  /// filter never downloaded.
+  /// Offline the banner says so; a failure picks the words of a filter
+  /// never downloaded, and one of the connection settings has a notice.
   Future<void> _refreshQuietly() async {
     _downloading = true;
     Object? failure;
@@ -404,6 +413,7 @@ class _SmartListScreenState extends ConsumerState<SmartListScreen>
           body: buildRefreshable(
             list,
             loadingLabel: l10n.projectTasksLoading,
+            quietFailure: downloadFailure,
             maxWidth: ReadableWidth.list,
             builder: (value, notice) {
               final loadedAt = value.loadedAt;
@@ -458,7 +468,7 @@ class _SmartListScreenState extends ConsumerState<SmartListScreen>
                     body: l10n.smartListFilterGoneBody,
                   ),
                   (false, null)
-                      when offline || failedOnTheNetwork(downloadFailure) =>
+                      when offline || failedAsOutage(downloadFailure) =>
                     EmptyState(
                       icon: Icons.cloud_download_outlined,
                       title: l10n.overviewFilterNotLoadedTitle,

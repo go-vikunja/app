@@ -424,7 +424,7 @@ class _ProjectTasksScreenState extends ConsumerState<ProjectTasksScreen>
         ? ref.watch(projectProgressProvider(widget.projectId)).value
         : null;
     final downloadFailure = downloadFailureOf(viewId);
-    final unreachable = failedOnTheNetwork(downloadFailure);
+    final unreachable = failedAsOutage(downloadFailure);
     final offlineOrUnreachable = offline || unreachable;
     final downloadFailed = downloadFailure != null && !unreachable;
     final archivedNote = archived
@@ -567,6 +567,7 @@ class _ProjectTasksScreenState extends ConsumerState<ProjectTasksScreen>
           body: buildRefreshable(
             showing.data,
             loadingLabel: l10n.projectTasksLoading,
+            quietFailure: downloadFailure,
             header: controls,
             // Under the tabs in every view; the board and the timeline
             // themselves use the whole width.

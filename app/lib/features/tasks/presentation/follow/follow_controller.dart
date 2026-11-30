@@ -120,7 +120,7 @@ final class FollowController extends ValueNotifier<FollowState> {
 }
 
 String followFailureText(AppLocalizations l10n, Object? failure) =>
-    notSentFailureText(l10n, failure) ??
+    noOutageFailureText(l10n, failure) ??
     switch (failure) {
       NetworkFailure() || null => l10n.followNeedsConnection,
       TaskNotSyncedYet() => l10n.followTaskOnceSynced,

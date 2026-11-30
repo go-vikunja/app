@@ -396,6 +396,29 @@ void main() {
       expect(rowNames(tester), ['Carol Writer', 'bob']);
     });
 
+    testWidgets('a search the connection settings stopped offers the known '
+        'people and points to the settings, not to a connection', (
+      tester,
+    ) async {
+      users.searchFailure = const NetworkFailure(
+        NetworkProblem.clientCertificate,
+      );
+      await openPage(tester);
+      await openPicker(tester);
+
+      expect(
+        inPicker(
+          find.text(
+            '${en.assigneePickerFallback(en.assigneePickerSearchFailed)}\n'
+            '${en.actionFailureConnectionSettings}',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(inPicker(find.text(en.assigneePickerOffline)), findsNothing);
+      expect(rowNames(tester), ['Carol Writer', 'Dave Known']);
+    });
+
     testWidgets("another failure shows the server's message instead", (
       tester,
     ) async {

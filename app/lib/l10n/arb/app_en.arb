@@ -9520,7 +9520,7 @@
   },
   "actionFailureConnectionSettings": "This server's connection settings stopped the request. Check them under Connection on the Account tab.",
   "@actionFailureConnectionSettings": {
-    "description": "Snackbar or inline note after a change or a search failed because the server's stored connection settings stopped the request: a client certificate the server refused or that is missing, unencrypted connections not allowed, or settings not available yet, incomplete or unreadable. Not a missing connection; trying again at once does not help. Connection (connectionTitle) is the Account tab's entry to the settings."
+    "description": "Snackbar or inline note after a change, a search or a read failed because the server's stored connection settings stopped the request: a client certificate the server refused or that is missing, unencrypted connections not allowed, or settings not available yet, incomplete or unreadable. Not a missing connection; trying again at once does not help. After a read (a task's attachments, reactions or comments, an image, the assignee search) it follows on a line of its own the note that says what could not be loaded; on the account settings and avatar pages it stands alone above the settings. Connection (connectionTitle) is the Account tab's entry to the settings."
   },
   "attachmentFileMissing": "The file is missing from the server.",
   "@attachmentFileMissing": {

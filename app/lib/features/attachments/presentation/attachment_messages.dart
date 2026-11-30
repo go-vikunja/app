@@ -15,7 +15,7 @@ String attachmentFailureText(
   bool download = false,
 }) {
   final shared = actionFailureText(l10n, error);
-  final notSent = notSentFailureText(l10n, error);
+  final noOutage = noOutageFailureText(l10n, error);
   return switch (error) {
     UploadTooLarge(:final maxBytes) => l10n.attachmentFileTooLargeLimit(
       formatFileSize(l10n, maxBytes),
@@ -24,7 +24,7 @@ String attachmentFailureText(
     DownloadTooLarge(:final maxBytes) => l10n.attachmentDownloadTooLarge(
       formatFileSize(l10n, maxBytes),
     ),
-    _ when notSent != null => notSent,
+    _ when noOutage != null => noOutage,
     // The server may have done it before the answer was lost.
     NetworkFailure(problem: NetworkProblem.timeout) when !download =>
       l10n.attachmentUnconfirmed,

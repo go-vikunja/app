@@ -64,13 +64,14 @@ final class SettingsEditing {
 }
 
 /// The notes above the sections: a scheduled deletion, where the settings
-/// are kept, and why they cannot be changed right now.
+/// are kept, and why they cannot be read or changed right now.
 List<Widget> accountSettingsNotes({
   required AppLocalizations l10n,
   required RegisteredAccount entry,
   required UserProfile? profile,
   required bool isLocalUser,
   required bool offline,
+  required Object? settingsFailure,
   required VoidCallback onRetry,
   required VoidCallback? onSignInAgain,
   required ValueChanged<WebSettingsPage> onOpenWeb,
@@ -95,6 +96,8 @@ List<Widget> accountSettingsNotes({
         child: Text(l10n.reauthAction),
       ),
     )
+  else if (settingsFailure != null)
+    ConnectionSettingsNote(failure: settingsFailure, onRetry: onRetry)
   else if (offline)
     SettingsNote(
       text: l10n.accountSettingsOffline,

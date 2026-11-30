@@ -443,6 +443,91 @@ void main() {
     );
   });
 
+  testWidgets('a read the connection settings stopped points to them and '
+      'leaves the providers on', (tester) async {
+    data.shared.accountSettings.failures['refresh'] = const NetworkFailure(
+      NetworkProblem.profileIncomplete,
+    );
+    await pumpAvatarPage(tester);
+
+    expect(find.text(en.actionFailureConnectionSettings), findsOneWidget);
+    expect(find.text(en.connectionOpenSettings), findsOneWidget);
+    expect(find.text(en.accountSettingsOffline), findsNothing);
+    await tester.scrollUntilVisible(tile(en.avatarProviderMarble), 100);
+    expect(
+      tester.widget<ListTile>(tile(en.avatarProviderMarble)).enabled,
+      isTrue,
+    );
+  });
+
+  testWidgets('a read the connection settings stopped after one that could '
+      'not reach the server leaves the providers on', (tester) async {
+    repository().failures['refresh'] = const NetworkFailure(
+      NetworkProblem.unreachable,
+    );
+    await pumpAvatarPage(tester);
+    expect(find.text(en.accountSettingsOffline), findsOneWidget);
+
+    repository().failures['refresh'] = const NetworkFailure(
+      NetworkProblem.clientCertificate,
+    );
+    await tester.tap(find.text(en.retry));
+    await tester.pumpAndSettle();
+
+    expect(find.text(en.actionFailureConnectionSettings), findsOneWidget);
+    expect(find.text(en.accountSettingsOffline), findsNothing);
+    await tester.scrollUntilVisible(tile(en.avatarProviderMarble), 100);
+    expect(
+      tester.widget<ListTile>(tile(en.avatarProviderMarble)).enabled,
+      isTrue,
+    );
+  });
+
+  testWidgets('after a sync that could not reach the server, a read the '
+      'connection settings stopped leaves the providers on', (tester) async {
+    data = SyncFakes(
+      status: SyncFailed(
+        failure: const NetworkFailure(NetworkProblem.unreachable),
+        lastSyncedAt: DateTime.now().subtract(const Duration(hours: 1)),
+      ),
+    );
+    data.engine.onRefresh = () async =>
+        throw const NetworkFailure(NetworkProblem.unreachable);
+    data.shared.accountSettings.failures['refresh'] = const NetworkFailure(
+      NetworkProblem.profileLocked,
+    );
+    await pumpAvatarPage(tester);
+
+    expect(find.text(en.actionFailureConnectionSettings), findsOneWidget);
+    expect(find.text(en.accountSettingsOffline), findsNothing);
+    await tester.scrollUntilVisible(tile(en.avatarProviderMarble), 100);
+    expect(
+      tester.widget<ListTile>(tile(en.avatarProviderMarble)).enabled,
+      isTrue,
+    );
+  });
+
+  testWidgets('a change the connection settings stopped points to them, not '
+      'to a connection', (tester) async {
+    repository().failures['setAvatarProvider'] = const NetworkFailure(
+      NetworkProblem.clientCertificate,
+    );
+    await pumpAvatarPage(tester);
+
+    await tester.tap(tile(en.avatarProviderGravatar));
+    await tester.pumpAndSettle();
+
+    expect(find.text(en.actionFailureConnectionSettings), findsWidgets);
+    expect(find.text(en.accountSettingsNeedsConnection), findsNothing);
+    expect(find.text(en.connectionOpenSettings), findsOneWidget);
+    expect(find.text(en.accountSettingsOffline), findsNothing);
+    await tester.scrollUntilVisible(tile(en.avatarProviderMarble), 100);
+    expect(
+      tester.widget<ListTile>(tile(en.avatarProviderMarble)).enabled,
+      isTrue,
+    );
+  });
+
   testWidgets('offline the providers only show', (tester) async {
     data = SyncFakes(
       status: SyncFailed(

@@ -15,7 +15,6 @@ import 'package:vikunja_mobile/app/router/pop_pages_over_shell.dart';
 import 'package:vikunja_mobile/app/router/pushed_pages.dart';
 import 'package:vikunja_mobile/core/attachments/attachment_image_providers.dart';
 import 'package:vikunja_mobile/core/auth/auth_providers.dart';
-import 'package:vikunja_mobile/core/auth/failed_without_token.dart';
 import 'package:vikunja_mobile/core/notifications/subscriber_reminders.dart';
 import 'package:vikunja_mobile/core/platform/copy_confirmation.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
@@ -27,6 +26,7 @@ import 'package:vikunja_mobile/core/storage/comment_drafts.dart';
 import 'package:vikunja_mobile/core/text/project_titles.dart';
 import 'package:vikunja_mobile/core/time/clock_provider.dart';
 import 'package:vikunja_mobile/core/time/clock_tick_provider.dart';
+import 'package:vikunja_mobile/features/common/presentation/action_failure_text.dart';
 import 'package:vikunja_mobile/features/common/presentation/announce.dart';
 import 'package:vikunja_mobile/features/common/presentation/local_change.dart';
 import 'package:vikunja_mobile/features/common/presentation/motion.dart';
@@ -1500,10 +1500,14 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                       child: DetailsNotice(
-                        text: (l10n) => failedOnTheNetwork(failure)
-                            ? l10n.taskDetailDetailsOffline
-                            : l10n.taskDetailDetailsFailed,
+                        text: (l10n) => readFailureText(
+                          l10n,
+                          failure,
+                          offline: l10n.taskDetailDetailsOffline,
+                          failed: l10n.taskDetailDetailsFailed,
+                        ),
                         onRetry: () => _retryDetails(task.id),
+                        failure: failure,
                       ),
                     )
                   else if (loaded case TaskDetailsLoaded(
@@ -1515,11 +1519,15 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
                       child: DetailsNotice(
                         text: (l10n) {
                           final when = storedWhen(l10n, at, now: now);
-                          return failedOnTheNetwork(failure)
-                              ? l10n.taskDetailDetailsStored(when)
-                              : l10n.taskDetailDetailsStoredFailed(when);
+                          return readFailureText(
+                            l10n,
+                            failure,
+                            offline: l10n.taskDetailDetailsStored(when),
+                            failed: l10n.taskDetailDetailsStoredFailed(when),
+                          );
                         },
                         onRetry: () => _retryDetails(task.id),
+                        failure: failure,
                       ),
                     ),
                   TaskAttachmentsSection(

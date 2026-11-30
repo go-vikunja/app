@@ -164,7 +164,6 @@ Limits:
 - *Platform:* `NSAllowsArbitraryLoads` also drops ATS's TLS 1.2 and forward-secrecy minimums for `https`.
 - *App:* An `http` account's unsent changes go with it unless sent before it is removed.
 - *App:* nginx's refusal of a client certificate reads as another answer, such as no Vikunja server, an access proxy or a refused request, when it comes with a status other than 400, 403, 495 or 496 (such as an `error_page` that redirects or sets another status), when its 400 or 403 is no HTML page (a body that does not begin with `<`, such as the text or JSON a `return` sends), or when its page does not name a certificate in its first 64 KiB the way English, German, Dutch or a Romance language spells it (`certifica…`, `Zertifikat`), such as nginx's own 403 page for a `return 403;` behind `ssl_verify_client optional`; at the probe, a 403 with a challenge or a page with a password field reads as an access proxy first.
-- *App:* A settings failure still reads as a missing connection in the task details and comments, inline attachment images, the assignee picker, the task reads of project views and smart lists, and the account settings and avatar pages.
 - *Not built:* SPKI pins, `Proxy-Authorization`, client certificates from the OS key store, a SOCKS proxy.
 
 ## Accounts and sign-in

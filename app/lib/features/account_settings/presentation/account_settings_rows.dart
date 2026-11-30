@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
+import 'package:vikunja_mobile/features/connection/presentation/connection_settings_action.dart';
 
 /// A setting whose value is picked in a sheet: the [value] under the
 /// [title], an explanation and the server's refusal below it.
@@ -243,6 +244,33 @@ class SettingsNote extends StatelessWidget {
               child: Padding(padding: const EdgeInsets.all(12), child: content),
             )
           : content,
+    );
+  }
+}
+
+/// The page's last read or change, which its server's connection settings
+/// stopped: what to check, the way to them and Retry (decision log:
+/// Connections).
+class ConnectionSettingsNote extends StatelessWidget {
+  const new({required this.failure, required this.onRetry, super.key});
+
+  final Object failure;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return SettingsNote(
+      text: l10n.actionFailureConnectionSettings,
+      icon: Icons.error_outline,
+      emphasized: true,
+      action: Wrap(
+        spacing: 8,
+        children: [
+          ConnectionSettingsAction(error: failure, onChanged: onRetry),
+          TextButton(onPressed: onRetry, child: Text(l10n.retry)),
+        ],
+      ),
     );
   }
 }

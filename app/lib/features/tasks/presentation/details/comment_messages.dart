@@ -10,7 +10,7 @@ String commentFailureText(
   Object error,
   CommentWrite write,
 ) =>
-    notSentFailureText(l10n, error) ??
+    noOutageFailureText(l10n, error) ??
     switch (error) {
       // A comment may have arrived before the answer was lost; a reaction or
       // a deletion can simply be tried again.

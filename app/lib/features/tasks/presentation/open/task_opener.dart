@@ -34,7 +34,7 @@ final _log = Logger('TaskOpener');
 
 /// Why a task could not be found or read, as the user reads it.
 String taskOpenFailureText(AppLocalizations l10n, Object error) =>
-    notSentFailureText(l10n, error) ??
+    noOutageFailureText(l10n, error) ??
     switch (error) {
       NotFound(code: 4040) => l10n.taskOpenInTrash,
       NotFound(code: 3018) => l10n.taskOpenProjectInTrash,

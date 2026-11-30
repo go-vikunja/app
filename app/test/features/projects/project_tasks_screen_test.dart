@@ -708,6 +708,22 @@ void main() {
     expect(find.text(en.projectViewDownloadFailedTitle), findsOneWidget);
     expect(find.text(en.projectViewNotLoadedTitle), findsNothing);
     expect(find.byType(OfflineNotice), findsNothing);
+    expect(find.byType(DataFailureCard), findsNothing);
+  });
+
+  testWidgets('a download the connection settings stopped is no outage: such '
+      'a view says the download failed, under a notice that offers the '
+      'settings', (tester) async {
+    data.tasks.refreshProjectListFailure = const NetworkFailure(
+      NetworkProblem.profileIncomplete,
+    );
+    await pumpProject(tester, viewId: 13);
+
+    expect(find.text(en.projectViewDownloadFailedTitle), findsOneWidget);
+    expect(find.text(en.projectViewNotLoadedTitle), findsNothing);
+    expect(find.byType(OfflineNotice), findsNothing);
+    expect(find.byType(DataFailureCard), findsOneWidget);
+    expect(find.text(en.connectionOpenSettings), findsOneWidget);
   });
 
   testWidgets('offline and never downloaded, such a view downloads once '

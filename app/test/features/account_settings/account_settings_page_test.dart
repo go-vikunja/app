@@ -840,6 +840,30 @@ void main() {
       expect(find.text(en.accountSettingsOffline), findsNothing);
     });
 
+    testWidgets('a change the connection settings stopped points to them and '
+        'keeps the page editable', (tester) async {
+      repository().failures['update'] = const NetworkFailure(
+        NetworkProblem.profileLocked,
+      );
+      await pumpPage(tester);
+
+      final control = find.widgetWithText(
+        SwitchListTile,
+        en.accountSettingsDiscoverableByName,
+      );
+      await scrollTo(tester, control);
+      await tester.tap(control);
+      await tester.pumpAndSettle();
+
+      expect(find.text(en.actionFailureConnectionSettings), findsWidgets);
+      expect(find.text(en.accountSettingsNeedsConnection), findsNothing);
+      expect(tester.widget<SwitchListTile>(control).value, isFalse);
+      expect(tester.widget<SwitchListTile>(control).onChanged, isNotNull);
+      await scrollTo(tester, find.text(en.connectionOpenSettings));
+      expect(find.text(en.connectionOpenSettings), findsOneWidget);
+      expect(find.text(en.accountSettingsOffline), findsNothing);
+    });
+
     testWidgets('a lost answer may have been saved', (tester) async {
       repository().failures['update'] = const NetworkFailure(
         NetworkProblem.timeout,
@@ -931,6 +955,85 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(en.accountSettingsOffline), findsNothing);
+    });
+
+    testWidgets('a refresh the connection settings stopped points to them and '
+        'leaves the page editable, until a retry gets through', (tester) async {
+      repository().failures['refresh'] = const NetworkFailure(
+        NetworkProblem.clientCertificate,
+      );
+      await pumpPage(tester);
+
+      expect(find.text(en.actionFailureConnectionSettings), findsOneWidget);
+      expect(find.text(en.connectionOpenSettings), findsOneWidget);
+      expect(find.text(en.accountSettingsOffline), findsNothing);
+      expect(
+        tester
+            .widget<TextField>(
+              find.widgetWithText(TextField, en.accountSettingsName),
+            )
+            .enabled,
+        isNot(isFalse),
+      );
+
+      repository().failures.remove('refresh');
+      await tester.tap(find.text(en.retry));
+      await tester.pumpAndSettle();
+
+      expect(find.text(en.actionFailureConnectionSettings), findsNothing);
+    });
+
+    testWidgets('a refresh the connection settings stopped after one that '
+        'could not reach the server leaves the page editable', (tester) async {
+      repository().failures['refresh'] = const NetworkFailure(
+        NetworkProblem.unreachable,
+      );
+      await pumpPage(tester);
+      expect(find.text(en.accountSettingsOffline), findsOneWidget);
+
+      repository().failures['refresh'] = const NetworkFailure(
+        NetworkProblem.clientCertificate,
+      );
+      await tester.tap(find.text(en.retry));
+      await tester.pumpAndSettle();
+
+      expect(find.text(en.actionFailureConnectionSettings), findsOneWidget);
+      expect(find.text(en.accountSettingsOffline), findsNothing);
+      expect(
+        tester
+            .widget<TextField>(
+              find.widgetWithText(TextField, en.accountSettingsName),
+            )
+            .enabled,
+        isNot(isFalse),
+      );
+    });
+
+    testWidgets('after a sync that could not reach the server, a refresh the '
+        'connection settings stopped leaves the page editable', (tester) async {
+      data = SyncFakes(
+        status: SyncFailed(
+          failure: const NetworkFailure(NetworkProblem.unreachable),
+          lastSyncedAt: DateTime.now().subtract(const Duration(hours: 1)),
+        ),
+      );
+      data.engine.onRefresh = () async =>
+          throw const NetworkFailure(NetworkProblem.unreachable);
+      data.shared.accountSettings.failures['refresh'] = const NetworkFailure(
+        NetworkProblem.profileLocked,
+      );
+      await pumpPage(tester);
+
+      expect(find.text(en.actionFailureConnectionSettings), findsOneWidget);
+      expect(find.text(en.accountSettingsOffline), findsNothing);
+      expect(
+        tester
+            .widget<TextField>(
+              find.widgetWithText(TextField, en.accountSettingsName),
+            )
+            .enabled,
+        isNot(isFalse),
+      );
     });
 
     testWidgets('a refresh that cannot reach the server, until a retry does', (

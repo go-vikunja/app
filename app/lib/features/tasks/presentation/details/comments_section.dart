@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
-import 'package:vikunja_mobile/core/auth/failed_without_token.dart';
 import 'package:vikunja_mobile/core/time/clock_tick_provider.dart';
+import 'package:vikunja_mobile/features/common/presentation/action_failure_text.dart';
 import 'package:vikunja_mobile/features/common/presentation/section_card.dart';
 import 'package:vikunja_mobile/features/common/presentation/user_avatar.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/details/comments_controller.dart';
@@ -103,6 +103,7 @@ List<Widget> commentsSection({
           text: (l10n) =>
               commentsStoredText(l10n, storedAt, state.failure!, now: now),
           onRetry: () => unawaited(controller.retry()),
+          failure: state.failure,
         ),
       ),
     for (final (index, comment) in comments.indexed)
@@ -132,6 +133,7 @@ List<Widget> commentsSection({
         child: DetailsNotice(
           text: (l10n) => commentsFailureText(l10n, state.failure!),
           onRetry: () => unawaited(controller.retry()),
+          failure: state.failure,
         ),
       ),
     if (state.shown && state.failure == null && state.hasMore)
@@ -191,9 +193,12 @@ class CommentsNote extends StatelessWidget {
 }
 
 String commentsFailureText(AppLocalizations l10n, Object failure) =>
-    failedOnTheNetwork(failure)
-    ? l10n.commentsNeedConnection
-    : l10n.commentsFailed;
+    readFailureText(
+      l10n,
+      failure,
+      offline: l10n.commentsNeedConnection,
+      failed: l10n.commentsFailed,
+    );
 
 /// Above stored comments that stand in for a page that failed with
 /// [failure].
@@ -204,9 +209,12 @@ String commentsStoredText(
   required DateTime now,
 }) {
   final when = storedWhen(l10n, storedAt, now: now);
-  return failedOnTheNetwork(failure)
-      ? l10n.commentsStored(when)
-      : l10n.commentsStoredFailed(when);
+  return readFailureText(
+    l10n,
+    failure,
+    offline: l10n.commentsStored(when),
+    failed: l10n.commentsStoredFailed(when),
+  );
 }
 
 /// What a screen reader hears once a page the user asked for arrived or

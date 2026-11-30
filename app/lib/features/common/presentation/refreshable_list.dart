@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
+import 'package:vikunja_mobile/core/auth/failed_without_token.dart';
 import 'package:vikunja_mobile/features/common/presentation/centered_scroll_view.dart';
 import 'package:vikunja_mobile/features/common/presentation/data_failure_card.dart';
 import 'package:vikunja_mobile/features/common/presentation/loading_placeholder.dart';
@@ -121,15 +122,19 @@ mixin RefreshableList<W extends ConsumerStatefulWidget> on ConsumerState<W> {
   Object? get refreshFailure => _refreshFailure;
 
   /// [builder] gets the data and, after a failed refresh or offline (on a
-  /// page over the shell), the notice to show above it. [header] stays
-  /// above the loading and failure states, for controls that must survive
-  /// them. [notificationPredicate] picks the scrolls a pull starts from,
-  /// e.g. nested ones too. [maxWidth] is the screen's readable width for
-  /// the loading and failure states; [builder] applies its own.
+  /// page over the shell), the notice to show above it. [quietFailure], of
+  /// a read the screen started itself, has a notice only when the
+  /// connection settings stopped it, as only the user can change them
+  /// (decision log: Connections). [header] stays above the loading and
+  /// failure states, for controls that must survive them.
+  /// [notificationPredicate] picks the scrolls a pull starts from, e.g.
+  /// nested ones too. [maxWidth] is the screen's readable width for the
+  /// loading and failure states; [builder] applies its own.
   Widget buildRefreshable<T>(
     AsyncValue<T> data, {
     required String loadingLabel,
     required Widget Function(T value, Widget? notice) builder,
+    Object? quietFailure,
     Widget? header,
     double? maxWidth,
     ScrollNotificationPredicate notificationPredicate =
@@ -154,12 +159,21 @@ mixin RefreshableList<W extends ConsumerStatefulWidget> on ConsumerState<W> {
           _refreshFailure == null && !offline && _waiting
               ? const ServerWaitNotice()
               : readNotice(
-                  _refreshFailure,
-                  hasData: true,
-                  offline: offline,
-                  showsOffline: !underBanner,
-                  onRetry: refresh,
-                ),
+                      _refreshFailure,
+                      hasData: true,
+                      offline: offline,
+                      showsOffline: !underBanner,
+                      onRetry: refresh,
+                    ) ??
+                    switch (quietFailure) {
+                      final failure? when failedOnConnectionSettings(failure) =>
+                        DataFailureCard(
+                          error: failure,
+                          stale: true,
+                          onRetry: refresh,
+                        ),
+                      _ => null,
+                    },
         ),
         AsyncError(:final error) when !_refreshing => CenteredScrollView(
           header: header,

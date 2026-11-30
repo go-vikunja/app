@@ -10,6 +10,7 @@ import 'package:vikunja_mobile/core/attachments/attachment_image_providers.dart'
 import 'package:vikunja_mobile/core/attachments/attachment_images.dart';
 import 'package:vikunja_mobile/core/attachments/load_queue.dart';
 import 'package:vikunja_mobile/core/auth/failed_without_token.dart';
+import 'package:vikunja_mobile/features/common/presentation/action_failure_text.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/rich_text/attachment_image_viewer.dart';
 
 final _log = Logger('AttachmentImage');
@@ -47,8 +48,12 @@ String attachmentImageFailureText(AppLocalizations l10n, Object failure) =>
     switch (failure) {
       AttachmentImageTooLarge() => l10n.richTextImageUnsupported,
       AttachmentNotAnImage() => l10n.richTextImageUnsupported,
-      _ when failedOnTheNetwork(failure) => l10n.richTextImageOffline,
-      _ => l10n.richTextImageFailed,
+      _ => readFailureText(
+        l10n,
+        failure,
+        offline: l10n.richTextImageOffline,
+        failed: l10n.richTextImageFailed,
+      ),
     };
 
 /// Loads one attachment image of the active account, at [preview] size or
@@ -343,7 +348,7 @@ class _InlineAttachmentImageState extends ConsumerState<InlineAttachmentImage> {
       AttachmentImageFailed(:final failure) => _ImageNotice(
         text: attachmentImageFailureText(l10n, failure),
         icon: switch (failure) {
-          _ when failedOnTheNetwork(failure) => Icons.cloud_off_outlined,
+          _ when failedAsOutage(failure) => Icons.cloud_off_outlined,
           AttachmentImageTooLarge() ||
           AttachmentNotAnImage() => Icons.image_not_supported_outlined,
           _ => Icons.broken_image_outlined,
