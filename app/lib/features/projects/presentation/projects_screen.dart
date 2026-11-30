@@ -467,6 +467,10 @@ class _SectionsState extends ConsumerState<_Sections> {
     final l10n = context.l10n;
     final text = switch (refused.reason) {
       ProjectMoveRefusal.adminOnly => l10n.projectMoveAdminOnly,
+      ProjectMoveRefusal.parentAdminOnly => l10n.projectMoveParentAdminOnly(
+        _moves.projectOf(refused.parentId)?.displayTitle(l10n) ??
+            l10n.projectUnknownTitle,
+      ),
       ProjectMoveRefusal.noRoomAtTop => l10n.projectMoveNoRoomAtTop,
       ProjectMoveRefusal.notAllowed => null,
     };

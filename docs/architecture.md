@@ -223,6 +223,7 @@ Projects, views, saved filters and Kanban columns are written online and stored 
 - **Column updates** send the title, limit and position the user did not change as a read of the server's columns right before has them, as the stored board may be minutes old. A column move goes past the column the user saw it pass, in the server's order.
 - **Deleting the default column:** before the column tasks fall back to is deleted while it holds tasks, the app makes the leftmost remaining column the default, and puts the old default back if the delete fails. Servers before 2.5 keep a deleted done or default column as if it existed; there the app checks the board first and clears such a column, as 2.5 and later do.
 - **Project positions:** a move below 0.1 at the top of a level is refused; where the user may move the first project, the message says that moving it down makes room, also for a screen reader's Move up.
+- **Project parents:** `ProjectTreeMoves.plan` decides drags and a screen reader's Move into and Move out, `parentCandidates` the parent pickers, both from the stored permissions. A new or duplicated project may go under any project the user may write, a moved one only under a project the user is admin of: a drop into one the user may only write is refused with a message naming it, without a request, and Move into it is not offered. The edit page's picker keeps the moved project's current parent the user may write, checked, as picking it again is no change and sends no parent.
 
 ### 5.7 Quick add
 

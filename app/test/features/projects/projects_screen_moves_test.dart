@@ -443,6 +443,33 @@ void main() {
       expect(find.text(en.projectMoveAdminOnly), findsNothing);
     });
 
+    testWidgets('a project the user may only write takes another only from '
+        'its admins: dropped into it, the move is refused with its title, '
+        'without a request; its subprojects still move among themselves', (
+      tester,
+    ) async {
+      final haptics = recordHaptics(tester);
+      data.projects.all = [
+        for (final project in tree())
+          if (project.id == 1)
+            project.copyWith(maxPermission: Permission.write)
+          else
+            project,
+      ];
+      await pumpProjects(tester);
+
+      await dragProject(tester, 'Garden', tester.getCenter(rowOf('Work')));
+      expect(data.projects.moves, isEmpty);
+      expect(haptics, contains('HapticFeedbackType.heavyImpact'));
+      expect(find.text(en.projectMoveParentAdminOnly('Work')), findsOneWidget);
+      expect(find.text(en.projectMoveAdminOnly), findsNothing);
+
+      await dragProject(tester, 'Reports', nearTop(tester, 'Admin'));
+      expect(data.projects.moves, [
+        (projectId: 3, position: 5.0, parentProjectId: 1),
+      ]);
+    });
+
     testWidgets('a place above the first project whose position would fall '
         'below 0.1 is not offered, and dropping there says how to make '
         'room', (tester) async {
@@ -815,6 +842,28 @@ void main() {
       expect(actionsOf(tester, 'Home'), isEmpty);
       expect(actionsOf(tester, 'Garden'), unorderedEquals([en.moveUp]));
       expect(actionsOf(tester, 'Reports'), unorderedEquals([en.moveUp]));
+    });
+
+    testWidgets('a project the user may only write is offered as no new '
+        'parent; out of it is', (tester) async {
+      data.projects.all = [
+        for (final project in tree())
+          if (project.id == 1)
+            project.copyWith(maxPermission: Permission.write)
+          else
+            project,
+      ];
+      await pumpProjects(tester);
+
+      expect(actionsOf(tester, 'Garden'), unorderedEquals([en.moveUp]));
+      expect(
+        actionsOf(tester, 'Reports'),
+        unorderedEquals([
+          en.moveUp,
+          en.projectMoveOut('Work'),
+          en.projectMoveInto('Admin'),
+        ]),
+      );
     });
 
     testWidgets('are in German', (tester) async {

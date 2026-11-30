@@ -26,6 +26,7 @@ void main() {
         'canReorderOrBoard' => (a) => a.canReorderOrBoard,
         'isAdmin' => (a) => a.isAdmin,
         'canChangeParent' => (a) => a.canChangeParent,
+        'canTakeMovedProject' => (a) => a.canTakeMovedProject,
         'canDelete' => (a) => a.canDelete,
         'canManageViews' => (a) => a.canManageViews,
         'canChooseDoneAndDefaultColumn' => (
@@ -47,6 +48,7 @@ void main() {
       const adminRules = [
         'isAdmin',
         'canChangeParent',
+        'canTakeMovedProject',
         'canDelete',
         'canManageViews',
         'canChooseDoneAndDefaultColumn',

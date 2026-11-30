@@ -1270,7 +1270,7 @@ Candidates for a draft that were left out, and why:
 - **The long-lived link-share hash, share-token renewal that does not rotate, and access tokens valid up to 10 minutes after their session ends:** deliberate stateless-token design ([threat model](threat-model.md#7-residual-and-accepted-risks), R5 to R7).
 - **"Mark all read" marking every notification read, and licensed routes answering 404:** deliberate.
 - **Labels editable only by their creator although label lists carry no permission:** matches the server's own creator-only rule.
-- **Moving a project under a new parent needing admin there on 2.8.0:** the app's own check is too lenient; not a server gap.
+- **Moving a project under a new parent needing admin there:** every server from 2.3.0 asks for it, and the app checks it as well; not a server gap.
 - **Text comparison in filters depending on the database** (SQLite byte order, PostgreSQL and MySQL collations): documented in the decision log, not a server bug the app needs fixed.
 - **No gzip on `/api` answers** (`pkg/routes/static.go:278-285`, v2.7.0): a reverse proxy can compress, and leaving it out may be deliberate (BREACH), so it is not server-only.
 - **Small answers the app copes with:** `max_file_size` reported as the raw config string, multi-file upload errors without the file name, the v2 authorize endpoint answering 500 to a wrong `response_type` on 2.7.0, and v1 storing reactions longer than v2 accepts; the app parses the size leniently, uploads one file per request and always sends `response_type=code`.

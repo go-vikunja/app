@@ -55,8 +55,13 @@ final class ProjectAccess {
   /// read access only.
   bool get canManageShares => isAdmin;
 
-  /// As the parent of a new, moved or duplicated project.
+  /// As the parent of a new or duplicated project.
   bool get canCreateChild => canWrite;
+
+  /// As the new parent of a moved project: every server from 2.3.0 wants
+  /// admin on both, as an admin right reaches every project below
+  /// (decision log: Projects).
+  bool get canTakeMovedProject => isAdmin;
 
   /// Read access is enough for the source; the copy's parent needs
   /// [canCreateChild].

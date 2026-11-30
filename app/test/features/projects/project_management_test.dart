@@ -59,6 +59,40 @@ void main() {
       expect(ids(projects, moved: 1), [4]);
       expect(ids(projects, moved: 2), [1, 4]);
     });
+
+    test('for a moved project only those the user is admin of, as every '
+        'server from 2.3.0 wants; a new project may go under any it may '
+        'write', () {
+      final shared = [
+        for (final project in projects)
+          switch (project.id) {
+            1 => project.copyWith(maxPermission: Permission.write),
+            4 => project.copyWith(maxPermission: Permission.read),
+            _ => project.copyWith(maxPermission: Permission.admin),
+          },
+        sampleProject(id: 6, title: 'Unknown', position: 3),
+      ];
+
+      expect(ids(shared), [1, 2, 6]);
+      expect(ids(shared, moved: 6), [2]);
+    });
+
+    test('for a moved project its current parent stays, which picked again '
+        'is no change, if the user may write it', () {
+      final shared = [
+        for (final project in projects)
+          switch (project.id) {
+            1 => project.copyWith(maxPermission: Permission.write),
+            4 => project.copyWith(maxPermission: Permission.read),
+            _ => project.copyWith(maxPermission: Permission.admin),
+          },
+        sampleProject(id: 6, title: 'Unknown', position: 3),
+        sampleProject(id: 7, title: 'Shared in Home', parent: 4, position: 4),
+      ];
+
+      expect(ids(shared, moved: 2), [1, 6, 7]);
+      expect(ids(shared, moved: 7), [2, 6]);
+    });
   });
 
   group('list filters', () {

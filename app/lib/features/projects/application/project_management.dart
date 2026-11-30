@@ -20,8 +20,9 @@ Set<int> projectSubtreeIds(int projectId, List<Project> projects) {
 
 /// The projects that can hold a new or moved project, as the tree shows
 /// them: neither archived nor below an archived project (decision log:
-/// Projects) nor only readable for the user, which the server refuses, nor
-/// [movedProjectId] and its subprojects (a cycle).
+/// Projects), nor [movedProjectId] and its subprojects (a cycle), nor one
+/// the server refuses: only readable for the user or, for a moved
+/// project, one the user is no admin of other than its current parent.
 List<ProjectTreeRow> parentCandidates(
   List<Project> projects, {
   int? movedProjectId,
@@ -29,11 +30,25 @@ List<ProjectTreeRow> parentCandidates(
   final excluded = movedProjectId == null
       ? const <int>{}
       : projectSubtreeIds(movedProjectId, projects);
+  final currentParentId = movedProjectId == null
+      ? null
+      : projects
+            .where((project) => project.id == movedProjectId)
+            .firstOrNull
+            ?.parentProjectId;
+  bool canHold(Project project) {
+    final access = ProjectAccess.of(project);
+    // Picked again, the current parent is no change: no parent is sent.
+    return movedProjectId == null || project.id == currentParentId
+        ? access.canCreateChild
+        : access.canTakeMovedProject;
+  }
+
   return [
     for (final row in flattenProjectTree(
       buildProjectTree([
         for (final project in outsideArchivedTrees(projects))
-          if (ProjectAccess.of(project).canCreateChild) project,
+          if (canHold(project)) project,
       ]),
       collapsedIds: const {},
     ))

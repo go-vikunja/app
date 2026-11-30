@@ -64,22 +64,28 @@ final class ProjectStays extends ProjectMovePlan {
 /// Not allowed: into itself or below itself, an archived project moved or
 /// taking it, a project the user may only read moved, a parent the user
 /// may only read taking it, a place whose position would fall below
-/// [minProjectPosition] or not sort between its neighbours, or another
-/// parent for a project the user is no admin of.
+/// [minProjectPosition] or not sort between its neighbours, another
+/// parent for a project the user is no admin of, or a new parent the user
+/// is no admin of.
 final class ProjectMoveRefused extends ProjectMovePlan {
-  const new({this.reason = ProjectMoveRefusal.notAllowed});
+  const new({this.reason = ProjectMoveRefusal.notAllowed, this.parentId = 0});
 
   final ProjectMoveRefusal reason;
 
+  /// The new parent, for [ProjectMoveRefusal.parentAdminOnly].
+  final int parentId;
+
   @override
   bool operator ==(Object other) =>
-      other is ProjectMoveRefused && other.reason == reason;
+      other is ProjectMoveRefused &&
+      other.reason == reason &&
+      other.parentId == parentId;
 
   @override
-  int get hashCode => Object.hash(ProjectMoveRefused, reason);
+  int get hashCode => Object.hash(ProjectMoveRefused, reason, parentId);
 
   @override
-  String toString() => 'ProjectMoveRefused(${reason.name})';
+  String toString() => 'ProjectMoveRefused(${reason.name}, $parentId)';
 }
 
 enum ProjectMoveRefusal {
@@ -87,6 +93,9 @@ enum ProjectMoveRefusal {
 
   /// Another parent for a project the user is no admin of.
   adminOnly,
+
+  /// A new parent the user may write but is no admin of.
+  parentAdminOnly,
 
   /// Above the first project of a level, whose position leaves no room
   /// above [minProjectPosition] (decision log: Projects, manual order),
@@ -177,9 +186,15 @@ final class ProjectTreeMoves {
       if (!ProjectAccess.of(moved).canChangeParent) {
         return const ProjectMoveRefused(reason: ProjectMoveRefusal.adminOnly);
       }
-      if (_all[parentProjectId] case final parent?
-          when !ProjectAccess.of(parent).canCreateChild) {
-        return const ProjectMoveRefused();
+      if (_all[parentProjectId] case final parent?) {
+        final access = ProjectAccess.of(parent);
+        if (!access.canCreateChild) return const ProjectMoveRefused();
+        if (!access.canTakeMovedProject) {
+          return ProjectMoveRefused(
+            reason: ProjectMoveRefusal.parentAdminOnly,
+            parentId: parent.id,
+          );
+        }
       }
     }
     final others = [

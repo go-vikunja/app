@@ -258,6 +258,83 @@ void main() {
     ]);
   });
 
+  testWidgets('the parent picker leaves out projects the user may only '
+      'write, as only their admins may move a project under them', (
+    tester,
+  ) async {
+    data.projects.all = [
+      for (final project in data.projects.all)
+        if (project.id == 1)
+          project.copyWith(maxPermission: Permission.write)
+        else
+          project,
+    ];
+    await pumpEdit(tester, 2);
+
+    await tester.tap(find.text(en.projectParentLabel));
+    await tester.pumpAndSettle();
+    final picker = find.ancestor(
+      of: find.text(en.projectParentTopLevel).last,
+      matching: find.byType(ListView),
+    );
+    expect(
+      [
+        for (final tile in tester.widgetList<ListTile>(
+          find.descendant(of: picker, matching: find.byType(ListTile)),
+        ))
+          (tile.title! as Text).data!,
+      ],
+      [en.projectParentTopLevel, 'Reports', 'Q1', 'Inbox'],
+    );
+  });
+
+  testWidgets("the project's own parent stays in the picker, checked, when "
+      'the user may only write it; picked again it is no change', (
+    tester,
+  ) async {
+    data.projects.all = [
+      for (final project in data.projects.all)
+        if (project.id == 1)
+          project.copyWith(maxPermission: Permission.write)
+        else
+          project,
+    ];
+    await pumpEdit(tester, 3);
+    expect(find.text('Work'), findsOneWidget);
+
+    await tester.tap(find.text(en.projectParentLabel));
+    await tester.pumpAndSettle();
+    final picker = find.ancestor(
+      of: find.text(en.projectParentTopLevel).last,
+      matching: find.byType(ListView),
+    );
+    final tiles = tester.widgetList<ListTile>(
+      find.descendant(of: picker, matching: find.byType(ListTile)),
+    );
+    expect(
+      [for (final tile in tiles) (tile.title! as Text).data!],
+      [en.projectParentTopLevel, 'Work', 'Home', 'Inbox'],
+    );
+    expect(
+      [
+        for (final tile in tiles)
+          if (tile.selected) (tile.title! as Text).data!,
+      ],
+      ['Work'],
+    );
+
+    await tester.tap(find.descendant(of: picker, matching: find.text('Work')));
+    await tester.pumpAndSettle();
+    expect(saveButton(tester, en).onPressed, isNull);
+    await tester.enterText(field(en.projectTitleLabel), 'Monthly reports');
+    await tester.pump();
+    await save(tester);
+
+    expect(data.projects.updates, [
+      (3, const ProjectChanges(title: 'Monthly reports')),
+    ]);
+  });
+
   testWidgets('without admin on the project the parent is locked and says '
       'why; the rest still saves', (tester) async {
     data.projects.all = [

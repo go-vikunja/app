@@ -7,9 +7,13 @@ import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vikunja_api/vikunja_api.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
+import 'package:vikunja_mobile/core/repositories/local/local_project_repository.dart';
 import 'package:vikunja_mobile/core/repositories/online/online_project_sharing_repository.dart';
 import 'package:vikunja_mobile/core/sync/sync_engine_impl.dart';
 import 'package:vikunja_mobile/features/projects/application/project_access.dart';
+import 'package:vikunja_mobile/features/projects/application/project_management.dart';
+import 'package:vikunja_mobile/features/projects/application/project_moves.dart';
+import 'package:vikunja_mobile/features/projects/application/project_tree.dart';
 
 import '../helpers/recording_sync_engine.dart';
 import '../helpers/test_database.dart';
@@ -139,6 +143,133 @@ void main() {
           expect((await db.projectsDao.loadAll()).map((p) => p.id), [
             ownInbox.id,
           ]);
+        });
+
+        test('a project moves under a shared one only with admin there, as '
+            'the app plans it, over ${apiVersion.pathSegment}', () async {
+          final only = onlyApiVersion(connection, apiVersion);
+          Dio authenticatedAs(TestUser user) => createAuthenticatedDio(
+            base: dio,
+            connection: only,
+            tokens: StaticJwt(user.jwt),
+          );
+          // Not the guest, whose projects the other test counts.
+          final member = await registerAndLogin(dio, connection);
+          final sharing = OnlineProjectSharingRepository(
+            port: createProjectSharingPort(
+              dio: authenticatedAs(owner),
+              connection: only,
+            ),
+            sync: RecordingSyncEngine(),
+            currentUsername: () => owner.username,
+          );
+          final name = apiVersion.pathSegment;
+          final teamId = await Seeder(
+            dio,
+            connection,
+            owner,
+          ).create('/projects', {'title': 'Team over $name'});
+          await _pace();
+          await sharing.shareWithUser(
+            teamId,
+            member.username,
+            Permission.write,
+          );
+          await _pace();
+          final ownId = await Seeder(
+            dio,
+            connection,
+            member,
+          ).create('/projects', {'title': 'Own over $name'});
+          await _pace();
+
+          final memberDio = authenticatedAs(member);
+          final reads = createReadClient(dio: memberDio, connection: only);
+          final db = testDatabase();
+          addTearDown(db.close);
+          final engine = DefaultSyncEngine(
+            db: db,
+            client: reads,
+            perPage: only.info.maxItemsPerPage,
+            currentUser: AccountApi(memberDio, only).currentUserWithSettings,
+          );
+          addTearDown(engine.dispose);
+          final projects = LocalProjectRepository(
+            db,
+            RecordingSyncEngine(),
+            createWriteClient(dio: memberDio, connection: only),
+            readProject: reads.projects.read,
+            readTask: reads.tasks.read,
+          );
+          addTearDown(projects.dispose);
+          await engine.ensureInitialSync();
+
+          Future<ProjectTreeMoves> movesNow() async {
+            final all = await db.projectsDao.loadAll();
+            return ProjectTreeMoves(buildProjectTree(all), all: all);
+          }
+
+          var moves = await movesNow();
+          expect(moves.projectOf(teamId)?.maxPermission, Permission.write);
+          expect(moves.projectOf(ownId)?.maxPermission, Permission.admin);
+          expect(
+            moves.plan(ownId, parentId: teamId, index: 0),
+            ProjectMoveRefused(
+              reason: ProjectMoveRefusal.parentAdminOnly,
+              parentId: teamId,
+            ),
+          );
+          expect(
+            parentCandidates(
+              await db.projectsDao.loadAll(),
+              movedProjectId: ownId,
+            ).map((row) => row.node.project.id),
+            isNot(contains(teamId)),
+          );
+          await expectLater(
+            projects.moveProject(
+              ownId,
+              position: 65536,
+              parentProjectId: teamId,
+            ),
+            throwsA(isA<Forbidden>()),
+            reason: 'write on the new parent is not enough',
+          );
+          await _pace();
+
+          await sharing.setUserPermission(
+            teamId,
+            member.username,
+            Permission.admin,
+          );
+          await _pace();
+          await engine.refresh();
+
+          moves = await movesNow();
+          expect(moves.projectOf(teamId)?.maxPermission, Permission.admin);
+          expect(
+            parentCandidates(
+              await db.projectsDao.loadAll(),
+              movedProjectId: ownId,
+            ).map((row) => row.node.project.id),
+            contains(teamId),
+          );
+          final move = moves.plan(ownId, parentId: teamId, index: 0);
+          expect(
+            move,
+            MoveProject(
+              projectId: ownId,
+              position: 65536,
+              parentProjectId: teamId,
+            ),
+          );
+          await projects.moveProject(
+            ownId,
+            position: (move as MoveProject).position,
+            parentProjectId: teamId,
+          );
+          await _pace();
+          expect((await reads.projects.read(ownId)).parentProjectId, teamId);
         });
       }
     },

@@ -888,6 +888,16 @@
     "description": "The server did not answer in time and may have moved the project anyway."
   },
   "projectMoveAdminOnly": "Only project admins can move a project under another one.",
+  "projectMoveParentAdminOnly": "Only admins of “{project}” can move a project into it.",
+  "@projectMoveParentAdminOnly": {
+    "description": "After a project was dropped into a project the user may change but is no admin of: the server lets only admins of the new parent project move a project under it. project is the title of that parent project, for example Team plans.",
+    "placeholders": {
+      "project": {
+        "type": "String",
+        "example": "Team plans"
+      }
+    }
+  },
   "projectMoveForbidden": "You don't have permission to move this project.",
   "projectMoveArchived": "Archived projects can't be moved, and nothing can be moved into them.",
   "projectMoveNotPossible": "The project can't be moved there.",

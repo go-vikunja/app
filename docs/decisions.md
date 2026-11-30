@@ -444,7 +444,7 @@ How the code carries this out: [architecture 5.6](architecture.md#56-projects-an
 ### The stored permission
 
 - **Each project's permission comes with the sync's project list** (why: no extra request) and is compared on every sync (why: a permission change alone does not move `updated`). While it is unknown, the app offers the change and words the refusal. A guest's is read from the shared project, never from the token's claim.
-- **It gates every screen as the server does:** write for editing a project and its tasks, manual order and board moves; admin for Views, Delete, the done and default column and a project's parent; read for Duplicate. Read-only projects are in no project picker and no `+project`.
+- **It gates every screen as the server does:** write for editing a project and its tasks, manual order and board moves; admin for Views, Delete, the done and default column and a project's parent, and on the new parent too (why: every server from 2.3.0 asks for admin on both); read for Duplicate. Read-only projects are in no project picker and no `+project`.
 
 ### Projects and views
 
@@ -483,7 +483,6 @@ How the code carries this out: [architecture 5.6](architecture.md#56-projects-an
 - **A share's hash shows only** in the link on screen, its QR code, the share sheet and the sensitive clipboard, its password only in its field and the create request; neither is logged, put in a route or stored. Screenshots stay possible there (why: the link is meant to be shared).
 
 Limits:
-- *App:* On Vikunja 2.8.0 moving a project under a new parent also needs admin on that parent, while the app checks write; the refusal shows as a message.
 - *App:* Moving a card within its column, a task in a manual list or a project among its siblings takes a drag or a screen reader's actions ([Accessibility](#accessibility)).
 - *Server:* An assignee removed by the server's access cleanup stays on the device until the daily full resync (why: the removal bumps no `updated`).
 - *App:* A team whose create answer is lost can still be created twice.

@@ -233,6 +233,45 @@ void main() {
       );
     });
 
+    test('under a new parent the user may only write, as every server from '
+        '2.3.0 wants admin there too; its own subprojects still move among '
+        'themselves and out', () {
+      final writableParent = movesOf([
+        for (final project in projects)
+          if (project.id == 1)
+            project.copyWith(maxPermission: Permission.write)
+          else
+            project.copyWith(maxPermission: Permission.admin),
+      ]);
+
+      expect(
+        writableParent.plan(2, parentId: 1, index: 0),
+        const ProjectMoveRefused(
+          reason: ProjectMoveRefusal.parentAdminOnly,
+          parentId: 1,
+        ),
+      );
+      expect(
+        writableParent.plan(5, parentId: 1, index: 0),
+        const ProjectMoveRefused(
+          reason: ProjectMoveRefusal.parentAdminOnly,
+          parentId: 1,
+        ),
+      );
+      expect(
+        writableParent.plan(3, parentId: 1, index: 0),
+        const MoveProject(projectId: 3, position: 5, parentProjectId: 1),
+      );
+      expect(
+        writableParent.plan(4, parentId: 0, index: 0),
+        const MoveProject(projectId: 4, position: 50, parentProjectId: 0),
+      );
+      expect(
+        writableParent.plan(2, parentId: 4, index: 0),
+        const MoveProject(projectId: 2, position: 65536, parentProjectId: 4),
+      );
+    });
+
     test('between neighbours sharing a position unless the title sorts '
         'between theirs', () {
       final tied = movesOf([
