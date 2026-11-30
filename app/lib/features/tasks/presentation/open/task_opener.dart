@@ -14,6 +14,7 @@ import 'package:vikunja_mobile/app/router/pop_pages_over_shell.dart';
 import 'package:vikunja_mobile/core/async/first_value.dart';
 import 'package:vikunja_mobile/core/auth/account_registry.dart';
 import 'package:vikunja_mobile/core/auth/auth_providers.dart';
+import 'package:vikunja_mobile/core/auth/connection_refresh.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/repositories/task_repository.dart';
 import 'package:vikunja_mobile/core/repositories/task_resolver_providers.dart';
@@ -228,13 +229,19 @@ final class TaskOpener {
 
   /// True once the switch's registry change has reached the providers,
   /// false when it has not within [_switchTimeout].
-  Future<bool> _awaitActiveAccount(String accountId) {
-    if (_ref.read(activeAccountIdProvider) == accountId) {
-      return Future.value(true);
-    }
+  Future<bool> _awaitActiveAccount(String accountId) =>
+      _awaitProviders(activeAccountIdProvider, (active) => active == accountId);
+
+  /// True once [provider] meets [test], false when it has not within
+  /// [_switchTimeout].
+  Future<bool> _awaitProviders<T>(
+    ProviderListenable<T> provider,
+    bool Function(T value) test,
+  ) {
+    if (test(_ref.read(provider))) return Future.value(true);
     final completer = Completer<bool>();
-    final subscription = _ref.listen(activeAccountIdProvider, (_, next) {
-      if (next == accountId && !completer.isCompleted) completer.complete(true);
+    final subscription = _ref.listen(provider, (_, next) {
+      if (test(next) && !completer.isCompleted) completer.complete(true);
     });
     return completer.future
         .timeout(_switchTimeout, onTimeout: () => false)
@@ -452,20 +459,54 @@ final class TaskOpener {
     await _resolveAndShow(accountId, link.reference);
   }
 
-  /// Says so while the task is read online.
+  /// Says so while the task is read online. A task an identifier names
+  /// that the filtered read of a server stored as 2.3 does not find may be
+  /// on a server upgraded since, where the by-index route follows a task
+  /// moved to another project: the server's `/info` is read again, and the
+  /// task once more when the route is there now (decision log: Servers).
   Future<void> _resolveAndShow(
     String accountId,
     TaskReference reference, {
     int? commentId,
-  }) => _readAndShow(
-    accountId,
-    (opening) =>
+  }) => _readAndShow(accountId, (opening) async {
+    Future<void>? opened;
+    Future<Task> resolve() =>
         withAccount(accountTaskResolverProvider(accountId), (resolver) async {
-          if (await resolver.findLocal(reference) == null) await opening();
+          if (await resolver.findLocal(reference) == null) {
+            await (opened ??= opening());
+          }
           return await resolver.resolve(reference);
-        }),
-    commentId: commentId,
-  );
+        });
+    final filtered =
+        reference is TaskByIdentifier &&
+        _byIndexRoute(_ref.read(accountsProvider), accountId) == false;
+    try {
+      return await resolve();
+    } on NotFound {
+      if (!filtered || !await _upgradedToByIndexRoute(accountId)) rethrow;
+      return await resolve();
+    }
+  }, commentId: commentId);
+
+  /// Whether [accountId]'s connection in [accounts] has the by-index route;
+  /// null without the account.
+  static bool? _byIndexRoute(
+    AsyncValue<AccountRegistryState> accounts,
+    String accountId,
+  ) => accounts.value?.find(accountId)?.connection.hasTaskByIndexRoute;
+
+  /// Whether [accountId]'s server, read again, has the by-index route now,
+  /// once the providers carry it.
+  Future<bool> _upgradedToByIndexRoute(String accountId) async {
+    final stored = await _ref
+        .read(connectionRefreshProvider)
+        .afterNotFound(accountId);
+    if (!(stored?.hasTaskByIndexRoute ?? false) || _disposed) return false;
+    return await _awaitProviders(
+      accountsProvider,
+      (accounts) => _byIndexRoute(accounts, accountId) ?? false,
+    );
+  }
 
   /// Shows the task [read] finds, or why it cannot; [read] calls `opening`
   /// before it goes online. With [gone], a network or server failure, or a

@@ -390,6 +390,104 @@ void main() {
     });
   });
 
+  group('a task not found by index on a server stored as 2.3', () {
+    const moved = TaskByIdentifier('WORK', 9);
+    final stored = oauthServer230();
+    final root = stored.rootUri.toString();
+    final upgraded = fullServer280(root: root);
+
+    ServerConnection activeConnection(WidgetTester tester) =>
+        containerOf(tester)
+            .read(accountsProvider)
+            .value!
+            .activeAccount!
+            .connection;
+
+    setUp(() {
+      data.serverInfoConnector.handler = (_) async => stored;
+      data.resolver.failures[moved] = const NotFound(code: 4002);
+    });
+
+    testWidgets('reads the server again, and on one upgraded since the task '
+        'once more through the by-index route, under the same notice', (
+      tester,
+    ) async {
+      final filteredRead = Completer<void>();
+      final routeRead = Completer<void>();
+      data.resolver.beforeResolve = (reference) async {
+        if (!activeConnection(tester).hasTaskByIndexRoute) {
+          return await filteredRead.future;
+        }
+        await routeRead.future;
+        data.resolver.failures.remove(reference);
+        data.resolver.online[reference] = sampleTask(
+          id: 9,
+          title: 'Moved chore',
+          identifier: 'HOME-2',
+        );
+      };
+      await pumpSignedInApp(tester, sync: data, connection: stored);
+      expect(data.serverInfoConnector.inputs, [root]);
+      data.serverInfoConnector.handler = (_) async => upgraded;
+
+      await push(tester, '$_scheme://task/WORK-9');
+      final notice = tester.element(find.text(en.taskOpening));
+      filteredRead.complete();
+      await tester.pumpAndSettle();
+      expect(tester.element(find.text(en.taskOpening)), same(notice));
+      routeRead.complete();
+      await tester.pumpAndSettle();
+
+      expect(inSheet('Moved chore'), findsOneWidget);
+      expect(data.resolver.onlineRequests, [moved, moved]);
+      expect(data.serverInfoConnector.inputs, [root, root]);
+      expect(activeConnection(tester).info.version, upgraded.info.version);
+      expect(activeConnection(tester).apiVersions, upgraded.apiVersions);
+      expect(find.text(en.taskOpening), findsNothing);
+    });
+
+    testWidgets('a server still on 2.3 is read again at most every few '
+        'minutes', (tester) async {
+      await pumpSignedInApp(tester, sync: data, connection: stored);
+
+      await push(tester, '$_scheme://task/WORK-9');
+      expect(find.text(en.taskOpenNotFound), findsOneWidget);
+      expect(data.serverInfoConnector.inputs, [root, root]);
+
+      await push(tester, '$_scheme://task/WORK-9');
+
+      expect(data.resolver.onlineRequests, [moved, moved]);
+      expect(data.serverInfoConnector.inputs, [root, root]);
+      expect(activeConnection(tester).hasTaskByIndexRoute, isFalse);
+    });
+
+    testWidgets('a task by id not found does not read the server again', (
+      tester,
+    ) async {
+      await pumpSignedInApp(tester, sync: data, connection: stored);
+
+      await push(tester, '$_scheme://task/50');
+
+      expect(find.text(en.taskOpenNotFound), findsOneWidget);
+      expect(data.resolver.onlineRequests, [const TaskById(50)]);
+      expect(data.serverInfoConnector.inputs, [root]);
+    });
+
+    testWidgets('a server stored with the route is not read again', (
+      tester,
+    ) async {
+      final routed = fullServer270(root: root);
+      data.serverInfoConnector.handler = (_) async => routed;
+      await pumpSignedInApp(tester, sync: data, connection: routed);
+
+      await push(tester, '$_scheme://task/WORK-9');
+
+      expect(find.text(en.taskOpenNotFound), findsOneWidget);
+      expect(data.resolver.onlineRequests, [moved]);
+      expect(data.serverInfoConnector.inputs, [root]);
+    });
+  });
+
   group('with several accounts', () {
     late ThreeAccounts accounts;
 

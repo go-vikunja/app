@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show setEquals;
@@ -27,8 +28,9 @@ ConnectionRefresh connectionRefresh(Ref ref) => ConnectionRefresh(
 /// are rebuilt on a changed version and gate their routes on it. It runs
 /// the first time the active account is in front after the app starts,
 /// then at most every [interval] while it is in front, and after a probe
-/// that did not reach the server again after [retryAfterFailure]. A
-/// failure is logged and keeps the stored connection.
+/// that did not reach the server again after [retryAfterFailure];
+/// [afterNotFound] reads it when a read found nothing. A failure is logged
+/// and keeps the stored connection.
 final class ConnectionRefresh {
   new({
     required this._registry,
@@ -36,6 +38,7 @@ final class ConnectionRefresh {
     required this._clock,
     this.interval = const Duration(hours: 6),
     this.retryAfterFailure = const Duration(minutes: 5),
+    this.afterNotFoundInterval = const Duration(minutes: 5),
   });
 
   final AccountRegistry _registry;
@@ -43,8 +46,10 @@ final class ConnectionRefresh {
   final DateTime Function() _clock;
   final Duration interval;
   final Duration retryAfterFailure;
+  final Duration afterNotFoundInterval;
   final _dueAt = <String, DateTime>{};
-  final _inFlight = <String>{};
+  final _afterNotFoundAt = <String, DateTime>{};
+  final _inFlight = <String, Completer<void>>{};
 
   /// [accountId] is active and the app in front. Completes when a refresh
   /// it started is done.
@@ -52,20 +57,48 @@ final class ConnectionRefresh {
     if (_dueAt[accountId] case final due? when _clock().isBefore(due)) {
       return;
     }
-    if (!_inFlight.add(accountId)) return;
+    if (_inFlight.containsKey(accountId)) return;
+    await _attempt(accountId);
+  }
+
+  /// A read that the stored version answers its own way found nothing,
+  /// such as a task by index on a server stored as 2.3, and an upgraded
+  /// server might find it: reads `/info` again, at most every
+  /// [afterNotFoundInterval] per account, joining a refresh in flight.
+  /// Returns the connection then stored for the account, which another
+  /// refresh may have changed meanwhile; null when the registry cannot be
+  /// read or no longer holds the account. Never throws.
+  Future<ServerConnection?> afterNotFound(String accountId) async {
+    final last = _afterNotFoundAt[accountId];
+    if (_inFlight[accountId] case final running?) {
+      _afterNotFoundAt[accountId] = _clock();
+      await running.future;
+    } else if (last == null ||
+        !_clock().isBefore(last.add(afterNotFoundInterval))) {
+      _afterNotFoundAt[accountId] = _clock();
+      await _attempt(accountId);
+    }
     try {
-      final outcome = await _refresh(accountId);
-      _dueAt[accountId] = _clock().add(
-        outcome == _Outcome.unreached ? retryAfterFailure : interval,
-      );
-    } finally {
-      _inFlight.remove(accountId);
+      return (await _registry.find(accountId))?.connection;
+    } on Object catch (error) {
+      _logNotRefreshed(accountId, error);
+      return null;
     }
   }
 
   /// Whether a changed connection was stored. Never throws.
   Future<bool> refresh(String accountId) async =>
       await _refresh(accountId) == _Outcome.stored;
+
+  Future<void> _attempt(String accountId) async {
+    final attempt = _inFlight[accountId] = Completer<void>();
+    final outcome = await _refresh(accountId);
+    _inFlight.remove(accountId);
+    _dueAt[accountId] = _clock().add(
+      outcome == _Outcome.unreached ? retryAfterFailure : interval,
+    );
+    attempt.complete();
+  }
 
   Future<_Outcome> _refresh(String accountId) async {
     final ServerConnection fresh;

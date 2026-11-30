@@ -213,6 +213,52 @@ void main() {
         }
       }
 
+      test(
+        'a task moved to another project: the filtered read of a stored '
+        '2.3.0 does not find it by its old index; the server read again '
+        'has the by-index route, which follows the 307 on v2 from 2.7',
+        () async {
+          final target = await project(owner, 'Moved $run', 'mv$run');
+          final moving = await task(owner, projectId);
+          final oldIndex = moving['index']! as int;
+          await send(owner, 'PATCH', '/tasks/${moving['id']}', {
+            'project_id': target['id'],
+          });
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+          TasksPort readsOver(ServerConnection over) => createReadClient(
+            dio: createAuthenticatedDio(
+              base: dio,
+              connection: over,
+              tokens: StaticJwt(owner.jwt),
+            ),
+            connection: over,
+          ).tasks;
+
+          final stored = _storedAs23(connection, ApiVersion.v1);
+          expect(stored.hasTaskByIndexRoute, isFalse);
+          await expectLater(
+            readsOver(stored).readByIndex('$projectId', oldIndex),
+            throwsA(isA<NotFound>()),
+          );
+
+          final readAgain = await DioServerConnector(dio)
+              .connect('http://localhost:$contractPort');
+          expect(
+            readAgain.hasTaskByIndexRoute,
+            contractServerVersion.isAtLeast(2, 4),
+          );
+          final byOldIndex = readsOver(readAgain)
+              .readByIndex('$projectId', oldIndex);
+          if (readAgain.capabilities.has(Capability.byIndexRedirect)) {
+            final found = await byOldIndex;
+            expect(found.id, moving['id']);
+            expect(found.projectId, target['id']);
+          } else {
+            await expectLater(byOldIndex, throwsA(isA<NotFound>()));
+          }
+        },
+      );
+
       group(
         'identifiers that differ only in case (2.3)',
         skip: contractServerVersion.isAtLeast(2, 4)

@@ -334,4 +334,88 @@ void main() {
     await refresh.onForeground('a1');
     expect(connector.inputs, [_root, _root]);
   });
+  group('after a read that found nothing', () {
+    const other = 'https://other.example.com';
+    final upgraded = _connection('info_v2_2.8.0.json', root: other);
+
+    setUp(() {
+      connector.handler = (input) async => input == _root ? fresh280 : upgraded;
+    });
+
+    test('an account stored as 2.3 gains the version its server reports '
+        'now, and with it the by-index route', () async {
+      expect((await storedConnection('b2')).hasTaskByIndexRoute, isFalse);
+
+      final stored = await refresh.afterNotFound('b2');
+
+      expect(connector.inputs, [other]);
+      expect(stored!.info.version, const ServerVersion(2, 8, 0));
+      expect(stored.apiVersions, _both);
+      expect(stored.hasTaskByIndexRoute, isTrue);
+      expect(_snapshot(await storedConnection('b2')), _snapshot(stored));
+    });
+
+    test('at most every few minutes per account, answering what is stored '
+        'meanwhile', () async {
+      connector.handler = (input) async => input == _root
+          ? fresh280
+          : _connection(
+              'info_v1_2.3.0.json',
+              apiVersions: {ApiVersion.v1},
+              root: other,
+            );
+      await refresh.afterNotFound('b2');
+      expect(connector.inputs, [other]);
+
+      now = now.add(refresh.afterNotFoundInterval - const Duration(seconds: 1));
+      await registry.upsert(_entry('b2', upgraded));
+      final stored = await refresh.afterNotFound('b2');
+      expect(connector.inputs, [other]);
+      expect(_snapshot(stored!), _snapshot(upgraded));
+
+      await refresh.afterNotFound('a1');
+      expect(connector.inputs, [other, _root]);
+
+      now = now.add(const Duration(seconds: 1));
+      await refresh.afterNotFound('b2');
+      expect(connector.inputs, [other, _root, other]);
+    });
+
+    test('a refresh in flight is joined, and a refresh it ran counts for '
+        'the interval in front', () async {
+      final answer = Completer<ServerConnection>();
+      connector.handler = (_) => answer.future;
+
+      final inFront = refresh.onForeground('b2');
+      final afterNotFound = refresh.afterNotFound('b2');
+      await pumpEventQueue();
+      expect(connector.inputs, [other]);
+
+      answer.complete(upgraded);
+      await inFront;
+      expect((await afterNotFound)!.info.version, const ServerVersion(2, 8, 0));
+      expect(connector.inputs, [other]);
+
+      connector.handler = (_) async => fresh280;
+      await refresh.afterNotFound('a1');
+      await refresh.onForeground('a1');
+      expect(connector.inputs, [other, _root]);
+    });
+
+    test('a server out of reach keeps what is stored; a registry that '
+        'cannot be read or an unknown account answers nothing', () async {
+      connector.handler = (_) =>
+          Future.error(ServerUnreachable(Uri.parse(other)));
+
+      final kept = await refresh.afterNotFound('b2');
+      expect(kept!.info.version!.display, '2.3.0');
+
+      preferences.failReads.add(AccountRegistry.storageKey);
+      now = now.add(refresh.afterNotFoundInterval);
+      expect(await refresh.afterNotFound('b2'), isNull);
+      preferences.failReads.clear();
+      expect(await refresh.afterNotFound('unknown'), isNull);
+      expect((await storedConnection('b2')).info.version!.display, '2.3.0');
+    });
+  });
 }

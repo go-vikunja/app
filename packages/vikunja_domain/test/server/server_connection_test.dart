@@ -83,6 +83,28 @@ void main() {
     expect(ApiVersion.v2.pathSegment, 'v2');
   });
 
+  test('the by-index route from 2.4, and for a version that cannot be '
+      'read', () {
+    for (final (version, apiVersions, route) in [
+      ('v2.3.0', {ApiVersion.v1}, false),
+      ('v2.3.9', {ApiVersion.v1}, false),
+      ('v2.4.0', {ApiVersion.v1}, true),
+      ('v2.8.0', {ApiVersion.v1, ApiVersion.v2}, true),
+      ('dev', {ApiVersion.v2}, true),
+      ('garbage', {ApiVersion.v2}, true),
+    ]) {
+      expect(
+        _connection(
+          'https://x',
+          apiVersions,
+          version: version,
+        ).hasTaskByIndexRoute,
+        route,
+        reason: version,
+      );
+    }
+  });
+
   group('apiV2Missing', () {
     test('a 2.4+ server answering only on v1 has v2 blocked', () {
       expect(_connection('https://x', {ApiVersion.v1}).apiV2Missing, isTrue);

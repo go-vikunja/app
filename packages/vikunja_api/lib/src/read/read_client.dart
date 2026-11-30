@@ -653,9 +653,9 @@ final class _TasksApi implements TasksPort {
     r'^/api/v2(/projects/\d+/tasks/by-index/\d+)(?:\?(.*))?$',
   );
 
-  // Vikunja 2.3 has no by-index route; it answers every such path with a
-  // 404 that cannot be told from an unknown project.
-  bool get _byIndexRoute => _transport.serverVersion?.isAtLeast(2, 4) ?? true;
+  // Vikunja 2.3 answers every by-index path with a 404 that cannot be told
+  // from an unknown project.
+  bool get _byIndexRoute => _transport._connection.hasTaskByIndexRoute;
 
   Future<Task> _filteredByIndex(String project, int index) async {
     final projectId = _digits.hasMatch(project)

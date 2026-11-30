@@ -86,7 +86,7 @@ How the code carries this out: [architecture 4.1](architecture.md#41-connecting)
 - **Probing:** `/api/v2/info` and `/api/v1/info`, each counting only as a 200 with a JSON body whose `version` is a string, and every API version that counts is recorded (why: `/api/v2` exists only from 2.4.0, and proxies can hide it). The probe follows at most one redirect, never one from `https` to `http`.
 - **Capabilities, never version strings alone:** features check what the API versions, version thresholds, `/info` flags and `enabled_pro_features` allow (why: development builds report `dev` or `unstable`, and admins and licenses switch features).
 - **Addresses in `/info`** (`frontend_url`, the legal links, the OpenID providers') count only as `http(s)` with a host and without user info (why: the app shows and opens them, and user info makes one host read like another, as in a shared link).
-- **`/info` is read again while signed in,** for the active account in front, at most every 6 hours. An answer from another root or an unsupported server is not stored, and an API version the account has is only ever added, never dropped (why: a timed-out `/api/v1/info` would otherwise move attachment previews to v2). A changed server or API version rebuilds the account's API clients and sync engine, as a new sign-in does, but its sync status goes on (why: a status that started over would send the router to the first-sync screen, over whatever the user was editing).
+- **`/info` is read again while signed in,** for the active account in front, at most every 6 hours, and at once, at most every 5 minutes per account, when a task named by its index is not found on an account stored as 2.3; the task is read once more when the server now has the by-index route (why: until the next read in front, an upgraded server stored as 2.3 keeps the filtered read, which does not follow v2's 307 to a task moved to another project). An answer from another root or an unsupported server is not stored, and an API version the account has is only ever added, never dropped (why: a timed-out `/api/v1/info` would otherwise move attachment previews to v2). A changed server or API version rebuilds the account's API clients and sync engine, as a new sign-in does, but its sync status goes on (why: a status that started over would send the router to the first-sync screen, over whatever the user was editing).
 
 ### The support floor
 
@@ -120,7 +120,6 @@ How the code carries this out: [architecture 4.1](architecture.md#41-connecting)
 
 Limits:
 - *App:* The older releases run only at night and on tags; the matrix is no required check and holds a release only through its reviewer.
-- *App:* A stored server version stays until `/info` is read again: an account stored as 2.3 after an upgrade keeps the filtered read by index, which does not follow v2's 307 for a moved task.
 
 ## Connections
 

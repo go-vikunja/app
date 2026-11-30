@@ -30,6 +30,10 @@ final class ServerConnection {
       !apiVersions.contains(ApiVersion.v2) &&
       (info.version?.isAtLeast(2, 4) ?? false);
 
+  /// Vikunja 2.3 has no route to read a task by its project and index; a
+  /// version the app cannot read (only possible with `/api/v2`) is newer.
+  bool get hasTaskByIndexRoute => info.version?.isAtLeast(2, 4) ?? true;
+
   ApiVersion get preferredApiVersion =>
       apiVersions.contains(ApiVersion.v2) ? ApiVersion.v2 : ApiVersion.v1;
 
