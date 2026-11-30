@@ -12,6 +12,8 @@ import 'package:vikunja_mobile/features/tasks/presentation/relations/relation_ro
 import 'package:vikunja_mobile/features/tasks/presentation/selected_task_highlight.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_detail_pane.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_detail_sheet.dart';
+import 'package:vikunja_mobile/features/tasks/presentation/task_row.dart';
+import 'package:vikunja_mobile/features/tasks/presentation/task_write_feedback.dart';
 
 import '../../a11y/sweep_data.dart';
 import '../../a11y/sweep_harness.dart' show routerOf;
@@ -293,6 +295,193 @@ void main() {
     expect(find.text(en.taskRestored), findsOneWidget);
     expect(find.text('Call the plumber'), findsOneWidget);
     expect(find.byType(TaskDetailPane), findsNothing);
+  });
+
+  testWidgets('a Done in the pane hands its Undo to the screen beside it when '
+      'another task opens there, and that Undo gives the repeating task its '
+      'dates back', (tester) async {
+    useWindow(tester, androidTabletLandscape);
+    final data = sweepData();
+    final due = data.tasks.find(3)!.dueDate!;
+    await pumpSweepApp(tester, data: data);
+    await _tapRow(tester, 'Write the report');
+    await tester.tap(
+      _inPane(find.widgetWithText(FilledButton, en.taskDetailMarkDone)),
+    );
+    await tester.pumpAndSettle();
+    expect(_inPane(find.text(en.taskMarkedDone)), findsOneWidget);
+    // The server's answer: the next occurrence, open again.
+    data.tasks.all = [
+      for (final task in data.tasks.all)
+        if (task.id == 3)
+          task.copyWith(
+            done: false,
+            doneAt: null,
+            dueDate: due.add(const Duration(days: 7)),
+          )
+        else
+          task,
+    ];
+    await tester.pump();
+
+    await _tapRow(tester, 'Call the plumber');
+    _expectPane(tester, 'Call the plumber');
+    expect(find.text(en.taskMarkedDone), findsOneWidget);
+    expect(_inPane(find.text(en.taskMarkedDone)), findsNothing);
+    await tester.tap(find.text(en.undo));
+    await tester.pumpAndSettle();
+
+    expect(data.tasks.writes, ['setDone 3 true', 'undoDone 3']);
+    expect(data.tasks.find(3)!.dueDate, due);
+    expect(find.text(en.taskMarkedDone), findsNothing);
+  });
+
+  testWidgets('a pane closed while its Undo is up hands the Undo to the '
+      'screen beside it; one closed after it went shows none', (tester) async {
+    useWindow(tester, androidTabletLandscape);
+    final data = sweepData();
+    await pumpSweepApp(tester, data: data);
+    Future<void> markDoneAndClose(
+      String title, {
+      required Duration wait,
+    }) async {
+      await _tapRow(tester, title);
+      await tester.tap(
+        _inPane(find.widgetWithText(FilledButton, en.taskDetailMarkDone)),
+      );
+      await tester.pumpAndSettle();
+      expect(_inPane(find.text(en.taskMarkedDone)), findsOneWidget);
+      await tester.pump(wait);
+      await tester.pumpAndSettle();
+      await tester.tap(_inPane(find.byTooltip(en.taskDetailClose)));
+      await tester.pumpAndSettle();
+      expect(find.byType(TaskDetailPane), findsNothing);
+    }
+
+    await markDoneAndClose(
+      'Call the plumber',
+      wait: const Duration(seconds: 1),
+    );
+
+    expect(find.text(en.taskMarkedDone), findsOneWidget);
+    await tester.tap(find.text(en.undo));
+    await tester.pumpAndSettle();
+    expect(data.tasks.writes, ['setDone 1 true', 'undoDone 1']);
+    expect(data.tasks.find(1)!.done, isFalse);
+
+    await tester.pump(markedDoneSnackBarDuration);
+    await tester.pumpAndSettle();
+    await markDoneAndClose('Buy seeds', wait: markedDoneSnackBarDuration);
+
+    expect(find.text(en.taskMarkedDone), findsNothing);
+  });
+
+  testWidgets('an Undo the pane hands over waits behind a newer one of the '
+      'list beside it', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(
+          accessibleNavigation: true,
+          supportsAnnounce: true,
+        );
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    useWindow(tester, androidTabletLandscape);
+    final data = sweepData();
+    await pumpSweepApp(tester, data: data);
+    await _tapRow(tester, 'Call the plumber');
+    await tester.tap(
+      _inPane(find.widgetWithText(FilledButton, en.taskDetailMarkDone)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.widgetWithText(TaskRow, 'Buy seeds'),
+        matching: find.byTooltip(en.taskMarkDone),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await _tapRow(tester, 'Write the report');
+    _expectPane(tester, 'Write the report');
+    expect(find.text(en.taskMarkedDone), findsOneWidget);
+    await tester.tap(find.text(en.undo));
+    await tester.pumpAndSettle();
+    expect(data.tasks.writes, [
+      'setDone 1 true',
+      'setDone 2 true',
+      'undoDone 2',
+    ]);
+
+    expect(find.text(en.taskMarkedDone), findsOneWidget);
+    await tester.tap(find.text(en.undo));
+    await tester.pumpAndSettle();
+    expect(data.tasks.writes.last, 'undoDone 1');
+    expect(find.text(en.taskMarkedDone), findsNothing);
+  });
+
+  testWidgets('a pane whose task a list deletes while its Undo is up hands '
+      'no Undo over, and the trash Undo stays', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(
+          accessibleNavigation: true,
+          supportsAnnounce: true,
+        );
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    useWindow(tester, androidTabletLandscape);
+    final data = sweepData();
+    await pumpSignedInApp(
+      tester,
+      sync: data,
+      now: sweepNow,
+      connection: fullServer280(),
+      overrides: sweepRepositoryOverrides(),
+    );
+    await _tapRow(tester, 'Write the report');
+    await tester.tap(
+      _inPane(find.widgetWithText(FilledButton, en.taskDetailMarkDone)),
+    );
+    await tester.pumpAndSettle();
+    expect(_inPane(find.text(en.taskMarkedDone)), findsOneWidget);
+    // The server's answer: the next occurrence, open again in the list.
+    data.tasks.all = [
+      for (final task in data.tasks.all)
+        if (task.id == 3) task.copyWith(done: false, doneAt: null) else task,
+    ];
+    await tester.pumpAndSettle();
+
+    await tester.longPress(find.widgetWithText(TaskRow, 'Write the report'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(en.selectionDelete));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(en.taskDeleteDialogConfirm).last);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TaskDetailPane), findsNothing);
+    expect(find.text(en.tasksMovedToTrash(1)), findsOneWidget);
+    expect(find.text(en.taskMarkedDone), findsNothing);
+    await tester.tap(find.text(en.undo));
+    await tester.pumpAndSettle();
+    expect(data.tasks.writes, ['setDone 3 true', 'delete 3', 'restore 3']);
+  });
+
+  testWidgets('an Undo tapped in the pane is not handed over when another '
+      'task opens there while the snackbar closes', (tester) async {
+    useWindow(tester, androidTabletLandscape);
+    final data = sweepData();
+    await pumpSweepApp(tester, data: data);
+    await _tapRow(tester, 'Call the plumber');
+    await tester.tap(
+      _inPane(find.widgetWithText(FilledButton, en.taskDetailMarkDone)),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(_inPane(find.text(en.undo)));
+    await tester.pump();
+    await tester.tap(find.text('Buy seeds').first);
+    await tester.pumpAndSettle();
+
+    _expectPane(tester, 'Buy seeds');
+    expect(data.tasks.writes, ['setDone 1 true', 'undoDone 1']);
+    expect(find.text(en.taskMarkedDone), findsNothing);
   });
 
   testWidgets('losing the room for the pane opens the same task as a sheet; '

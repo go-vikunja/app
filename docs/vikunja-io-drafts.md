@@ -202,6 +202,7 @@ The app uses your device's language when it has a translation, and English other
 - A yearly repeat is every 365 days, as Vikunja has no calendar year as a repeat, so it moves by a day after each 29 February.
 - Vikunja sends no push notifications, so a reminder you add on the web reaches your device with the next sync.
 - Comments, reactions and a task's attachments show offline only as they were when you last opened the task online; new ones load with a connection.
+- A repeating task you check off while offline is hidden, and its reminders stay silent, until the app has synced with your server, which brings its next date.
 
 ## Troubleshooting
 

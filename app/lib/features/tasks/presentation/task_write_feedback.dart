@@ -49,14 +49,16 @@ Future<SnackBarClosedReason> showMarkedDoneSnackBar(
 );
 
 /// [showMarkedDoneSnackBar] without a context, e.g. from a sheet that is
-/// going: [persist] under a screen reader.
+/// going: [persist] under a screen reader. Without [replace] it queues
+/// behind a snackbar still up.
 Future<SnackBarClosedReason> showMarkedDoneSnackBarIn(
   ScaffoldMessengerState messenger, {
   required AppLocalizations l10n,
   required bool persist,
   required VoidCallback onUndo,
+  bool replace = true,
 }) {
-  messenger.hideCurrentSnackBar();
+  if (replace) messenger.hideCurrentSnackBar();
   final controller = messenger.showSnackBar(
     SnackBar(
       content: Text(l10n.taskMarkedDone),

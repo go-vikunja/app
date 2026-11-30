@@ -239,6 +239,66 @@ void main() {
     expect(find.text(en.accountPendingChanges(1)), findsOneWidget);
   });
 
+  testWidgets('discarding a refused task create asks first, as deleting the '
+      'task does; Cancel keeps it', (tester) async {
+    data.tasks.syncProblems = [
+      problem(
+        id: 'op-3',
+        title: 'Renew passport',
+        failure: const NotFound(code: 3001),
+        ago: const Duration(minutes: 5),
+        kind: OutboxOperationKind.createTask,
+        taskId: -1,
+      ),
+    ];
+    await pumpAccountTab(tester);
+
+    await tester.tap(find.text(en.syncProblemDiscard));
+    await tester.pumpAndSettle();
+    expect(find.text(en.syncProblemDiscardTaskTitle), findsOneWidget);
+    expect(
+      find.text(en.syncProblemDiscardTaskBody('Renew passport')),
+      findsOneWidget,
+    );
+    await tester.tap(find.text(en.cancel));
+    await tester.pumpAndSettle();
+    expect(data.tasks.writes, isEmpty);
+    expect(find.text('Renew passport'), findsOneWidget);
+
+    await tester.tap(find.text(en.syncProblemDiscard));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(en.syncProblemDiscard).last);
+    await tester.pumpAndSettle();
+    expect(data.tasks.writes, ['discard op-3']);
+    expect(find.byType(StatusCard), findsNothing);
+  });
+
+  testWidgets('discarding an unconfirmed task create asks with what the '
+      'server may keep', (tester) async {
+    data.tasks.syncProblems = [
+      problem(
+        id: 'op-3',
+        title: 'Renew passport',
+        failure: unconfirmedWrite,
+        ago: const Duration(minutes: 5),
+        kind: OutboxOperationKind.createTask,
+        taskId: -1,
+      ),
+    ];
+    await pumpAccountTab(tester);
+    expect(find.text(en.retry), findsNothing);
+
+    await tester.tap(find.text(en.syncProblemDiscard));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(en.syncProblemDiscardTaskBodyUnconfirmed('Renew passport')),
+      findsOneWidget,
+    );
+    await tester.tap(find.text(en.syncProblemDiscard).last);
+    await tester.pumpAndSettle();
+    expect(data.tasks.writes, ['discard op-3']);
+  });
+
   testWidgets("a failed change of a label shows the label's title and what "
       'failed, with Retry and Discard', (tester) async {
     data.tasks.pendingChanges = 1;

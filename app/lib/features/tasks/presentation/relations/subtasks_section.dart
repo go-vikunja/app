@@ -43,10 +43,16 @@ class SubtasksSection extends StatefulWidget {
   State<SubtasksSection> createState() => _SubtasksSectionState();
 }
 
-class _SubtasksSectionState extends State<SubtasksSection> {
+class _SubtasksSectionState extends State<SubtasksSection>
+    with AutomaticKeepAliveClientMixin {
   final _title = TextEditingController();
   final _focus = FocusNode();
   bool _adding = false;
+
+  // The sheet's list drops a section that scrolls far away; the field
+  // keeps it only while focused, and a drag takes the focus.
+  @override
+  bool get wantKeepAlive => _adding || _title.text.isNotEmpty;
 
   @override
   void initState() {
@@ -61,16 +67,21 @@ class _SubtasksSectionState extends State<SubtasksSection> {
     super.dispose();
   }
 
-  void _onTitleChanged() => setState(() {});
+  void _onTitleChanged() {
+    setState(() {});
+    updateKeepAlive();
+  }
 
   Future<void> _add() async {
     final onAdd = widget.onAdd;
     final title = _title.text.trim();
     if (onAdd == null || title.isEmpty || _adding) return;
     setState(() => _adding = true);
+    updateKeepAlive();
     final added = await onAdd(title);
     if (!mounted) return;
     setState(() => _adding = false);
+    updateKeepAlive();
     if (added) _title.clear();
     _focus.requestFocus();
   }
@@ -89,6 +100,7 @@ class _SubtasksSectionState extends State<SubtasksSection> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final l10n = context.l10n;
     final colors = Theme.of(context).colorScheme;
     final subtasks = widget.subtasks;

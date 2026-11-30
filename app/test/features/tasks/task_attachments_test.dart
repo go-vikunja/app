@@ -6,9 +6,11 @@ import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/router/app_router.dart';
 import 'package:vikunja_mobile/core/attachments/pending_upload.dart';
 import 'package:vikunja_mobile/core/files/file_actions.dart';
+import 'package:vikunja_mobile/core/sync/sync_status.dart';
 import 'package:vikunja_mobile/core/time/clock_provider.dart';
 import 'package:vikunja_mobile/features/attachments/application/attachment_picker.dart';
 import 'package:vikunja_mobile/features/common/presentation/section_card.dart';
+import 'package:vikunja_mobile/features/sync/presentation/offline_notice.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/rich_text/attachment_image_viewer.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_detail_sheet.dart';
 
@@ -57,8 +59,12 @@ void main() {
   Finder inSheet(Finder matching) =>
       find.descendant(of: sheet(), matching: matching);
 
-  Future<void> openDetail(WidgetTester tester, Task task) async {
-    usePhoneSurface(tester, logicalSize: const Size(360, 2400));
+  Future<void> openDetail(
+    WidgetTester tester,
+    Task task, {
+    Size size = const Size(360, 2400),
+  }) async {
+    usePhoneSurface(tester, logicalSize: size);
     final auth = AuthFakes();
     await auth.seedAccount(
       fullServer270(),
@@ -616,6 +622,78 @@ void main() {
       download.complete();
       await tester.pumpAndSettle();
       expect(data.fileActions.calls, isEmpty);
+    });
+
+    testWidgets('a download goes on while the sheet scrolls far away from the '
+        'attachments, and the file then opens', (tester) async {
+      data.details
+        ..detailsByTask[4] = TaskDetails(
+          attachments: [photo, pdf],
+          commentCount: 20,
+        )
+        ..commentsByTask[4] = [
+          for (var id = 1; id <= 20; id++)
+            sampleComment(id: id, html: '<p>Comment $id</p>'),
+        ];
+      final download = Completer<void>();
+      data.attachments.beforeCall = (_) => download.future;
+      await openDetail(tester, data.tasks.find(4)!, size: phoneSize);
+      final list = inSheet(find.byType(Scrollable)).first;
+      await tester.scrollUntilVisible(
+        inSheet(find.text(en.taskDetailShowComments)),
+        200,
+        scrollable: list,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(inSheet(find.text(en.taskDetailShowComments)));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        inSheet(find.text('notes.pdf')),
+        -200,
+        scrollable: list,
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(inSheet(find.text('notes.pdf')));
+      await tester.pump();
+      expect(inSheet(find.text(en.attachmentDownloading)), findsOneWidget);
+      await tester.drag(list, const Offset(0, -4000));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(inSheet(find.text('Comment 20')), findsOneWidget);
+      expect(inSheet(find.text('notes.pdf')), findsNothing);
+      expect(data.attachments.cancelTokens.single!.isCancelled, isFalse);
+      download.complete();
+      await tester.pumpAndSettle();
+      expect(data.fileActions.calls, [
+        'openWith /cache/attachments/4/5/notes.pdf application/pdf',
+      ]);
+    });
+
+    testWidgets('a notice appearing above the attachments keeps a running '
+        'download', (tester) async {
+      final download = Completer<void>();
+      data.attachments.beforeCall = (_) => download.future;
+      await openDetail(tester, data.tasks.find(4)!);
+
+      await tester.tap(inSheet(find.text('notes.pdf')));
+      await tester.pump();
+      data.engine.emit(
+        SyncFailed(
+          failure: const NetworkFailure(NetworkProblem.unreachable),
+          lastSyncedAt: now,
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(inSheet(find.byType(OfflineNotice)), findsOneWidget);
+      expect(inSheet(find.text(en.attachmentDownloading)), findsOneWidget);
+      expect(data.attachments.cancelTokens.single!.isCancelled, isFalse);
+      download.complete();
+      await tester.pumpAndSettle();
+      expect(data.fileActions.calls, hasLength(1));
     });
 
     testWidgets('a delete or a cover change says so on the row, not that it '

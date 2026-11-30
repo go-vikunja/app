@@ -379,6 +379,44 @@ void main() {
       expect(editable.focusNode!.hasFocus, isTrue);
     });
 
+    testWidgets('a typed title stays when a drag takes the focus and the '
+        'sheet scrolls the field far away and back', (tester) async {
+      data.tasks.all = [
+        for (final task in data.tasks.all)
+          if (task.id == 1)
+            task.copyWith(
+              description: [
+                for (var step = 1; step <= 60; step++) '<p>Step $step</p>',
+              ].join(),
+            )
+          else
+            task,
+      ];
+      await openDetail(tester, 'Plan the trip');
+      // A phone's height, so the field can leave the list's reach.
+      usePhoneSurface(tester);
+      await tester.pumpAndSettle();
+      final field = inSheet(
+        find.widgetWithText(TextField, en.taskDetailAddSubtask),
+      );
+      final list = inSheet(find.byType(Scrollable)).first;
+      await tester.scrollUntilVisible(field, 100, scrollable: list);
+      await tester.pumpAndSettle();
+      await tester.enterText(field, 'Check in');
+      await tester.pumpAndSettle();
+
+      await tester.drag(list, const Offset(0, -4000));
+      await tester.pumpAndSettle();
+      expect(inSheet(find.text(en.taskDetailAddRelation)), findsOneWidget);
+      expect(field, findsNothing);
+      await tester.drag(list, const Offset(0, 4000));
+      await tester.pumpAndSettle();
+
+      final editable = tester.widget<TextField>(field);
+      expect(editable.controller!.text, 'Check in');
+      expect(editable.focusNode!.hasFocus, isFalse);
+    });
+
     testWidgets('a task without subtasks still offers the field, the only '
         'row of the card, which stays its last', (tester) async {
       await openDetail(tester, 'Buy sunscreen');

@@ -42,7 +42,7 @@ typedef TaskDetailPlace = ({
 /// The detail's actions on its task: done with its Undo, delete with the
 /// bin's Undo, duplicate, follow and reactions. They ask through the
 /// sheet's context and say what happened in the sheet's own messenger, or
-/// below the sheet once it has gone. Notifies while a duplicate or a
+/// below or beside it once it has gone. Notifies while a duplicate or a
 /// reaction is under way.
 final class TaskDetailActions extends ChangeNotifier {
   new({
@@ -86,8 +86,8 @@ final class TaskDetailActions extends ChangeNotifier {
   /// As it was before the done whose Undo is up.
   Task? _undoTask;
 
-  /// Shows the Undo that is up below the sheet once the sheet goes.
-  VoidCallback? _handOverUndo;
+  /// Shows the Undo that is up below or beside the detail once it goes.
+  Future<void> Function()? _handOverUndo;
 
   bool get duplicating => _duplicating;
 
@@ -103,7 +103,9 @@ final class TaskDetailActions extends ChangeNotifier {
   void dispose() {
     if (_handOverUndo case final handOver?) {
       // The tree is locked while it unmounts the sheet.
-      WidgetsBinding.instance.addPostFrameCallback((_) => handOver());
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => unawaited(handOver()),
+      );
     }
     follow.dispose();
     super.dispose();
@@ -115,9 +117,11 @@ final class TaskDetailActions extends ChangeNotifier {
 
   /// A done shows the lists' "Marked as done · Undo" in the sheet; its Undo
   /// gives a repeating [task] its dates and reminders back. Reopening the
-  /// task whose Undo is up is that Undo, and takes it away. A sheet closed
-  /// while it is up hands it to what is below, as the row may have left the
-  /// list there; the pane keeps it in its own messenger.
+  /// task whose Undo is up is that Undo, and takes it away. A detail that
+  /// goes while it is up, a sheet closed or a pane closed or showing
+  /// another task, hands it to the screen below or beside it, as the row
+  /// may have left the list there; beside the pane it waits for what the
+  /// list says, and a task no longer on the device gets none.
   Future<void> setDone(
     TaskRepository repository,
     Task task, {
@@ -156,34 +160,72 @@ final class TaskDetailActions extends ChangeNotifier {
         action: 'Undoing a done',
       ),
     );
-    _undoTask = task;
-    _handOverUndo = _place().paneDeleted == null ? _undoBelow(undo) : null;
-    await showMarkedDoneSnackBar(_context, messenger: messenger, onUndo: undo);
-    if (_undoTask?.id == task.id) {
-      _undoTask = null;
-      _handOverUndo = null;
+    void undone() {
+      if (identical(_undoTask, task)) {
+        _undoTask = null;
+        _handOverUndo = null;
+      }
     }
+
+    _undoTask = task;
+    _handOverUndo = _undoBelow(repository, task.id, undo);
+    // Its closed future completes only once the snackbar has slid away,
+    // and a detail that goes meanwhile must not offer the Undo again.
+    await showMarkedDoneSnackBar(
+      _context,
+      messenger: messenger,
+      onUndo: () {
+        undone();
+        undo();
+      },
+    );
+    undone();
   }
 
-  VoidCallback _undoBelow(VoidCallback onUndo) {
-    final below = _place().messengerBelow;
+  Future<void> Function() _undoBelow(
+    TaskRepository repository,
+    int taskId,
+    VoidCallback onUndo,
+  ) {
+    final place = _place();
+    final below = place.messengerBelow;
+    // Beside the pane the list may have said something newer meanwhile.
+    final replace = place.paneDeleted == null;
     final screenMessenger = ScaffoldMessenger.maybeOf(_context);
     final l10n = _context.l10n;
     final persist = MediaQuery.accessibleNavigationOf(_context);
     // The sheet's ref is gone by the time the Undo is handed over.
     final container = ProviderScope.containerOf(_context, listen: false);
     final account = container.read(activeAccountIdProvider);
-    return () {
+    ScaffoldMessengerState? target() {
       final messenger = below?.currentState ?? screenMessenger;
-      if (messenger == null || !messenger.mounted) return;
+      if (messenger == null || !messenger.mounted) return null;
       // An account switch closed the sheet; the Undo would act on the
       // previous account.
-      if (container.read(activeAccountIdProvider) != account) return;
+      if (container.read(activeAccountIdProvider) != account) return null;
+      return messenger;
+    }
+
+    return () async {
+      if (target() == null) return;
+      // A list beside the pane may have deleted the task, which closed it.
+      final Task? stored;
+      try {
+        stored = await findLocalTask(repository, taskId);
+      } on Object catch (error) {
+        _log.warning(
+          'Reading a task for its Undo failed: ${error.runtimeType}',
+        );
+        return;
+      }
+      final messenger = target();
+      if (stored == null || messenger == null) return;
       unawaited(
         showMarkedDoneSnackBarIn(
           messenger,
           l10n: l10n,
           persist: persist,
+          replace: replace,
           onUndo: onUndo,
         ),
       );

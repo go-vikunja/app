@@ -1544,6 +1544,9 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
                       ),
                     ),
                   TaskAttachmentsSection(
+                    // Keeps a running download when rows above come or go,
+                    // such as the offline or details notice.
+                    key: const ValueKey('attachments'),
                     task: task,
                     details: details,
                     controller: _details,

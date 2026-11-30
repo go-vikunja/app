@@ -71,15 +71,27 @@ class TaskAttachmentsSection extends ConsumerStatefulWidget {
       _TaskAttachmentsSectionState();
 }
 
-class _TaskAttachmentsSectionState
-    extends ConsumerState<TaskAttachmentsSection> {
+class _TaskAttachmentsSectionState extends ConsumerState<TaskAttachmentsSection>
+    with AutomaticKeepAliveClientMixin {
   final _busy = <int, _Busy>{};
   final _downloads = <int, CancelToken>{};
+  var _handingOn = 0;
   var _picking = false;
   var _queueing = false;
 
+  // The sheet's list drops a section that scrolls far away, and dispose
+  // cancels its downloads; only closing the sheet should.
+  @override
+  bool get wantKeepAlive =>
+      _busy.isNotEmpty || _handingOn > 0 || _picking || _queueing;
+
   AttachmentRepository? get _attachments =>
       ref.read(attachmentRepositoryProvider);
+
+  void _setBusy(VoidCallback change) {
+    setState(change);
+    updateKeepAlive();
+  }
 
   @override
   void dispose() {
@@ -102,6 +114,7 @@ class _TaskAttachmentsSectionState
     final afterClose = widget.onMessageAfterClose;
     final maxBytes = _attachments?.maxUploadBytes ?? defaultMaxUploadBytes;
     _picking = true;
+    updateKeepAlive();
     final PickedFiles picked;
     try {
       picked = await ref
@@ -113,12 +126,13 @@ class _TaskAttachmentsSectionState
       return;
     } finally {
       _picking = false;
+      if (mounted) updateKeepAlive();
     }
     if (picked.isEmpty) return;
     // Queued even when the sheet closed meanwhile: the user picked them.
     // Those whose location stayed go only when the user says so, which a
     // closed sheet cannot ask; they are left out, and that is said below.
-    if (mounted) setState(() => _queueing = true);
+    if (mounted) _setBusy(() => _queueing = true);
     try {
       final asked = mounted;
       final files = await withoutUnwantedLocations(
@@ -146,7 +160,7 @@ class _TaskAttachmentsSectionState
         widget.onMessage(text);
       }
     } finally {
-      if (mounted) setState(() => _queueing = false);
+      if (mounted) _setBusy(() => _queueing = false);
     }
   }
 
@@ -251,7 +265,7 @@ class _TaskAttachmentsSectionState
     final attachments = _attachments;
     if (attachments == null || _busy.containsKey(attachment.id)) return;
     final cancel = CancelToken();
-    setState(() {
+    _setBusy(() {
       _busy[attachment.id] = _Busy.downloading;
       _downloads[attachment.id] = cancel;
     });
@@ -269,14 +283,19 @@ class _TaskAttachmentsSectionState
       return;
     } finally {
       _downloads.remove(attachment.id);
-      if (mounted) setState(() => _busy.remove(attachment.id));
+      if (mounted) _setBusy(() => _busy.remove(attachment.id));
     }
     if (cancel.isCancelled || !mounted) return;
+    _handingOn++;
+    updateKeepAlive();
     try {
       await use(file);
     } on Object catch (error) {
       _log.warning('Handing an attachment on failed: ${error.runtimeType}');
       _message((l10n) => l10n.attachmentFailed);
+    } finally {
+      _handingOn--;
+      if (mounted) updateKeepAlive();
     }
   }
 
@@ -365,7 +384,7 @@ class _TaskAttachmentsSectionState
     Future<void> Function() change,
   ) async {
     if (_attachments == null || _busy.containsKey(attachment.id)) return;
-    setState(() => _busy[attachment.id] = busy);
+    _setBusy(() => _busy[attachment.id] = busy);
     try {
       await change();
       unawaited(widget.controller.refresh());
@@ -373,12 +392,13 @@ class _TaskAttachmentsSectionState
       _log.info('Changing an attachment failed: ${error.runtimeType}');
       _message((l10n) => attachmentFailureText(l10n, error));
     } finally {
-      if (mounted) setState(() => _busy.remove(attachment.id));
+      if (mounted) _setBusy(() => _busy.remove(attachment.id));
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final l10n = context.l10n;
     final attachments = ref.watch(attachmentRepositoryProvider);
     final pending =

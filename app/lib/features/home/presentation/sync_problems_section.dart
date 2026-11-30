@@ -21,6 +21,7 @@ import 'package:vikunja_mobile/features/home/presentation/description_conflict_s
 import 'package:vikunja_mobile/features/home/presentation/sync_problem_message.dart';
 import 'package:vikunja_mobile/features/projects/application/projects_provider.dart';
 import 'package:vikunja_mobile/features/sync/application/outbox_providers.dart';
+import 'package:vikunja_mobile/features/tasks/presentation/confirm_dialog.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/relative_time.dart';
 
 /// The changes the server refused for good, each with Retry and Discard;
@@ -152,6 +153,26 @@ class _ProblemCardState extends ConsumerState<_ProblemCard> {
   Future<void> _discard() => _readingFromServer(
     (repository) => repository.discardSyncProblem(widget.problem.operationId),
   );
+
+  /// Discarding a task create deletes the task with everything typed into
+  /// it, so it asks first, as deleting the task does.
+  Future<void> _confirmDiscard() async {
+    final problem = widget.problem;
+    if (problem.kind == OutboxOperationKind.createTask) {
+      final l10n = context.l10n;
+      final confirmed = await confirmAdaptive(
+        context,
+        title: l10n.syncProblemDiscardTaskTitle,
+        body: isUnconfirmedWrite(problem.failure)
+            ? l10n.syncProblemDiscardTaskBodyUnconfirmed(problem.taskTitle)
+            : l10n.syncProblemDiscardTaskBody(problem.taskTitle),
+        confirmLabel: l10n.syncProblemDiscard,
+        destructive: true,
+      );
+      if (!confirmed || !mounted) return;
+    }
+    await _discard();
+  }
 
   Future<void> _useWebDescription() => _readingFromServer(
     (repository) => repository.useWebDescription(widget.problem.operationId),
@@ -392,7 +413,7 @@ class _ProblemCardState extends ConsumerState<_ProblemCard> {
                 ),
               ),
             TextButton(
-              onPressed: enabled ? () => unawaited(_discard()) : null,
+              onPressed: enabled ? () => unawaited(_confirmDiscard()) : null,
               style: buttonStyle,
               child: Text(l10n.syncProblemDiscard),
             ),

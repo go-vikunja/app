@@ -1887,6 +1887,30 @@
   },
   "syncProblemFailedJustNow": "Failed just now",
   "syncProblemDiscard": "Discard",
+  "syncProblemDiscardTaskTitle": "Discard the task?",
+  "@syncProblemDiscardTaskTitle": {
+    "description": "Title of the question when Discard is tapped on a sync problem of a task created on this device, in the Sync problems section of the Account tab: discarding deletes the task from this device. Its buttons are Cancel and syncProblemDiscard; the body is syncProblemDiscardTaskBody or syncProblemDiscardTaskBodyUnconfirmed."
+  },
+  "syncProblemDiscardTaskBody": "“{title}” is deleted from this device with everything in it, including attachments not yet uploaded. This cannot be undone.",
+  "@syncProblemDiscardTaskBody": {
+    "description": "Text of the question syncProblemDiscardTaskTitle when the server refused to create the task: the task, its description, reminders and the attachments still waiting to be uploaded are deleted from this device for good. The server never had it, so nothing goes to the trash. title is the task's title.",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "example": "Pay the bill"
+      }
+    }
+  },
+  "syncProblemDiscardTaskBodyUnconfirmed": "“{title}” is deleted from this device with everything in it, including attachments not yet uploaded. If the server has it already, it stays there. This cannot be undone.",
+  "@syncProblemDiscardTaskBodyUnconfirmed": {
+    "description": "Text of the question syncProblemDiscardTaskTitle when the task was sent to the server without an answer, so the server may have created it already: the task, its description, reminders and the attachments still waiting to be uploaded are deleted from this device for good; a task the server made stays on the server. title is the task's title.",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "example": "Pay the bill"
+      }
+    }
+  },
   "syncProblemsRetryAll": "Try all again",
   "@syncProblemsRetryAll": {
     "description": "Button beside the Sync problems heading in the Account tab, shown while two or more problems offer Try again: sends every one of them again at once, as each problem's own Try again button does."
