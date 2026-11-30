@@ -6,6 +6,7 @@ import XCTest
 final class WidgetTimelineTests: XCTestCase {
   private var container: URL!
   private var widgets: URL { container.appendingPathComponent("widgets", isDirectory: true) }
+  private var lockedPaths: [String] = []
 
   private let now = Date(timeIntervalSince1970: 1_793_000_000)
   private var dueSoon: Date { now.addingTimeInterval(3600) }
@@ -22,6 +23,7 @@ final class WidgetTimelineTests: XCTestCase {
   }
 
   override func tearDownWithError() throws {
+    try unlock()
     AppGroupStore.container = nil
     try FileManager.default.removeItem(at: container)
   }
@@ -199,6 +201,7 @@ final class WidgetTimelineTests: XCTestCase {
   func testAWidgetWithoutAnAccountShowsTheActiveOneAndAsksForOneWithoutCatalogs() throws {
     let intent = TasksWidgetIntent()
     intent.account = .active
+    XCTAssertFalse(AppGroupStore.filesLocked)
     XCTAssertTrue(isNoAccount(intent.resolution))
     try writeCatalog("b", name: "Bob")
     try writeCatalog("a", name: "Zoe")
@@ -283,6 +286,66 @@ final class WidgetTimelineTests: XCTestCase {
     guard case .accountRemoved = intent.resolution else {
       return XCTFail("Expected a removed account")
     }
+  }
+
+  // MARK: Before the first unlock
+
+  func testFilesThatCannotBeReadYetAreNoRemovedAccount() throws {
+    try writeCatalog("a", name: "Alice")
+    try writeHost(activeAccountId: "a", linkKey: nil)
+    let bound = TasksWidgetIntent()
+    bound.account = AccountEntity(AccountCatalog.Account(id: "a", name: "Alice"))
+    let active = TasksWidgetIntent()
+    active.account = .active
+    let removed = TasksWidgetIntent()
+    removed.account = AccountEntity(removed: "gone")
+    try lock("host.json")
+    try lock("catalogs/a.json")
+
+    XCTAssertTrue(AppGroupStore.filesLocked)
+    for intent in [bound, active, removed] {
+      XCTAssertTrue(isLocked(intent.resolution))
+    }
+
+    try unlock()
+    XCTAssertFalse(AppGroupStore.filesLocked)
+    for intent in [bound, active] {
+      guard case .selection(let chosen) = intent.resolution else {
+        return XCTFail("Expected a selection")
+      }
+      XCTAssertEqual(chosen.key, "a.today")
+    }
+    guard case .accountRemoved = removed.resolution else {
+      return XCTFail("Expected a removed account")
+    }
+  }
+
+  func testWhileLockedTheWidgetSaysToOpenTheAppAndLooksAgainSoon() throws {
+    let timeline = TasksTimeline(resolution: .locked, now: now)
+
+    XCTAssertEqual(timeline.entries.count, 1)
+    guard case .message(let title, let text, let link) = timeline.entries[0].content else {
+      return XCTFail("Expected a message, got \(timeline.entries[0].content)")
+    }
+    XCTAssertNil(title)
+    XCTAssertEqual(text, "Open Vikunja to load your tasks")
+    XCTAssertEqual(link?.absoluteString, "vikunja-io.vikunja.app://widget/open")
+    XCTAssertEqual(timeline.reloadDate, now.addingTimeInterval(900))
+  }
+
+  func testAQuickAddWidgetBoundToAnAccountOpensTheAppWhileLocked() throws {
+    let provider = QuickAddProvider()
+    let quickAdd = QuickAddWidgetIntent()
+    quickAdd.account = AccountEntity(AccountCatalog.Account(id: "a", name: "Alice"))
+
+    XCTAssertEqual(
+      provider.entry(for: quickAdd, locked: true).link?.absoluteString,
+      "vikunja-io.vikunja.app://widget/open")
+
+    quickAdd.account = .active
+    XCTAssertEqual(
+      provider.entry(for: quickAdd, locked: true).link?.absoluteString,
+      "vikunja-io.vikunja.app://widget/new-task")
   }
 
   // MARK: Links
@@ -373,6 +436,27 @@ final class WidgetTimelineTests: XCTestCase {
   private func isNoAccount(_ resolution: ListResolution) -> Bool {
     if case .noAccount = resolution { return true }
     return false
+  }
+
+  private func isLocked(_ resolution: ListResolution) -> Bool {
+    if case .locked = resolution { return true }
+    return false
+  }
+
+  /// Unreadable as files protected until the first unlock are before it:
+  /// both fail with `CocoaError.fileReadNoPermission`.
+  private func lock(_ path: String) throws {
+    try FileManager.default.setAttributes(
+      [.posixPermissions: 0], ofItemAtPath: widgets.appendingPathComponent(path).path)
+    lockedPaths.append(path)
+  }
+
+  private func unlock() throws {
+    for path in lockedPaths {
+      try FileManager.default.setAttributes(
+        [.posixPermissions: 0o644], ofItemAtPath: widgets.appendingPathComponent(path).path)
+    }
+    lockedPaths = []
   }
 
   private func project(accountId: String) -> ListItem {

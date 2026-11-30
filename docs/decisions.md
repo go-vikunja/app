@@ -587,6 +587,7 @@ How the code carries this out: [architecture 5.4](architecture.md#54-online-only
 - **"Upload with location?"**: a file whose location could not be removed goes up only when the user chooses Upload; Skip, the default, deletes the copy.
 - **Downloads** send the token only to the account's own server; a file is handed on only at the attachment's listed size, when it has one, and resumed only after a check (why: a captive portal's or a proxy's page in the file's place would otherwise be opened, shared or saved under the attachment's name).
 - **Share to Vikunja on Android** uses a pass-through activity of the app's own (why: the share plugins use names the sending app chooses and read `file://` paths) and reads only another app's `content://` files, refusing one whose provider cannot be looked up (why: that provider could be the app's own). A sending app gets time limits, and Cancel or removing the row ends a copy at once (why: any app can share to the app, and a provider that never answers would hold every later share). iOS: [Identity and scope](#identity-and-scope).
+- **The Android Files picker shows while it describes and copies the picked files** ("Preparing files…" under a task's attachments, "Preparing the image…" in the description editor, each with Cancel) and calls each provider on a thread of its own, with the share target's limits on describing and on a copy where nothing arrives, but none on opening a file (why: a file kept online may download for minutes before it opens, and a provider that never answers would hold every later pick).
 - **Open on Android goes by the type of the file's name,** not the server's, and a web page, XML or SVG file is offered for saving or sharing instead of opening; attachment names show as the file on the device is named, without control and direction characters (why: the server types an upload by its content, which the uploader controls, and a browser would run such a file; a right-to-left override can make `x.html` read as a PDF).
 
 ### Offline
@@ -601,7 +602,7 @@ Limits:
 - *App:* A misleading link whose text does not read like an address opens on a tap ([threat model](threat-model.md) R31).
 - *Server:* Attachment lists are not synced (why: before 2.7.1 an upload does not bump `updated`).
 - *App:* Location removal misses some places, such as place names (on iOS those outside IPTC's location structures), maker notes, a video's GPS track, and the parts after a JPEG's first image; videos picked as files keep their location. On iOS, PNG text chunks named for GPS are removed without changing the other chunks.
-- *Platform:* An Android share provider that never answers keeps its thread until its process ends.
+- *Platform:* An Android share or picker provider that never answers keeps its thread until its process ends; while all four of the picker's calls are held so, a picked file fails at once.
 - *Not built:* Image paste, Markdown paste, collaborative editing, images and attachments in comments.
 
 ## Notifications and widgets
@@ -656,6 +657,7 @@ Limits:
 - *Server:* A follow change made on the web reaches the phone only with the next read of the task; until then it may ring once more or stay silent.
 - *App:* Reminders that a background run, notification action or widget worker schedules for an account removed at that moment stay, and can ring, until the app's next start when the OS ends that isolate before it looks at the registry again.
 - *Platform:* iOS widgets refresh with the app closed only through background runs.
+- *Platform:* From a restart until the first unlock, iOS widgets cannot read the app's files, which stay protected until then (why: unprotected, the tasks could be read from a device not unlocked since its restart); a Tasks widget says "Open Vikunja to load your tasks", never "Account removed", a Quick add widget set to an account or a project only opens the app, and both look again every 15 minutes.
 - *App:* An iOS widget's Done reaches the server only at the app's next start, resume, background run or notification action (why: the extension holds no token).
 - *Platform:* On Android a notification action's hold begins only once its Dart code runs, and a worker past its expedited quota may start late; a process ended before then loses a Done or Snooze not yet written, its notification already gone.
 - *App:* The widget host can act as the app through Glance's list template and sees the link key ([R17](threat-model.md#7-residual-and-accepted-risks)); accepted. A fixed list with "+N more" or an own list behind a checking trampoline would close it.
@@ -823,6 +825,7 @@ How the code carries this out: [architecture 3](architecture.md#3-inside-the-app
 - **A button that shows or hides something is named by what a tap does,** such as "Hide subtasks of …" or "Show password", where a switch or chip keeps its name; one that shows or hides rows or options also says expanded or collapsed, which Android 16 and later read (why: iOS reads no expanded state, so a fixed name would not tell VoiceOver users what a tap does).
 - **Targets are 48 dp:** chips take the standard density (why: the compact density shrinks a chip's tap target); the Tasks widget's Done is a 48 dp button named after its task (why: Glance's own checkbox is 32 dp and has no name).
 - **Single-pointer ways** exist to move a card to another column, move a column, change a project's parent or a task's project, and frame the avatar's crop (zoom and arrow buttons beside dragging and pinching).
+- **On iOS a date with a time is picked on date wheels, then on a time wheel,** Cancel at the time keeping the day ([QA-8](#quick-add)) (why: one wheel of days with their times never shows the year and moves one day per VoiceOver swipe).
 
 ### Deviations from WCAG 2.2 AA
 

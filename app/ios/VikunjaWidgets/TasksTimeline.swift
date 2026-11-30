@@ -97,6 +97,10 @@ struct TasksTimeline {
       self.init(
         message: String(localized: "Open Vikunja to load your tasks"), link: WidgetLinks.open(),
         now: now)
+    case .locked:
+      self.init(
+        message: String(localized: "Open Vikunja to load your tasks"), link: WidgetLinks.open(),
+        now: now, reloadAfter: AppGroupStore.lockedReload)
     case .accountRemoved:
       self.init(
         title: String(localized: "Account removed"),
@@ -116,9 +120,11 @@ struct TasksTimeline {
     }
   }
 
-  private init(title: String? = nil, message: String, link: URL?, now: Date) {
+  private init(
+    title: String? = nil, message: String, link: URL?, now: Date, reloadAfter: TimeInterval = 3600
+  ) {
     entries = [TasksEntry(date: now, content: .message(title: title, text: message, link: link))]
-    reloadDate = now.addingTimeInterval(3600)
+    reloadDate = now.addingTimeInterval(reloadAfter)
   }
 
   private init(snapshot: ListSnapshot, selection: ListSelection, now: Date) {

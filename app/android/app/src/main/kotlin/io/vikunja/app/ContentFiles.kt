@@ -3,6 +3,8 @@ package io.vikunja.app
 import android.content.ContentResolver
 import android.net.Uri
 import android.os.CancellationSignal
+import android.os.Handler
+import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.system.ErrnoException
 import android.system.Os
@@ -14,11 +16,34 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.io.OutputStream
 import java.util.UUID
+import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReferenceArray
 
 // Files other apps hand over by content URI, for shares and the document
 // picker: what the provider says about them, and copies capped at a size,
 // read in small pieces. Both run on a background thread; neither logs
 // anything about the file.
+
+// A provider's time to describe a file, counted from its previous answer.
+internal const val DESCRIBE_LIMIT_MILLIS = 10_000L
+
+// How long a copy may go without a byte once its file is open.
+internal const val IDLE_LIMIT_MILLIS = 30_000L
+
+internal const val WATCH_INTERVAL_MILLIS = 5_000L
+
+// openLimit null: opening may take as long as it takes.
+internal fun copyOverdue(now: Long, started: Long, lastProgress: Long?, openLimit: Long?, idleLimit: Long) =
+    if (lastProgress == null) {
+        openLimit != null && now - started >= openLimit
+    } else {
+        now - lastProgress >= idleLimit
+    }
+
+internal fun describeOverdue(now: Long, lastAnswer: Long, limit: Long) = now - lastAnswer >= limit
 
 class TooLargeException : IOException()
 
@@ -70,29 +95,62 @@ fun describeContent(
     )
 }
 
-// Returns the bytes copied; throws TooLargeException past maxBytes. A
-// failed copy leaves nothing behind.
-fun copyCapped(resolver: ContentResolver, uri: Uri, target: File, maxBytes: Long): Long {
-    try {
-        var copied = 0L
-        val input = resolver.openInputStream(uri) ?: throw IOException("no stream")
-        input.use { source ->
-            FileOutputStream(target).use { sink ->
-                val buffer = ByteArray(COPY_BUFFER_BYTES)
-                while (true) {
-                    val read = source.read(buffer)
-                    if (read < 0) break
-                    copied += read
-                    if (copied > maxBytes) throw TooLargeException()
-                    sink.write(buffer, 0, read)
-                }
-            }
-        }
-        return copied
-    } catch (error: Exception) {
-        target.delete()
-        throw error
+// What the providers say about the files, as far as each answers within
+// DESCRIBE_LIMIT_MILLIS of the previous answer. Called and answered on
+// [main]; the calls run in one of [slots] on [calls], and without a free
+// slot none is made. [reply] gets null for a file without an answer, after
+// [stalled] got the authority of the provider that ran out of time.
+internal fun describeWithin(
+    resolver: ContentResolver,
+    uris: List<Uri>,
+    main: Handler,
+    calls: Executor,
+    slots: CallSlots,
+    stalled: (String) -> Unit,
+    reply: (List<Map<String, Any?>?>) -> Unit,
+) {
+    val files = AtomicReferenceArray<Map<String, Any?>>(uris.size)
+    val signal = CancellationSignal()
+    val answered = AtomicBoolean(false)
+    val lastAnswer = AtomicLong(SystemClock.elapsedRealtime())
+    val describing = AtomicInteger(-1)
+    lateinit var watch: Runnable
+    val finish = Runnable {
+        if (!answered.compareAndSet(false, true)) return@Runnable
+        main.removeCallbacks(watch)
+        signal.cancel()
+        reply(List(uris.size) { index -> files.get(index) })
     }
+    watch = object : Runnable {
+        override fun run() {
+            val now = SystemClock.elapsedRealtime()
+            val last = lastAnswer.get()
+            if (!describeOverdue(now, last, DESCRIBE_LIMIT_MILLIS)) {
+                main.postDelayed(this, DESCRIBE_LIMIT_MILLIS - (now - last))
+                return
+            }
+            uris.getOrNull(describing.get())?.authority?.let(stalled)
+            finish.run()
+        }
+    }
+    if (uris.isEmpty() || !slots.tryTake()) {
+        finish.run()
+        return
+    }
+    calls.execute {
+        try {
+            for ((index, uri) in uris.withIndex()) {
+                if (answered.get()) return@execute
+                describing.set(index)
+                files.set(index, describeContent(resolver, uri, signal))
+                lastAnswer.set(SystemClock.elapsedRealtime())
+            }
+            main.post(finish)
+        } finally {
+            slots.give()
+        }
+    }
+    main.postDelayed(watch, DESCRIBE_LIMIT_MILLIS)
 }
 
 // For a file another app sends, which may never deliver it: [signal]
@@ -179,6 +237,46 @@ private fun isReadable(fd: FileDescriptor, millis: Int): Boolean {
 }
 
 fun randomFileName(): String = UUID.randomUUID().toString().replace("-", "")
+
+// Where copies go under random names. Open and unlink are ordered so a
+// stopped worker cannot recreate a file after cancellation or cleanup,
+// even if its provider answers late.
+internal class CopyDirectory(private val directory: File) {
+    fun target(): File = File(directory, randomFileName())
+
+    @Synchronized
+    fun open(target: File, stopped: () -> Boolean): FileOutputStream {
+        if (stopped()) throw CopyStoppedException()
+        directory.mkdirs()
+        return FileOutputStream(target)
+    }
+
+    @Synchronized
+    fun discard(target: File) {
+        target.delete()
+    }
+
+    @Synchronized
+    fun purge() {
+        directory.deleteRecursively()
+    }
+}
+
+// At most max calls out at a time; a call stuck in a provider keeps its
+// slot until the provider answers.
+internal class CallSlots(private val max: Int) {
+    private val taken = AtomicInteger(0)
+
+    fun tryTake(): Boolean {
+        if (taken.incrementAndGet() <= max) return true
+        taken.decrementAndGet()
+        return false
+    }
+
+    fun give() {
+        taken.decrementAndGet()
+    }
+}
 
 // Every file in the directory, or only the ones older than olderThanMillis.
 fun purgeFiles(directory: File, olderThanMillis: Long = 0) {

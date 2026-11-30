@@ -1,15 +1,16 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_logic/vikunja_logic.dart' show withDefaultTime;
 import 'package:vikunja_mobile/app/l10n/picker_localizations.dart';
+import 'package:vikunja_mobile/features/common/presentation/day_picker.dart';
 import 'package:vikunja_mobile/features/tasks/application/date_shortcuts.dart';
 import 'package:vikunja_mobile/features/tasks/application/display_settings.dart';
-import 'package:vikunja_mobile/features/tasks/presentation/pickers/cupertino_picker_sheet.dart';
+import 'package:vikunja_mobile/features/tasks/presentation/pickers/time_picker.dart';
 
 /// A date with a time: the Material date picker followed by the time
-/// picker, or one Cupertino wheel. Starts from [current], else today at the
-/// user's default due time or the breakpoint time for [now]. The calendar
-/// starts the week and the clock counts the hours as [display] says.
+/// picker, or on iOS a wheel of days, months and years followed by one of
+/// hours and minutes. Starts from [current], else today at the user's
+/// default due time or the breakpoint time for [now]. The calendar starts
+/// the week and the clock counts the hours as [display] says.
 /// Returns a local instant, or null when the user backed out of the date.
 /// Backing out of the time keeps the picked day as a date-only pick
 /// ([dayWithTime]): at the time the clock started from, except a time on
@@ -26,13 +27,12 @@ Future<DateTime?> pickDateTime(
       current?.toLocal() ??
       withDefaultTime(now, now: now, defaultTime: display.defaultDueTime);
   return switch (Theme.of(context).platform) {
-    TargetPlatform.iOS || TargetPlatform.macOS => showCupertinoPickerSheet(
+    TargetPlatform.iOS || TargetPlatform.macOS => _pickWithCupertinoWheels(
       context,
-      mode: CupertinoDatePickerMode.dateAndTime,
+      current: current,
       initial: initial,
-      use24Hour:
-          display.use24HourFormat ??
-          MediaQuery.alwaysUse24HourFormatOf(context),
+      now: now,
+      display: display,
     ),
     _ => _pickWithMaterialDialogs(
       context,
@@ -42,6 +42,45 @@ Future<DateTime?> pickDateTime(
       display: display,
     ),
   };
+}
+
+/// From 2000 to the end of the year 50 years on, widened to a stored date
+/// outside that: clamping would change the date on a plain OK or Done.
+({DateTime first, DateTime last}) _dayRange(DateTime initial, DateTime now) {
+  final initialDay = DateUtils.dateOnly(initial);
+  final usualFirst = DateTime(2000);
+  final usualLast = DateTime(now.year + 50, 12, 31);
+  return (
+    first: initialDay.isBefore(usualFirst) ? initialDay : usualFirst,
+    last: initialDay.isAfter(usualLast) ? initialDay : usualLast,
+  );
+}
+
+/// The day on its own wheels shows the year and moves a month or a year
+/// at a time, which one wheel of days with their times cannot.
+Future<DateTime?> _pickWithCupertinoWheels(
+  BuildContext context, {
+  required DateTime? current,
+  required DateTime initial,
+  required DateTime now,
+  required DisplaySettings display,
+}) async {
+  final range = _dayRange(initial, now);
+  final day = await pickDay(
+    context,
+    initial: initial,
+    first: range.first,
+    last: range.last,
+    now: now,
+  );
+  if (day == null || !context.mounted) return null;
+  final time = await pickTimeOfDay(
+    context,
+    initial: TimeOfDay.fromDateTime(initial),
+    display: display,
+    title: MaterialLocalizations.of(context).formatFullDate(day),
+  );
+  return _withTime(day, time, current: current, now: now, display: display);
 }
 
 Future<DateTime?> _pickWithMaterialDialogs(
@@ -55,16 +94,12 @@ Future<DateTime?> _pickWithMaterialDialogs(
     firstDayOfWeekIndex: display.firstDayOfWeekIndex,
     use24HourFormat: display.use24HourFormat,
   );
-  // A stored date outside the usual range widens it: clamping would change
-  // the date on a plain OK.
-  final initialDay = DateUtils.dateOnly(initial);
-  final usualFirst = DateTime(2000);
-  final usualLast = DateTime(now.year + 50, 12, 31);
+  final range = _dayRange(initial, now);
   final day = await showDatePicker(
     context: context,
     initialDate: initial,
-    firstDate: initialDay.isBefore(usualFirst) ? initialDay : usualFirst,
-    lastDate: initialDay.isAfter(usualLast) ? initialDay : usualLast,
+    firstDate: range.first,
+    lastDate: range.last,
     currentDate: now,
     builder: formats,
   );
@@ -74,13 +109,20 @@ Future<DateTime?> _pickWithMaterialDialogs(
     initialTime: TimeOfDay.fromDateTime(initial),
     builder: formats,
   );
-  if (time == null) {
-    return dayWithTime(
-      day,
-      current: current,
-      now: now,
-      defaultTime: display.defaultDueTime,
-    );
-  }
-  return DateTime(day.year, day.month, day.day, time.hour, time.minute);
+  return _withTime(day, time, current: current, now: now, display: display);
 }
+
+DateTime _withTime(
+  DateTime day,
+  TimeOfDay? time, {
+  required DateTime? current,
+  required DateTime now,
+  required DisplaySettings display,
+}) => time == null
+    ? dayWithTime(
+        day,
+        current: current,
+        now: now,
+        defaultTime: display.defaultDueTime,
+      )
+    : DateTime(day.year, day.month, day.day, time.hour, time.minute);

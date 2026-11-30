@@ -43,15 +43,27 @@ struct QuickAddProvider: AppIntentTimelineProvider {
   func timeline(for configuration: QuickAddWidgetIntent, in context: Context) async -> Timeline<
     QuickAddEntry
   > {
-    if let key = configuration.catalog?.quickAddKey {
+    let catalog = configuration.catalog
+    if catalog == nil, AppGroupStore.filesLocked {
+      return Timeline(
+        entries: [entry(for: configuration, locked: true)],
+        policy: .after(Date().addingTimeInterval(AppGroupStore.lockedReload)))
+    }
+    if let key = catalog?.quickAddKey {
       SnapshotRequests.mark(key)
     }
     return Timeline(entries: [entry(for: configuration)], policy: .never)
   }
 
   /// Without a catalog (the app has not run, or the account was removed)
-  /// the button still opens a new task in the app's active account.
-  private func entry(for configuration: QuickAddWidgetIntent) -> QuickAddEntry {
+  /// the button still opens a new task in the app's active account. While
+  /// the app's files are `locked`, one set to an account or a project only
+  /// opens the app: its new task would go to the active account.
+  func entry(for configuration: QuickAddWidgetIntent, locked: Bool = false) -> QuickAddEntry {
+    if locked, configuration.account.chosenId != nil || configuration.project != nil {
+      return QuickAddEntry(
+        date: .now, title: String(localized: "New task"), canAdd: true, link: WidgetLinks.open())
+    }
     let catalog = configuration.catalog
     let snapshot = catalog?.quickAddKey.flatMap(ListSnapshot.load(key:))
     let canAdd = catalog?.canAddTasks ?? true

@@ -368,6 +368,102 @@ void main() {
     expect(data.attachments.cancelTokens.single?.isCancelled, isFalse);
   });
 
+  bool imageEnabled(WidgetTester tester) => tester
+      .widget<PopupMenuButton<AttachmentSource>>(
+        find.byType(PopupMenuButton<AttachmentSource>),
+      )
+      .enabled;
+
+  testWidgets('while the picked image is prepared a row says so with '
+      'Cancel, and the image button waits; leaving cancels the pick', (
+    tester,
+  ) async {
+    picker
+      ..files = [photo]
+      ..filesHeld = Completer<void>();
+    await openEditor(tester);
+
+    await insertFrom(tester, en.attachmentSourceFiles, settle: false);
+
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(LinearProgressIndicator),
+      ),
+      findsNothing,
+    );
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    final semantics = tester.ensureSemantics();
+    // Until the menu has gone, its barrier hides the page from screen
+    // readers.
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(
+      tester.getSemantics(find.text(en.editorImagePreparing)),
+      isSemantics(label: en.editorImagePreparing, isLiveRegion: true),
+    );
+    semantics.dispose();
+    expect(find.widgetWithText(TextButton, en.cancel), findsOneWidget);
+    expect(imageEnabled(tester), isFalse);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(DescriptionEditorPage), findsNothing);
+    expect(picker.calls, ['files images single', 'cancelled']);
+    expect(data.attachments.calls, isEmpty);
+  });
+
+  testWidgets('Cancel while the picked image is prepared uploads nothing, '
+      'and Save, which waited, and the image button work again', (
+    tester,
+  ) async {
+    picker
+      ..files = [photo]
+      ..filesHeld = Completer<void>();
+    await openEditor(tester);
+    bridges.last.edit('<p>a b</p>');
+    await tester.pump();
+    await insertFrom(tester, en.attachmentSourceFiles, settle: false);
+    expect(saveEnabled(tester), isFalse);
+
+    await tester.tap(find.widgetWithText(TextButton, en.cancel));
+    await tester.pumpAndSettle();
+
+    expect(picker.calls, ['files images single', 'cancelled']);
+    expect(find.text(en.editorImagePreparing), findsNothing);
+    expect(imageEnabled(tester), isTrue);
+    expect(saveEnabled(tester), isTrue);
+    expect(data.attachments.calls, isEmpty);
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
+  testWidgets('Save in the leave dialog while the picked image is prepared '
+      'saves the description without it, and the page says so', (tester) async {
+    picker
+      ..files = [photo]
+      ..filesHeld = Completer<void>();
+    await openEditor(tester);
+    bridges.last.edit('<p>a b</p>');
+    await tester.pump();
+    await insertFrom(tester, en.attachmentSourceFiles, settle: false);
+
+    await tester.pageBack();
+    await pumpFrames(tester, 5);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.text(en.taskEditSave),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(picker.calls, ['files images single', 'cancelled']);
+    expect(find.text(en.editorImageNotAdded), findsOneWidget);
+    expect(data.tasks.descriptionUpdates, [(1, '<p>a b</p>', '<p>a</p>')]);
+    expect(data.attachments.calls, isEmpty);
+    expect(find.byType(DescriptionEditorPage), findsNothing);
+  });
+
   testWidgets('Save in the leave dialog waits for the upload, saving '
       'meanwhile, and saves the description with the image', (tester) async {
     const src =

@@ -30,8 +30,10 @@ internal class EngineState {
     val pick = PendingCall<MethodChannel.Result> { it.success(emptyList<Any>()) }
     val saveAs = PendingCall<Pair<File, MethodChannel.Result>> { (_, result) -> result.success(false) }
 
-    @Volatile
+    // The files of the latest pick and the copies of picked files still
+    // running; both owned by the main thread.
     var picked: Set<Uri> = emptySet()
+    val pickCopies = DocumentPickerCopies<MethodChannel.Result, PickedCopyJob>()
 
     var relaunching = false
 }

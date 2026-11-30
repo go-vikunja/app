@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -325,6 +326,36 @@ void main() {
         expect(removal.removed.last, _androidShot);
         expect(shot?.path, _androidShot);
         expect(shot?.keptLocation, isFalse);
+      },
+    );
+
+    testWidgets(
+      'a cancel while it is removed from the photos deletes them and hands '
+      'on nothing',
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+      (tester) async {
+        final folder = Directory.systemTemp.createTempSync('picked_photos');
+        addTearDown(() => folder.deleteSync(recursive: true));
+        final photo = File('${folder.path}/IMG_1.jpg')..writeAsStringSync('1');
+        final video = File('${folder.path}/VID_1.mp4')..writeAsStringSync('2');
+        answerPicks((_) => [photo.path, video.path]);
+
+        // Futures made in the test's fake time would wait for a pump.
+        final files = await tester.runAsync(() async {
+          final removing = removal.block();
+          final cancel = PickCancel();
+          final picking = picker().pickPhotos(cancel: cancel);
+          while (removal.paths.isEmpty) {
+            await Future<void>.delayed(const Duration(milliseconds: 1));
+          }
+          cancel.cancel();
+          removing.complete();
+          return await picking;
+        });
+
+        expect(files, isEmpty);
+        expect(photo.existsSync(), isFalse);
+        expect(video.existsSync(), isFalse);
       },
     );
 

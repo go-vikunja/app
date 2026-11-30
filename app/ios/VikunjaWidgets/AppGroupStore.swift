@@ -43,6 +43,23 @@ enum AppGroupStore {
       && name.unicodeScalars.allSatisfy { CharacterSet.fileSafe.contains($0) }
   }
 
+  static let lockedReload: TimeInterval = 15 * 60
+
+  /// From a restart until the first unlock, files protected until the first
+  /// unlock cannot be read, and that must not count as missing. host.json
+  /// tells, as the app writes it on every run.
+  static var filesLocked: Bool {
+    guard let url = root?.appendingPathComponent(hostFile) else { return false }
+    do {
+      _ = try Data(contentsOf: url)
+      return false
+    } catch CocoaError.fileReadNoPermission {
+      return true
+    } catch {
+      return false
+    }
+  }
+
   static func read<T: Decodable>(_ type: T.Type, _ path: String) -> T? {
     guard let url = root?.appendingPathComponent(path),
       let data = try? Data(contentsOf: url)

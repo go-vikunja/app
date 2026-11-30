@@ -79,7 +79,7 @@ class ShareInboxTest {
         assertFalse(late.parentFile!!.exists())
     }
 
-    private fun ShareCopyDirectory.copy(text: String): File =
+    private fun CopyDirectory.copy(text: String): File =
         target().also { target -> open(target) { false }.use { it.write(text.toByteArray()) } }
 
     private fun withCache(test: (File) -> Unit) {

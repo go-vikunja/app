@@ -60,6 +60,7 @@ const overlayRegistry = <String>[
   'account switcher',
   'date-time picker',
   'time picker',
+  'time picker with a date title',
   'day-range picker',
   'project picker',
   'label picker',
@@ -187,10 +188,6 @@ final List<SweepScenario> overlayScenarios = [
       find.byType(DatePickerDialog),
       find.byType(CupertinoDatePicker),
     ),
-    // The wheel sizes its columns to the widest text; the test font's
-    // square glyphs need 524 px for the German date column, where the
-    // system font needs about half. Real widths are the manual pass's.
-    iOSSurface: const Size(540, 740),
   ),
   _overlay(
     'time picker',
@@ -199,6 +196,22 @@ final List<SweepScenario> overlayScenarios = [
         context,
         initial: const TimeOfDay(hour: 9, minute: 30),
         display: const DisplaySettings(),
+      ),
+    ),
+    expectScreen: (_) => _platformFinder(
+      find.byType(TimePickerDialog),
+      find.byType(CupertinoDatePicker),
+    ),
+  ),
+  // The time wheel after the date wheel of the date-time picker on iOS.
+  _overlay(
+    'time picker with a date title',
+    show: (context, _) => unawaited(
+      pickTimeOfDay(
+        context,
+        initial: const TimeOfDay(hour: 9, minute: 30),
+        display: const DisplaySettings(),
+        title: MaterialLocalizations.of(context).formatFullDate(sweepNow),
       ),
     ),
     expectScreen: (_) => _platformFinder(

@@ -11,6 +11,7 @@ import 'package:vikunja_mobile/core/time/clock_provider.dart';
 import 'package:vikunja_mobile/features/attachments/application/attachment_picker.dart';
 import 'package:vikunja_mobile/features/common/presentation/section_card.dart';
 import 'package:vikunja_mobile/features/sync/presentation/offline_notice.dart';
+import 'package:vikunja_mobile/features/tasks/presentation/details/detail_section_rows.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/rich_text/attachment_image_viewer.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_detail_sheet.dart';
 
@@ -88,11 +89,22 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> add(WidgetTester tester, String source) async {
+  /// With [settle] false for a pick still being prepared, whose progress
+  /// never settles.
+  Future<void> add(
+    WidgetTester tester,
+    String source, {
+    bool settle = true,
+  }) async {
     await tester.tap(inSheet(find.text(en.attachmentAdd)));
     await tester.pumpAndSettle();
     await tester.tap(find.text(source).last);
-    await tester.pumpAndSettle();
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+    }
   }
 
   Future<void> choose(
@@ -320,6 +332,65 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    bool addEnabled(WidgetTester tester) =>
+        tester
+            .widget<DetailAddRow>(
+              inSheet(find.widgetWithText(DetailAddRow, en.attachmentAdd)),
+            )
+            .onPressed !=
+        null;
+
+    testWidgets('while the picked files are prepared a row says so, to '
+        'screen readers too, with Cancel, and Add waits; Cancel queues '
+        'nothing and the row goes', (tester) async {
+      picker
+        ..files = const [PickedFile(path: '/cache/big.mov', name: 'big.mov')]
+        ..filesHeld = Completer<void>();
+      await openDetail(tester, data.tasks.find(4)!);
+
+      await add(tester, en.attachmentSourceFiles, settle: false);
+
+      final status = inSheet(find.text(en.attachmentPreparing));
+      expect(status, findsOneWidget);
+      final semantics = tester.ensureSemantics();
+      await tester.pump();
+      expect(
+        tester.getSemantics(status),
+        isSemantics(label: en.attachmentPreparing, isLiveRegion: true),
+      );
+      semantics.dispose();
+      expect(addEnabled(tester), isFalse);
+
+      await tester.tap(inSheet(find.widgetWithText(TextButton, en.cancel)));
+      await tester.pumpAndSettle();
+
+      expect(picker.calls, ['files', 'cancelled']);
+      expect(inSheet(find.text(en.attachmentPreparing)), findsNothing);
+      expect(addEnabled(tester), isTrue);
+      expect(data.tasks.writes, isEmpty);
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('files still being prepared when the sheet closes are queued '
+        'once they are ready', (tester) async {
+      picker
+        ..files = const [PickedFile(path: '/cache/a.pdf', name: 'a.pdf')]
+        ..filesHeld = Completer<void>();
+      await openDetail(tester, data.tasks.find(4)!);
+      await add(tester, en.attachmentSourceFiles, settle: false);
+      expect(inSheet(find.text(en.attachmentPreparing)), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(TaskDetailSheet), findsNothing);
+      picker.filesHeld!.complete();
+      await tester.pumpAndSettle();
+
+      expect(picker.calls, ['files']);
+      expect(data.tasks.writes, ['queueUpload 4 a.pdf move']);
     });
 
     testWidgets('a cancelled picker changes nothing; one that cannot open '

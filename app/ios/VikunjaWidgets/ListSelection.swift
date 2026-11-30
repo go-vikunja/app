@@ -16,14 +16,18 @@ enum ListResolution {
   case noAccount
   case accountRemoved
   case missingItem(accountId: String, kind: ListKind)
+  /// The app's files cannot be read before the first unlock.
+  case locked
 }
 
 extension TasksWidgetIntent {
   var resolution: ListResolution {
     guard let accountId = account.chosenId ?? Catalogs.all().first?.account.id else {
-      return .noAccount
+      return AppGroupStore.filesLocked ? .locked : .noAccount
     }
-    guard let catalog = Catalogs.catalog(for: accountId) else { return .accountRemoved }
+    guard let catalog = Catalogs.catalog(for: accountId) else {
+      return AppGroupStore.filesLocked ? .locked : .accountRemoved
+    }
 
     func link(id: Int? = nil, days: Int? = nil) -> URL? {
       WidgetLinks.url(
@@ -79,6 +83,8 @@ enum SnapshotRequests {
   /// `asking` is the list of the widget whose timeline runs, which the
   /// system may not list yet when it was just placed again.
   static func syncWithPlacedWidgets(asking: String?) async {
+    // Every placed widget would resolve to no list, and its marker would go.
+    guard !AppGroupStore.filesLocked else { return }
     if let asking { mark(asking) }
     let result = await withCheckedContinuation { continuation in
       WidgetCenter.shared.getCurrentConfigurations { continuation.resume(returning: $0) }

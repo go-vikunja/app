@@ -14,12 +14,7 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
-import java.io.FileOutputStream
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.atomic.AtomicLong
-import java.util.concurrent.atomic.AtomicReferenceArray
 
 internal class PendingShare<T> {
     class Entry<T>(val id: Long, val share: T)
@@ -47,33 +42,10 @@ internal class PendingShare<T> {
     }
 }
 
-internal class ShareCopyDirectory(private val directory: File) {
-    fun target(): File = File(directory, randomFileName())
-
-    // Open and unlink are ordered so a stopped worker cannot recreate a
-    // file after cancellation or cleanup, even if its provider answers late.
-    @Synchronized
-    fun open(target: File, stopped: () -> Boolean): FileOutputStream {
-        if (stopped()) throw CopyStoppedException()
-        directory.mkdirs()
-        return FileOutputStream(target)
-    }
-
-    @Synchronized
-    fun discard(target: File) {
-        target.delete()
-    }
-
-    @Synchronized
-    fun purge() {
-        directory.deleteRecursively()
-    }
-}
-
 internal class ShareCopyCache(private val root: File) {
     private val process = File(root, randomFileName())
 
-    fun forShare(id: Long) = ShareCopyDirectory(File(process, id.toString()))
+    fun forShare(id: Long) = CopyDirectory(File(process, id.toString()))
 
     // No share is replayed across processes. Never sweep a live process's
     // directories, even if this work runs after a new copy has started.
@@ -186,16 +158,14 @@ class ShareInbox(private val context: Context, messenger: BinaryMessenger) :
     // taken this one's place.
     private fun describe(entry: PendingShare.Entry<Share>, reply: (Map<String, Any?>?) -> Unit) {
         val share = entry.share
-        val files = AtomicReferenceArray<Map<String, Any?>>(share.uris.size)
-        val signal = CancellationSignal()
-        val answered = AtomicBoolean(false)
-        val lastAnswer = AtomicLong(now())
-        val describing = AtomicInteger(-1)
-        lateinit var watch: Runnable
-        val finish = Runnable {
-            if (!answered.compareAndSet(false, true)) return@Runnable
-            main.removeCallbacks(watch)
-            signal.cancel()
+        describeWithin(
+            context.contentResolver,
+            share.uris,
+            main,
+            providerCalls,
+            slots,
+            stalled = { share.stalled.add(it) },
+        ) { files ->
             reply(
                 answerFor(entry, pending.current) {
                     mapOf(
@@ -203,42 +173,12 @@ class ShareInbox(private val context: Context, messenger: BinaryMessenger) :
                         "subject" to share.subject,
                         "text" to share.text,
                         "files" to share.uris.mapIndexed { index, uri ->
-                            files.get(index) ?: mapOf("uri" to uri.toString(), "name" to "")
+                            files[index] ?: mapOf("uri" to uri.toString(), "name" to "")
                         },
                     )
                 },
             )
         }
-        watch = object : Runnable {
-            override fun run() {
-                val now = now()
-                val last = lastAnswer.get()
-                if (!describeOverdue(now, last, DESCRIBE_LIMIT_MILLIS)) {
-                    main.postDelayed(this, DESCRIBE_LIMIT_MILLIS - (now - last))
-                    return
-                }
-                share.uris.getOrNull(describing.get())?.authority?.let { share.stalled.add(it) }
-                finish.run()
-            }
-        }
-        if (share.uris.isEmpty() || !slots.tryTake()) {
-            finish.run()
-            return
-        }
-        providerCalls.execute {
-            try {
-                for ((index, uri) in share.uris.withIndex()) {
-                    if (answered.get()) return@execute
-                    describing.set(index)
-                    files.set(index, describeContent(context.contentResolver, uri, signal))
-                    lastAnswer.set(now())
-                }
-                main.post(finish)
-            } finally {
-                slots.give()
-            }
-        }
-        main.postDelayed(watch, DESCRIBE_LIMIT_MILLIS)
     }
 
     // Stops the copy once its provider has not opened the file within the
@@ -290,7 +230,7 @@ class ShareInbox(private val context: Context, messenger: BinaryMessenger) :
         val stalled = mutableSetOf<String>()
     }
 
-    private class ShareCopies(val directory: ShareCopyDirectory) {
+    private class ShareCopies(val directory: CopyDirectory) {
         val active = mutableSetOf<Copy>()
 
         fun stop() = active.toList().forEach { it.stop() }
@@ -339,10 +279,7 @@ class ShareInbox(private val context: Context, messenger: BinaryMessenger) :
         private const val INBOX = "share-inbox"
         private const val MAX_TEXT_CHARS = 100_000
         private const val MAX_FILES = 50
-        private const val DESCRIBE_LIMIT_MILLIS = 10_000L
         private const val OPEN_LIMIT_MILLIS = 300_000L
-        private const val IDLE_LIMIT_MILLIS = 30_000L
-        private const val WATCH_INTERVAL_MILLIS = 5_000L
         private const val MAX_PROVIDER_CALLS = 8
 
         private val purges = Executors.newSingleThreadExecutor()
@@ -374,11 +311,6 @@ class ShareInbox(private val context: Context, messenger: BinaryMessenger) :
             current: S?,
             described: () -> Map<String, Any?>,
         ): Map<String, Any?>? = if (share === current) described() else null
-
-        internal fun copyOverdue(now: Long, started: Long, lastProgress: Long?, openLimit: Long, idleLimit: Long) =
-            if (lastProgress == null) now - started >= openLimit else now - lastProgress >= idleLimit
-
-        internal fun describeOverdue(now: Long, lastAnswer: Long, limit: Long) = now - lastAnswer >= limit
 
         private val pending = PendingShare<Share>()
 
@@ -467,21 +399,5 @@ class ShareInbox(private val context: Context, messenger: BinaryMessenger) :
             }
             return provider != ownPackage
         }
-    }
-}
-
-// At most max calls out at a time; a call stuck in a provider keeps its
-// slot until the provider answers.
-internal class CallSlots(private val max: Int) {
-    private val taken = AtomicInteger(0)
-
-    fun tryTake(): Boolean {
-        if (taken.incrementAndGet() <= max) return true
-        taken.decrementAndGet()
-        return false
-    }
-
-    fun give() {
-        taken.decrementAndGet()
     }
 }

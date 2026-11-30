@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:vikunja_mobile/features/attachments/application/attachment_picker.dart';
 
@@ -8,7 +9,9 @@ import 'package:vikunja_mobile/features/attachments/application/attachment_picke
 /// files the document picker leaves uncopied, [failure] is thrown instead
 /// while set. Every call is recorded in [calls] (`files`, `photos`,
 /// `camera`, with ` images` and ` single` when asked so), the limit of
-/// each document pick in [maxBytes].
+/// each document pick in [maxBytes]. A document pick with something picked
+/// says it prepares it; a cancelled pick answers nothing and records
+/// `cancelled`.
 final class FakeAttachmentPicker implements AttachmentPicker {
   List<PickedFile> files = [];
   List<String> tooLargeFiles = [];
@@ -18,6 +21,10 @@ final class FakeAttachmentPicker implements AttachmentPicker {
 
   /// Lets a test hold the photo picker open.
   Completer<void>? photosHeld;
+
+  /// Lets a test hold the document picker while it prepares what was
+  /// picked; a cancel ends the hold.
+  Completer<void>? filesHeld;
   final List<String> calls = [];
   final List<int> maxBytes = [];
 
@@ -29,29 +36,42 @@ final class FakeAttachmentPicker implements AttachmentPicker {
     required int maxBytes,
     bool imagesOnly = false,
     bool multiple = true,
+    PickCancel? cancel,
+    VoidCallback? onPreparing,
   }) async {
     this.maxBytes.add(maxBytes);
     _record('files', imagesOnly: imagesOnly, multiple: multiple);
-    return PickedFiles(
-      files: multiple ? files : files.take(1).toList(),
-      tooLarge: tooLargeFiles,
-    );
+    final picked = multiple ? files : files.take(1).toList();
+    if (picked.isNotEmpty) onPreparing?.call();
+    if (filesHeld case final held?) {
+      await Future.any([held.future, ?cancel?.whenCancelled]);
+    }
+    if (_cancelled(cancel)) return const PickedFiles();
+    return PickedFiles(files: picked, tooLarge: tooLargeFiles);
   }
 
   @override
   Future<List<PickedFile>> pickPhotos({
     bool imagesOnly = false,
     bool multiple = true,
+    PickCancel? cancel,
   }) async {
     _record('photos', imagesOnly: imagesOnly, multiple: multiple);
     await photosHeld?.future;
-    return multiple ? photos : photos.take(1).toList();
+    final picked = multiple ? photos : photos.take(1).toList();
+    return _cancelled(cancel) ? const [] : picked;
   }
 
   @override
-  Future<PickedFile?> takePhoto() async {
+  Future<PickedFile?> takePhoto({PickCancel? cancel}) async {
     _record('camera', imagesOnly: false, multiple: true);
-    return camera;
+    return _cancelled(cancel) ? null : camera;
+  }
+
+  bool _cancelled(PickCancel? cancel) {
+    if (!(cancel?.isCancelled ?? false)) return false;
+    calls.add('cancelled');
+    return true;
   }
 
   void _record(

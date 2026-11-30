@@ -21,6 +21,7 @@ import 'package:vikunja_mobile/features/attachments/application/queue_attachment
 import 'package:vikunja_mobile/features/attachments/presentation/attachment_messages.dart';
 import 'package:vikunja_mobile/features/attachments/presentation/attachment_source_items.dart';
 import 'package:vikunja_mobile/features/attachments/presentation/location_kept_prompt.dart';
+import 'package:vikunja_mobile/features/attachments/presentation/preparing_files_row.dart';
 import 'package:vikunja_mobile/features/common/presentation/section_card.dart';
 import 'package:vikunja_mobile/features/common/presentation/section_semantics.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/confirm_dialog.dart';
@@ -79,6 +80,9 @@ class _TaskAttachmentsSectionState extends ConsumerState<TaskAttachmentsSection>
   var _picking = false;
   var _queueing = false;
 
+  /// The pick whose files are being prepared, which Cancel calls off.
+  PickCancel? _preparing;
+
   // The sheet's list drops a section that scrolls far away, and dispose
   // cancels its downloads; only closing the sheet should.
   @override
@@ -113,20 +117,33 @@ class _TaskAttachmentsSectionState extends ConsumerState<TaskAttachmentsSection>
     final l10n = context.l10n;
     final afterClose = widget.onMessageAfterClose;
     final maxBytes = _attachments?.maxUploadBytes ?? defaultMaxUploadBytes;
-    _picking = true;
+    final cancel = PickCancel();
+    setState(() => _picking = true);
     updateKeepAlive();
     final PickedFiles picked;
     try {
       picked = await ref
           .read(attachmentPickerProvider)
-          .pick(source, maxBytes: maxBytes);
+          .pick(
+            source,
+            maxBytes: maxBytes,
+            cancel: cancel,
+            onPreparing: () {
+              if (mounted) setState(() => _preparing = cancel);
+            },
+          );
     } on Object catch (error) {
       _log.warning('Picking files failed: ${error.runtimeType}');
       _message((l10n) => l10n.attachmentPickFailed);
       return;
     } finally {
-      _picking = false;
-      if (mounted) updateKeepAlive();
+      if (mounted) {
+        setState(() {
+          _picking = false;
+          _preparing = null;
+        });
+        updateKeepAlive();
+      }
     }
     if (picked.isEmpty) return;
     // Queued even when the sheet closed meanwhile: the user picked them.
@@ -480,13 +497,21 @@ class _TaskAttachmentsSectionState extends ConsumerState<TaskAttachmentsSection>
                   key: const ValueKey('add attachment'),
                   builder: (anchor) => DetailAddRow(
                     label: l10n.attachmentAdd,
-                    onPressed: _queueing
+                    onPressed: _picking || _queueing
                         ? null
                         : () => unawaited(_pickSource(anchor)),
                   ),
                 ),
             ],
           ),
+          if (_preparing case final preparing?)
+            PreparingFilesRow(
+              label: l10n.attachmentPreparing,
+              onCancel: () {
+                preparing.cancel();
+                setState(() => _preparing = null);
+              },
+            ),
           if (_queueing)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),

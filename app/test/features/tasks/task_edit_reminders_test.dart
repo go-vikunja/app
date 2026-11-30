@@ -446,8 +446,11 @@ void main() {
       await tester.tap(inSheet(find.text(en.reminderPickerDateTime)));
       await tester.pumpAndSettle();
       expect(find.byType(CupertinoDatePicker), findsOneWidget);
-      await tester.tap(find.text(en.pickerDone).last);
-      await tester.pumpAndSettle();
+      // The date, then the time.
+      for (var wheel = 0; wheel < 2; wheel++) {
+        await tester.tap(find.text(en.pickerDone).last);
+        await tester.pumpAndSettle();
+      }
 
       expect(find.text('Oct 11, 2026 12:00 PM'), findsOneWidget);
     }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));

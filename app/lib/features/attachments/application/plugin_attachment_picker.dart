@@ -52,6 +52,8 @@ final class PluginAttachmentPicker implements AttachmentPicker {
     required int maxBytes,
     bool imagesOnly = false,
     bool multiple = true,
+    PickCancel? cancel,
+    VoidCallback? onPreparing,
   }) async {
     final PickedFiles picked;
     if (documents case final documents?) {
@@ -59,6 +61,8 @@ final class PluginAttachmentPicker implements AttachmentPicker {
         maxBytes: maxBytes,
         imagesOnly: imagesOnly,
         multiple: multiple,
+        cancel: cancel,
+        onPreparing: onPreparing,
       );
     } else {
       final groups = imagesOnly ? const [_images] : const <XTypeGroup>[];
@@ -69,9 +73,11 @@ final class PluginAttachmentPicker implements AttachmentPicker {
       );
       picked = PickedFiles(files: files.map(_picked).toList());
     }
-    return picked.withFiles(
+    final files = await _unlessCancelled(
       await _withoutLocations(picked.files, only: _isPicture),
+      cancel,
     );
+    return files == null ? const PickedFiles() : picked.withFiles(files);
   }
 
   // Without the full metadata the photo picker needs no library permission
@@ -80,6 +86,7 @@ final class PluginAttachmentPicker implements AttachmentPicker {
   Future<List<PickedFile>> pickPhotos({
     bool imagesOnly = false,
     bool multiple = true,
+    PickCancel? cancel,
   }) async {
     final picker = ImagePicker();
     final files = await _away(() async {
@@ -102,14 +109,18 @@ final class PluginAttachmentPicker implements AttachmentPicker {
             for (final file in files) file.name,
           ], pickedAt: _now())
         : [for (final file in files) file.name];
-    return await _withoutLocations([
-      for (final (index, file) in files.indexed)
-        _picked(file, name: names[index]),
-    ]);
+    return await _unlessCancelled(
+          await _withoutLocations([
+            for (final (index, file) in files.indexed)
+              _picked(file, name: names[index]),
+          ]),
+          cancel,
+        ) ??
+        const [];
   }
 
   @override
-  Future<PickedFile?> takePhoto() async {
+  Future<PickedFile?> takePhoto({PickCancel? cancel}) async {
     final file = await _away(
       () => ImagePicker().pickImage(
         source: ImageSource.camera,
@@ -119,13 +130,27 @@ final class PluginAttachmentPicker implements AttachmentPicker {
     );
     if (file == null) return null;
     final takenAt = _now();
-    return (await _withoutLocations([
-      PickedFile(
-        path: file.path,
-        name: cameraFileName(file.path, takenAt: takenAt),
-        mimeType: file.mimeType ?? mediaTypeOf(file.path),
-      ),
-    ])).single;
+    final shot = await _unlessCancelled(
+      await _withoutLocations([
+        PickedFile(
+          path: file.path,
+          name: cameraFileName(file.path, takenAt: takenAt),
+          mimeType: file.mimeType ?? mediaTypeOf(file.path),
+        ),
+      ]),
+      cancel,
+    );
+    return shot?.single;
+  }
+
+  /// [files], or null once [cancel] came: then they are deleted.
+  static Future<List<PickedFile>?> _unlessCancelled(
+    List<PickedFile> files,
+    PickCancel? cancel,
+  ) async {
+    if (!(cancel?.isCancelled ?? false)) return files;
+    await deletePickedCopies([for (final file in files) file.path]);
+    return null;
   }
 
   /// [files] in their order, each that [only] takes without its location

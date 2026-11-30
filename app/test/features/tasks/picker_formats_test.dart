@@ -361,6 +361,16 @@ void main() {
     });
   });
 
+  /// Done on the date wheel, in whatever language, opens the time wheel.
+  Future<void> toTimeWheel(WidgetTester tester) async {
+    await tester.tap(find.byType(CupertinoButton).last);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker)).mode,
+      CupertinoDatePickerMode.time,
+    );
+  }
+
   testWidgets('the Cupertino wheel follows the time format, else the device', (
     tester,
   ) async {
@@ -369,6 +379,7 @@ void main() {
       Locale locale = const Locale('en'),
     }) async {
       await openDateTime(tester, display: display, locale: locale);
+      await toTimeWheel(tester);
       final uses24Hours = tester
           .widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker))
           .use24hFormat;
@@ -401,6 +412,7 @@ void main() {
         display: const DisplaySettings(),
         device24Hour: true,
       );
+      await toTimeWheel(tester);
 
       expect(
         tester

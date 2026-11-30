@@ -21,6 +21,7 @@ import 'package:vikunja_mobile/core/repositories/team_repository_providers.dart'
 import 'package:vikunja_mobile/features/attachments/application/attachment_picker.dart';
 import 'package:vikunja_mobile/features/attachments/presentation/attachment_messages.dart';
 import 'package:vikunja_mobile/features/attachments/presentation/location_kept_prompt.dart';
+import 'package:vikunja_mobile/features/attachments/presentation/preparing_files_row.dart';
 import 'package:vikunja_mobile/features/common/presentation/announce.dart';
 import 'package:vikunja_mobile/features/common/presentation/app_bar_text_action.dart';
 import 'package:vikunja_mobile/features/common/presentation/centered_scroll_view.dart';
@@ -181,7 +182,12 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
   var _gone = false;
   var _editingLink = false;
   var _searching = false;
-  var _pickingImage = false;
+
+  /// The image pick under way, until its file is ready; cancelled by the
+  /// preparing row's Cancel, by a Save from the leave dialog and when the
+  /// page goes.
+  PickCancel? _imagePick;
+  var _preparingImage = false;
   var _saveRuns = 0;
 
   /// The image being uploaded: cancelled when the page goes, waited for by
@@ -224,6 +230,7 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
 
   @override
   void dispose() {
+    _imagePick?.cancel();
     _imageUpload?.cancel.cancel();
     _lifecycle.dispose();
     _copyTimer?.cancel();
@@ -647,19 +654,20 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
   }
 
   /// Picks one image, uploads it to the task and inserts it at the cursor;
-  /// leaving the page cancels the upload. The picker's copy goes either
-  /// way.
+  /// leaving the page cancels the pick's preparing or the upload. The
+  /// picker's copy goes either way.
   Future<void> _insertImage(AttachmentSource source, int taskId) async {
     final attachments = ref.read(attachmentRepositoryProvider);
     final bridge = _bridge;
     if (attachments == null ||
         bridge == null ||
-        _pickingImage ||
+        _imagePick != null ||
         _imageUpload != null) {
       return;
     }
     final l10n = context.l10n;
-    _pickingImage = true;
+    final pickCancel = PickCancel();
+    setState(() => _imagePick = pickCancel);
     final PickedFiles pick;
     try {
       pick = await ref
@@ -669,13 +677,19 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
             maxBytes: attachments.maxUploadBytes,
             imagesOnly: true,
             multiple: false,
+            cancel: pickCancel,
+            onPreparing: () {
+              if (mounted) setState(() => _preparingImage = true);
+            },
           );
     } on Object catch (error) {
       _log.warning('Picking an image failed: ${error.runtimeType}');
       if (mounted) _showMessage(l10n.attachmentPickFailed);
       return;
     } finally {
-      _pickingImage = false;
+      _imagePick = null;
+      _preparingImage = false;
+      if (mounted) setState(() {});
     }
     final picked = pick.files.firstOrNull;
     if (picked == null) {
@@ -745,6 +759,11 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
     }
   }
 
+  void _cancelImagePick() {
+    _imagePick?.cancel();
+    setState(() => _preparingImage = false);
+  }
+
   static Future<void> _deletePicked(PickedFile picked) async {
     try {
       final file = File(picked.path);
@@ -786,6 +805,12 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
   Future<void> _save() async {
     if (_saving) return;
     final run = ++_saveRuns;
+    // Only the leave dialog saves while a picked image is prepared: the
+    // save goes on without it.
+    if (_preparingImage) {
+      _cancelImagePick();
+      _showMessage(context.l10n.editorImageNotAdded);
+    }
     // Only the leave dialog saves during an upload: the image goes in first,
     // unless Back stops the upload meanwhile.
     if (_imageUpload case (:final cancel, :final done)?) {
@@ -1113,6 +1138,108 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
     final unsaved = _unsaved;
     final imageTaskId = _imageTaskId();
     final uploadingImage = _imageUpload != null;
+    final preparingImage = _preparingImage;
+
+    final content = gone
+        ? CenteredScrollView(
+            child: switch (widget.target) {
+              TaskDescriptionTarget() => EmptyState(
+                icon: Icons.search_off,
+                title: l10n.taskEditGoneTitle,
+                body: l10n.taskEditGoneBody,
+              ),
+              ProjectDescriptionTarget() => EmptyState(
+                icon: Icons.search_off,
+                title: l10n.projectGoneTitle,
+                body: l10n.projectGoneBody,
+              ),
+              LabelDescriptionTarget() => EmptyState(
+                icon: Icons.label_off_outlined,
+                title: l10n.labelsGoneTitle,
+                body: l10n.labelsGoneBody,
+              ),
+              SavedFilterDescriptionTarget() => EmptyState(
+                icon: Icons.filter_list_off,
+                title: l10n.smartListFilterGoneTitle,
+                body: l10n.smartListFilterGoneBody,
+              ),
+              // Never gone: the page holds the comment or team's text.
+              TeamDescriptionTarget() ||
+              CommentTarget() => const SizedBox.shrink(),
+            },
+          )
+        : LayoutBuilder(
+            builder: (context, constraints) => Column(
+              children: [
+                Expanded(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (bridge != null)
+                        KeyedSubtree(
+                          key: ObjectKey(bridge),
+                          child: bridge.buildView(context),
+                        ),
+                      if (_load case EditorLoad.failed || EditorLoad.stopped)
+                        ColoredBox(
+                          color: colors.surface,
+                          child: CenteredScrollView(
+                            child: _LoadFailure(
+                              message: _load == EditorLoad.failed
+                                  ? l10n.descriptionEditorFailed
+                                  : _copy != null
+                                  ? l10n.descriptionEditorStoppedKept
+                                  : l10n.descriptionEditorStoppedLost,
+                              action: _load == EditorLoad.stopped
+                                  ? l10n.descriptionEditorReload
+                                  : l10n.retry,
+                              onRetry: () =>
+                                  _start(_opened ?? '', restored: _copy),
+                            ),
+                          ),
+                        )
+                      else if (_load == EditorLoad.loading)
+                        ColoredBox(
+                          color: colors.surface,
+                          child: CenteredScrollView(
+                            child: LoadingPlaceholder(
+                              label: l10n.descriptionEditorLoading,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                ValueListenableBuilder(
+                  valueListenable: _mentions,
+                  builder: (context, suggestions, _) => suggestions.active
+                      ? MentionBar(
+                          suggestions: suggestions,
+                          onPick: _mention,
+                          maxHeight: DescriptionEditorPage.mentionBarMaxHeight(
+                            available: constraints.maxHeight,
+                            toolbarHeight: EditorToolbar.heightOf(context),
+                            editorMinHeight: _editorMinHeight(
+                              _theme?.fontScale ?? 1,
+                            ),
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+                EditorToolbar(
+                  state: _state,
+                  enabled: _ready && !_saving,
+                  onCommand: _command,
+                  onLink: () => unawaited(_editLink()),
+                  onImage: imageTaskId == null
+                      ? null
+                      : (source) =>
+                            unawaited(_insertImage(source, imageTaskId)),
+                  imageEnabled: !uploadingImage && _imagePick == null,
+                ),
+              ],
+            ),
+          );
 
     return PopScope(
       canPop: _closing || !unsaved,
@@ -1125,7 +1252,12 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
           actions: [
             AppBarTextAction(
               // The image goes in first.
-              onPressed: unsaved && !_saving && !gone && !uploadingImage
+              onPressed:
+                  unsaved &&
+                      !_saving &&
+                      !gone &&
+                      !uploadingImage &&
+                      !preparingImage
                   ? () => unawaited(_save())
                   : null,
               child: Text(l10n.taskEditSave),
@@ -1143,110 +1275,17 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
                 )
               : null,
         ),
-        body: gone
-            ? CenteredScrollView(
-                child: switch (widget.target) {
-                  TaskDescriptionTarget() => EmptyState(
-                    icon: Icons.search_off,
-                    title: l10n.taskEditGoneTitle,
-                    body: l10n.taskEditGoneBody,
-                  ),
-                  ProjectDescriptionTarget() => EmptyState(
-                    icon: Icons.search_off,
-                    title: l10n.projectGoneTitle,
-                    body: l10n.projectGoneBody,
-                  ),
-                  LabelDescriptionTarget() => EmptyState(
-                    icon: Icons.label_off_outlined,
-                    title: l10n.labelsGoneTitle,
-                    body: l10n.labelsGoneBody,
-                  ),
-                  SavedFilterDescriptionTarget() => EmptyState(
-                    icon: Icons.filter_list_off,
-                    title: l10n.smartListFilterGoneTitle,
-                    body: l10n.smartListFilterGoneBody,
-                  ),
-                  // Never gone: the page holds the comment or team's text.
-                  TeamDescriptionTarget() ||
-                  CommentTarget() => const SizedBox.shrink(),
-                },
-              )
-            : LayoutBuilder(
-                builder: (context, constraints) => Column(
-                  children: [
-                    Expanded(
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          if (bridge != null)
-                            KeyedSubtree(
-                              key: ObjectKey(bridge),
-                              child: bridge.buildView(context),
-                            ),
-                          if (_load
-                              case EditorLoad.failed || EditorLoad.stopped)
-                            ColoredBox(
-                              color: colors.surface,
-                              child: CenteredScrollView(
-                                child: _LoadFailure(
-                                  message: _load == EditorLoad.failed
-                                      ? l10n.descriptionEditorFailed
-                                      : _copy != null
-                                      ? l10n.descriptionEditorStoppedKept
-                                      : l10n.descriptionEditorStoppedLost,
-                                  action: _load == EditorLoad.stopped
-                                      ? l10n.descriptionEditorReload
-                                      : l10n.retry,
-                                  onRetry: () =>
-                                      _start(_opened ?? '', restored: _copy),
-                                ),
-                              ),
-                            )
-                          else if (_load == EditorLoad.loading)
-                            ColoredBox(
-                              color: colors.surface,
-                              child: CenteredScrollView(
-                                child: LoadingPlaceholder(
-                                  label: l10n.descriptionEditorLoading,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    ValueListenableBuilder(
-                      valueListenable: _mentions,
-                      builder: (context, suggestions, _) => suggestions.active
-                          ? MentionBar(
-                              suggestions: suggestions,
-                              onPick: _mention,
-                              maxHeight:
-                                  DescriptionEditorPage.mentionBarMaxHeight(
-                                    available: constraints.maxHeight,
-                                    toolbarHeight: EditorToolbar.heightOf(
-                                      context,
-                                    ),
-                                    editorMinHeight: _editorMinHeight(
-                                      _theme?.fontScale ?? 1,
-                                    ),
-                                  ),
-                            )
-                          : const SizedBox.shrink(),
-                    ),
-                    EditorToolbar(
-                      state: _state,
-                      enabled: _ready && !_saving,
-                      onCommand: _command,
-                      onLink: () => unawaited(_editLink()),
-                      onImage: imageTaskId == null
-                          ? null
-                          : (source) =>
-                                unawaited(_insertImage(source, imageTaskId)),
-                      imageEnabled: !uploadingImage,
-                    ),
-                  ],
-                ),
+        body: Column(
+          children: [
+            if (preparingImage)
+              PreparingFilesRow(
+                label: l10n.editorImagePreparing,
+                onCancel: _cancelImagePick,
+                padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 4, 8),
               ),
+            Expanded(child: content),
+          ],
+        ),
       ),
     );
   }
