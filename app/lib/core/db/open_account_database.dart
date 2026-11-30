@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:isolate';
 import 'dart:ui' show IsolateNameServer;
 
 import 'package:drift_flutter/drift_flutter.dart';
@@ -14,22 +15,58 @@ final _log = Logger('AccountDatabase');
 /// of this process share (`IsolateNameServer`, keyed by the account id).
 /// The caller owns it: `close()` disconnects, and the isolate closes sqlite
 /// once its last client is gone; [awaitAccountDatabaseClosed] waits for
-/// that, which sign-out needs before it deletes the files.
+/// that, which sign-out needs before it deletes the files. A database
+/// isolate this isolate starts reports its uncaught errors here, where they
+/// are logged.
 AppDatabase openAccountDatabase({
   required String accountId,
   required AccountDatabaseFiles files,
   Future<String?> Function()? tempDirectoryPath,
-}) => AppDatabase(
-  driftDatabase(
-    name: _databaseName(accountId),
-    native: DriftNativeOptions(
-      databasePath: () => files.pathFor(accountId),
-      shareAcrossIsolates: true,
-      setup: _enableWriteAheadLog,
-      tempDirectoryPath: tempDirectoryPath,
+  @visibleForTesting void Function()? inDatabaseIsolate,
+}) {
+  final errors = _isolateErrorPort(accountId);
+  return AppDatabase(
+    driftDatabase(
+      name: _databaseName(accountId),
+      native: DriftNativeOptions(
+        databasePath: () => files.pathFor(accountId),
+        shareAcrossIsolates: true,
+        setup: _enableWriteAheadLog,
+        tempDirectoryPath: tempDirectoryPath,
+        // The isolate has no error hooks: without a listener the engine
+        // prints its uncaught errors unredacted (decision log: Security and
+        // privacy).
+        isolateSetup: () {
+          Isolate.current.addErrorListener(errors);
+          inDatabaseIsolate?.call();
+        },
+      ),
     ),
-  ),
-);
+  );
+}
+
+// For this isolate's life, as the database isolate may outlive its client.
+final _isolateErrorPorts = <String, RawReceivePort>{};
+
+SendPort _isolateErrorPort(String accountId) =>
+    (_isolateErrorPorts[accountId] ??= RawReceivePort(
+      (Object? error) => _logIsolateError(accountId, error),
+      'database isolate errors',
+    )..keepIsolateAlive = false).sendPort;
+
+// The listener gets the error as text and stack. The text may quote rows or
+// statements and names no type, so only the stack is kept.
+void _logIsolateError(String accountId, Object? error) {
+  final stack = switch (error) {
+    [_, final String stack] => StackTrace.fromString(stack),
+    _ => null,
+  };
+  _log.severe(
+    'Uncaught error in the database isolate of account $accountId',
+    null,
+    stack,
+  );
+}
 
 /// Accounts signed out in this isolate whose database isolate was still
 /// running when the sign-out gave up waiting. Per isolate, like the port

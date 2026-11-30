@@ -33,9 +33,9 @@ Future<void> runWidgetActions({
   Future<ProviderContainer> Function() createContainer =
       createWidgetActionContainer,
 }) async {
+  configureLogging(part: AppPart.widgetAction);
   WidgetsFlutterBinding.ensureInitialized();
   DartPluginRegistrant.ensureInitialized();
-  configureLogging(part: AppPart.widgetAction);
   final reports = startHeadlessCrashReports(AppPart.widgetAction);
   final ProviderContainer container;
   try {

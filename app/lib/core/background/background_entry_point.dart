@@ -29,11 +29,9 @@ import 'package:workmanager/workmanager.dart';
 /// handle.
 @pragma('vm:entry-point')
 void callbackDispatcher() {
-  // Before the diagnostics log asks the platform for its folder;
-  // executeTask would bind it only later.
+  configureLogging(part: AppPart.backgroundRun);
   WidgetsFlutterBinding.ensureInitialized();
   DartPluginRegistrant.ensureInitialized();
-  configureLogging(part: AppPart.backgroundRun);
   Workmanager().executeTask(
     (task, _) async {
       await runBackgroundTask(task);

@@ -40,9 +40,9 @@ import 'package:workmanager/workmanager.dart';
 final _log = Logger('Bootstrap');
 
 Future<void> bootstrap() async {
+  configureLogging(part: AppPart.app);
   WidgetsFlutterBinding.ensureInitialized();
   final earlyRoutes = EarlyPushedRoutes();
-  configureLogging(part: AppPart.app);
   installErrorWidget();
   registerAppLicenses();
   final (:clientIdentity, :deviceL10n) = await loadStartValues();

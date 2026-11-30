@@ -690,7 +690,7 @@ How the code carries this out: [architecture 8](architecture.md#8-cross-cutting)
 
 ### Errors and logs
 
-- **Error hooks in all four entry points,** in every build (why: Flutter's default handler prints error details unredacted, in release builds too).
+- **Error hooks in all four entry points,** installed before anything else the app runs there, and an error listener on every database isolate the app starts, in every build (why: Flutter's default handler and the engine print error details unredacted, in release builds too).
 - **Redaction** covers tokens, e-mail addresses, invite and share tokens, URL fragments and the widget-link key. No log call interpolates a secret, content, a link or a person; Kotlin logs failure types only, Swift nothing.
 
 ### Other apps
@@ -711,7 +711,8 @@ Limits:
 - *Platform:* On Android, Snooze still runs from the lock screen, as the notification plugin cannot ask for the unlock per action.
 - *App:* On iOS, Snooze runs from the lock screen without the unlock.
 - *Not built:* Per-account privacy settings; a PIN of the app's own.
-- *App:* The database isolate's errors and errors before logging starts stay outside the error hooks (R24).
+- *App:* A database isolate's uncaught error reaches only the isolate that started it, by its stack without the error's type, and is lost once that isolate has ended (R24).
+- *Platform:* In a notification action's engine, the plugin's own code before it first calls the app stays outside the error hooks (R24).
 - *Platform:* Plugins' prints and native logs stay outside the error hooks (R24).
 - *Platform:* Native code no lockfile describes (SQLite, the Flutter engine, Cronet) is seen by no scan and followed by hand (R26).
 - *Platform:* The widget host's mutable intent (R17), in [Notifications and widgets](#notifications-and-widgets).

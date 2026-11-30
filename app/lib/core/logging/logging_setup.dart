@@ -22,7 +22,10 @@ final _uncaughtLog = Logger('Uncaught');
 /// nothing. In every build the records from WARNING up go to the
 /// diagnostics log of [part], which the support details show. Uncaught
 /// errors go through the same loggers in every build, redacted. Once per
-/// isolate: a background task may run in the app's own isolate.
+/// isolate: a background task may run in the app's own isolate. The entry
+/// points call it first, before the binding where they bind it themselves:
+/// the log looks for its folder only after the caller's synchronous code
+/// and keeps what comes before.
 void configureLogging({
   required AppPart part,
   bool printToConsole = kDebugMode,
@@ -44,7 +47,8 @@ void configureLogging({
   );
   useDiagnosticsLog(diagnostics);
   _diagnosticsSink = Logger.root.onRecord.listen(diagnostics.add);
-  unawaited(diagnostics.start());
+  // The folder comes from a plugin, which needs the binding.
+  scheduleMicrotask(() => unawaited(diagnostics.start()));
   if (!printToConsole) return;
   _consoleSink = Logger.root.onRecord.listen((record) {
     final error = record.error;

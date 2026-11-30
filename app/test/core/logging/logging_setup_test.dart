@@ -276,4 +276,63 @@ void main() {
     expect(files.single.path, contains('notificationAction-'));
     expect(files.single.readAsStringSync(), contains('"message":"kept"'));
   });
+
+  test('can go before the binding: it looks for the diagnostics folder only '
+      "after the caller's synchronous code, and writes what came before into "
+      'it', () async {
+    final folder = await Directory.systemTemp.createTemp('diagnostics');
+    addTearDown(() => folder.delete(recursive: true));
+    var looked = false;
+
+    configureLogging(
+      part: AppPart.app,
+      printToConsole: false,
+      diagnosticsDirectory: () async {
+        looked = true;
+        return folder;
+      },
+    );
+    PlatformDispatcher.instance.onError!(StateError(_title), stack);
+
+    expect(looked, isFalse);
+    await Future<void>.delayed(Duration.zero);
+    expect(looked, isTrue);
+    await currentDiagnosticsLog!.idle;
+    final kept = folder.listSync().whereType<File>().single.readAsStringSync();
+    expect(kept, contains('"message":"Uncaught error","error":"StateError"'));
+    expect(kept, isNot(contains('TITLE-MARKER')));
+  });
+
+  test('every entry point installs the hooks before anything that can fail '
+      'before them: the binding, the plugins, the early routes', () {
+    String read(String path) => File(path).readAsStringSync();
+    for (final path in [
+      'lib/bootstrap/bootstrap.dart',
+      'lib/core/background/background_entry_point.dart',
+      'lib/core/widgets/widget_entry_points.dart',
+    ]) {
+      final source = read(path);
+      final hooks = source.indexOf('configureLogging(');
+      expect(hooks, isNonNegative, reason: path);
+      for (final later in [
+        'WidgetsFlutterBinding.ensureInitialized()',
+        'DartPluginRegistrant.ensureInitialized()',
+        'EarlyPushedRoutes()',
+      ]) {
+        final at = source.indexOf(later);
+        if (at >= 0) expect(hooks, lessThan(at), reason: '$path: $later');
+      }
+    }
+    // The plugin's engine is bound before it calls the app.
+    final notifications = read(
+      'lib/core/notifications/notification_entry_points.dart',
+    );
+    expect(
+      notifications.indexOf('configureLogging('),
+      allOf(
+        isNonNegative,
+        lessThan(notifications.indexOf('_handleInBackground(response)')),
+      ),
+    );
+  });
 }
