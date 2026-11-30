@@ -32,3 +32,11 @@ bool failedAsOutage(Object? error) =>
     error is NetworkFailure &&
     !failedOnConnectionSettings(error) &&
     !failedWithoutToken(error);
+
+/// A request the server refused for the account's session: one that ended,
+/// a guest's gone link included, a rejected token or a lost refresh race;
+/// our texts word each as a session to sign in to again.
+bool failedAsSessionEnd(Object? error) => switch (error) {
+  SessionEnded() || TokenRejected() || RefreshRaceLost() => true,
+  _ => false,
+};

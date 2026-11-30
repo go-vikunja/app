@@ -8,7 +8,9 @@ import 'package:vikunja_mobile/features/connection/presentation/connection_failu
 import 'package:vikunja_mobile/features/onboarding/presentation/connect/failure_message.dart';
 
 /// Explains a failed read. [stale] is true when older data stays on screen.
-/// A [guest] opens its link again instead of signing in.
+/// A [guest] opens its link again instead of signing in. Where the reauth
+/// banner shows above ([reauthBannerShown]), an ended session points to it
+/// rather than to the Account tab the user is on.
 FailureMessage describeDataFailure(
   AppLocalizations l10n,
   Object error, {
@@ -16,6 +18,7 @@ FailureMessage describeDataFailure(
   required TargetPlatform platform,
   required bool stale,
   bool guest = false,
+  bool reauthBannerShown = false,
 }) {
   final host = displayHost(serverRoot);
   final title = stale
@@ -38,6 +41,13 @@ FailureMessage describeDataFailure(
       return message(settings.explanation, settings.suggestion);
     }
   }
+
+  String sessionEnded() => switch ((guest, reauthBannerShown)) {
+    (true, true) => l10n.guestDataFailureAccessEndedOnAccountTab(host),
+    (true, false) => l10n.guestDataFailureAccessEnded(host),
+    (false, true) => l10n.dataFailureSessionEndedOnAccountTab(host),
+    (false, false) => l10n.dataFailureSessionEnded(host),
+  };
   return switch (error) {
     NetworkFailure(cause: SecureStorageUnreadable()) => message(
       l10n.failureSignInUnreadableExplanation(host),
@@ -62,12 +72,9 @@ FailureMessage describeDataFailure(
           : l10n.connectionTlsSuggestion,
     ),
 
-    SessionEnded() || TokenRejected() || RefreshRaceLost() => message(
-      guest
-          ? l10n.guestDataFailureAccessEnded(host)
-          : l10n.dataFailureSessionEnded(host),
-      null,
-    ),
+    SessionEnded() ||
+    TokenRejected() ||
+    RefreshRaceLost() => message(sessionEnded(), null),
     Forbidden() => message(l10n.dataFailureForbidden(host), null),
     NotFound() => message(l10n.dataFailureNotFound(host), null),
     RateLimited() => message(

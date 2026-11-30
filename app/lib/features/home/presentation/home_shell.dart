@@ -17,6 +17,8 @@ import 'package:vikunja_mobile/core/notifications/notification_providers.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/widgets/widget_providers.dart';
 import 'package:vikunja_mobile/features/accounts/presentation/account_actions.dart';
+import 'package:vikunja_mobile/features/home/presentation/reauth_banner_requests.dart';
+import 'package:vikunja_mobile/features/home/presentation/session_ended_strip.dart';
 import 'package:vikunja_mobile/features/inbox/application/inbox_providers.dart';
 import 'package:vikunja_mobile/features/notifications/application/os_notification_capabilities.dart';
 import 'package:vikunja_mobile/features/privacy/presentation/crash_reports_question.dart';
@@ -41,16 +43,18 @@ import 'package:vikunja_mobile/features/tasks/presentation/task_selection.dart';
 /// The signed-in app: the tab bar (or, in a wide window, the rail with the
 /// main action of the screen in front, such as New task) around the
 /// Overview, Upcoming, Projects and Account branches, the Overview's with a
-/// dot while there is unread activity, each tab's task
-/// detail pane beside it where the window has room, the project tree's
-/// column beside the Projects tab where it has room for that too, the
-/// offline banner, the session check when the app opens or resumes,
-/// the quiet sync when it opens, the scheduler that keeps syncing while it
-/// is in front, the socket that brings the server's notifications at once,
-/// the other accounts' outboxes, the notification schedulers and session
-/// reminders of every signed-in account, the switch from one account to
-/// another, the offer to remove an http account whose user is signed in
-/// over https too, and the one question about crash reports.
+/// dot while there is unread activity and the Account's while the session
+/// has ended, each tab's task detail pane beside it where the window has
+/// room, the project tree's column beside the Projects tab where it has room
+/// for that too, the offline banner, or in its place the strip that leads to
+/// the Account tab while the session has ended, the session check when the
+/// app opens or resumes, the quiet sync when it opens, the scheduler that
+/// keeps syncing while it is in front, the socket that brings the server's
+/// notifications at once, the other accounts' outboxes, the notification
+/// schedulers and session reminders of every signed-in account, the switch
+/// from one account to another, the offer to remove an http account whose
+/// user is signed in over https too, and the one question about crash
+/// reports.
 class HomeShell extends ConsumerStatefulWidget {
   const new({required this.navigationShell, super.key});
 
@@ -563,6 +567,15 @@ class _HomeShellState extends ConsumerState<HomeShell>
     final unread = guest
         ? 0
         : ref.watch(unreadActivityCountProvider).unwrapPrevious().value ?? 0;
+    final needsReauth = ref.watch(
+      accountsProvider.select(
+        (accounts) =>
+            accounts.value?.activeAccount?.account.needsReauth ?? false,
+      ),
+    );
+    // Like the Account tab's banner: a sign-out's logout may end the
+    // session, which must not ask for a sign-in racing the wipe.
+    final sessionEnded = needsReauth && !signingOut;
 
     final destinations = [
       AdaptiveDestination(
@@ -586,6 +599,9 @@ class _HomeShellState extends ConsumerState<HomeShell>
         icon: Icons.person_outline,
         selectedIcon: Icons.person,
         label: l10n.tabAccount,
+        dot: sessionEnded
+            ? (guest ? l10n.guestOpenLinkAgain : l10n.accountBadgeSignInAgain)
+            : null,
       ),
     ];
     final rail = usesNavigationRail(context);
@@ -643,7 +659,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
     final content = Builder(
       // Below the scaffold, whose bar takes the bottom inset.
       builder: (context) {
-        // The rail takes the inset on its side, the banner the one below.
+        // The rail takes the inset on its side, the strip the one below.
         final ltr = Directionality.of(context) == TextDirection.ltr;
         final padding = MediaQuery.of(context)
             .removePadding(removeLeft: rail && ltr, removeRight: rail && !ltr);
@@ -651,7 +667,9 @@ class _HomeShellState extends ConsumerState<HomeShell>
           children: [
             Expanded(
               child: MediaQuery(
-                data: padding.removePadding(removeBottom: offline),
+                data: padding.removePadding(
+                  removeBottom: offline || sessionEnded,
+                ),
                 child: OfflineBannerArea(
                   // Always this row, so opening or closing a pane or the
                   // tree's column keeps the tabs' state.
@@ -666,7 +684,24 @@ class _HomeShellState extends ConsumerState<HomeShell>
                 ),
               ),
             ),
-            MediaQuery(data: padding, child: const OfflineBanner()),
+            // Also on the Account tab, so screen readers hear the session
+            // strip once, not at each switch to or from it.
+            MediaQuery(
+              data: padding,
+              child: sessionEnded
+                  ? SessionEndedStrip(
+                      guest: guest,
+                      onTap: () {
+                        if (_currentTab == _accountTab) {
+                          ref
+                              .read(reauthBannerRequestsProvider.notifier)
+                              .request();
+                        }
+                        _selectTab(_accountTab);
+                      },
+                    )
+                  : const OfflineBanner(),
+            ),
           ],
         );
       },

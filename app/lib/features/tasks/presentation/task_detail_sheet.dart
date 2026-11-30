@@ -36,6 +36,7 @@ import 'package:vikunja_mobile/features/projects/application/board_moves.dart';
 import 'package:vikunja_mobile/features/projects/application/project_access.dart';
 import 'package:vikunja_mobile/features/projects/application/project_tree.dart';
 import 'package:vikunja_mobile/features/projects/application/projects_provider.dart';
+import 'package:vikunja_mobile/features/session/application/sign_out_controller.dart';
 import 'package:vikunja_mobile/features/sync/application/offline_state.dart';
 import 'package:vikunja_mobile/features/sync/application/outbox_providers.dart';
 import 'package:vikunja_mobile/features/sync/presentation/offline_banner.dart';
@@ -764,6 +765,7 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
       before: before,
       after: after,
       now: ref.read(clockProvider)(),
+      guest: ref.read(activeAccountIsGuestProvider),
     );
     if (message == null) return;
     announce(context, message);
@@ -1131,6 +1133,13 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
         !archived;
     final commentsOffered = ref.watch(activeServerOffersCommentsProvider);
     final offline = ref.watch(offlineProvider) != null;
+    final needsReauth = ref.watch(
+      accountsProvider.select(
+        (accounts) =>
+            accounts.value?.activeAccount?.account.needsReauth ?? false,
+      ),
+    );
+    final sessionEnded = needsReauth && !ref.watch(signOutControllerProvider);
     final me = ref.watch(activeUserIdProvider);
     // The server refuses a link-share guest's reactions and subscriptions
     // and ignores its favourites.
@@ -1323,8 +1332,10 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
                   _Inset(
                     child: TaskStatusLine(done: task.done, pending: pending),
                   ),
-                  // The shell's banner is under the sheet.
-                  if (offline && pane == null)
+                  // The shell's banner is under the sheet; while the
+                  // session has ended, the shell's session strip stands
+                  // in for it, as a Retry could not get through.
+                  if (offline && pane == null && !sessionEnded)
                     _Inset(
                       child: Padding(
                         padding: const EdgeInsets.only(top: 8),
@@ -1505,6 +1516,7 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
                           failure,
                           offline: l10n.taskDetailDetailsOffline,
                           failed: l10n.taskDetailDetailsFailed,
+                          guest: guest,
                         ),
                         onRetry: () => _retryDetails(task.id),
                         failure: failure,
@@ -1524,6 +1536,7 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
                             failure,
                             offline: l10n.taskDetailDetailsStored(when),
                             failed: l10n.taskDetailDetailsStoredFailed(when),
+                            guest: guest,
                           );
                         },
                         onRetry: () => _retryDetails(task.id),
@@ -1575,6 +1588,7 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
                       headerKey: _commentsHeader,
                       keyOf: _commentKey,
                       highlighted: _highlighted,
+                      guest: guest,
                     ),
                   if (commentsNote != null)
                     _Inset(child: CommentsNote(text: commentsNote)),

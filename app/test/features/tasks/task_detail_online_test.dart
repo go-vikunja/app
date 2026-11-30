@@ -6,6 +6,7 @@ import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_logic/vikunja_logic.dart';
 import 'package:vikunja_mobile/app/router/app_router.dart';
 import 'package:vikunja_mobile/core/attachments/attachment_images.dart';
+import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/core/time/clock_provider.dart';
 import 'package:vikunja_mobile/features/common/presentation/user_avatar.dart';
 import 'package:vikunja_mobile/features/projects/presentation/project_tasks_screen.dart';
@@ -61,12 +62,16 @@ void main() {
   Finder inSheet(Finder matching) =>
       find.descendant(of: sheet(), matching: matching);
 
-  Future<void> pumpApp(WidgetTester tester) async {
+  Future<String> pumpApp(
+    WidgetTester tester, {
+    bool needsReauth = false,
+  }) async {
     usePhoneSurface(tester, logicalSize: const Size(360, 2400));
     final auth = AuthFakes();
-    await auth.seedAccount(
+    final entry = await auth.seedAccount(
       fullServer270(),
       tokens: issueTokens(issuedAt: DateTime.now().toUtc()),
+      needsReauth: needsReauth,
     );
     await pumpVikunjaApp(
       tester,
@@ -75,6 +80,7 @@ void main() {
       linkOpener: linkOpener,
       overrides: [clockProvider.overrideWithValue(() => now)],
     );
+    return entry.id;
   }
 
   Future<void> showDetail(WidgetTester tester, int taskId) async {
@@ -597,6 +603,48 @@ void main() {
 
       expect(data.attachmentImages.loads, ['4 3 xl']);
       expect(inSheet(find.byType(Image)), findsOneWidget);
+    });
+
+    testWidgets('a read the ended session refused says to sign in again, '
+        'without Retry until signed in again', (tester) async {
+      data.details.detailsFailure = const SessionEnded(
+        SessionEndReason.expired,
+        code: 16003,
+      );
+      final accountId = await pumpApp(tester, needsReauth: true);
+      await showDetail(tester, 4);
+
+      expect(
+        inSheet(
+          find.text(
+            '${en.taskDetailDetailsFailed}\n${en.actionFailureSessionEnded}',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(inSheet(find.text(en.retry)), findsNothing);
+
+      await containerOf(tester)
+          .read(accountRegistryProvider)
+          .clearNeedsReauth(accountId);
+      await tester.pumpAndSettle();
+      expect(inSheet(find.text(en.retry)), findsOneWidget);
+    });
+
+    testWidgets('a rejected token of an account not marked to sign in again '
+        'keeps Retry', (tester) async {
+      data.details.detailsFailure = const TokenRejected();
+      await openDetail(tester, 4);
+
+      expect(
+        inSheet(
+          find.text(
+            '${en.taskDetailDetailsFailed}\n${en.actionFailureSessionEnded}',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(inSheet(find.text(en.retry)), findsOneWidget);
     });
 
     testWidgets('another failure says it could not load', (tester) async {

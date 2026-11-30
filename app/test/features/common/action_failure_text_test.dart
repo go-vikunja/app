@@ -1,10 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
+import 'package:vikunja_mobile/core/auth/failed_without_token.dart';
 import 'package:vikunja_mobile/features/account_settings/presentation/account_security_failure.dart';
 import 'package:vikunja_mobile/features/account_settings/presentation/account_settings_failure.dart';
 import 'package:vikunja_mobile/features/attachments/presentation/attachment_messages.dart';
 import 'package:vikunja_mobile/features/common/presentation/action_failure_text.dart';
 import 'package:vikunja_mobile/features/labels/presentation/label_change_failure.dart';
+import 'package:vikunja_mobile/features/tasks/presentation/details/comments_section.dart';
+import 'package:vikunja_mobile/features/tasks/presentation/details/details_notice.dart';
+import 'package:vikunja_mobile/features/tasks/presentation/rich_text/attachment_image_view.dart';
 
 import '../../helpers/pump_app.dart';
 
@@ -84,6 +88,78 @@ void main() {
           LinkShareGone(),
         ]) {
           expect(text(error), l10n.actionFailureGuestAccessEnded);
+        }
+      });
+
+      test('a read that failed because the session ended adds the line that '
+          'says to sign in again', () {
+        final at = DateTime.utc(2026, 11, 20, 9);
+        final now = at.add(const Duration(hours: 2));
+        final storedFailed = l10n.commentsStoredFailed(
+          storedWhen(l10n, at, now: now),
+        );
+        for (final (error, line) in [
+          (
+            const SessionEnded(SessionEndReason.expired, code: 16003),
+            l10n.actionFailureSessionEnded,
+          ),
+          (const TokenRejected(), l10n.actionFailureSessionEnded),
+          (const RefreshRaceLost(), l10n.actionFailureSessionEnded),
+          (const LinkShareGone(code: 3006), l10n.actionFailureGuestAccessEnded),
+        ]) {
+          expect(failedAsSessionEnd(error), isTrue, reason: '$error');
+          expect(
+            commentsFailureText(l10n, error),
+            '${l10n.commentsFailed}\n$line',
+          );
+          expect(
+            commentsStoredText(l10n, at, error, now: now),
+            '$storedFailed\n$line',
+          );
+          expect(
+            attachmentImageFailureText(l10n, error),
+            '${l10n.richTextImageFailed}\n$line',
+          );
+        }
+        expect(failedAsSessionEnd(const ServerFailure(500)), isFalse);
+        expect(
+          readFailureText(
+            l10n,
+            const ServerFailure(500),
+            offline: 'offline',
+            failed: 'failed',
+          ),
+          'failed',
+        );
+      });
+
+      test("a guest's read that failed because its session ended says to "
+          'open the link again, also when the link itself is not gone', () {
+        final at = DateTime.utc(2026, 11, 20, 9);
+        final now = at.add(const Duration(hours: 2));
+        final storedFailed = l10n.commentsStoredFailed(
+          storedWhen(l10n, at, now: now),
+        );
+        final line = l10n.actionFailureGuestAccessEnded;
+        for (final error in const [
+          SessionEnded(SessionEndReason.expired),
+          SessionEnded(SessionEndReason.expired, code: 13001),
+          TokenRejected(),
+          LinkShareGone(code: 3006),
+        ]) {
+          expect(
+            commentsFailureText(l10n, error, guest: true),
+            '${l10n.commentsFailed}\n$line',
+            reason: '$error',
+          );
+          expect(
+            commentsStoredText(l10n, at, error, now: now, guest: true),
+            '$storedFailed\n$line',
+          );
+          expect(
+            attachmentImageFailureText(l10n, error, guest: true),
+            '${l10n.richTextImageFailed}\n$line',
+          );
         }
       });
 

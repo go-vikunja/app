@@ -1,5 +1,7 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
+import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/core/auth/failed_without_token.dart';
 import 'package:vikunja_mobile/features/connection/presentation/connection_settings_action.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/relative_time.dart';
@@ -14,8 +16,10 @@ String storedWhen(
 
 /// One quiet line about what the sheet could not read, with Retry, and the
 /// way to the connection settings when they stopped the read ([failure]);
-/// the rest of the sheet stays as it is.
-class DetailsNotice extends StatelessWidget {
+/// the rest of the sheet stays as it is. A read the session refused has no
+/// Retry while the active account waits for a new sign-in, and has it
+/// again afterwards.
+class DetailsNotice extends ConsumerWidget {
   const new({
     required this.text,
     required this.onRetry,
@@ -28,7 +32,14 @@ class DetailsNotice extends StatelessWidget {
   final Object? failure;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final needsReauth = ref.watch(
+      accountsProvider.select(
+        (accounts) =>
+            accounts.value?.activeAccount?.account.needsReauth ?? false,
+      ),
+    );
+    final canRetry = !(needsReauth && failedAsSessionEnd(failure));
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -55,7 +66,8 @@ class DetailsNotice extends StatelessWidget {
                   ),
                 ),
               ),
-              TextButton(onPressed: onRetry, child: Text(l10n.retry)),
+              if (canRetry)
+                TextButton(onPressed: onRetry, child: Text(l10n.retry)),
             ],
           ),
           if (failedOnConnectionSettings(failure))

@@ -57,7 +57,8 @@ final class CommentActions {
 /// disabled, while its page loads. Stored comments shown in place of a
 /// page that failed follow a note of when they were read ([now] for "ago").
 /// [keyOf] gives a comment's row the key the sheet scrolls to it by;
-/// [highlighted] is tinted for a moment.
+/// [highlighted] is tinted for a moment. A [guest]'s notes word an ended
+/// session as its guest access.
 List<Widget> commentsSection({
   required int count,
   required CommentsState state,
@@ -71,6 +72,7 @@ List<Widget> commentsSection({
   Key? headerKey,
   Key Function(int commentId)? keyOf,
   int? highlighted,
+  bool guest = false,
 }) {
   final authors = {
     for (final comment in state.comments) comment.id: comment.author,
@@ -100,8 +102,13 @@ List<Widget> commentsSection({
     if (failed && storedAt != null)
       _Inset(
         child: DetailsNotice(
-          text: (l10n) =>
-              commentsStoredText(l10n, storedAt, state.failure!, now: now),
+          text: (l10n) => commentsStoredText(
+            l10n,
+            storedAt,
+            state.failure!,
+            now: now,
+            guest: guest,
+          ),
           onRetry: () => unawaited(controller.retry()),
           failure: state.failure,
         ),
@@ -131,7 +138,8 @@ List<Widget> commentsSection({
     if (failed && storedAt == null)
       _Inset(
         child: DetailsNotice(
-          text: (l10n) => commentsFailureText(l10n, state.failure!),
+          text: (l10n) =>
+              commentsFailureText(l10n, state.failure!, guest: guest),
           onRetry: () => unawaited(controller.retry()),
           failure: state.failure,
         ),
@@ -192,13 +200,17 @@ class CommentsNote extends StatelessWidget {
   }
 }
 
-String commentsFailureText(AppLocalizations l10n, Object failure) =>
-    readFailureText(
-      l10n,
-      failure,
-      offline: l10n.commentsNeedConnection,
-      failed: l10n.commentsFailed,
-    );
+String commentsFailureText(
+  AppLocalizations l10n,
+  Object failure, {
+  bool guest = false,
+}) => readFailureText(
+  l10n,
+  failure,
+  offline: l10n.commentsNeedConnection,
+  failed: l10n.commentsFailed,
+  guest: guest,
+);
 
 /// Above stored comments that stand in for a page that failed with
 /// [failure].
@@ -207,6 +219,7 @@ String commentsStoredText(
   DateTime storedAt,
   Object failure, {
   required DateTime now,
+  bool guest = false,
 }) {
   final when = storedWhen(l10n, storedAt, now: now);
   return readFailureText(
@@ -214,6 +227,7 @@ String commentsStoredText(
     failure,
     offline: l10n.commentsStored(when),
     failed: l10n.commentsStoredFailed(when),
+    guest: guest,
   );
 }
 
@@ -224,13 +238,20 @@ String? commentsResultAnnouncement(
   required CommentsState before,
   required CommentsState after,
   required DateTime now,
+  bool guest = false,
 }) {
   if (!before.loading || after.loading) return null;
   if (after.failure case final failure?) {
     if (after.storedAt case final storedAt?) {
-      return commentsStoredText(l10n, storedAt, failure, now: now);
+      return commentsStoredText(
+        l10n,
+        storedAt,
+        failure,
+        now: now,
+        guest: guest,
+      );
     }
-    return commentsFailureText(l10n, failure);
+    return commentsFailureText(l10n, failure, guest: guest);
   }
   final known = {for (final comment in before.comments) comment.id};
   return l10n.commentsLoaded(

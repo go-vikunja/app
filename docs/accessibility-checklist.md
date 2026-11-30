@@ -39,7 +39,7 @@ A sign-off goes through section 1 on the tree being signed off, section 2 on And
 - **Headings:** with the Headings reading control, TalkBack steps through the screen's title (level 1) and its section headers (level 2).
 - **Actions:** the Actions menu lists the custom actions; their result is announced or visible.
 - **Dialogs and sheets** take focus, and nothing behind them is reachable. Record where focus lands after closing (Flutter does not return it to the trigger).
-- **Live regions** speak: the offline banner, sync errors, form errors and the app's announcements.
+- **Live regions** speak: the offline banner, the strip of an ended session, sync errors, form errors and the app's announcements.
 - **No time limits:** a snackbar with Undo stays while TalkBack is on.
 - **Switch Access** (auto-scan, two host keys as Select and Next): every action of the flow can be reached.
 

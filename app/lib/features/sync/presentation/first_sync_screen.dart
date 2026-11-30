@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/core/auth/account_registry.dart';
 import 'package:vikunja_mobile/core/auth/auth_providers.dart';
+import 'package:vikunja_mobile/core/auth/failed_without_token.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/sync/sync_providers.dart';
 import 'package:vikunja_mobile/core/sync/sync_status.dart';
@@ -90,7 +90,7 @@ class _FirstSyncScreenState extends ConsumerState<FirstSyncScreen> {
     final signingOut = ref.watch(signOutControllerProvider);
     final sessionEnded =
         entry.account.needsReauth ||
-        status is SyncFailed && _isSessionFailure(status.failure);
+        status is SyncFailed && failedAsSessionEnd(status.failure);
     final previousAppNote = switch (ref.watch(previousAppProvider).value) {
       PreviousAppState(
         :final note?,
@@ -217,11 +217,6 @@ class _FirstSyncScreenState extends ConsumerState<FirstSyncScreen> {
     );
   }
 }
-
-bool _isSessionFailure(VikunjaFailure failure) => switch (failure) {
-  SessionEnded() || TokenRejected() || RefreshRaceLost() => true,
-  _ => false,
-};
 
 class _Progress extends StatelessWidget {
   const new({required this.label, this.done = 0, this.total});

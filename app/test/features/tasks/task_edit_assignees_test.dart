@@ -473,6 +473,11 @@ void main() {
           ),
           l10n.assigneePickerSearchFailed,
         ),
+        (
+          'an ended session',
+          const SessionEnded(SessionEndReason.expired, code: 16003),
+          l10n.reauthTitle,
+        ),
       ]) {
         testWidgets('${l10n.localeName}: $name in our own words', (
           tester,

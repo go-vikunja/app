@@ -12,8 +12,9 @@ typedef RemoveAccountChoice = ({bool confirmed, bool forgetConnectionSettings});
 /// would throw away with the local database, or null if the count could
 /// not be read. [nextAccount] is the account the app switches to
 /// afterwards. [fromAccountsList] words it as removing one of the other
-/// accounts, whose changes only that account's Send now can send, and only
-/// once it is signed in again if its session ended. [connectionSettings]
+/// accounts, whose changes only that account's Send now can send. An
+/// account whose session ended can send them only once it is signed in
+/// again, which the text then says first. [connectionSettings]
 /// lists what is stored for the server when no other account uses it; the
 /// dialog then offers to forget it too, checked at first. [title] and
 /// [reason], which leads the text, are for a removal the app suggests.
@@ -42,13 +43,22 @@ Future<RemoveAccountChoice> confirmRemoveAccount(
       l10n.signOutDialogBody(name, host),
     if (pendingChanges == null)
       l10n.signOutDialogPendingChangesUnknown
-    else if (pendingChanges > 0 &&
-        fromAccountsList &&
-        account.needsReauth &&
-        guest)
-      l10n.guestRemoveDialogPendingChangesOpenLinkFirst(pendingChanges)
-    else if (pendingChanges > 0 && fromAccountsList && account.needsReauth)
-      l10n.removeAccountDialogPendingChangesSignInFirst(pendingChanges)
+    else if (pendingChanges > 0 && account.needsReauth)
+      switch ((guest, fromAccountsList)) {
+        (true, true) => l10n.guestRemoveDialogPendingChangesOpenLinkFirst(
+          pendingChanges,
+        ),
+        (false, true) => l10n.removeAccountDialogPendingChangesSignInFirst(
+          pendingChanges,
+        ),
+        (true, false) =>
+          l10n.guestRemoveActiveDialogPendingChangesOpenLinkFirst(
+            pendingChanges,
+          ),
+        (false, false) => l10n.signOutDialogPendingChangesSignInFirst(
+          pendingChanges,
+        ),
+      }
     else if (pendingChanges > 0 && fromAccountsList)
       l10n.removeAccountDialogPendingChanges(pendingChanges)
     else if (pendingChanges > 0)

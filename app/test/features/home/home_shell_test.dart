@@ -535,14 +535,14 @@ void main() {
     });
   });
 
-  group('unread activity', () {
-    Finder dotIn(Type bar) => find.descendant(
-      of: find.byType(bar),
-      matching: find.byWidgetPredicate(
-        (widget) => widget is Badge && widget.isLabelVisible,
-      ),
-    );
+  Finder dotIn(Type bar) => find.descendant(
+    of: find.byType(bar),
+    matching: find.byWidgetPredicate(
+      (widget) => widget is Badge && widget.isLabelVisible,
+    ),
+  );
 
+  group('unread activity', () {
     testWidgets('puts a dot on the Overview in the bar, which screen readers '
         'hear after its name, and the dot goes once all is read', (
       tester,
@@ -607,6 +607,84 @@ void main() {
       );
 
       expect(find.byType(NavigationBar), findsOneWidget);
+      expect(dotIn(NavigationBar), findsNothing);
+    });
+  });
+
+  group('an ended session', () {
+    Future<String> pumpEnded(WidgetTester tester) async {
+      final auth = AuthFakes();
+      final entry = await auth.seedAccount(
+        fullServer270(),
+        tokens: issueTokens(issuedAt: DateTime.now().toUtc()),
+        needsReauth: true,
+      );
+      await pumpVikunjaApp(
+        tester,
+        auth: auth,
+        sync: data,
+        overrides: [clockProvider.overrideWithValue(() => now)],
+      );
+      return entry.id;
+    }
+
+    String accountHint(WidgetTester tester) => tester
+        .getSemantics(
+          find.descendant(
+            of: find.byType(NavigationBar),
+            matching: find.text(en.tabAccount),
+          ),
+        )
+        .hint;
+
+    testWidgets('puts a dot on the Account tab in the bar, which screen '
+        'readers hear after its name as "Sign in again", and the dot goes '
+        'once signed in again', (tester) async {
+      final semantics = tester.ensureSemantics();
+      usePhoneSurface(tester);
+      final accountId = await pumpEnded(tester);
+
+      expect(dotIn(NavigationBar), findsOneWidget);
+      expect(accountHint(tester), en.accountBadgeSignInAgain);
+      await openTab(tester, en.tabProjects);
+      expect(dotIn(NavigationBar), findsOneWidget);
+
+      await containerOf(tester)
+          .read(accountRegistryProvider)
+          .clearNeedsReauth(accountId);
+      await tester.pumpAndSettle();
+      expect(dotIn(NavigationBar), findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets('and on the Account tab in the rail', (tester) async {
+      usePhoneSurface(tester, logicalSize: const Size(800, 600));
+      await pumpEnded(tester);
+
+      expect(dotIn(NavigationRail), findsOneWidget);
+    });
+
+    testWidgets("a link-share guest's dot says to open the link again", (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      usePhoneSurface(tester);
+      await pumpGuestApp(
+        tester,
+        auth: AuthFakes(),
+        data: SyncFakes(now: now),
+        needsReauth: true,
+      );
+
+      expect(dotIn(NavigationBar), findsOneWidget);
+      expect(accountHint(tester), en.guestOpenLinkAgain);
+      semantics.dispose();
+    });
+
+    testWidgets('an account still signed in has none', (tester) async {
+      usePhoneSurface(tester);
+      await pumpSignedInApp(tester, sync: data, now: now);
+
       expect(dotIn(NavigationBar), findsNothing);
     });
   });

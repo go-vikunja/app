@@ -110,6 +110,8 @@ class SyncStatusSection extends ConsumerWidget {
                       platform: theme.platform,
                       stale: lastSyncedAt != null,
                       guest: entry.account.isLinkShare,
+                      reauthBannerShown:
+                          entry.account.needsReauth && !signingOut,
                     ).explanation,
                     style: secondary,
                   ),

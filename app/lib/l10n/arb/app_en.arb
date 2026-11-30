@@ -510,6 +510,15 @@
       }
     }
   },
+  "signOutDialogPendingChangesSignInFirst": "{count, plural, one{{count} change has not been sent to the server yet and will be lost; sign in again and tap Send now first to keep it.} other{{count} changes have not been sent to the server yet and will be lost; sign in again and tap Send now first to keep them.}}",
+  "@signOutDialogPendingChangesSignInFirst": {
+    "description": "Like signOutDialogPendingChanges, for the current account after the server ended its session: it must sign in again before Send now can send; count is how many, for example 3.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "signOutDialogPendingChangesUnknown": "The app could not check for unsent changes. Any unsent changes for this account will be lost if you continue.",
   "signOutDialogCancel": "Cancel",
   "signOutDialogConfirm": "Sign out",
@@ -593,6 +602,9 @@
     }
   },
   "accountBadgeSignInAgain": "Sign in again",
+  "@accountBadgeSignInAgain": {
+    "description": "Badge on an account the server signed out, wherever accounts are listed; screen readers also hear it after the Account tab's name, for the dot the tab then carries."
+  },
   "accountBadgeUnsent": "{count} unsent",
   "@accountBadgeUnsent": {
     "description": "Badge on an account with changes that have not reached the server yet.",
@@ -1325,6 +1337,16 @@
       }
     }
   },
+  "dataFailureSessionEndedOnAccountTab": "Your session on {host} has ended. Sign in again at the top of this tab.",
+  "@dataFailureSessionEndedOnAccountTab": {
+    "description": "Like dataFailureSessionEnded, in the Account tab's Sync section, whose banner at the top of the tab has the way to sign in again; host is the server's address, for example vikunja.example.com.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "vikunja.example.com"
+      }
+    }
+  },
   "dataFailureForbidden": "{host} refused the request. You may no longer have access to this.",
   "@dataFailureForbidden": {
     "description": "Error when the server refused to load something, usually because the user no longer has access; host is the server's address, for example vikunja.example.com.",
@@ -1422,6 +1444,18 @@
     "description": "Screen reader: name of the thin progress bar at the top of a screen while the app syncs with the server."
   },
   "offlineNotice": "Offline — showing saved data",
+  "sessionEndedNotice": "Session ended — showing saved data",
+  "@sessionEndedNotice": {
+    "description": "Strip above the tab bar on every tab while the server has ended the active account's session: the tasks shown are the ones saved on this device. A tap opens the Account tab, where the user signs in again. Like offlineNotice."
+  },
+  "guestAccessEndedNotice": "Guest access ended — showing saved data",
+  "@guestAccessEndedNotice": {
+    "description": "Like sessionEndedNotice, for a link-share guest whose access the server ended; the guest opens the shared link again on the Account tab."
+  },
+  "sessionEndedNoticeAction": "Open the Account tab",
+  "@sessionEndedNoticeAction": {
+    "description": "Screen reader: what a tap on the strip of sessionEndedNotice or guestAccessEndedNotice does."
+  },
   "accountLastSynced": "Last synced {when}",
   "@accountLastSynced": {
     "description": "When the account last synced, on the Account tab and in the offline banner; when is a relative time, for example 5 minutes ago.",
@@ -2459,7 +2493,7 @@
   "assigneePickerOffline": "Offline — showing people from your synced tasks",
   "assigneePickerFallback": "{reason} — showing people from your synced tasks",
   "@assigneePickerFallback": {
-    "description": "After a search that failed for another reason than a missing connection; the reason is the server's message, assigneePickerSearchFailed or assigneePickerNoAccess.",
+    "description": "After a search that failed for another reason than a missing connection; the reason is the server's message, assigneePickerSearchFailed, assigneePickerNoAccess or, when the server ended the session, reauthTitle.",
     "placeholders": {
       "reason": {
         "type": "String",
@@ -7478,7 +7512,7 @@
   },
   "guestOpenLinkAgain": "Open the link again",
   "@guestOpenLinkAgain": {
-    "description": "Badge of a guest access the server ended, and the action of its banner on the Account tab."
+    "description": "Badge of a guest access the server ended, and the action of its banner on the Account tab; screen readers also hear it after the Account tab's name, for the dot the tab then carries."
   },
   "guestReauthTitle": "Guest access ended",
   "@guestReauthTitle": {
@@ -7560,6 +7594,15 @@
   "guestRemoveDialogPendingChangesOpenLinkFirst": "{count, plural, one{{count} change has not been sent to the server yet and will be lost; switch to this guest access, open the link again and tap Send now first to keep it.} other{{count} changes have not been sent to the server yet and will be lost; switch to this guest access, open the link again and tap Send now first to keep them.}}",
   "@guestRemoveDialogPendingChangesOpenLinkFirst": {
     "description": "In the dialog for removing a link-share guest access the server ended, when its changes have not reached the server yet; count is how many, for example 3.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "guestRemoveActiveDialogPendingChangesOpenLinkFirst": "{count, plural, one{{count} change has not been sent to the server yet and will be lost; open the link again and tap Send now first to keep it.} other{{count} changes have not been sent to the server yet and will be lost; open the link again and tap Send now first to keep them.}}",
+  "@guestRemoveActiveDialogPendingChangesOpenLinkFirst": {
+    "description": "Like guestRemoveDialogPendingChangesOpenLinkFirst, for the current guest access after the server ended it, removed from its own Account tab: it must open the shared link again before Send now can send; count is how many, for example 3.",
     "placeholders": {
       "count": {
         "type": "int"
@@ -7877,6 +7920,16 @@
   "guestDataFailureAccessEnded": "Your guest access on {host} has ended. Open the link again on the Account tab.",
   "@guestDataFailureAccessEnded": {
     "description": "A load or refresh of a link-share guest failed because the server ended its access.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "tasks.example.com"
+      }
+    }
+  },
+  "guestDataFailureAccessEndedOnAccountTab": "Your guest access on {host} has ended. Open the link again at the top of this tab.",
+  "@guestDataFailureAccessEndedOnAccountTab": {
+    "description": "Like guestDataFailureAccessEnded, in the Account tab's Sync section, whose banner at the top of the tab has the way to open the shared link again; host is the server's address.",
     "placeholders": {
       "host": {
         "type": "String",
@@ -9516,7 +9569,7 @@
   },
   "actionFailureSessionEnded": "Your session has ended. Sign in again on the Account tab.",
   "@actionFailureSessionEnded": {
-    "description": "Snackbar or inline error after an action failed because the account's session on the server has ended; the Account tab has the way to sign in again. Like dataFailureSessionEnded without the server's name."
+    "description": "Snackbar or inline error after an action failed because the account's session on the server has ended; the Account tab has the way to sign in again. Like dataFailureSessionEnded without the server's name. Also on a line of its own after the task sheet's note on what it could not load, such as taskDetailDetailsFailed."
   },
   "actionFailureRateLimited": "The server is limiting requests for now. Wait a minute, then try again.",
   "@actionFailureRateLimited": {
@@ -9524,7 +9577,7 @@
   },
   "actionFailureGuestAccessEnded": "Your guest access has ended. Open the link again on the Account tab.",
   "@actionFailureGuestAccessEnded": {
-    "description": "Snackbar or inline error for a guest (someone who opened a shared link) after an action failed because the shared link no longer works. Like guestDataFailureAccessEnded without the server name."
+    "description": "Snackbar or inline error for a guest (someone who opened a shared link) after an action failed because the shared link no longer works. Like guestDataFailureAccessEnded without the server name. Also on a line of its own after the task sheet's note on what it could not load, such as taskDetailDetailsFailed, whenever the server ended the guest's access, for example because the share now asks for a password."
   },
   "actionFailureSignInUnreadable": "This device's secure storage could not read your sign-in, so nothing was sent to the server.",
   "@actionFailureSignInUnreadable": {

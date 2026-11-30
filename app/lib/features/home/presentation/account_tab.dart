@@ -15,6 +15,7 @@ import 'package:vikunja_mobile/features/account_settings/presentation/account_de
 import 'package:vikunja_mobile/features/account_settings/presentation/web_settings_page_opener.dart';
 import 'package:vikunja_mobile/features/accounts/presentation/account_actions.dart';
 import 'package:vikunja_mobile/features/accounts/presentation/accounts_section.dart';
+import 'package:vikunja_mobile/features/common/presentation/motion.dart';
 import 'package:vikunja_mobile/features/common/presentation/screen_title.dart';
 import 'package:vikunja_mobile/features/common/presentation/section_card.dart';
 import 'package:vikunja_mobile/features/common/presentation/settings_section.dart';
@@ -29,6 +30,7 @@ import 'package:vikunja_mobile/features/home/presentation/guest_reauth_banner.da
 import 'package:vikunja_mobile/features/home/presentation/organise_section.dart';
 import 'package:vikunja_mobile/features/home/presentation/pending_changes_line.dart';
 import 'package:vikunja_mobile/features/home/presentation/reauth_banner.dart';
+import 'package:vikunja_mobile/features/home/presentation/reauth_banner_requests.dart';
 import 'package:vikunja_mobile/features/home/presentation/server_notices.dart';
 import 'package:vikunja_mobile/features/home/presentation/sync_problems_section.dart';
 import 'package:vikunja_mobile/features/home/presentation/sync_status_section.dart';
@@ -50,7 +52,8 @@ import 'package:vikunja_mobile/features/widgets/presentation/widgets_section.dar
 /// notifications, privacy), the appearance, the server with its connection
 /// settings, sign-out and the line to the About page with the app's
 /// version. A link-share guest gets a note on what it may do instead of
-/// the settings and the labels and teams.
+/// the settings and the labels and teams. A tap on the shell's session
+/// strip while the tab is in front scrolls back to the banner.
 class AccountTab extends ConsumerWidget {
   const new({super.key});
 
@@ -63,8 +66,25 @@ class AccountTab extends ConsumerWidget {
   void _openSettings(BuildContext context) =>
       unawaited(GoRouter.of(context).push(AppRoutes.accountSettings));
 
+  /// The banner is the list's first row.
+  void _showBanner(BuildContext context) {
+    if (!context.mounted) return;
+    final scroll = PrimaryScrollController.maybeOf(context);
+    if (scroll == null || !scroll.hasClients) return;
+    if (reduceMotionOf(context)) {
+      scroll.jumpTo(0);
+    } else {
+      scroll.animateTo(
+        0,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen(reauthBannerRequestsProvider, (_, _) => _showBanner(context));
     final accounts = ref.watch(accountsProvider).value;
     final entry = accounts?.activeAccount;
     // Briefly null while the shell animates out after signing out.
@@ -110,6 +130,9 @@ class AccountTab extends ConsumerWidget {
         child: ReadableWidth.builder(
           maxWidth: ReadableWidth.form,
           builder: (_, _, inset) => ListView(
+            // On every platform, for the session strip's scroll to the
+            // banner.
+            primary: true,
             padding: EdgeInsets.fromLTRB(inset, 8, inset, 24),
             children: [
               // During sign-out the logout's refresh can end the session,

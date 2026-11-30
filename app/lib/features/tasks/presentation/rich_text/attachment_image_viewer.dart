@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/core/attachments/attachment_image_providers.dart';
 import 'package:vikunja_mobile/core/attachments/attachment_images.dart';
+import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/features/common/presentation/screen_title.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/rich_text/attachment_image_view.dart';
 
@@ -28,7 +29,7 @@ Future<void> showAttachmentImage(
 
 /// The original of an attachment image, zoomable; the larger preview
 /// stands in while the original loads, when it is in memory.
-class AttachmentImageViewer extends StatelessWidget {
+class AttachmentImageViewer extends ConsumerWidget {
   const new({
     required this.taskId,
     required this.attachmentId,
@@ -41,9 +42,10 @@ class AttachmentImageViewer extends StatelessWidget {
   final String description;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final label = description.isNotEmpty ? description : l10n.richTextImage;
+    final guest = ref.watch(activeAccountIsGuestProvider);
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
@@ -69,7 +71,7 @@ class AttachmentImageViewer extends StatelessWidget {
               text: l10n.richTextImageUnsupported,
             ),
             AttachmentImageFailed(:final failure) => _Notice(
-              text: attachmentImageFailureText(l10n, failure),
+              text: attachmentImageFailureText(l10n, failure, guest: guest),
               onRetry: state.mayPass ? retry : null,
             ),
             AttachmentImageLoading() => _PreviewWhileLoading(

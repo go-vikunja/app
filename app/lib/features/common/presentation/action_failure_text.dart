@@ -7,16 +7,28 @@ import 'package:vikunja_mobile/core/auth/token_store.dart';
 /// Our own text for failures any action can meet, whose server detail is
 /// English or empty; null for the rest, which each action words itself.
 String? actionFailureText(AppLocalizations l10n, Object error) =>
+    sessionEndFailureText(l10n, error) ??
     switch (error) {
-      // A subtype of SessionEnded, so it must come first.
-      LinkShareGone() => l10n.actionFailureGuestAccessEnded,
-      SessionEnded() ||
-      TokenRejected() ||
-      RefreshRaceLost() => l10n.actionFailureSessionEnded,
       RateLimited() => l10n.actionFailureRateLimited,
       ServerFailure() => l10n.actionFailureServerError,
       _ => null,
     };
+
+/// Our text for a request the server refused for the account's session,
+/// which says to sign in again, or a [guest] to open the link again; null
+/// for any other failure. A guest's session also ends without its link
+/// being gone, such as when the share now asks for a password.
+String? sessionEndFailureText(
+  AppLocalizations l10n,
+  Object? error, {
+  bool guest = false,
+}) => switch (error) {
+  // A subtype of SessionEnded, so it must come first.
+  LinkShareGone() => l10n.actionFailureGuestAccessEnded,
+  _ when failedAsSessionEnd(error) =>
+    guest ? l10n.actionFailureGuestAccessEnded : l10n.actionFailureSessionEnded,
+  _ => null,
+};
 
 /// Our text for a request that got no token and so was never sent:
 /// no connection was missing, and the server changed nothing. Null for any
@@ -48,16 +60,20 @@ String? noOutageFailureText(AppLocalizations l10n, Object? error) =>
     connectionSettingsFailureText(l10n, error);
 
 /// What a notice says about a read that failed with [failure]: [offline]
-/// after an outage, else [failed], followed for a read the connection
-/// settings stopped by the text that points to them (decision log:
-/// Connections).
+/// after an outage, else [failed], followed on a line of its own by the
+/// way past a failure a retry cannot get through: the connection settings
+/// for a read they stopped (decision log: Connections), a new sign-in for
+/// one the session refused, which a [guest] opens its link again for.
 String readFailureText(
   AppLocalizations l10n,
   Object? failure, {
   required String offline,
   required String failed,
+  bool guest = false,
 }) {
   if (failedAsOutage(failure)) return offline;
-  final settings = connectionSettingsFailureText(l10n, failure);
-  return settings == null ? failed : '$failed\n$settings';
+  final note =
+      connectionSettingsFailureText(l10n, failure) ??
+      sessionEndFailureText(l10n, failure, guest: guest);
+  return note == null ? failed : '$failed\n$note';
 }

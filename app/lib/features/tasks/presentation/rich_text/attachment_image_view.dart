@@ -10,6 +10,7 @@ import 'package:vikunja_mobile/core/attachments/attachment_image_providers.dart'
 import 'package:vikunja_mobile/core/attachments/attachment_images.dart';
 import 'package:vikunja_mobile/core/attachments/load_queue.dart';
 import 'package:vikunja_mobile/core/auth/failed_without_token.dart';
+import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/features/common/presentation/action_failure_text.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/rich_text/attachment_image_viewer.dart';
 
@@ -44,17 +45,21 @@ final class AttachmentImageFailed extends AttachmentImageState {
 }
 
 /// What a failed attachment image says, as the user reads it.
-String attachmentImageFailureText(AppLocalizations l10n, Object failure) =>
-    switch (failure) {
-      AttachmentImageTooLarge() => l10n.richTextImageUnsupported,
-      AttachmentNotAnImage() => l10n.richTextImageUnsupported,
-      _ => readFailureText(
-        l10n,
-        failure,
-        offline: l10n.richTextImageOffline,
-        failed: l10n.richTextImageFailed,
-      ),
-    };
+String attachmentImageFailureText(
+  AppLocalizations l10n,
+  Object failure, {
+  bool guest = false,
+}) => switch (failure) {
+  AttachmentImageTooLarge() => l10n.richTextImageUnsupported,
+  AttachmentNotAnImage() => l10n.richTextImageUnsupported,
+  _ => readFailureText(
+    l10n,
+    failure,
+    offline: l10n.richTextImageOffline,
+    failed: l10n.richTextImageFailed,
+    guest: guest,
+  ),
+};
 
 /// Loads one attachment image of the active account, at [preview] size or
 /// the original, and builds what is to show of it; `retry` asks again
@@ -259,6 +264,7 @@ class _InlineAttachmentImageState extends ConsumerState<InlineAttachmentImage> {
     const xl = AttachmentPreviewSize.extraLarge;
     final AttachmentRef(taskId: t, attachmentId: a) = widget.attachment;
     final images = ref.watch(attachmentImagesProvider);
+    final guest = ref.watch(activeAccountIsGuestProvider);
     final label = _label(l10n);
     if (widget.listed case final listed? when listsNoImage(listed)) {
       return _ImageNotice(
@@ -285,10 +291,11 @@ class _InlineAttachmentImageState extends ConsumerState<InlineAttachmentImage> {
                   attachmentId: a,
                   preview: null,
                   queued: true,
-                  builder: _shown,
+                  builder: (context, state, retry) =>
+                      _shown(context, state, retry, guest: guest),
                 )
               : _LoadImageNotice(label: label, onTap: _ask),
-        _ => _shown(context, state, retry),
+        _ => _shown(context, state, retry, guest: guest),
       },
     );
   }
@@ -296,8 +303,9 @@ class _InlineAttachmentImageState extends ConsumerState<InlineAttachmentImage> {
   Widget _shown(
     BuildContext context,
     AttachmentImageState state,
-    VoidCallback retry,
-  ) {
+    VoidCallback retry, {
+    required bool guest,
+  }) {
     final l10n = context.l10n;
     final colors = Theme.of(context).colorScheme;
     final attachment = widget.attachment;
@@ -346,7 +354,7 @@ class _InlineAttachmentImageState extends ConsumerState<InlineAttachmentImage> {
         icon: Icons.image_not_supported_outlined,
       ),
       AttachmentImageFailed(:final failure) => _ImageNotice(
-        text: attachmentImageFailureText(l10n, failure),
+        text: attachmentImageFailureText(l10n, failure, guest: guest),
         icon: switch (failure) {
           _ when failedAsOutage(failure) => Icons.cloud_off_outlined,
           AttachmentImageTooLarge() ||

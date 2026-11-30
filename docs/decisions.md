@@ -230,7 +230,7 @@ How the code carries this out: [architecture 4.2](architecture.md#42-accounts-an
 ### Keeping sessions alive
 
 - **Background runs keep every signed-in account alive:** their first request refreshes the expired access token, which slides the 72 h window ([Sync](#sync)). Opening or resuming the app checks the active session with `GET /user`.
-- An ended session marks the account `needsReauth`: its data stays, its outbox pauses, and a "Sign in again" notification is posted.
+- An ended session marks the account `needsReauth`: its data stays, its outbox pauses, and a "Sign in again" notification is posted. Until the next sign-in the Account tab carries a dot, and a strip on every tab, in the offline banner's place, opens that tab rather than the sign-in, as the maintainer chose (why: the other tabs show only saved data, which may be days old, while the outbox waits; the Account tab's banner tells when and why a user's session ended before the sign-in).
 - **"Background sync is limited"** shows while a user account is signed in and the platform blocks background runs (Background App Refresh off or restricted, an Android background restriction), not for battery saving.
 - **The session reminder,** per user account, 12 h before the session would end, at 21:00 when due at night, holds no task data and never comes for a guest (why: a guest signs in again with its hash).
 
@@ -775,7 +775,7 @@ How the code carries this out: [architecture 3](architecture.md#3-inside-the-app
 - **The web's display settings apply only once set** (why: the web's defaults `relative` and `24h` would change the app for everyone who never opened them); until then the device's formats apply. A week start of 0 keeps the locale's (why: the server cannot tell 0 from never set).
 - **Default project and view titles** (`Inbox`, `My Open Tasks`, the four default views) are translated for display only; storage and matching keep the server's.
 - **Shell:** on Android a navigation rail from 600 dp; on iOS the bottom tab bar at every width, the iPad included. Re-selecting a tab pops to its root, an account switch resets the tabs, Back ends on the first tab.
-- **The shell's offline banner** follows the active account's sync runs: offline after one fails with a network failure, online after one gets through (why: no connectivity plugin can tell whether the server is reachable; the last sync can).
+- **The shell's offline banner** follows the active account's sync runs: offline after one fails with a network failure, online after one gets through (why: no connectivity plugin can tell whether the server is reachable; the last sync can). While the active account's session has ended, the session strip takes its place ([Sessions](#sessions)).
 
 ### Large screens
 
@@ -822,7 +822,7 @@ How the code carries this out: [architecture 3](architecture.md#3-inside-the-app
 
 ### Deviations from WCAG 2.2 AA
 
-- **1.4.4 Resize Text:** below 200 % for the navigation labels, the inbox badge, the offline banner and Upcoming's date column (1.3×), Upcoming's day strip and the Gantt header (1.5×), and Flutter's app bar title (1.34×). Avatar initials, reaction emoji and inline pills do not scale.
+- **1.4.4 Resize Text:** below 200 % for the navigation labels, the inbox badge, the offline banner, the session strip and Upcoming's date column (1.3×), Upcoming's day strip and the Gantt header (1.5×), and Flutter's app bar title (1.34×). Avatar initials, reaction emoji and inline pills do not scale.
 - **2.5.7 Dragging Movements:** moving a card within its column, a task in a manually sorted list or a project among its siblings takes a drag or a screen reader's actions.
 - **1.4.11 Non-text Contrast:** the light brand scheme's amber highlight is about 1.82:1; it only supplements the star's outline and the priority's name.
 - **1.4.3 on iOS alerts:** Apple's system colors measure 2.86 to 4.40:1; under Increase Contrast the insecure-connection alert's "Continue anyway" stays at 4.23:1.

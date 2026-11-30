@@ -461,6 +461,28 @@ void main() {
       expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
     });
 
+    testWidgets('a sync its ended access refused points to the banner at the '
+        'top of this tab, not to the tab itself', (tester) async {
+      const failure = SessionEnded(SessionEndReason.expired, code: 13001);
+      data = SyncFakes(
+        status: SyncFailed(
+          failure: failure,
+          lastSyncedAt: DateTime.now().toUtc().subtract(
+            const Duration(days: 2),
+          ),
+        ),
+      );
+      data.engine.onRefresh = () async => throw failure;
+      await pumpGuestTab(tester, needsReauth: true);
+      await scrollTo(tester, find.text(en.accountSyncFailed));
+
+      expect(
+        find.text(en.guestDataFailureAccessEndedOnAccountTab(host)),
+        findsOneWidget,
+      );
+      expect(find.text(en.guestDataFailureAccessEnded(host)), findsNothing);
+    });
+
     testWidgets('before its first sync, the first sync screen asks the '
         'same', (tester) async {
       data = SyncFakes(status: const SyncNeverRun());
@@ -481,6 +503,25 @@ void main() {
 
       expect(auth.linkShareGateway.authentications, hasLength(1));
       expect(find.byType(GuestReauthBanner), findsNothing);
+    });
+
+    testWidgets('removing it with changes not sent says to open the link '
+        'again first', (tester) async {
+      data.tasks.pendingChanges = 2;
+      await pumpGuestTab(tester, needsReauth: true);
+
+      final remove = find.widgetWithText(OutlinedButton, en.guestRemove);
+      await scrollTo(tester, remove);
+      await tester.tap(remove);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          '${en.guestRemoveDialogBody('Helper', host)} '
+          '${en.guestRemoveActiveDialogPendingChangesOpenLinkFirst(2)}',
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('its tile in the switcher says to open the link again', (

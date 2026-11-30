@@ -5,11 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/router/app_router.dart';
+import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/core/auth/session_manager.dart';
 import 'package:vikunja_mobile/core/auth/token_store.dart';
+import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/sync/sync_status.dart';
 import 'package:vikunja_mobile/core/time/clock_provider.dart';
 import 'package:vikunja_mobile/features/connection/presentation/connection_page.dart';
+import 'package:vikunja_mobile/features/home/presentation/session_ended_strip.dart';
 import 'package:vikunja_mobile/features/sync/presentation/offline_notice.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_detail_sheet.dart';
 
@@ -274,6 +277,25 @@ void main() {
         data.details.calls.where((c) => c == 'details 4').length,
         reads + 1,
       );
+    });
+
+    testWidgets('a session that ends after the outage takes the note and its '
+        "Retry away, as the session strip takes the banner's place", (
+      tester,
+    ) async {
+      await openDetail(tester);
+      data.engine.emit(SyncFailed(failure: _offline, lastSyncedAt: now));
+      await tester.pumpAndSettle();
+      expect(inSheet(find.byType(OfflineNotice)), findsOneWidget);
+
+      final container = containerOf(tester);
+      await container
+          .read(accountRegistryProvider)
+          .markNeedsReauth(container.read(activeAccountIdProvider)!);
+      await tester.pumpAndSettle();
+
+      expect(inSheet(find.byType(OfflineNotice)), findsNothing);
+      expect(find.byType(SessionEndedStrip), findsOneWidget);
     });
 
     testWidgets("Retry brings the server's once it answers", (tester) async {

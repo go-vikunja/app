@@ -56,6 +56,30 @@ void main() {
     expect(message.suggestion, en.failureRenewalDeferredSuggestion);
   });
 
+  test('an ended session points to the banner above where one shows, and '
+      'else to the Account tab', () {
+    const ended = SessionEnded(SessionEndReason.expired, code: 16003);
+    String belowBanner({required bool guest}) => describeDataFailure(
+      en,
+      ended,
+      serverRoot: root,
+      platform: TargetPlatform.android,
+      stale: true,
+      guest: guest,
+      reauthBannerShown: true,
+    ).explanation;
+
+    expect(
+      belowBanner(guest: false),
+      en.dataFailureSessionEndedOnAccountTab(host),
+    );
+    expect(
+      belowBanner(guest: true),
+      en.guestDataFailureAccessEndedOnAccountTab(host),
+    );
+    expect(explanationOf(ended), en.dataFailureSessionEnded(host));
+  });
+
   test('other network failures keep their texts', () {
     expect(
       explanationOf(const NetworkFailure(NetworkProblem.unreachable)),

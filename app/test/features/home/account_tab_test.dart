@@ -356,6 +356,25 @@ void main() {
     );
   });
 
+  testWidgets('the sign-out dialog of a session that ended says to sign in '
+      'again before Send now', (tester) async {
+    data.tasks.pendingChanges = 2;
+    await pumpHome(tester, needsReauth: true);
+
+    await tapSignOut(tester);
+
+    expect(
+      find.text(
+        '$aliceSignOutBody ${en.signOutDialogPendingChangesSignInFirst(2)}',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining(en.signOutDialogPendingChanges(2)),
+      findsNothing,
+    );
+  });
+
   testWidgets('signing out returns to the connect screen', (tester) async {
     await pumpHome(tester);
 
@@ -582,6 +601,30 @@ void main() {
         findsOneWidget,
       );
       expect(find.text(en.accountLastSynced('2 days ago')), findsOneWidget);
+    });
+
+    testWidgets('a sync the ended session refused points to the banner at '
+        'the top of this tab, not to the tab itself', (tester) async {
+      const failure = SessionEnded(SessionEndReason.expired, code: 16003);
+      data = SyncFakes(
+        now: now,
+        status: SyncFailed(
+          failure: failure,
+          lastSyncedAt: now.subtract(const Duration(days: 2)),
+        ),
+      );
+      data.engine.onRefresh = () async => throw failure;
+      await pumpHome(tester, needsReauth: true);
+      await scrollTo(tester, find.text(en.accountSyncFailed));
+
+      expect(
+        find.text(en.dataFailureSessionEndedOnAccountTab('tasks.example.org')),
+        findsOneWidget,
+      );
+      expect(
+        find.text(en.dataFailureSessionEnded('tasks.example.org')),
+        findsNothing,
+      );
     });
 
     testWidgets('a sign-in secure storage could not read is not explained as '

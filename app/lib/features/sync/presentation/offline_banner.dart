@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
-import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/sync/sync_providers.dart';
 import 'package:vikunja_mobile/core/sync/sync_status.dart';
@@ -36,23 +35,14 @@ class OfflineBanner extends ConsumerWidget {
     final offline = ref.watch(offlineProvider);
     if (offline == null) return const SizedBox.shrink();
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final colors = Theme.of(context).colorScheme;
     final now = ref.watch(clockTickProvider);
     final running = ref.watch(
       syncStatusProvider.select((status) => status.value is SyncRunning),
     );
-    // Like the Account tab's Sync now: a run would race a sign-out's wipe,
-    // and an ended session cannot sync.
-    final canSync =
-        !running &&
-        !ref.watch(signOutControllerProvider) &&
-        !ref.watch(
-          accountsProvider.select(
-            (accounts) =>
-                accounts.value?.activeAccount?.account.needsReauth ?? false,
-          ),
-        );
+    // Like the Account tab's Sync now: a run would race a sign-out's wipe.
+    // An ended session shows the session strip instead.
+    final canSync = !running && !ref.watch(signOutControllerProvider);
     final lastSynced = switch (offline.lastSyncedAt) {
       final at? when isJustNow(at, now: now) => l10n.accountLastSyncedJustNow,
       final at? => l10n.accountLastSynced(
@@ -62,20 +52,68 @@ class OfflineBanner extends ConsumerWidget {
     };
     final onTap = canSync ? () => syncActiveAccountNow(ref) : null;
 
-    // Announced when it appears; the time ticks every minute and is only
-    // read on focus, as the value.
+    // The time ticks every minute and is only read on focus, as the value.
+    return ShellStrip(
+      icon: Icons.cloud_off_outlined,
+      text: TextSpan(
+        children: [
+          TextSpan(text: l10n.offlineNotice),
+          const TextSpan(text: ' · '),
+          TextSpan(
+            text: lastSynced,
+            style: TextStyle(color: colors.onSurfaceVariant),
+          ),
+        ],
+      ),
+      label: l10n.offlineNotice,
+      value: lastSynced,
+      trailingIcon: Icons.sync,
+      onTapHint: l10n.accountSyncNow,
+      onTap: onTap,
+    );
+  }
+}
+
+/// A strip at the bottom of the shell, above the bar: an icon, [text] and
+/// [trailingIcon], which is greyed out while there is no [onTap]. Screen
+/// readers hear it as one button, announced when it appears.
+class ShellStrip extends StatelessWidget {
+  const new({
+    required this.icon,
+    required this.text,
+    required this.label,
+    required this.trailingIcon,
+    required this.onTapHint,
+    required this.onTap,
+    this.value,
+    super.key,
+  });
+
+  final IconData icon;
+  final InlineSpan text;
+  final String label;
+  final String? value;
+  final IconData trailingIcon;
+  final String onTapHint;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final enabled = onTap != null;
     return Semantics(
       container: true,
       button: true,
-      enabled: canSync,
+      enabled: enabled,
       liveRegion: true,
-      label: l10n.offlineNotice,
-      value: lastSynced,
-      onTapHint: l10n.accountSyncNow,
+      label: label,
+      value: value,
+      onTapHint: onTapHint,
       onTap: onTap,
       excludeSemantics: true,
-      // It stays while offline: at full text scale it would take a third
-      // of a small screen from the saved data it is about.
+      // It stays while its state lasts: at full text scale it would take a
+      // third of a small screen from the saved data it is about.
       child: MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.3,
         child: Material(
@@ -94,24 +132,11 @@ class OfflineBanner extends ConsumerWidget {
                 ),
                 child: Row(
                   children: [
-                    Icon(
-                      Icons.cloud_off_outlined,
-                      size: 20,
-                      color: colors.onSurfaceVariant,
-                    ),
+                    Icon(icon, size: 20, color: colors.onSurfaceVariant),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(text: l10n.offlineNotice),
-                            const TextSpan(text: ' · '),
-                            TextSpan(
-                              text: lastSynced,
-                              style: TextStyle(color: colors.onSurfaceVariant),
-                            ),
-                          ],
-                        ),
+                        text,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: colors.onSurface,
                         ),
@@ -119,9 +144,9 @@ class OfflineBanner extends ConsumerWidget {
                     ),
                     const SizedBox(width: 12),
                     Icon(
-                      Icons.sync,
+                      trailingIcon,
                       size: 20,
-                      color: canSync
+                      color: enabled
                           ? colors.primary
                           : colors.onSurface.withValues(alpha: 0.38),
                     ),

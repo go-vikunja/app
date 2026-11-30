@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/router/app_router.dart';
+import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/core/sync/sync_status.dart';
 import 'package:vikunja_mobile/features/common/presentation/data_failure_card.dart';
 import 'package:vikunja_mobile/features/common/presentation/loading_placeholder.dart';
@@ -21,6 +22,7 @@ import 'package:vikunja_mobile/features/smart_lists/presentation/smart_list_scre
 import 'package:vikunja_mobile/features/upcoming/application/upcoming_providers.dart';
 import 'package:vikunja_mobile/features/upcoming/presentation/upcoming_screen.dart';
 
+import '../helpers/pump_app.dart';
 import '../helpers/sample_data.dart';
 import '../helpers/sync_fakes.dart';
 import 'sweep_data.dart';
@@ -84,7 +86,8 @@ final List<SweepScenario> shellRouteScenarios = [
 ];
 
 /// The tab screens and a project list when empty, failing, offline and on
-/// the frame before their data arrives.
+/// the frame before their data arrives; the Overview after the session
+/// ended.
 final List<SweepScenario> shellStateScenarios = [
   for (final (route, screen) in [
     ..._tabs,
@@ -101,7 +104,21 @@ final List<SweepScenario> shellStateScenarios = [
     _failing(route, screen),
     _loading(route, screen),
   ],
+  _sessionEnded,
 ];
+
+/// The strip in the offline banner's place and the dot on the Account tab.
+final _sessionEnded = SweepScenario(
+  kind: SweepKind.state,
+  name: '${AppRoutes.overview} session ended',
+  route: AppRoutes.overview,
+  setUp: (tester, _) async {
+    await pumpSweepApp(tester);
+    final registry = containerOf(tester).read(accountRegistryProvider);
+    await registry.markNeedsReauth((await registry.load()).activeAccountId!);
+  },
+  expectScreen: (l10n) => find.bySemanticsLabel(l10n.sessionEndedNotice),
+);
 
 /// The last sync, and every retry, could not reach the server.
 SyncFakes _offlineData() {

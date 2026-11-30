@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
+import 'package:vikunja_mobile/core/auth/failed_without_token.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/features/common/presentation/action_failure_text.dart';
 import 'package:vikunja_mobile/features/common/presentation/initials_avatar.dart';
@@ -145,11 +146,11 @@ class _AssigneePickerState extends ConsumerState<AssigneePicker> {
         ),
         Forbidden() || NotFound(routeAbsent: false) =>
           l10n.assigneePickerFallback(l10n.assigneePickerNoAccess),
-        ServerFailure() ||
-        RateLimited() ||
-        SessionEnded() ||
-        TokenRejected() ||
-        RefreshRaceLost() => l10n.assigneePickerFallback(
+        // A guest never searches.
+        _ when failedAsSessionEnd(failure) => l10n.assigneePickerFallback(
+          l10n.reauthTitle,
+        ),
+        ServerFailure() || RateLimited() => l10n.assigneePickerFallback(
           l10n.assigneePickerSearchFailed,
         ),
         VikunjaFailure(:final message) when message.trim().isNotEmpty =>
