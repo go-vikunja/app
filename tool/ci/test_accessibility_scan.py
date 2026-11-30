@@ -7,6 +7,7 @@ import os
 import pty
 import select
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -162,7 +163,13 @@ class AccessibilityScanTest(unittest.TestCase):
             output += chunk
             while output.count(b'press Enter') > asked:
                 asked += 1
-                os.write(fd, (answers.pop(0) if answers else 'q').encode() + b'\n')
+                answer = answers.pop(0) if answers else 'q'
+                if answer is signal.SIGINT:
+                    # Typed, ^C and the line after it race the terminal's
+                    # signal; Ctrl-C reaches the scan as this signal.
+                    os.killpg(pid, signal.SIGINT)
+                else:
+                    os.write(fd, answer.encode() + b'\n')
         _, status = os.waitpid(pid, 0)
         os.close(fd)
         return os.waitstatus_to_exitcode(status), output.decode(errors='replace').replace('\r\n', '\n')
@@ -220,7 +227,7 @@ class AccessibilityScanTest(unittest.TestCase):
                                              'settings put system font_scale 1.15'])
 
     def test_ctrl_c_puts_the_font_scale_back(self):
-        code, output = self.scan('--font', 'largest', '--screen', 'overview', answers=['\x03'])
+        code, output = self.scan('--font', 'largest', '--screen', 'overview', answers=[signal.SIGINT])
         self.assertEqual(code, 130, output)
         self.assertEqual(self.font_calls(), ['settings put system font_scale 2.0',
                                              'settings put system font_scale 1.15'])
