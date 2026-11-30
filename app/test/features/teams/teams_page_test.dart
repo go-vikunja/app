@@ -177,6 +177,31 @@ void main() {
       expect(find.text(en.teamCreated), findsOneWidget);
     });
 
+    testWidgets('a team the list shows already, taken for a lost create, is '
+        'listed once', (tester) async {
+      harness.teams
+        ..teams = [sampleTeam(id: 12, name: 'Garden club')]
+        // The repository answers with the team the lost create made.
+        ..nextTeamId = 12;
+      await harness.pump(tester, location: AppRoutes.teams);
+
+      await tester.tap(find.widgetWithText(FloatingActionButton, en.teamsNew));
+      await tester.pumpAndSettle();
+      await tester.enterText(nameField(), 'Garden club');
+      await tester.pump();
+      await tester.tap(createButton());
+      await tester.pumpAndSettle();
+
+      expect(currentLocation(tester), AppRoutes.team(12));
+      expect(
+        find.descendant(
+          of: find.byType(TeamsPage, skipOffstage: false),
+          matching: find.text('Garden club', skipOffstage: false),
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('without public teams on the server there is no switch', (
       tester,
     ) async {

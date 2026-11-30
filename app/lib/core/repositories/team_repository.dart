@@ -15,7 +15,14 @@ abstract interface class TeamRepository {
   Future<Team> read(int id);
 
   /// The new team with its members: the user, as its admin. A blank name or
-  /// one past `Team.maxNameLength` code points is an `ArgumentError`.
+  /// one past `Team.maxNameLength` code points is an `ArgumentError`. The
+  /// server has no idempotency key and allows teams of the same name, so
+  /// the teams of that name are listed first. After a failure that may
+  /// have reached the server, the user's one team of that name and public
+  /// flag that list did not hold is taken for the new one, else the failure
+  /// is thrown and a later create of the same team, while the app runs and
+  /// the account stays signed in, looks for it before it sends; finding
+  /// several, it throws that failure again (decision log: Projects).
   Future<Team> create(NewTeam team);
 
   /// Team admins only (`Forbidden`). A blank or too long name is an

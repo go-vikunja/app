@@ -9,39 +9,39 @@ part of 'sign_out_providers.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
 /// The last step of a sign-out: makes a background run in another isolate
-/// let go of the account, drops its avatars and attachment images from
-/// memory, cancels the account's notifications (scheduled, the session
-/// reminder included, whatever else the OS holds for it, and in the tray)
-/// and forgets their preferences, the background notes, the last session
-/// end, the sign-in page on another host it confirmed, that it was kept as
-/// an http account, the unsent comments and the description draft, replaces
-/// its home-screen widgets' content with "Account removed", stops its
-/// outbox sender and sync engine, closes its database and deletes the
-/// files: the database, the stored copies of queued uploads, the downloaded
-/// attachments, the images kept on disk and, on Android, share_plus's copy
-/// of the file shared last, whichever account it came from. Every part is
-/// tried, also after one failed, and the first failure is thrown at the
-/// end, so the account stays listed to delete and the next start tries
-/// again (decision log: Accounts and sign-in).
+/// let go of the account, drops its avatars, attachment images and
+/// unconfirmed team creates from memory, cancels the account's
+/// notifications (scheduled, the session reminder included, whatever else
+/// the OS holds for it, and in the tray) and forgets their preferences, the
+/// background notes, the last session end, the sign-in page on another host
+/// it confirmed, that it was kept as an http account, the unsent comments
+/// and the description draft, replaces its home-screen widgets' content
+/// with "Account removed", stops its outbox sender and sync engine, closes
+/// its database and deletes the files: the database, the stored copies of
+/// queued uploads, the downloaded attachments, the images kept on disk and,
+/// on Android, share_plus's copy of the file shared last, whichever account
+/// it came from. Every part is tried, also after one failed, and the first
+/// failure is thrown at the end, so the account stays listed to delete and
+/// the next start tries again (decision log: Accounts and sign-in).
 
 @ProviderFor(accountDataWiper)
 final accountDataWiperProvider = AccountDataWiperProvider._();
 
 /// The last step of a sign-out: makes a background run in another isolate
-/// let go of the account, drops its avatars and attachment images from
-/// memory, cancels the account's notifications (scheduled, the session
-/// reminder included, whatever else the OS holds for it, and in the tray)
-/// and forgets their preferences, the background notes, the last session
-/// end, the sign-in page on another host it confirmed, that it was kept as
-/// an http account, the unsent comments and the description draft, replaces
-/// its home-screen widgets' content with "Account removed", stops its
-/// outbox sender and sync engine, closes its database and deletes the
-/// files: the database, the stored copies of queued uploads, the downloaded
-/// attachments, the images kept on disk and, on Android, share_plus's copy
-/// of the file shared last, whichever account it came from. Every part is
-/// tried, also after one failed, and the first failure is thrown at the
-/// end, so the account stays listed to delete and the next start tries
-/// again (decision log: Accounts and sign-in).
+/// let go of the account, drops its avatars, attachment images and
+/// unconfirmed team creates from memory, cancels the account's
+/// notifications (scheduled, the session reminder included, whatever else
+/// the OS holds for it, and in the tray) and forgets their preferences, the
+/// background notes, the last session end, the sign-in page on another host
+/// it confirmed, that it was kept as an http account, the unsent comments
+/// and the description draft, replaces its home-screen widgets' content
+/// with "Account removed", stops its outbox sender and sync engine, closes
+/// its database and deletes the files: the database, the stored copies of
+/// queued uploads, the downloaded attachments, the images kept on disk and,
+/// on Android, share_plus's copy of the file shared last, whichever account
+/// it came from. Every part is tried, also after one failed, and the first
+/// failure is thrown at the end, so the account stays listed to delete and
+/// the next start tries again (decision log: Accounts and sign-in).
 
 final class AccountDataWiperProvider
     extends
@@ -52,20 +52,20 @@ final class AccountDataWiperProvider
         >
     with $Provider<AccountDataWiper> {
   /// The last step of a sign-out: makes a background run in another isolate
-  /// let go of the account, drops its avatars and attachment images from
-  /// memory, cancels the account's notifications (scheduled, the session
-  /// reminder included, whatever else the OS holds for it, and in the tray)
-  /// and forgets their preferences, the background notes, the last session
-  /// end, the sign-in page on another host it confirmed, that it was kept as
-  /// an http account, the unsent comments and the description draft, replaces
-  /// its home-screen widgets' content with "Account removed", stops its
-  /// outbox sender and sync engine, closes its database and deletes the
-  /// files: the database, the stored copies of queued uploads, the downloaded
-  /// attachments, the images kept on disk and, on Android, share_plus's copy
-  /// of the file shared last, whichever account it came from. Every part is
-  /// tried, also after one failed, and the first failure is thrown at the
-  /// end, so the account stays listed to delete and the next start tries
-  /// again (decision log: Accounts and sign-in).
+  /// let go of the account, drops its avatars, attachment images and
+  /// unconfirmed team creates from memory, cancels the account's
+  /// notifications (scheduled, the session reminder included, whatever else
+  /// the OS holds for it, and in the tray) and forgets their preferences, the
+  /// background notes, the last session end, the sign-in page on another host
+  /// it confirmed, that it was kept as an http account, the unsent comments
+  /// and the description draft, replaces its home-screen widgets' content
+  /// with "Account removed", stops its outbox sender and sync engine, closes
+  /// its database and deletes the files: the database, the stored copies of
+  /// queued uploads, the downloaded attachments, the images kept on disk and,
+  /// on Android, share_plus's copy of the file shared last, whichever account
+  /// it came from. Every part is tried, also after one failed, and the first
+  /// failure is thrown at the end, so the account stays listed to delete and
+  /// the next start tries again (decision log: Accounts and sign-in).
   AccountDataWiperProvider._()
     : super(
         from: null,
@@ -99,7 +99,7 @@ final class AccountDataWiperProvider
   }
 }
 
-String _$accountDataWiperHash() => r'8bf68884d8ca5646d1d28e095ee3f29bb21de18c';
+String _$accountDataWiperHash() => r'3d22416d20ec9e629ea0a479ece20a7a43026e1d';
 
 @ProviderFor(accountDeletions)
 final accountDeletionsProvider = AccountDeletionsProvider._();

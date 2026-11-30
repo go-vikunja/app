@@ -76,7 +76,13 @@ class _TeamsPageState extends ConsumerState<TeamsPage>
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(SnackBar(content: Text(l10n.teamCreated)));
-        setState(() => _teams.value = [...?_teams.value, team]);
+        // A team taken for a lost create may be listed already.
+        setState(
+          () => _teams.value = [
+            ...?_teams.value?.where((listed) => listed.id != team.id),
+            team,
+          ],
+        );
         unawaited(_open(team.id));
       },
     );

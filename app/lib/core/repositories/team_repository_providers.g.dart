@@ -66,7 +66,7 @@ final class TeamRepositoryForProvider
   }
 }
 
-String _$teamRepositoryForHash() => r'bbbbc625ce140c5f9a06fa6138dd9ba27b7d19f5';
+String _$teamRepositoryForHash() => r'3341d88ceaae7609dc57cb3a2c9ee170127f0a8e';
 
 final class TeamRepositoryForFamily extends $Family
     with $FunctionalFamilyOverride<TeamRepository, String> {
@@ -84,6 +84,110 @@ final class TeamRepositoryForFamily extends $Family
 
   @override
   String toString() => r'teamRepositoryForProvider';
+}
+
+/// Apart from the repository, which a changed connection or a switch of
+/// the active account rebuilds, so it lasts while the app runs, until the
+/// account's sign-out.
+
+@ProviderFor(unconfirmedTeamCreates)
+final unconfirmedTeamCreatesProvider = UnconfirmedTeamCreatesFamily._();
+
+/// Apart from the repository, which a changed connection or a switch of
+/// the active account rebuilds, so it lasts while the app runs, until the
+/// account's sign-out.
+
+final class UnconfirmedTeamCreatesProvider
+    extends
+        $FunctionalProvider<
+          UnconfirmedTeamCreates,
+          UnconfirmedTeamCreates,
+          UnconfirmedTeamCreates
+        >
+    with $Provider<UnconfirmedTeamCreates> {
+  /// Apart from the repository, which a changed connection or a switch of
+  /// the active account rebuilds, so it lasts while the app runs, until the
+  /// account's sign-out.
+  UnconfirmedTeamCreatesProvider._({
+    required UnconfirmedTeamCreatesFamily super.from,
+    required String super.argument,
+  }) : super(
+         retry: null,
+         name: r'unconfirmedTeamCreatesProvider',
+         isAutoDispose: false,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$unconfirmedTeamCreatesHash();
+
+  @override
+  String toString() {
+    return r'unconfirmedTeamCreatesProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $ProviderElement<UnconfirmedTeamCreates> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  UnconfirmedTeamCreates create(Ref ref) {
+    final argument = this.argument as String;
+    return unconfirmedTeamCreates(ref, argument);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(UnconfirmedTeamCreates value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<UnconfirmedTeamCreates>(value),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is UnconfirmedTeamCreatesProvider &&
+        other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$unconfirmedTeamCreatesHash() =>
+    r'd191053205fde3172e56e5ec0b2dc987a11e05f1';
+
+/// Apart from the repository, which a changed connection or a switch of
+/// the active account rebuilds, so it lasts while the app runs, until the
+/// account's sign-out.
+
+final class UnconfirmedTeamCreatesFamily extends $Family
+    with $FunctionalFamilyOverride<UnconfirmedTeamCreates, String> {
+  UnconfirmedTeamCreatesFamily._()
+    : super(
+        retry: null,
+        name: r'unconfirmedTeamCreatesProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: false,
+      );
+
+  /// Apart from the repository, which a changed connection or a switch of
+  /// the active account rebuilds, so it lasts while the app runs, until the
+  /// account's sign-out.
+
+  UnconfirmedTeamCreatesProvider call(String accountId) =>
+      UnconfirmedTeamCreatesProvider._(argument: accountId, from: this);
+
+  @override
+  String toString() => r'unconfirmedTeamCreatesProvider';
 }
 
 /// The active account's; null while nobody is signed in.

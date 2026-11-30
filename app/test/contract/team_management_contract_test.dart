@@ -16,6 +16,58 @@ import 'helpers.dart';
 
 Future<void> _pace() => Future<void>.delayed(const Duration(milliseconds: 500));
 
+/// Sends through [_real]. With [loseNextAnswer] the next create reaches the
+/// server, [meanwhile] runs, and its answer is lost; with [dropNext] the
+/// next create's answer is lost before the server stored anything.
+final class _LosingTeams implements TeamsPort {
+  new(this._real);
+
+  final TeamsPort _real;
+  bool loseNextAnswer = false;
+  bool dropNext = false;
+  Future<void> Function()? meanwhile;
+  int creates = 0;
+
+  @override
+  Future<Team> create(NewTeam team) async {
+    creates++;
+    if (dropNext) {
+      dropNext = false;
+      throw const NetworkFailure(NetworkProblem.timeout);
+    }
+    final created = await _real.create(team);
+    if (!loseNextAnswer) return created;
+    loseNextAnswer = false;
+    await meanwhile?.call();
+    throw const NetworkFailure(NetworkProblem.timeout);
+  }
+
+  @override
+  Future<List<Team>> list({String? query, bool includePublic = false}) =>
+      _real.list(query: query, includePublic: includePublic);
+
+  @override
+  Future<Team> read(int id) => _real.read(id);
+
+  @override
+  Future<Team> update(int id, TeamChanges changes) => _real.update(id, changes);
+
+  @override
+  Future<void> delete(int id) => _real.delete(id);
+
+  @override
+  Future<void> addMember(int teamId, String username, {bool admin = false}) =>
+      _real.addMember(teamId, username, admin: admin);
+
+  @override
+  Future<void> removeMember(int teamId, String username) =>
+      _real.removeMember(teamId, username);
+
+  @override
+  Future<bool> toggleAdmin(int teamId, String username) =>
+      _real.toggleAdmin(teamId, username);
+}
+
 // Two users: the team's creator and a colleague found by the user search.
 void main() {
   group(
@@ -184,6 +236,72 @@ void main() {
           await _pace();
           expect(benSync.refreshAfterWriteCalls, 1);
           await expectLater(benTeams.read(id), throwsA(isA<Forbidden>()));
+        });
+
+        test('a create whose answer was lost over ${apiVersion.pathSegment} '
+            'takes the team it made, never an earlier one of that name or '
+            'one someone else made meanwhile; one the server stored late is '
+            'taken by the next create of it', () async {
+          final name = 'Lost ${apiVersion.pathSegment}';
+          final only = onlyApiVersion(connection, apiVersion);
+          TeamsPort portOf(TestUser user) => createTeamsPort(
+            dio: createAuthenticatedDio(
+              base: dio,
+              connection: only,
+              tokens: StaticJwt(user.jwt),
+            ),
+            connection: only,
+          );
+          final alicePort = portOf(alice);
+          final benPort = portOf(ben);
+          final losing = _LosingTeams(alicePort);
+          final teams = OnlineTeamRepository(
+            port: losing,
+            sync: RecordingSyncEngine(),
+            currentUser: () => (id: alice.id, username: alice.username),
+          );
+          Future<List<int>> named(String name) async => [
+            for (final team in await alicePort.list(query: name))
+              if (team.name == name) team.id,
+          ];
+          final earlier = await alicePort.create(NewTeam(name: name));
+          await _pace();
+          late Team others;
+          losing
+            ..loseNextAnswer = true
+            ..meanwhile = () async {
+              others = await benPort.create(NewTeam(name: name));
+              await _pace();
+              await benPort.addMember(others.id, alice.username);
+              await _pace();
+            };
+
+          final taken = await teams.create(NewTeam(name: name));
+          await _pace();
+
+          expect(losing.creates, 1);
+          expect(taken.id, isNot(anyOf(earlier.id, others.id)));
+          expect(taken.createdBy?.id, alice.id);
+          expect(
+            await named(name),
+            unorderedEquals([earlier.id, others.id, taken.id]),
+          );
+
+          final storedLate = '$name, stored late';
+          losing.dropNext = true;
+          await expectLater(
+            teams.create(NewTeam(name: storedLate)),
+            throwsA(isA<NetworkFailure>()),
+          );
+          expect(await named(storedLate), isEmpty);
+          final stored = await alicePort.create(NewTeam(name: storedLate));
+          await _pace();
+
+          final again = await teams.create(NewTeam(name: storedLate));
+
+          expect(again.id, stored.id);
+          expect(losing.creates, 2, reason: 'not sent again');
+          expect(await named(storedLate), [stored.id]);
         });
       }
     },

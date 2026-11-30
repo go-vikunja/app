@@ -1461,7 +1461,7 @@ final class OutboxSender {
         _log.warning('Upload to task ${op.taskId} was rejected: $failure');
         return;
       }
-      if (postedAt != null && _mayHaveReachedServer(failure) && !_disposed) {
+      if (postedAt != null && mayHaveReachedServer(failure) && !_disposed) {
         await _markUncertain(op);
       }
       if (await _retryOverRebuiltClients(op, failure, clients)) return;
@@ -1797,7 +1797,7 @@ final class OutboxSender {
     _Clients clients,
   ) async {
     _noteUnanswered(failure);
-    if (kind.createsOnServer && _mayHaveReachedServer(failure) && !_disposed) {
+    if (kind.createsOnServer && mayHaveReachedServer(failure) && !_disposed) {
       await _markUncertain(op);
       if (kind == OutboxOperationKind.createTask) {
         await _blockUnconfirmed(op);
@@ -1927,23 +1927,6 @@ final class OutboxSender {
       await sweepUploads();
     }
   }
-
-  /// A request the server may have processed without this device seeing
-  /// the answer: the connection broke or timed out, a proxy answered for
-  /// an upstream that was still at work, or an answer came that could not
-  /// be read (a 2xx whose body is not what was asked for, or an exception
-  /// without a status). A 2xx that is not JSON is a captive portal's page
-  /// in the server's place, which stopped the request.
-  static bool _mayHaveReachedServer(VikunjaFailure failure) =>
-      switch (failure) {
-        _ when failedWithoutToken(failure) => false,
-        final NetworkFailure network => !neverReachedServer(network),
-        ServerFailure() => true,
-        NotJsonResponse() => false,
-        UnexpectedResponse(:final statusCode) =>
-          statusCode == null || statusCode < 300,
-        _ => false,
-      };
 
   /// An answer that cannot be read is no final word on a create or an
   /// upload: the server may have stored it, so its recovery policy applies.

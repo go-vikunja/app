@@ -1,4 +1,6 @@
+import 'package:vikunja_api/vikunja_api.dart' show neverReachedServer;
 import 'package:vikunja_domain/vikunja_domain.dart';
+import 'package:vikunja_mobile/core/auth/failed_without_token.dart';
 
 enum FailureRetry {
   /// Not the server's word on the request (the network, a rate limit, the
@@ -51,5 +53,21 @@ FailureRetry failureRetry(
 /// for a server behind it that it could not reach.
 bool isGatewayFailure(Object? failure) => switch (failure) {
   ServerFailure(code: null, statusCode: 502 || 503 || 504) => true,
+  _ => false,
+};
+
+/// A request the server may have processed without this device seeing
+/// the answer: the connection broke or timed out, a proxy answered for
+/// an upstream that was still at work, or an answer came that could not
+/// be read (a 2xx whose body is not what was asked for, or an exception
+/// without a status). A 2xx that is not JSON is a captive portal's page
+/// in the server's place, which stopped the request.
+bool mayHaveReachedServer(VikunjaFailure failure) => switch (failure) {
+  _ when failedWithoutToken(failure) => false,
+  final NetworkFailure network => !neverReachedServer(network),
+  ServerFailure() => true,
+  NotJsonResponse() => false,
+  UnexpectedResponse(:final statusCode) =>
+    statusCode == null || statusCode < 300,
   _ => false,
 };

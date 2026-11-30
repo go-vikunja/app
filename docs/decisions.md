@@ -478,13 +478,15 @@ How the code carries this out: [architecture 5.6](architecture.md#56-projects-an
 - **Labels, Teams and the Trash** open from the Account tab's Organize section, never for guests.
 - **Labels are managed online,** created offline too ([Outbox](#outbox)). A v1 change goes on a fresh read (why: another client's color or description survives); only the creator's labels offer Edit and Delete (why: lists carry no permission).
 - **Teams are online only and never stored** (why: membership changes bump neither `updated` nor the ETag), with guards the server lacks: nobody demotes or removes themselves; the only admin of a team with other members makes someone else admin first; Make admin and Make member send the server's toggle only while a fresh read shows the role still differs (why: the server only toggles, so a stale page would demote).
+- **A team create that may have reached the server looks for its team** (the outbox's rule, [Sending](#sending)): the user's one team of exactly that name and public flag that a list read just before the request did not hold is taken for it; none or several show the failure. A later create of the same team while the app runs and the account stays signed in looks first: it takes the one it finds, sends when it finds none and shows the failure again when it finds several (why: the server has no idempotency key and allows teams of the same name, and only the read before tells an older team apart, as the server's clock and the device's differ).
 - **Sharing is offered** for every project that is not archived, never to guests; Read only by default, link shares for admins only.
 - **A share's hash shows only** in the link on screen, its QR code, the share sheet and the sensitive clipboard, its password only in its field and the create request; neither is logged, put in a route or stored. Screenshots stay possible there (why: the link is meant to be shared).
 
 Limits:
 - *App:* Moving a card within its column, a task in a manual list or a project among its siblings takes a drag or a screen reader's actions ([Accessibility](#accessibility)).
 - *Server:* An assignee removed by the server's access cleanup stays on the device until the daily full resync (why: the removal bumps no `updated`).
-- *App:* A team whose create answer is lost can still be created twice.
+- *App:* After a restart or a sign-out, or with its public flag changed, creating a team whose earlier create was lost and not found makes a second team if the first reached the server (why: teams are never stored, a sign-out leaves nothing of the account, and the lookup matches the flag asked for).
+- *Server:* Team recovery can take a team of that name the user made elsewhere meanwhile, and a lost create's team that the server stores only after a later create looked for it is made twice.
 - *Not built:* Managing projects, views or columns offline; Kanban views of saved filters; ordering favorites; backgrounds and webhooks, which stay on the web.
 
 ## Quick add

@@ -262,7 +262,7 @@ Because of this, the Vikunja mobile app currently has to:
 - **Labels:** recover a lost label create by searching the user's labels for the same title created around the time of the attempt. This can adopt a label that was made on the web at the same moment.
 - **Attachments:** recover a lost upload by matching name, size, uploader and time, then downloading the file and comparing it byte for byte. Above 25 MiB the app gives up and leaves the upload to the user.
 - **Duplicates and comments:** keep task duplication and comments online-only, because a lost response there cannot be told apart reliably.
-- **Teams:** accept that a team whose create response is lost may be created twice.
+- **Teams:** recover a lost team create by listing the user's teams of that name before and after the attempt. This can take a team made on the web at the same moment, and a team stored only after the lookup is still created twice.
 - **Repeating tasks:** make sure the Done on a repeating task goes out only once, because a second one skips an occurrence.
 
 Every client that retries has to write and maintain this kind of heuristic. It costs bandwidth, and it still has race windows.

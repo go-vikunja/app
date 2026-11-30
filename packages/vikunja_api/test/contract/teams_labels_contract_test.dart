@@ -295,6 +295,34 @@ void main() {
                   expect(listed.single.members, hasLength(2));
                 });
 
+                test('a name search lists every team of that name the user '
+                    'is in, each with its creator, time and public flag, '
+                    'as a lost create is looked for', () async {
+                  final name = 'Same $suffix';
+                  final own = await paced(
+                    () => teams.create(NewTeam(name: name, isPublic: true)),
+                  );
+                  final others = await paced(
+                    () => memberTeams.create(NewTeam(name: name)),
+                  );
+                  await paced(
+                    () => memberTeams.addMember(others.id, owner.username),
+                  );
+
+                  final exact = {
+                    for (final team in await teams.list(query: name))
+                      if (team.name == name) team.id: team,
+                  };
+
+                  expect(exact.keys, unorderedEquals([own.id, others.id]));
+                  expect(exact[own.id]!.createdBy?.id, owner.id);
+                  expect(exact[own.id]!.isPublic, isTrue);
+                  expect(exact[own.id]!.created, isNotNull);
+                  expect(exact[others.id]!.createdBy?.id, member.id);
+                  expect(exact[others.id]!.isPublic, isFalse);
+                  expect(exact[others.id]!.created, isNotNull);
+                });
+
                 test('members added once, admin toggled, removed, the last '
                     'one kept', () async {
                   final team = await paced(

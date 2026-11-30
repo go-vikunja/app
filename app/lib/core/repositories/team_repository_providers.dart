@@ -20,8 +20,16 @@ TeamRepository teamRepositoryFor(Ref ref, String accountId) {
     port: ref.watch(teamsPortProvider(accountId)),
     sync: ref.watch(syncEngineProvider(accountId)),
     currentUser: () => user,
+    unconfirmed: ref.watch(unconfirmedTeamCreatesProvider(accountId)),
   );
 }
+
+/// Apart from the repository, which a changed connection or a switch of
+/// the active account rebuilds, so it lasts while the app runs, until the
+/// account's sign-out.
+@Riverpod(keepAlive: true)
+UnconfirmedTeamCreates unconfirmedTeamCreates(Ref ref, String accountId) =>
+    UnconfirmedTeamCreates();
 
 /// The active account's; null while nobody is signed in.
 @Riverpod(keepAlive: true)

@@ -4,6 +4,7 @@ import 'package:logging/logging.dart';
 import 'package:vikunja_api/vikunja_api.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_logic/vikunja_logic.dart';
+import 'package:vikunja_mobile/core/outbox/failure_retry.dart';
 import 'package:vikunja_mobile/core/repositories/repository_helpers.dart';
 import 'package:vikunja_mobile/core/repositories/team_repository.dart';
 import 'package:vikunja_mobile/core/sync/sync_engine.dart';
@@ -12,14 +13,30 @@ final _log = Logger('AccountData');
 
 typedef CurrentTeamUser = ({int id, String username});
 
+typedef _Unconfirmed = ({Set<int> known, VikunjaFailure failure});
+
+/// An account's team creates that may have reached the server without an
+/// answer and whose team was not found, by the team asked for, with the
+/// ids of the teams of that name listed before the first attempt.
+final class UnconfirmedTeamCreates {
+  final _creates = <NewTeam, _Unconfirmed>{};
+}
+
 final class OnlineTeamRepository implements TeamRepository {
-  new({required this._port, required this._sync, required this._currentUser});
+  new({
+    required this._port,
+    required this._sync,
+    required this._currentUser,
+    UnconfirmedTeamCreates? unconfirmed,
+  }) : _unconfirmed = (unconfirmed ?? UnconfirmedTeamCreates())._creates;
 
   final TeamsPort _port;
   final SyncEngine _sync;
 
   /// Null once signed out.
   final CurrentTeamUser? Function() _currentUser;
+
+  final Map<NewTeam, _Unconfirmed> _unconfirmed;
 
   @override
   Future<List<Team>> list({String? query, bool includePublic = false}) =>
@@ -33,7 +50,56 @@ final class OnlineTeamRepository implements TeamRepository {
     if (teamNameProblem(team.name) != null) {
       throw ArgumentError.value(team, 'team', 'has no valid name');
     }
-    return await _port.create(team);
+    final Set<int> known;
+    if (_unconfirmed[team] case (known: final before, :final failure)?) {
+      switch (await _madeSince(team, before)) {
+        case [final made]:
+          _unconfirmed.remove(team);
+          _log.info('An earlier create had made team ${made.id}; taken');
+          return made;
+        case [_, _, ...]:
+          // Another attempt could only add one more.
+          throw failure;
+      }
+      known = before;
+    } else {
+      known = {
+        for (final listed in await _port.list(query: team.name))
+          if (listed.name == team.name) listed.id,
+      };
+    }
+    try {
+      final created = await _port.create(team);
+      _unconfirmed.remove(team);
+      return created;
+    } on VikunjaFailure catch (failure) {
+      if (!mayHaveReachedServer(failure)) rethrow;
+      var found = const <Team>[];
+      try {
+        found = await _madeSince(team, known);
+      } on VikunjaFailure catch (lookup) {
+        _log.info('Could not look for the new team: ${lookup.runtimeType}');
+      }
+      if (found case [final made]) {
+        _unconfirmed.remove(team);
+        _log.info('The create had made team ${made.id}; taken');
+        return made;
+      }
+      _unconfirmed[team] = (known: known, failure: failure);
+      rethrow;
+    }
+  }
+
+  Future<List<Team>> _madeSince(NewTeam team, Set<int> known) async {
+    final me = _me();
+    return [
+      for (final listed in await _port.list(query: team.name))
+        if (listed.name == team.name &&
+            listed.isPublic == (team.isPublic ?? false) &&
+            listed.createdBy?.id == me.id &&
+            !known.contains(listed.id))
+          listed,
+    ];
   }
 
   @override
