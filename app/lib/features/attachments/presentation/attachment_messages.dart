@@ -1,3 +1,4 @@
+import 'package:vikunja_api/vikunja_api.dart' show DownloadTooLarge;
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/core/repositories/attachment_repository.dart';
@@ -20,6 +21,9 @@ String attachmentFailureText(
       formatFileSize(l10n, maxBytes),
     ),
     FileTooLarge() => l10n.attachmentFileTooLarge,
+    DownloadTooLarge(:final maxBytes) => l10n.attachmentDownloadTooLarge(
+      formatFileSize(l10n, maxBytes),
+    ),
     _ when notSent != null => notSent,
     // The server may have done it before the answer was lost.
     NetworkFailure(problem: NetworkProblem.timeout) when !download =>

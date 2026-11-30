@@ -28,8 +28,11 @@ import 'package:vikunja_domain/vikunja_domain.dart';
 /// `connection.preferredApiVersion`. Both versions share the entity JSON;
 /// they differ in the base path, the search parameter and the page shape.
 final class ReadClient implements VikunjaReadClient {
-  new({required Dio dio, required ServerConnection connection})
-    : this._(_ReadTransport(dio, connection));
+  new({
+    required Dio dio,
+    required ServerConnection connection,
+    int downloadCeiling = maxDownloadBytes,
+  }) : this._(_ReadTransport(dio, connection, downloadCeiling));
 
   new _(_ReadTransport transport)
     : projects = _ProjectsApi(transport),
@@ -280,10 +283,12 @@ final class _AttachmentsApi implements AttachmentsPort {
     int taskId,
     int attachmentId, {
     required File target,
+    int? size,
     CancelToken? cancel,
   }) => _transport.download(
     '/tasks/$taskId/attachments/$attachmentId',
     target,
+    size: size,
     cancel: cancel,
   );
 }
@@ -692,12 +697,13 @@ final class _TasksApi implements TasksPort {
 }
 
 final class _ReadTransport {
-  new(this._dio, this._connection)
+  new(this._dio, this._connection, this._maxDownloadBytes)
     : version = _connection.preferredApiVersion,
       _base = _connection.apiBaseUri(_connection.preferredApiVersion);
 
   final Dio _dio;
   final ServerConnection _connection;
+  final int _maxDownloadBytes;
   final ApiVersion version;
   final Uri _base;
 
@@ -821,11 +827,27 @@ final class _ReadTransport {
   }
 
   /// See [AttachmentsPort.download].
-  Future<void> download(String path, File target, {CancelToken? cancel}) async {
+  Future<void> download(
+    String path,
+    File target, {
+    int? size,
+    CancelToken? cancel,
+  }) async {
+    if (size != null && size > _maxDownloadBytes) {
+      throw DownloadTooLarge(_maxDownloadBytes);
+    }
+    final maxBytes = size ?? _maxDownloadBytes;
+    // The file would be refused at another length anyway; past the ceiling
+    // a server could fill the device's storage (decision log: Connections).
+    Exception tooLarge(int? status) => size == null
+        ? DownloadTooLarge(_maxDownloadBytes)
+        : UnexpectedResponse(status);
     await target.parent.create(recursive: true);
     final part = File('${target.path}.part');
     final kept = part.existsSync() ? await part.length() : 0;
-    final offset = kept > _resumeOverlap ? kept - _resumeOverlap : 0;
+    final offset = kept > _resumeOverlap && kept <= maxBytes
+        ? kept - _resumeOverlap
+        : 0;
     if (kept > 0 && offset == 0) await part.delete();
     final overlap = offset > 0 ? await _bytesFrom(part, offset) : Uint8List(0);
     // Only a cancel closes the connection, see [getCappedBytes]; the
@@ -844,7 +866,7 @@ final class _ReadTransport {
         options: Options(
           responseType: ResponseType.stream,
           headers: {'Accept': '*/*', if (offset > 0) 'Range': 'bytes=$offset-'},
-          // It goes to a file, not into memory.
+          // It goes to a file, whose length is capped below.
           extra: {maxBodyBytesKey: null},
         ),
       );
@@ -853,7 +875,7 @@ final class _ReadTransport {
       if (offset > 0 && error.response?.statusCode == _rangeNotSatisfiable) {
         connection.cancel();
         await part.delete();
-        return await download(path, target, cancel: cancel);
+        return await download(path, target, size: size, cancel: cancel);
       }
       throw normalizeError(await _withReadErrorBody(error, connection));
     }
@@ -873,6 +895,16 @@ final class _ReadTransport {
         message: 'a range that was not asked for',
       );
     }
+    // The part's length before this answer's first byte.
+    final start = resumes ? offset : 0;
+    final declared = int.tryParse(
+      response.headers.value(Headers.contentLengthHeader) ?? '',
+    );
+    if (declared != null && start + declared > maxBytes) {
+      connection.cancel();
+      if (part.existsSync()) await part.delete();
+      throw tooLarge(response.statusCode);
+    }
     final RandomAccessFile file;
     try {
       file = await part.open(mode: resumes ? FileMode.append : FileMode.write);
@@ -885,9 +917,16 @@ final class _ReadTransport {
     // completed with the file's rest (decision log: Descriptions, comments,
     // attachments).
     var unchecked = resumes ? overlap : Uint8List(0);
+    var length = start;
+    var over = false;
     var differs = false;
     try {
       await for (final chunk in body.stream) {
+        length += chunk.length;
+        if (length > maxBytes) {
+          over = true;
+          break;
+        }
         final checked = min(unchecked.length, chunk.length);
         if (!_startsWith(chunk, unchecked, checked)) {
           differs = true;
@@ -909,10 +948,15 @@ final class _ReadTransport {
     } finally {
       await file.close();
     }
+    if (over) {
+      connection.cancel();
+      await part.delete();
+      throw tooLarge(response.statusCode);
+    }
     if (differs) {
       connection.cancel();
       await part.delete();
-      return await download(path, target, cancel: cancel);
+      return await download(path, target, size: size, cancel: cancel);
     }
     await part.rename(target.path);
   }

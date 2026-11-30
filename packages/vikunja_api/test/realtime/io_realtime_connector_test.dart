@@ -435,6 +435,53 @@ void main() {
       expect(socket.closeReason, isNull);
     });
 
+    test('a frame that would take its message past maxMessageBytes ends it '
+        'at its header like a drop, after the messages before it, and '
+        'closes the connection', () async {
+      final serverSawEnd = Completer<void>();
+      await serve((request) async {
+        final connection = await acceptByHand(request);
+        connection
+          ..listen(null, onError: (Object _) {}, onDone: serverSawEnd.complete)
+          // A text frame '{}', then only the header of one of 301 bytes.
+          ..add(const [0x81, 0x02, 0x7b, 0x7d, 0x81, 0x7e, 0x01, 0x2d]);
+      });
+      const connector = IoRealtimeConnector(maxMessageBytes: 300);
+
+      final socket = await connector.connect(server.url);
+      final messages = await _allMessages(socket);
+
+      expect(messages, [isA<RealtimeUnknown>()]);
+      expect(socket.closeCode, isNull);
+      await serverSawEnd.future.timeout(const Duration(seconds: 5));
+    });
+
+    test('messages up to maxMessageBytes arrive, also in several frames '
+        'around a ping, by default up to 4 MiB', () async {
+      final padded = utf8.encode('{"pad":"${'x' * 290}"}');
+      expect(padded, hasLength(300));
+      await serve((request) async {
+        final connection = await acceptByHand(request);
+        connection
+          ..listen(null, onError: (Object _) {}, onDone: connection.destroy)
+          ..add([
+            ...[0x81, 0x7e, 0x01, 0x2c, ...padded],
+            ...[0x01, 0x7e, 0x00, 0x96, ...padded.sublist(0, 150)],
+            ...[0x89, 0x00],
+            ...[0x80, 0x7e, 0x00, 0x96, ...padded.sublist(150)],
+            ...[0x88, 0x02, 0x03, 0xe8],
+          ]);
+      });
+      const connector = IoRealtimeConnector(maxMessageBytes: 300);
+
+      final socket = await connector.connect(server.url);
+      final messages = await _allMessages(socket);
+
+      expect(messages, hasLength(2));
+      expect(socket.closeCode, 1000);
+      expect(_connector.maxMessageBytes, 4 * 1024 * 1024);
+    });
+
     test('a server that stops answering pings is given up', () async {
       await serve((request) async {
         final connection = await acceptByHand(request);

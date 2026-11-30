@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vikunja_api/vikunja_api.dart'
+    show DownloadTooLarge, maxDownloadBytes;
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/features/attachments/presentation/attachment_messages.dart';
 
@@ -11,6 +13,18 @@ void main() {
     expect(
       attachmentFailureText(en, timeout, download: true),
       en.attachmentNeedsConnection,
+    );
+  });
+
+  test('a download past the ceiling names it', () {
+    expect(
+      attachmentFailureText(
+        en,
+        const DownloadTooLarge(maxDownloadBytes),
+        download: true,
+      ),
+      'The file is too large for the app: it downloads files up to '
+      '1,024 MB. You can download it on the web.',
     );
   });
 

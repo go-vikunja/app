@@ -437,6 +437,20 @@ void main() {
     },
   );
 
+  test('a download is capped at the listed size, and only at the ceiling '
+      'for a size of 0', () async {
+    const notes = TaskAttachment(id: 301, taskId: 1, name: 'notes.txt');
+    for (final attachment in [photo, notes]) {
+      read.attachmentBlobs[(1, attachment.id, null)] = AttachmentBlob(
+        bytes: Uint8List.fromList(const [1, 2, 3]),
+        contentType: 'application/octet-stream',
+      );
+      await repository.download(1, attachment);
+    }
+
+    expect(read.attachments.downloadSizes, [3, null]);
+  });
+
   test("a download of another length than listed, such as a captive portal's "
       "page in the file's place, is deleted and fails as an unexpected answer; "
       'the next one reads it again', () async {

@@ -89,6 +89,7 @@ final class LocalAttachmentRepository implements AttachmentRepository {
       id,
       attachment.id,
       target: target,
+      size: attachment.size > 0 ? attachment.size : null,
       cancel: cancel,
     );
     // A captive portal's or a proxy's page can answer in the file's place; a

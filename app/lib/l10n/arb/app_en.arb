@@ -9508,6 +9508,16 @@
   "@attachmentDownloadForbidden": {
     "description": "Snackbar after downloading an attachment failed because the user no longer has access to its task."
   },
+  "attachmentDownloadTooLarge": "The file is too large for the app: it downloads files up to {limit}. You can download it on the web.",
+  "@attachmentDownloadTooLarge": {
+    "description": "Snackbar after opening, sharing or saving an attachment failed because the file is larger than the most the app downloads; limit is that size, for example 1024 MB. The web is Vikunja's web app.",
+    "placeholders": {
+      "limit": {
+        "type": "String",
+        "example": "1024 MB"
+      }
+    }
+  },
   "taskDuplicateForbidden": "You don't have permission to add tasks to this project.",
   "@taskDuplicateForbidden": {
     "description": "Snackbar after duplicating a task failed because the user may not add tasks to the task's project (their access changed since the last sync)."

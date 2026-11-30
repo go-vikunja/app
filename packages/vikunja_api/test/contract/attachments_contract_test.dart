@@ -220,8 +220,9 @@ void main() {
               expect((await details(taskId)).attachments, isEmpty);
             });
 
-            test('downloads the original byte for byte, resumes a part whose '
-                'end matches and reads one that does not in full', () async {
+            test('downloads the original byte for byte at its listed size, '
+                'resumes a part whose end matches and reads one that does not '
+                'in full', () async {
               final taskId = await newTask('Downloads');
               final random = Random(26);
               final binary = Uint8List.fromList([
@@ -258,6 +259,7 @@ void main() {
                   taskId,
                   blob.id,
                   target: blobFile,
+                  size: blob.size,
                 ),
               );
               await patiently(
@@ -265,6 +267,7 @@ void main() {
                   taskId,
                   blob.id,
                   target: foreignFile,
+                  size: blob.size,
                 ),
               );
               await patiently(
@@ -272,6 +275,7 @@ void main() {
                   taskId,
                   text.id,
                   target: textFile,
+                  size: text.size,
                 ),
               );
 

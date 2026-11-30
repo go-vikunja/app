@@ -761,6 +761,9 @@ final class FakeAttachmentsPort implements AttachmentsPort {
         (throw const NotFound(code: 4002));
   }
 
+  /// The `size` of each [download], in order.
+  final List<int?> downloadSizes = [];
+
   /// Writes the original of `attachmentBlobs` to [target], creating its
   /// folder; a cancelled token fails like dio.
   @override
@@ -768,8 +771,10 @@ final class FakeAttachmentsPort implements AttachmentsPort {
     int taskId,
     int attachmentId, {
     required File target,
+    int? size,
     CancelToken? cancel,
   }) async {
+    downloadSizes.add(size);
     await _client._request('download $taskId $attachmentId');
     if (cancel?.isCancelled ?? false) {
       throw DioException.requestCancelled(

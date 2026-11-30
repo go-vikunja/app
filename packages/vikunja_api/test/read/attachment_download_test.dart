@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vikunja_api/src/read/read_client.dart';
 import 'package:vikunja_api/vikunja_api.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 
@@ -22,6 +23,12 @@ const _text = 'Attachment fixture text.\n';
 AttachmentsPort _attachments(Dio dio, {bool hasV2 = true}) => createReadClient(
   dio: dio,
   connection: testConnection(hasV2: hasV2),
+).attachments;
+
+AttachmentsPort _withCeiling(Dio dio, int ceiling) => ReadClient(
+  dio: dio,
+  connection: testConnection(),
+  downloadCeiling: ceiling,
 ).attachments;
 
 FakeRoute _captured(String name) =>
@@ -91,6 +98,50 @@ FakeRoute _stalling(List<int> head, {required Completer<void> sent}) => (_) {
   sent.complete();
   return ResponseBody(controller.stream, 200);
 };
+
+/// Chunks of [chunkSize] bytes until [total], counting what was sent, so
+/// a test sees that the download stopped early.
+final class _Endless {
+  new({required this.total, this.declared});
+
+  static const int chunkSize = 256;
+
+  final int total;
+  final int? declared;
+  int sent = 0;
+  bool cancelled = false;
+
+  ResponseBody call(RequestOptions request) {
+    late final StreamController<Uint8List> controller;
+    controller = StreamController<Uint8List>(
+      onListen: () async {
+        while (sent < total && !cancelled) {
+          await Future<void>.delayed(Duration.zero);
+          if (cancelled) break;
+          controller.add(Uint8List(chunkSize));
+          sent += chunkSize;
+        }
+        await controller.close();
+      },
+      onCancel: () => cancelled = true,
+    );
+    return ResponseBody(
+      controller.stream,
+      200,
+      headers: {
+        if (declared != null) Headers.contentLengthHeader: ['$declared'],
+      },
+    );
+  }
+}
+
+Matcher _unexpectedWithoutMessage([int status = 200]) =>
+    isA<UnexpectedResponse>()
+        .having((f) => f.statusCode, 'statusCode', status)
+        .having((f) => f.message, 'message', isEmpty);
+
+Matcher _tooLarge(int maxBytes) =>
+    isA<DownloadTooLarge>().having((f) => f.maxBytes, 'maxBytes', maxBytes);
 
 void main() {
   late Directory temp;
@@ -400,5 +451,200 @@ void main() {
       throwsA(isA<FileSystemException>()),
     );
     expect(cancel.isCancelled, isFalse);
+  });
+
+  group('the listed size', () {
+    test('a file of exactly that size lands, also resumed', () async {
+      final bytes = _randomBytes(20000);
+      part()
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(bytes.sublist(0, 10000));
+      final dio = fakeDio({'$_v2/tasks/1/attachments/2': _ranged(bytes)});
+
+      await _attachments(dio)
+          .download(1, 2, target: target, size: bytes.length);
+
+      expect(adapterOf(dio).requests.single.headers['Range'], 'bytes=5904-');
+      expect(target.readAsBytesSync(), bytes);
+    });
+
+    test('a Content-Length past it is refused before reading, as an '
+        'unexpected answer without a message, the connection closed and no '
+        'file left', () async {
+      final endless = _Endless(total: 64 * 1024, declared: 64 * 1024);
+      final dio = fakeDio({'$_v2/tasks/1/attachments/2': endless.call});
+
+      await expectLater(
+        _attachments(dio).download(1, 2, target: target, size: 1000),
+        throwsA(_unexpectedWithoutMessage()),
+      );
+      await pumpEventQueue();
+      expect(endless.sent, lessThan(8 * _Endless.chunkSize));
+      expect(endless.cancelled, isTrue);
+      expect(part().existsSync(), isFalse);
+      expect(target.existsSync(), isFalse);
+    });
+
+    test('without a Content-Length, a body stops once it passes it, the '
+        'part deleted', () async {
+      final endless = _Endless(total: 64 * 1024);
+      final dio = fakeDio({'$_v2/tasks/1/attachments/2': endless.call});
+
+      await expectLater(
+        _attachments(dio).download(1, 2, target: target, size: 1000),
+        throwsA(_unexpectedWithoutMessage()),
+      );
+      await pumpEventQueue();
+      expect(endless.sent, lessThan(1000 + 8 * _Endless.chunkSize));
+      expect(endless.cancelled, isTrue);
+      expect(part().existsSync(), isFalse);
+      expect(target.existsSync(), isFalse);
+    });
+
+    test('a resumed answer that would take the part past it is refused and '
+        'the part deleted', () async {
+      final bytes = _randomBytes(20000);
+      part()
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(bytes.sublist(0, 10000));
+      final dio = fakeDio({'$_v2/tasks/1/attachments/2': _ranged(bytes)});
+
+      await expectLater(
+        _attachments(dio).download(1, 2, target: target, size: 15000),
+        throwsA(isA<UnexpectedResponse>()),
+      );
+      expect(adapterOf(dio).requests.single.headers['Range'], 'bytes=5904-');
+      expect(part().existsSync(), isFalse);
+      expect(target.existsSync(), isFalse);
+    });
+
+    test('a full answer to a resume is counted from its first byte and '
+        'lands', () async {
+      final bytes = _randomBytes(20000);
+      part()
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(bytes.sublist(0, 10000));
+      final dio = fakeDio({'$_v2/tasks/1/attachments/2': _bytes(bytes)});
+
+      await _attachments(dio)
+          .download(1, 2, target: target, size: bytes.length);
+
+      expect(adapterOf(dio).requests.single.headers['Range'], 'bytes=5904-');
+      expect(target.readAsBytesSync(), bytes);
+      expect(part().existsSync(), isFalse);
+    });
+
+    test(
+      'a resumed answer without a Content-Length is counted from the '
+      "part's length and refused once it passes it, the part deleted",
+      () async {
+        final bytes = _randomBytes(22000);
+        part()
+          ..createSync(recursive: true)
+          ..writeAsBytesSync(bytes.sublist(0, 10000));
+        final dio = fakeDio({
+          '$_v2/tasks/1/attachments/2': (_) => ResponseBody(
+            Stream.value(bytes.sublist(5904)),
+            206,
+            headers: {
+              'content-range': ['bytes 5904-21999/22000'],
+            },
+          ),
+        });
+
+        await expectLater(
+          _attachments(dio).download(1, 2, target: target, size: 20000),
+          throwsA(_unexpectedWithoutMessage(206)),
+        );
+        expect(adapterOf(dio).requests.single.headers['Range'], 'bytes=5904-');
+        expect(part().existsSync(), isFalse);
+        expect(target.existsSync(), isFalse);
+      },
+    );
+
+    test(
+      'a part longer than it is dropped and the file read in full',
+      () async {
+        final bytes = _randomBytes(6000);
+        part()
+          ..createSync(recursive: true)
+          ..writeAsBytesSync([...bytes, ..._randomBytes(2000)]);
+        final dio = fakeDio({'$_v2/tasks/1/attachments/2': _ranged(bytes)});
+
+        await _attachments(dio)
+            .download(1, 2, target: target, size: bytes.length);
+
+        expect(adapterOf(dio).requests.single.headers['Range'], isNull);
+        expect(target.readAsBytesSync(), bytes);
+      },
+    );
+  });
+
+  group('the ceiling', () {
+    test('is 1 GiB: a listed size above it fails before any request', () async {
+      final dio = fakeDio({});
+
+      await expectLater(
+        _attachments(dio)
+            .download(1, 2, target: target, size: maxDownloadBytes + 1),
+        throwsA(_tooLarge(maxDownloadBytes)),
+      );
+      expect(maxDownloadBytes, 1024 * 1024 * 1024);
+      expect(adapterOf(dio).requests, isEmpty);
+      expect(target.parent.existsSync(), isFalse);
+    });
+
+    test('a listed size at it is asked for', () async {
+      final dio = fakeDio({
+        '$_v2/tasks/1/attachments/2': _bytes(Uint8List(1000)),
+      });
+
+      await _withCeiling(dio, 1000).download(1, 2, target: target, size: 1000);
+
+      expect(target.lengthSync(), 1000);
+    });
+
+    test('without a listed size, a Content-Length past it is refused before '
+        'reading', () async {
+      final endless = _Endless(total: 64 * 1024, declared: 64 * 1024);
+      final dio = fakeDio({'$_v2/tasks/1/attachments/2': endless.call});
+
+      await expectLater(
+        _withCeiling(dio, 1000).download(1, 2, target: target),
+        throwsA(_tooLarge(1000)),
+      );
+      await pumpEventQueue();
+      expect(endless.sent, lessThan(8 * _Endless.chunkSize));
+      expect(endless.cancelled, isTrue);
+      expect(part().existsSync(), isFalse);
+    });
+
+    test('without a listed size or a Content-Length, a body stops once it '
+        'passes it, the part deleted', () async {
+      final endless = _Endless(total: 64 * 1024);
+      final dio = fakeDio({'$_v2/tasks/1/attachments/2': endless.call});
+
+      await expectLater(
+        _withCeiling(dio, 1000).download(1, 2, target: target),
+        throwsA(_tooLarge(1000)),
+      );
+      await pumpEventQueue();
+      expect(endless.sent, lessThan(1000 + 8 * _Endless.chunkSize));
+      expect(endless.cancelled, isTrue);
+      expect(part().existsSync(), isFalse);
+      expect(target.existsSync(), isFalse);
+    });
+
+    test('a file at it lands whole', () async {
+      final bytes = _randomBytes(1000);
+      final dio = fakeDio({
+        '$_v2/tasks/1/attachments/2': (_) =>
+            ResponseBody(Stream.value(bytes), 200),
+      });
+
+      await _withCeiling(dio, 1000).download(1, 2, target: target);
+
+      expect(target.readAsBytesSync(), bytes);
+    });
   });
 }

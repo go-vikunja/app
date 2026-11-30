@@ -135,6 +135,24 @@ enum AttachmentPreviewSize {
 /// The largest attachment body [AttachmentsPort.fetch] takes.
 const int maxAttachmentBytes = 25 * 1024 * 1024;
 
+/// The most [AttachmentsPort.download] writes to a file, whatever the
+/// server lists: about 20 times the largest upload the app sends and 50
+/// times Vikunja's default `files.maxsize`, room for a video that a raised
+/// server limit let through the web, while a hostile server takes at most
+/// this much of the device's storage per download (decision log:
+/// Connections).
+const int maxDownloadBytes = 1024 * 1024 * 1024;
+
+/// A download refused at [maxBytes], the most the app downloads to a file.
+final class DownloadTooLarge implements Exception {
+  const new(this.maxBytes);
+
+  final int maxBytes;
+
+  @override
+  String toString() => 'DownloadTooLarge($maxBytes)';
+}
+
 /// Whether [failure] is the answer of a 2.7.1 or newer server to a preview
 /// of a file it cannot preview: 422 with code 4038.
 bool isNoAttachmentPreview(Object failure) =>
@@ -175,10 +193,17 @@ abstract interface class AttachmentsPort {
   /// a range request that reads its last 4 KiB again; when those bytes
   /// differ, as for a part that came from another answer, or the answer ends
   /// before them, the part is dropped and the file read in full, as it is
-  /// when the range does not fit (416). A part of at most 4 KiB is dropped,
-  /// and a full answer replaces the part. The file's length is not checked
-  /// here. The parent directory is created. One download per target at a
-  /// time.
+  /// when the range does not fit (416). A part of at most 4 KiB, or longer
+  /// than the file may be, is dropped, and a full answer replaces the part.
+  /// The parent directory is created. One download per target at a time.
+  ///
+  /// [size] is the attachment's listed size, null when the list gives none.
+  /// A file that would grow past it fails as `UnexpectedResponse` without a
+  /// message, a file past [maxDownloadBytes] as [DownloadTooLarge]: by the
+  /// answer's `Content-Length` before the body is read, else once that much
+  /// arrived; the connection is closed and the part deleted. A [size] above
+  /// [maxDownloadBytes] fails before any request. A shorter file is not
+  /// refused here.
   ///
   /// The name of the answer's `Content-Disposition` is not used. A missing
   /// attachment is `NotFound` code 4011, a foreign one `Forbidden`; a
@@ -187,6 +212,7 @@ abstract interface class AttachmentsPort {
     int taskId,
     int attachmentId, {
     required File target,
+    int? size,
     CancelToken? cancel,
   });
 }
