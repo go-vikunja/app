@@ -12,7 +12,7 @@ The decisions behind it:
 
 The decisions of step 38f ([Releases](decisions.md#releases); the rest are defaults nobody objected to):
 
-- **The app's pages are on vikunja.io** ([The website](#the-website)): a section "Mobile app" in Vikunja's privacy policy, the help page `/help/mobile`, which also says how to delete an account, and Vikunja's imprint. Their texts are drafts in [vikunja-io-drafts.md](vikunja-io-drafts.md), which kolaente puts into the website himself. Until step 38f the pages were on the maintainer's former website, which took them offline before any build or listing used them.
+- **The app's pages are on vikunja.io** ([The website](#the-website)): a section "Mobile app" in Vikunja's privacy policy, the help page `/help/mobile`, which also says how to delete an account, and Vikunja's imprint. Their texts are drafts in [vikunja-io-drafts.md](vikunja-io-drafts.md), which kolaente puts into the website. Until step 38f the pages were on the maintainer's former website, which took them offline before any build or listing used them.
 - **US English** (`en-US`) replaces British English in both stores, with the glossary's terms, and the descriptions say that the app has no server of its own, not that the developer runs none ([Texts](#texts)).
 - **Play's short description** stays the old listing's, kolaente's "Plan your projects with the elegance of a sloth on a sunny day.", in German too.
 - **Data safety:** the union of the old app's declaration and the new app's, and encryption in transit "No" ([Data safety](#app-content)). The union also declares the old app's opt-in crash reports to Sentry, which its declaration left out (found in the step's review), and since step 41 the new app's own opt-in crash reports ([Diagnostics](decisions.md#diagnostics)). **Apple's privacy label** is open until the Apple account is decided.
@@ -130,7 +130,7 @@ The About page's links are in `app/lib/app/legal.dart` (`WebsitePage`, one `addr
 
 ## Google Play Console
 
-The app is `io.vikunja.app` in Vikunja's developer account (developer name "Vikunja"), where it is in production ([Identity and scope](decisions.md#identity-and-scope)). Play shows that account's identity under "About the developer" ([developer identity][play-identity]); the identity, the contact details and the trader status are the account's, not this repository's. The maintainer works in the Console with the permissions kolaente grants him for this app ([beta.md](beta.md#what-kolaente-does)); until then kolaente enters the answers below.
+The app is `io.vikunja.app` in Vikunja's developer account (developer name "Vikunja"), where it is in production ([Identity and scope](decisions.md#identity-and-scope)). Play shows that account's identity under "About the developer" ([developer identity][play-identity]); the identity, the contact details and the trader status are the account's, not this repository's. The maintainer works in the Console with the permissions kolaente grants the maintainer for this app ([beta.md](beta.md#what-kolaente-does)); until then kolaente enters the answers below.
 
 ### Store presence
 
@@ -279,7 +279,7 @@ In this order; [beta.md](beta.md) puts them among the rest of step 37d, and its 
 
 1. **vikunja.io:** kolaente publishes the privacy section, the help page and the imprint's scope sentence from [vikunja-io-drafts.md](vikunja-io-drafts.md). Then open every address of [The website](#the-website) signed out, each with its anchor. Before the first beta; since step 40a the release scripts refuse until then.
 2. **The contacts:** kolaente sets up the address for App Review and the testers; then it goes into `email_address.txt`, `FIXED` in `tool/check_store_metadata.py`, the table above, TestFlight's test information, the open test's feedback channel and the tester texts.
-3. **Play Console access:** kolaente grants the maintainer the permissions for `io.vikunja.app` that [beta.md](beta.md#what-kolaente-does) lists, or enters the forms himself.
+3. **Play Console access:** kolaente grants the maintainer the permissions for `io.vikunja.app` that [beta.md](beta.md#what-kolaente-does) lists, or enters the forms in person.
 4. **Screenshots session,** done in step 38f: the 20 Play screenshots of [Screenshots](#screenshots) were retaken on 2026-11-17 on emulators made for it, with the maintainer's sign-in once per device, and `python3 -I tool/check_store_metadata.py --strict` passes for Play.
 5. **Play Console forms:** everything under [Google Play Console](#google-play-console): the main store listing in both languages with the graphics and the new screenshots, the contact website, the privacy policy, App access, Ads, Content rating, Target audience, News, Data safety with the union and the deletion URL, Government, Financial features, Health, Advertising ID, and a check that App content asks for no foreground-service or exact-alarm declaration. Before the first beta upload.
 6. **App Store Connect forms,** once the Apple account is decided: everything under [App Store Connect](#app-store-connect), the privacy label among them, and the iOS screenshots on the simulators before the 1.0.0 submission.
