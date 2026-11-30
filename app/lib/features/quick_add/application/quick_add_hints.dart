@@ -1,28 +1,49 @@
 import 'package:vikunja_mobile/features/quick_add/application/quick_add_plan.dart';
 
-/// Why a line's due date may not be the one the user typed, for a hint
-/// under the title field. The grammar stays the web's; this only points
-/// at what it does not read (decision log: Quick add).
-sealed class QuickAddDateHint {
+/// Why a line's due date or repeat may not be the one the user typed, for
+/// a hint under the title field. The grammar stays the web's; this only
+/// points at what it does not read (decision log: Quick add).
+sealed class QuickAddHint {
   const new();
 }
 
 /// The line has a date word of another language and no date, as the date
 /// words are English only.
-final class ForeignDateWords extends QuickAddDateHint {
+final class ForeignDateWords extends QuickAddHint {
   const new();
 }
 
 /// A clock time follows the line's date without `at` or `@`, so it stays
 /// in the title (QA-14). [time] is the time as typed.
-final class TimeWithoutAt extends QuickAddDateHint {
+final class TimeWithoutAt extends QuickAddHint {
   const new(this.time);
 
   final String time;
 }
 
-/// The hint for [plan]'s line, if any.
-QuickAddDateHint? quickAddDateHint(QuickAddPlan plan) {
+/// A line's repeat is longer than the server takes, so it stays in the
+/// title (QA-21). [repeat] is the repeat as typed.
+final class RepeatTooLong extends QuickAddHint {
+  const new(this.repeat);
+
+  final String repeat;
+}
+
+/// The hint for the text whose task lines [plans] are, in order: the first
+/// line's date hint, else the first repeat of any line that is too long.
+QuickAddHint? quickAddHint(List<QuickAddPlan> plans) {
+  final first = plans.firstOrNull;
+  if (first == null) return null;
+  return _dateHint(first) ?? plans.map(_repeatHint).nonNulls.firstOrNull;
+}
+
+RepeatTooLong? _repeatHint(QuickAddPlan plan) =>
+    switch (plan.parsed.tooLongRepeatPhrase) {
+      final repeat? when !plan.magicOnly => RepeatTooLong(repeat),
+      _ => null,
+    };
+
+QuickAddHint? _dateHint(QuickAddPlan plan) {
   if (plan.magicOnly) return null;
   final parsed = plan.parsed;
   final line = plan.input;

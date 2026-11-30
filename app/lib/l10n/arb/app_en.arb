@@ -10310,6 +10310,16 @@
       }
     }
   },
+  "quickAddHintRepeatTooLong": "The server takes repeats of at most 10 years, so “{repeat}” stays in the title.",
+  "@quickAddHintRepeatTooLong": {
+    "description": "Hint under the New task sheet's title field when a line of the title has a repeat longer than the server takes, 10 years, so Quick Add Magic leaves it in that task's title and the task gets no repeat. Of several lines, it names the first such repeat. repeat is the repeat as typed, in Quick Add syntax, which stays English, for example every 11 years.",
+    "placeholders": {
+      "repeat": {
+        "type": "String",
+        "example": "every 11 years"
+      }
+    }
+  },
   "notificationsFollowedTasksNote": "Reminders and due dates notify you about the tasks you follow; unfollow a task to stop its notifications.",
   "@notificationsFollowedTasksNote": {
     "description": "Account tab, first line of the Notifications section, for an account on Vikunja 2.8.0 or later: which tasks the Reminders and Due dates switches notify about. That server reminds only the people who follow a task, and the device does the same. Not shown for guests through a shared link."

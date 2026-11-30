@@ -18,7 +18,7 @@ The earlier numbered log (D1 to D118) is in git: `git show ae594a5:docs/decision
 - [Outbox](#outbox): how local changes reach the server, and which writes stay online.
 - [Tasks](#tasks): lists, search and filters, opening and editing a task, swipes and selection, the trash.
 - [Projects](#projects): the Projects tab, views, Kanban, manual order, Table and Gantt, labels, teams and sharing.
-- [Quick add](#quick-add): Quick Add Magic's grammar, its deviations QA-1 to QA-20, adding and the composer.
+- [Quick add](#quick-add): Quick Add Magic's grammar, its deviations QA-1 to QA-21, adding and the composer.
 - [Descriptions, comments, attachments](#descriptions-comments-attachments): rich text as hostile input, the editor, comments, attachments and offline details.
 - [Notifications and widgets](#notifications-and-widgets): which tasks notify, local scheduling, actions, activity and home-screen widgets.
 - [Security and privacy](#security-and-privacy): the threat model, the app lock, screens and notifications, data on the device, errors and other apps.
@@ -520,6 +520,7 @@ How the code carries this out: [architecture 5.7](architecture.md#57-quick-add).
 - **QA-18 Lines that are only magic never get labels created.** Web: a multi-line add creates them. App: none. Why: such a line keeps its raw title, so its labels are text.
 - **QA-19 No space before punctuation**. Web: `Call back tomorrow.` gives `Call back .`. App: a date or time removed before `.,;:!?…)]}"”»` takes the spaces before it (`Call back.`), and a date or repeat that starts the line takes the punctuation and spaces after it (`Mon: standup` gives `standup`); typed spaces stay. Why: the title reads as typed.
 - **QA-20 A date before tokens at the line's end**. Web: a day number (`5th`, `17.`) or a numeric date counts only at the very end of the line, so `Pay rent 5th *bills` and `Arzt 17.12. @anna` get no date. App: where the web's rule finds no date, labels, projects, priorities, assignees and typed spaces after a day number, and assignees and typed spaces after a numeric date, count as the end, and assignees between a date and its `at` time or month are passed over, in both prefix modes; an unmatched `+project` left in the title (QA-15) still keeps the date as text. Why: the user typed a date and silently got none.
+- **QA-21 A repeat over the server's 10 years stays text.** Web: `every 4000 days` goes to the server, which refuses the task (code 4029). App: a repeat over 3650 days, the repeat editor's limit, with QA-1's months of 30 days and years of 365 (`every 11 years`, `every 122 months`, any amount over 100000), stays in the title and sets no repeat, while the line's other parts still count. As the line's repeat phrase it ends the search, so a later phrase and one before punctuation (QA-6) stay text too; one before punctuation is looked for only where no phrase ends at a space or the line's end, so in `every 11 years. Water daily` the `daily` counts. A hint under the title names the first such repeat of all the lines and why, unless the first line has one of the date hints under English keywords only, which goes first. Why: the app adds through the outbox, where the refusal would come later as a sync problem.
 
 The rest follows the web: a magic-only line keeps its raw title; a text quoted whole is literal; assignees stay in the title until resolved; a dateless repeat is due today; default reminders need a due date; a numeric date range (`31.12.2026 - 01.01.2027`) stays in the title and gives no date.
 
@@ -542,7 +543,8 @@ Limits:
 - *App:* A label whose title holds a space before the label prefix, or both kinds of quote together with a space or a leading quote, cannot be written as a token, so it is not suggested; the sheet's label picker still takes it.
 - *App:* A name resolved later, or a quoted label or project, can still leave a space before punctuation, as on the web.
 - *App:* The range rule follows the web's example, not its code (an em dash and `to` are no range); a dotted date mid-title without `at` after it (`Am 17.12. Zahnarzt`) is no date, as the web's boundary rule stays apart from QA-20.
-- *App:* A typed repeat over the server's 10 years is accepted and becomes a sync problem.
+- *App:* While the first line shows a date hint, a repeat over the server's 10 years in any line gets no hint and only stays unhighlighted in its title, so Add can create that task without a repeat unnoticed.
+- *App:* A repeat over the server's 10 years before punctuation stays in its title without a hint where a later repeat of its line ends at a space or the line's end and counts instead (`every 11 years. Water daily`).
 
 ## Descriptions, comments, attachments
 

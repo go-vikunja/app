@@ -978,9 +978,9 @@ class _NewTaskSheetState extends ConsumerState<NewTaskSheet> {
     final defaultDueTime = ref.watch(
       displaySettingsProvider.select((display) => display.defaultDueTime),
     );
-    final dateHint = plan == null || prefixes == null
+    final magicHint = prefixes == null
         ? null
-        : quickAddDateHint(plan);
+        : quickAddHint([for (final line in lines) ?_plan(line.text)]);
 
     final keepOpen = ref.watch(newTaskKeepOpenProvider).value ?? false;
 
@@ -1071,18 +1071,20 @@ class _NewTaskSheetState extends ConsumerState<NewTaskSheet> {
               ),
             ),
           ),
-        if (dateHint != null)
+        if (magicHint != null)
           Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(28, 4, 28, 0),
             child: Semantics(
               container: true,
               liveRegion: true,
               child: Text(
-                switch (dateHint) {
+                switch (magicHint) {
                   ForeignDateWords() => l10n.quickAddHintEnglishDates(
                     _englishDateExample,
                   ),
                   TimeWithoutAt(:final time) => l10n.quickAddHintAddAt(time),
+                  RepeatTooLong(:final repeat) =>
+                    l10n.quickAddHintRepeatTooLong(repeat),
                 },
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,

@@ -51,8 +51,10 @@ QuickAddPrefixes? quickAddPrefixes(QuickAddMagicMode mode) => switch (mode) {
 ///   a longer word (the web turns `fri frisbee` into `sbee`).
 /// - Weekdays and ordinal days get the default time, not the clock time
 ///   of [now].
-/// - Amounts above 100000 (`every 999999 years`) are text, and so is an
-///   `in …` date after the year 9999 (`in 9000 years`).
+/// - Amounts above 100000 are text, as are an `in …` date after the year
+///   9999 (`in 9000 years`) and a repeat longer than the server takes
+///   (`every 11 years`, QA-21), which [ParsedTaskText.tooLongRepeatPhrase]
+///   names.
 /// - A date phrase removed before punctuation takes the spaces before it
 ///   along: `Call back tomorrow.` becomes `Call back.`, not `Call back .`;
 ///   at the line's start, a date or repeat phrase takes the punctuation
@@ -100,6 +102,7 @@ ParsedTaskText parseTaskText(
     repeats: repeat.repeat,
     datePhrases: date.phrases,
     repeatPhrase: repeat.phrase,
+    tooLongRepeatPhrase: repeat.tooLong,
   );
 }
 

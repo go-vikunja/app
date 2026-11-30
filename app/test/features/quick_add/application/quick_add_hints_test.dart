@@ -4,17 +4,20 @@ import 'package:vikunja_mobile/features/quick_add/application/quick_add_hints.da
 import 'package:vikunja_mobile/features/quick_add/application/quick_add_plan.dart';
 
 void main() {
-  QuickAddDateHint? hintFor(String line) {
+  QuickAddPlan planOf(String line) {
     final parsed = parseTaskText(line, now: DateTime(2026, 10, 10, 12));
-    return quickAddDateHint(
-      QuickAddPlan(
-        input: line,
-        parsed: parsed,
-        title: parsed.text,
-        project: null,
-      ),
+    return QuickAddPlan(
+      input: line,
+      parsed: parsed,
+      title: parsed.text,
+      project: null,
     );
   }
+
+  QuickAddHint? hintForLines(List<String> lines) =>
+      quickAddHint([for (final line in lines) planOf(line)]);
+
+  QuickAddHint? hintFor(String line) => hintForLines([line]);
 
   test('a German date word without a date points at the English ones', () {
     for (final line in [
@@ -81,5 +84,67 @@ void main() {
     ]) {
       expect(hintFor(line), isNull, reason: line);
     }
+  });
+
+  test("QA-21: a repeat over the server's 10 years names the repeat", () {
+    final cases = {
+      'Renew passport every 11 years': 'every 11 years',
+      'Backup every 4000 days.': 'every 4000 days',
+      'Call every 11 years tomorrow at 5pm': 'every 11 years',
+      'Termin every 600 weeks tomorrow': 'every 600 weeks',
+    };
+    for (final MapEntry(key: line, value: repeat) in cases.entries) {
+      expect(
+        hintFor(line),
+        isA<RepeatTooLong>().having((hint) => hint.repeat, 'repeat', repeat),
+        reason: line,
+      );
+    }
+    for (final line in [
+      'Renew passport every 10 years',
+      '"x every 11 years"',
+    ]) {
+      expect(hintFor(line), isNull, reason: line);
+    }
+  });
+
+  test('QA-21: a date hint goes before the repeat hint', () {
+    expect(
+      hintFor('Call every 11 years tomorrow 5pm'),
+      isA<TimeWithoutAt>().having((hint) => hint.time, 'time', '5pm'),
+    );
+    expect(hintFor('Termin every 600 weeks morgen'), isA<ForeignDateWords>());
+  });
+
+  test("QA-21: of several lines, the first line's date hint, else the first "
+      'repeat over 10 years of any line', () {
+    expect(
+      hintForLines(['Buy milk', 'Renew passport every 11 years']),
+      isA<RepeatTooLong>().having(
+        (hint) => hint.repeat,
+        'repeat',
+        'every 11 years',
+      ),
+    );
+    expect(
+      hintForLines([
+        'Buy milk every 4000 days',
+        'Renew passport every 11 years',
+      ]),
+      isA<RepeatTooLong>().having(
+        (hint) => hint.repeat,
+        'repeat',
+        'every 4000 days',
+      ),
+    );
+    expect(
+      hintForLines(['Call Sam tomorrow 5pm', 'Renew passport every 11 years']),
+      isA<TimeWithoutAt>(),
+    );
+    expect(
+      hintForLines(['Buy milk', 'Zahnarzt morgen', 'Call tomorrow 5pm']),
+      isNull,
+    );
+    expect(hintForLines([]), isNull);
   });
 }

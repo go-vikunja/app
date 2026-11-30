@@ -184,6 +184,34 @@ void main() {
     );
   });
 
+  group("QA-21: a repeat over the server's 10 years", () {
+    test('stays in the title and the task gets no repeat', () async {
+      const line = 'Renew passport every 11 years';
+      final plan = service().plan(line);
+
+      expect(plan.title, line);
+      expect(plan.repeat, isNull);
+      expect(plan.dueDate, isNull);
+      expect(plan.parsed.tooLongRepeatPhrase, 'every 11 years');
+
+      await service().submit(line);
+
+      expect(tasks.creates.single.title, line);
+      expect(tasks.creates.single.repeatAfter, Duration.zero);
+      expect(tasks.creates.single.repeatMode, RepeatMode.afterAmount);
+      expect(tasks.creates.single.dueDate, isNull);
+    });
+
+    test('is named with an unmatched project too', () {
+      final plan = service().plan('Backup every 4000 days +nowhere');
+
+      expect(plan.title, 'Backup every 4000 days +nowhere');
+      expect(plan.unmatchedProject, 'nowhere');
+      expect(plan.repeat, isNull);
+      expect(plan.parsed.tooLongRepeatPhrase, 'every 4000 days');
+    });
+  });
+
   test('magic only and the whole-text quote escape', () {
     final magic = service().plan('*wichtig +Garage');
     expect(magic.magicOnly, isTrue);

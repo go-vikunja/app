@@ -1175,6 +1175,41 @@ void main() {
       expect(hint, findsNothing);
     });
 
+    testWidgets("QA-21: a repeat over the server's 10 years stays text and "
+        'says why', (tester) async {
+      await harness.open(tester);
+      await typeLine(tester, 'Renew passport every 11 years');
+
+      final hint = inSheet(en.quickAddHintRepeatTooLong('every 11 years'));
+      expect(hint, findsOneWidget);
+      expect(highlighted(tester), isEmpty);
+
+      await typeLine(tester, 'Renew passport every 10 years');
+      expect(hint, findsNothing);
+      expect(highlighted(tester), [
+        ('every 10 years', MagicSpanKind.repeat, FontWeight.w700),
+      ]);
+    });
+
+    testWidgets('QA-21: a subtask or later line names its repeat over 10 '
+        "years, unless the first line's date hint shows", (tester) async {
+      await harness.open(tester);
+      await typeLine(tester, 'Plan trip\n  Renew passport every 11 years');
+
+      final hint = inSheet(en.quickAddHintRepeatTooLong('every 11 years'));
+      expect(hint, findsOneWidget);
+
+      await typeLine(tester, 'Plan trip\nRenew passport every 11 years');
+      expect(hint, findsOneWidget);
+
+      await typeLine(
+        tester,
+        'Call Sam tomorrow 5pm\nRenew passport every 11 years',
+      );
+      expect(hint, findsNothing);
+      expect(inSheet(en.quickAddHintAddAt('5pm')), findsOneWidget);
+    });
+
     testWidgets('with magic off there are no hints', (tester) async {
       harness.settings = const UserSettings(
         quickAddMagicMode: QuickAddMagicMode.disabled,

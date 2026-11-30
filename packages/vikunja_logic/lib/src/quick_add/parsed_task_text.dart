@@ -54,6 +54,7 @@ final class ParsedTaskText {
     this.repeats,
     this.datePhrases = const [],
     this.repeatPhrase,
+    this.tooLongRepeatPhrase,
   });
 
   final String text;
@@ -77,6 +78,10 @@ final class ParsedTaskText {
   /// The phrase [repeats] was read from, as typed (`every 2 weeks`).
   final String? repeatPhrase;
 
+  /// A repeat phrase longer than [Task.maxRepeatAfter], as typed (`every 11
+  /// years`), which stays in [text] and sets no [repeats] (QA-21).
+  final String? tooLongRepeatPhrase;
+
   @override
   bool operator ==(Object other) =>
       other is ParsedTaskText &&
@@ -88,7 +93,8 @@ final class ParsedTaskText {
       _sameItems(other.assignees, assignees) &&
       other.repeats == repeats &&
       _sameItems(other.datePhrases, datePhrases) &&
-      other.repeatPhrase == repeatPhrase;
+      other.repeatPhrase == repeatPhrase &&
+      other.tooLongRepeatPhrase == tooLongRepeatPhrase;
 
   @override
   int get hashCode => Object.hash(
@@ -101,6 +107,7 @@ final class ParsedTaskText {
     repeats,
     Object.hashAll(datePhrases),
     repeatPhrase,
+    tooLongRepeatPhrase,
   );
 
   static bool _sameItems(List<String> a, List<String> b) {
@@ -116,5 +123,6 @@ final class ParsedTaskText {
       'ParsedTaskText(text: $text, date: $date, labels: $labels, '
       'project: $project, priority: $priority, assignees: $assignees, '
       'repeats: $repeats, datePhrases: $datePhrases, '
-      'repeatPhrase: $repeatPhrase)';
+      'repeatPhrase: $repeatPhrase, '
+      'tooLongRepeatPhrase: $tooLongRepeatPhrase)';
 }

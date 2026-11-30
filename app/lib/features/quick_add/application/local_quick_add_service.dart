@@ -493,6 +493,10 @@ final class LocalQuickAddService implements QuickAddService {
         final phrase? => restore(phrase),
         null => null,
       },
+      tooLongRepeatPhrase: switch (second.tooLongRepeatPhrase) {
+        final phrase? => restore(phrase),
+        null => null,
+      },
     );
   }
 

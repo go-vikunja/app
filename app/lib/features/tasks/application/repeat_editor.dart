@@ -80,13 +80,9 @@ final class RepeatSetting {
   bool get usesAmount =>
       mode == RepeatEditorMode.every || mode == RepeatEditorMode.fromCompletion;
 
-  /// The longest interval the server takes (Vikunja's
-  /// `MaxTaskRepeatAfterSeconds`); a longer one is refused with code 4029.
-  static const maxRepeatAfter = Duration(days: 3650);
-
-  /// The largest [amount] of [unit] within [maxRepeatAfter].
+  /// The largest [amount] of [unit] within [Task.maxRepeatAfter].
   static int maxAmount(RepeatUnit unit) =>
-      maxRepeatAfter.inSeconds ~/ unit.length.inSeconds;
+      Task.maxRepeatAfter.inSeconds ~/ unit.length.inSeconds;
 
   /// More than the server takes; compared as amounts, which a very large
   /// one cannot overflow.

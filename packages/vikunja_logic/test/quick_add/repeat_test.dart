@@ -261,11 +261,21 @@ void main() {
       );
     });
 
-    test('QA-6: an amount above 100000 is text', () {
-      expect(
-        parse('x every 100000 years').repeats,
-        _repeat(100000, QuickAddRepeatUnit.years),
-      );
+    test("QA-21: up to the server's 10 years in every unit; QA-6: an "
+        'amount above 100000 is text', () {
+      for (final (text, repeat) in [
+        ('x every 87600 hours', _repeat(87600, QuickAddRepeatUnit.hours)),
+        ('x every 3650 days', _repeat(3650, QuickAddRepeatUnit.days)),
+        ('x every 521 weeks', _repeat(521, QuickAddRepeatUnit.weeks)),
+        ('x every 121 months', _repeat(121, QuickAddRepeatUnit.months)),
+        ('x every 10 years', _repeat(10, QuickAddRepeatUnit.years)),
+        ('x every ten years', _repeat(10, QuickAddRepeatUnit.years)),
+      ]) {
+        final result = parse(text);
+        expect(result.repeats, repeat, reason: text);
+        expect(result.text, 'x', reason: text);
+        expect(result.tooLongRepeatPhrase, isNull, reason: text);
+      }
       final result = parse('x every 100001 years');
       expect(result.repeats, isNull);
       expect(result.text, 'x every 100001 years');

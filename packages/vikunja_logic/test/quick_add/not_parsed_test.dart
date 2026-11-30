@@ -230,6 +230,83 @@ void main() {
     });
   });
 
+  group("QA-21: a repeat over the server's 10 years (it refuses the task)", () {
+    for (final (text, repeat) in [
+      ('x every 87601 hours', 'every 87601 hours'),
+      ('x every 3651 days', 'every 3651 days'),
+      ('x every 522 weeks', 'every 522 weeks'),
+      ('x every 122 months', 'every 122 months'),
+      ('Renew passport every 11 years', 'every 11 years'),
+      ('x Each Twelve Years', 'Each Twelve Years'),
+      ('x every 100000 years', 'every 100000 years'),
+      ('x every 100001 hours', 'every 100001 hours'),
+      ('x every 99999999999999999999 days', 'every 99999999999999999999 days'),
+      ('x every 11 years.', 'every 11 years'),
+      ('Every 11 years: renew', 'Every 11 years'),
+    ]) {
+      test(text, () {
+        expect(
+          parse(text),
+          ParsedTaskText(text: text, tooLongRepeatPhrase: repeat),
+        );
+      });
+    }
+
+    test("it is the line's repeat, so a later one stays text too", () {
+      expect(
+        parse('x every 4000 days daily'),
+        const ParsedTaskText(
+          text: 'x every 4000 days daily',
+          tooLongRepeatPhrase: 'every 4000 days',
+        ),
+      );
+    });
+
+    test('ending at a space, it keeps one before punctuation as text too', () {
+      for (final (text, repeat) in [
+        ('Water plants daily. Renew passport every 11 years', 'every 11 years'),
+        ('x every 4000 days daily.', 'every 4000 days'),
+      ]) {
+        expect(
+          parse(text),
+          ParsedTaskText(text: text, tooLongRepeatPhrase: repeat),
+          reason: text,
+        );
+      }
+    });
+
+    test('before punctuation, it gives way to a phrase ending at a space', () {
+      for (final (text, rest) in [
+        (
+          'Renew passport every 11 years. Water plants daily',
+          'Renew passport every 11 years. Water plants',
+        ),
+        ('x every 11 years: renew daily', 'x every 11 years: renew'),
+      ]) {
+        final result = parse(text);
+        expect(result.text, rest, reason: text);
+        expect(
+          result.repeats,
+          const QuickAddRepeat(amount: 1, unit: QuickAddRepeatUnit.days),
+          reason: text,
+        );
+        expect(result.repeatPhrase, 'daily', reason: text);
+        expect(result.tooLongRepeatPhrase, isNull, reason: text);
+      }
+    });
+
+    test('the other parts still count', () {
+      final result = parse('Renew passport every 11 years tomorrow *admin !2');
+      expect(result.text, 'Renew passport every 11 years');
+      expect(result.date, DateTime(2021, 6, 25, 12));
+      expect(result.labels, ['admin']);
+      expect(result.priority, 2);
+      expect(result.repeats, isNull);
+      expect(result.repeatPhrase, isNull);
+      expect(result.tooLongRepeatPhrase, 'every 11 years');
+    });
+  });
+
   test('a bare 5pm without at is no time', () {
     expect(parse('call 5pm').date, isNull);
   });

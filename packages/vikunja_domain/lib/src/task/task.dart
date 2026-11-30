@@ -80,6 +80,11 @@ final class Task {
   /// reminders grow.
   static const maxReminders = 100;
 
+  /// The longest [repeatAfter] the server takes (Vikunja's
+  /// `MaxTaskRepeatAfterSeconds`, 10 years of 365 days); a longer one is
+  /// refused with code 4029.
+  static const maxRepeatAfter = Duration(days: 3650);
+
   final int id;
   final String title;
   final int projectId;
