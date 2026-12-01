@@ -605,6 +605,42 @@ void main() {
       expect(args(call('show'))['id'], 3);
     });
 
+    test("Android: a due date's own instant is its time, also when it is "
+        'shown late; a reminder has none', () async {
+      final dueAt = now.subtract(const Duration(hours: 1));
+      final gateway0 = gateway();
+      for (final (osId, fireAt) in [
+        (1, notification.fireAt),
+        (2, now.subtract(const Duration(minutes: 20))),
+      ]) {
+        await gateway0.schedule(
+          ScheduledNotification(
+            osId: osId,
+            fireAt: fireAt,
+            title: 't',
+            body: 'b',
+            payload: 'p',
+            exact: true,
+            dueAt: dueAt,
+          ),
+        );
+      }
+
+      expect(
+        platformSpecifics(call('zonedSchedule'))['when'],
+        dueAt.millisecondsSinceEpoch,
+      );
+      expect(
+        platformSpecifics(call('show'))['when'],
+        dueAt.millisecondsSinceEpoch,
+      );
+
+      calls.clear();
+      await gateway0.schedule(notification);
+
+      expect(platformSpecifics(call('zonedSchedule'))['when'], isNull);
+    });
+
     test('a refused exact alarm is scheduled inexactly', () async {
       throwing = (call) =>
           call.method == 'zonedSchedule' &&

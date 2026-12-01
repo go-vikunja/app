@@ -44,7 +44,58 @@ void main() {
 
     activity.onForeground(timed: false);
     await pumpEventQueue();
-    expect(syncs, hasLength(6));
+    expect(syncs.skip(4), ['active']);
+  });
+
+  test("a resume within five minutes of the other accounts' last pull "
+      'pulls only the active account', () async {
+    activity.onForeground(timed: false);
+    await pumpEventQueue();
+
+    now = now.add(const Duration(minutes: 4, seconds: 59));
+    activity.onForeground(timed: false);
+    await pumpEventQueue();
+
+    expect(syncs, ['active', 'inactive', 'active']);
+  });
+
+  test('a resume five minutes after it pulls the others too', () async {
+    activity.onForeground(timed: false);
+    await pumpEventQueue();
+
+    now = now.add(const Duration(minutes: 5));
+    activity.onForeground(timed: false);
+    await pumpEventQueue();
+
+    expect(syncs, ['active', 'inactive', 'active', 'inactive']);
+  });
+
+  test('a tick pulls the others once five minutes have passed since their '
+      'last pull, though a resume pulled the active account since', () async {
+    final started = now;
+    activity.onForeground(timed: false);
+    await pumpEventQueue();
+    now = started.add(const Duration(minutes: 3));
+    activity.onForeground(timed: false);
+    await pumpEventQueue();
+    syncs.clear();
+
+    now = started.add(const Duration(minutes: 5));
+    activity.onForeground(timed: true);
+    await pumpEventQueue();
+
+    expect(syncs, ['inactive']);
+  });
+
+  test('a clock set back pulls the others at the next resume', () async {
+    activity.onForeground(timed: false);
+    await pumpEventQueue();
+
+    now = now.subtract(const Duration(minutes: 1));
+    activity.onForeground(timed: false);
+    await pumpEventQueue();
+
+    expect(syncs, ['active', 'inactive', 'active', 'inactive']);
   });
 
   test('a resume restarts the count of ticks', () async {

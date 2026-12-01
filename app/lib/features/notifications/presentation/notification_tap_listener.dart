@@ -21,23 +21,24 @@ import 'package:vikunja_mobile/features/tasks/presentation/open/task_opener.dart
 
 final _log = Logger('NotificationTap');
 
-/// Opens the task a tapped notification names, whether the tap arrives
-/// while the app runs or launched it, through the [TaskOpener]: once the
-/// shell shows, in the notification's account, with the detail sheet over
-/// the Overview or over a page that covers the shell. The tap lets the
-/// dialogs and sheets go as if the user went back, so one that asks on Back,
-/// such as the New task sheet with typed text, asks first. An activity
-/// notification is marked read first and opens the inbox when it names no
-/// task, a team membership its team, and the one that stands for several the
-/// inbox; a test notification and one about an ended session open the
-/// Account tab, after the pages over the shell went as if the user went back
-/// (the edit page asks first). The reminder to open the app before a session
-/// ends only opens it. Signed out, the tap is dropped. All this only for a
-/// payload with the install's widget-link key: on Android any app can make
-/// one up, so a tap without it (or from a notification scheduled before the
-/// key) never switches accounts silently and marks nothing read; its task
-/// opens like a task link from outside, which asks first, and the rest opens
-/// only in the active account.
+/// Opens the task a tapped notification names, whether the tap arrives while
+/// the app runs or launched it, through the [TaskOpener]: once the shell shows,
+/// in the notification's account, with the detail sheet over the Overview or
+/// over a page that covers the shell. An activity's task that is not on this
+/// device is read online, as from the inbox; a reminder's is gone, as only a
+/// task this device had schedules one. The tap lets the dialogs and sheets go
+/// as if the user went back, so one that asks on Back, such as the New task
+/// sheet with typed text, asks first. An activity notification is marked read
+/// first and opens the inbox when it names no task, a team membership its team,
+/// and the one that stands for several the inbox; a test notification and one
+/// about an ended session open the Account tab, after the pages over the shell
+/// went as if the user went back (the edit page asks first). The reminder to
+/// open the app before a session ends only opens it. Signed out, the tap is
+/// dropped. All this only for a payload with the install's widget-link key: on
+/// Android any app can make one up, so a tap without it (or from a notification
+/// scheduled before the key) never switches accounts silently and marks nothing
+/// read; its task opens like a task link from outside, which asks first, and
+/// the rest opens only in the active account.
 class NotificationTapListener extends ConsumerStatefulWidget {
   const new({required this.child, super.key});
 
@@ -169,17 +170,20 @@ class _NotificationTapListenerState
       await _openAccountTab(confirmTest: true);
       return;
     }
+    if (activityId != null) {
+      await _opener.openInActiveAccount(
+        TaskById(payload.taskId),
+        commentId: commentId,
+      );
+      return;
+    }
     final found = await _opener.withAccount(
       accountTaskRepositoryProvider(payload.accountId),
       (tasks) => findLocalTask(tasks, payload.taskId),
     );
     if (!mounted || !_opener.isActive(payload.accountId)) return;
     if (found == null) {
-      await _opener.showMessage(
-        (l10n) => activityId == null
-            ? l10n.notificationTaskGone
-            : l10n.inboxTaskNotLocal,
-      );
+      await _opener.showMessage((l10n) => l10n.notificationTaskGone);
       return;
     }
     await _opener.showTask(found, commentId: commentId);

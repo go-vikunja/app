@@ -335,7 +335,11 @@ final class LocalNotificationGateway implements NotificationGateway {
         title: notification.title,
         body: notification.body,
         payload: notification.payload,
-        details: _details(notification.privacy, _actionsOf(notification)),
+        details: _details(
+          notification.privacy,
+          _actionsOf(notification),
+          dueAt: notification.dueAt,
+        ),
       );
       return;
     }
@@ -365,6 +369,7 @@ final class LocalNotificationGateway implements NotificationGateway {
       notificationDetails: _details(
         notification.privacy,
         _actionsOf(notification),
+        dueAt: notification.dueAt,
       ),
       androidScheduleMode: exact
           ? AndroidScheduleMode.exactAllowWhileIdle
@@ -611,8 +616,9 @@ final class LocalNotificationGateway implements NotificationGateway {
 
   NotificationDetails _details(
     NotificationPrivacy privacy,
-    _TaskActions actions,
-  ) => NotificationDetails(
+    _TaskActions actions, {
+    DateTime? dueAt,
+  }) => NotificationDetails(
     android: AndroidNotificationDetails(
       channelId,
       _texts.channelName,
@@ -621,6 +627,7 @@ final class LocalNotificationGateway implements NotificationGateway {
       priority: Priority.high,
       category: AndroidNotificationCategory.reminder,
       visibility: _visibility(privacy),
+      when: dueAt?.millisecondsSinceEpoch,
       // The defaults do what the background handler needs: no user
       // interface (`showsUserInterface`), dismissed on tap
       // (`cancelNotification`). Such an action also runs from a secure

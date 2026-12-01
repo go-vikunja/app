@@ -63,6 +63,7 @@ final class ScheduledNotification {
     required this.exact,
     this.privacy = const NotificationPrivacy(),
     this.snoozeOnly = false,
+    this.dueAt,
   });
 
   final int osId;
@@ -80,6 +81,13 @@ final class ScheduledNotification {
   /// Without Done: the user may not change the task, its project read-only
   /// or archived (decision log: Notifications and widgets).
   final bool snoozeOnly;
+
+  /// A due date's own instant, which Android shows as the notification's
+  /// time, so one that comes late shows when the task was due; iOS has no
+  /// such time. None for one back from a snooze: Android 14 and later show
+  /// no heads-up for a time a day old or older, and sort it below newer
+  /// notifications.
+  final DateTime? dueAt;
 }
 
 /// The thin wrapper around `flutter_local_notifications`; everything above

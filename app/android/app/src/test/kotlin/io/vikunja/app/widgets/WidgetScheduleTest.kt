@@ -61,6 +61,33 @@ class WidgetScheduleTest {
     }
 
     @Test
+    fun `a fresh process arms for the earliest change of every placed list`() {
+        val midnightOnly = snapshot.copy(changesAt = emptyList())
+
+        assertEquals(
+            3_000L,
+            plan.alarmFor(midnightOnly, now = 1_000) { listOf(snapshot.copy(changesAt = listOf(3_000L))) },
+        )
+    }
+
+    @Test
+    fun `later draws in the same process do not read the other lists`() {
+        var reads = 0
+        val others = { reads++; listOf(snapshot) }
+
+        plan.alarmFor(snapshot, now = 1_000, others = others)
+        plan.alarmFor(snapshot, now = 2_000, others = others)
+        plan.alarmFor(snapshot, now = 5_000, others = others)
+
+        assertEquals(1, reads)
+    }
+
+    @Test
+    fun `a fresh process without other lists arms for its own next change`() {
+        assertEquals(5_000L, plan.alarmFor(snapshot, now = 1_000) { emptyList() })
+    }
+
+    @Test
     fun `sets no alarm for a list with nothing left to change`() {
         assertNull(plan.alarmFor(snapshot, now = 90_000))
     }

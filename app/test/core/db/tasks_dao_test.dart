@@ -283,6 +283,74 @@ void main() {
     });
   });
 
+  group('notifiable open tasks', () {
+    test('are the open tasks with a due date or a reminder instant, done and '
+        'deleted ones left out', () async {
+      await upsert([
+        sampleTask(id: 1, title: 'Due', due: monday),
+        sampleTask(
+          id: 2,
+          title: 'Reminded',
+          reminders: [TaskReminder(reminder: tuesday)],
+        ),
+        sampleTask(
+          id: 3,
+          title: 'Relative to a start it does not have',
+          reminders: const [
+            TaskReminder(
+              relativePeriod: Duration(minutes: -30),
+              relativeTo: ReminderRelativeTo.startDate,
+            ),
+          ],
+        ),
+        sampleTask(id: 4, title: 'Undated'),
+        sampleTask(id: 5, title: 'Done', due: monday, done: true),
+        sampleTask(id: 6, title: 'Deleted here', due: monday),
+      ]);
+      await db.outboxDao.queueDelete(6, now: monday);
+
+      final notifiable = await db.tasksDao.loadNotifiableOpenTasks();
+
+      expect(notifiable.map((t) => t.id), unorderedEquals([1, 2]));
+    });
+
+    test('carry all their reminders in order, their assignees and creator, '
+        'but no labels or relations', () async {
+      final reminders = [
+        const TaskReminder(
+          relativePeriod: Duration(minutes: -30),
+          relativeTo: ReminderRelativeTo.startDate,
+        ),
+        TaskReminder(reminder: tuesday),
+      ];
+      await upsert([
+        Task(
+          id: 1,
+          title: 'Reminded',
+          projectId: 5,
+          labels: const [urgent],
+          assignees: const [bob],
+          reminders: reminders,
+          createdBy: alice,
+          relatedTasks: const {
+            TaskRelationKind.related: [
+              Task(id: 2, title: 'Other', projectId: 5),
+            ],
+          },
+        ),
+        const Task(id: 2, title: 'Other', projectId: 5),
+      ]);
+
+      final task = (await db.tasksDao.loadNotifiableOpenTasks()).single;
+
+      expect(task.reminders, reminders);
+      expect(task.assignees, [bob]);
+      expect(task.createdBy, alice);
+      expect(task.labels, isEmpty);
+      expect(task.relatedTasks, isEmpty);
+    });
+  });
+
   test('searchable tasks are every visible task, done ones included, newest '
       'first and without their child rows', () async {
     await upsert(const [

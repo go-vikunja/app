@@ -894,6 +894,81 @@ void main() {
       expect(gateway.cancelled, isEmpty);
     });
 
+    test('a due date back from a snooze says the task is overdue and has no '
+        'due instant as its time, also when scheduled again; the next run '
+        'changes nothing', () async {
+      final notifications = scheduler();
+      await notifications.reconcile();
+      expect(gateway.pending[dueId]!.body, 'Due now · Work');
+      expect(gateway.pending[dueId]!.dueAt, dueAt);
+      expect(gateway.pending[reminderId]!.dueAt, isNull);
+      now = dueAt.add(const Duration(minutes: 1));
+      gateway
+        ..fire(reminderId)
+        ..fire(dueId);
+      gateway.scheduled.clear();
+
+      await notifications.snoozeUntilTomorrow(
+        key: '1:due',
+        taskId: 1,
+        shown: dueAt,
+      );
+
+      final until = tomorrowAt(now, null).toUtc();
+      final snoozed = gateway.scheduled.single;
+      expect(snoozed.osId, dueId);
+      expect(snoozed.fireAt, until);
+      expect(snoozed.title, 'Water the plants');
+      expect(snoozed.body, 'Overdue · Work');
+      expect(snoozed.dueAt, isNull);
+      final stored = await db.scheduledNotificationsDao.find('1:due');
+      expect(stored!.body, 'Overdue · Work');
+
+      gateway.calls.clear();
+      await notifications.reconcile();
+
+      expect(gateway.calls, idle);
+      expect(gateway.scheduled, [same(snoozed)]);
+
+      gateway
+        ..drop(dueId)
+        ..scheduled.clear();
+      await notifications.reconcile();
+
+      final again = gateway.scheduled.single;
+      expect(again.osId, dueId);
+      expect(again.fireAt, until);
+      expect(again.body, 'Overdue · Work');
+      expect(again.dueAt, isNull);
+    });
+
+    test(
+      'a due date snoozed without a row is described as overdue too',
+      () async {
+        final notifications = scheduler();
+        await notifications.reconcile();
+        now = dueAt.add(const Duration(minutes: 1));
+        gateway.fire(dueId);
+        await db.scheduledNotificationsDao.deleteAll();
+        gateway.scheduled.clear();
+
+        await notifications.snooze(
+          key: '1:due',
+          taskId: 1,
+          duration: const Duration(hours: 1),
+        );
+
+        final snoozed = gateway.scheduled.first;
+        expect(snoozed.osId, dueId);
+        expect(snoozed.body, 'Overdue · Work');
+        expect(snoozed.dueAt, isNull);
+        expect(
+          (await db.scheduledNotificationsDao.find('1:due'))!.body,
+          'Overdue · Work',
+        );
+      },
+    );
+
     test('until tomorrow behind a full window stays, and is still there once '
         'the window has fired', () async {
       final notifications = scheduler(window: 1);

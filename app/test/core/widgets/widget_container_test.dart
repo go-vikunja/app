@@ -22,6 +22,7 @@ import 'package:vikunja_mobile/core/security/privacy_providers.dart';
 import 'package:vikunja_mobile/core/security/privacy_settings.dart';
 import 'package:vikunja_mobile/core/sync/sync_status.dart';
 import 'package:vikunja_mobile/core/time/clock_provider.dart';
+import 'package:vikunja_mobile/core/time/clock_tick_provider.dart';
 import 'package:vikunja_mobile/core/widgets/widget_config.dart';
 import 'package:vikunja_mobile/core/widgets/widget_entry_points.dart';
 import 'package:vikunja_mobile/core/widgets/widget_host.dart';
@@ -740,6 +741,27 @@ void main() {
         final next = shownFromNow(const UpcomingKind(3));
         await back(hidden: false);
         expect(host.snapshots, isNot(contains(next)));
+      });
+
+      Future<void> tick() async {
+        now = now.add(ClockTick.period);
+        shown
+          ..invalidate(clockTickProvider)
+          ..read(clockTickProvider);
+        await pumpEventQueue();
+      }
+
+      test('is not needed for a time-zone change in front: the next '
+          "minute's tick publishes, and a tick without a change "
+          'nothing', () async {
+        final key = shownFromNow(const UpcomingKind(3));
+        await tick();
+        expect(host.snapshots, isNot(contains(key)));
+
+        offset = const Duration(hours: -5);
+        await tick();
+
+        expect(host.writesOf(key), 1);
       });
     });
   });

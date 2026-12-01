@@ -277,12 +277,12 @@ void main() {
         Future<Set<int>> planned(_Side side) async {
           final db = side.db;
           final plan = planNotifications(
-            tasks: await db.tasksDao.loadOpenTasks(),
+            tasks: await db.tasksDao.loadNotifiableOpenTasks(),
             userId: side.user.id,
             preferences: const NotificationPreferences(),
             now: DateTime.now(),
             snoozes: const [],
-            describe: (_, _) => (title: '', body: ''),
+            describe: (_, _, {snoozed = false}) => (title: '', body: ''),
             subscribed: SubscribedTasks(
               own: await db.tasksDao.ownSubscriptions(),
               followedProjects: {

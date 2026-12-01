@@ -141,6 +141,24 @@ final class TasksDao extends DatabaseAccessor<AppDatabase>
   Future<List<Task>> loadOpenTasks() =>
       _load(where: tasks.done.equals(false) & _visible, orderBy: _byDueDate);
 
+  /// The open tasks with a due date or a reminder instant, archived
+  /// projects included, for the notification schedule after every task
+  /// write: all their reminders, assignees and creator, but no labels or
+  /// relations, which it never reads.
+  Future<List<Task>> loadNotifiableOpenTasks() {
+    final withReminder = selectOnly(taskReminders)
+      ..addColumns([taskReminders.taskId])
+      ..where(taskReminders.reminder.isNotNull());
+    return _load(
+      where:
+          tasks.done.equals(false) &
+          _visible &
+          (tasks.dueDate.isNotNull() | tasks.id.isInQuery(withReminder)),
+      orderBy: const [],
+      details: false,
+    );
+  }
+
   List<OrderingTerm> get _byDueDate => [
     OrderingTerm.asc(tasks.dueDate, nulls: NullsOrder.last),
     ..._newestFirst,
@@ -1727,6 +1745,7 @@ final class TasksDao extends DatabaseAccessor<AppDatabase>
   Future<List<Task>> _load({
     required Expression<bool> where,
     required List<OrderingTerm> orderBy,
+    bool details = true,
   }) async {
     final query = select(tasks).join([
       leftOuterJoin(users, users.id.equalsExp(tasks.createdById)),
@@ -1736,11 +1755,15 @@ final class TasksDao extends DatabaseAccessor<AppDatabase>
     return await _hydrate([
       for (final row in rows)
         (task: row.readTable(tasks), createdBy: row.readTableOrNull(users)),
-    ]);
+    ], details: details);
   }
 
-  /// Four batched queries per list instead of four per task.
-  Future<List<Task>> _hydrate(List<_TaskRows> rows) async {
+  /// Four batched queries per list instead of four per task; without
+  /// [details] no labels or relations.
+  Future<List<Task>> _hydrate(
+    List<_TaskRows> rows, {
+    bool details = true,
+  }) async {
     if (rows.isEmpty) return const [];
     final labelsByTask = <int, List<Label>>{};
     final assigneesByTask = <int, List<User>>{};
@@ -1748,10 +1771,10 @@ final class TasksDao extends DatabaseAccessor<AppDatabase>
     final relatedByTask = <int, Map<TaskRelationKind, List<Task>>>{};
     final ids = [for (final row in rows) row.task.id];
     for (final chunk in chunksOf(ids)) {
-      await _loadLabels(chunk, labelsByTask);
+      if (details) await _loadLabels(chunk, labelsByTask);
       await _loadAssignees(chunk, assigneesByTask);
       await _loadReminders(chunk, remindersByTask);
-      await _loadRelations(chunk, relatedByTask);
+      if (details) await _loadRelations(chunk, relatedByTask);
     }
     return [
       for (final (:task, :createdBy) in rows)

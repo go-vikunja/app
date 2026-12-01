@@ -32,7 +32,7 @@ abstract interface class WorkmanagerClient {
     bool expedited,
   });
 
-  Future<void> cancelAll();
+  Future<void> cancelByUniqueName(String uniqueName);
 }
 
 final class PluginWorkmanagerClient implements WorkmanagerClient {
@@ -73,7 +73,8 @@ final class PluginWorkmanagerClient implements WorkmanagerClient {
   );
 
   @override
-  Future<void> cancelAll() => Workmanager().cancelAll();
+  Future<void> cancelByUniqueName(String uniqueName) =>
+      Workmanager().cancelByUniqueName(uniqueName);
 }
 
 /// [BackgroundScheduler] over WorkManager (Android) and BGTaskScheduler
@@ -135,6 +136,11 @@ final class WorkmanagerBackgroundScheduler implements BackgroundScheduler {
     );
   }
 
+  // Not the plugin's cancelAll: on Android that cancels all WorkManager work
+  // of the app, Glance's widget sessions and the widget worker included.
   @override
-  Future<void> cancelAll() => _client.cancelAll();
+  Future<void> cancelAll() async {
+    await _client.cancelByUniqueName(BackgroundTasks.sync);
+    if (!_iOS) await _client.cancelByUniqueName(BackgroundTasks.drain);
+  }
 }

@@ -2,11 +2,14 @@ package io.vikunja.app.widgets
 
 import android.app.AlarmManager
 import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.util.Log
 import androidx.glance.appwidget.updateAll
+import io.vikunja.app.widget.LegacyWidgets
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +32,7 @@ internal object WidgetSchedule {
     @Synchronized
     fun onShown(context: Context, snapshot: Snapshot, now: Long = System.currentTimeMillis()) {
         if (plan.refreshes(snapshot, now)) WidgetActionsWorker.enqueue(context, publish = true)
-        val at = plan.alarmFor(snapshot, now) ?: return
+        val at = plan.alarmFor(snapshot, now) { placedListSnapshots(context, now) } ?: return
         val redraw = PendingIntent.getBroadcast(
             context,
             0,
@@ -38,10 +41,33 @@ internal object WidgetSchedule {
         )
         context.getSystemService(AlarmManager::class.java).set(AlarmManager.RTC, at, redraw)
     }
+
+    private fun placedListSnapshots(context: Context, now: Long): List<Snapshot> {
+        val files = WidgetFiles.of(context)
+        return try {
+            placedListWidgets(context).mapNotNull { (appWidgetId, followsActiveAccount) ->
+                ListWidgetState.load(files, appWidgetId, followsActiveAccount, now).snapshot
+            }
+        } catch (error: RuntimeException) {
+            Log.w(TAG, "Could not read the placed widgets: ${error.javaClass.simpleName}")
+            emptyList()
+        }
+    }
+}
+
+// The placed list widgets, the previous app's provider's too, each with
+// whether it follows the active account until it is set up.
+internal fun placedListWidgets(context: Context): List<Pair<Int, Boolean>> {
+    val manager = AppWidgetManager.getInstance(context)
+    return listOf(TasksWidgetReceiver::class.java.name to true, LegacyWidgets.RECEIVER to false)
+        .flatMap { (receiver, followsActiveAccount) ->
+            manager.getAppWidgetIds(ComponentName(context, receiver)).map { it to followsActiveAccount }
+        }
 }
 
 internal class WidgetSchedulePlan {
     private var alarmAt = 0L
+    private var lookedAtOthers = false
     private var refreshedUpTo = 0L
     private val requestedKeys = mutableSetOf<String>()
 
@@ -58,9 +84,14 @@ internal class WidgetSchedulePlan {
     }
 
     // One alarm serves every list widget; null keeps the one set, which
-    // fires by this snapshot's next change.
-    fun alarmFor(snapshot: Snapshot, now: Long): Long? {
-        val next = snapshot.nextChangeAt(now) ?: return null
+    // fires by this snapshot's next change. A new process cannot know the
+    // alarm an earlier one set, and replaces it: its first alarm is for the
+    // earliest change of every placed list ([others]). Not kept in a file,
+    // as a force stop or a reboot drops the alarm but not the file.
+    fun alarmFor(snapshot: Snapshot, now: Long, others: () -> List<Snapshot> = { emptyList() }): Long? {
+        val lists = if (lookedAtOthers) listOf(snapshot) else listOf(snapshot) + others()
+        lookedAtOthers = true
+        val next = lists.mapNotNull { it.nextChangeAt(now) }.minOrNull() ?: return null
         if (alarmAt in (now + 1)..next) return null
         alarmAt = next
         return next

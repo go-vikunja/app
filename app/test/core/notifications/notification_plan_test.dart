@@ -18,8 +18,9 @@ void main() {
 
   ({String title, String body}) describe(
     Task task,
-    ScheduledNotificationKind kind,
-  ) => (title: task.title, body: kind.name);
+    ScheduledNotificationKind kind, {
+    bool snoozed = false,
+  }) => (title: task.title, body: snoozed ? '${kind.name} snoozed' : kind.name);
 
   List<DesiredNotification> plan(
     List<Task> tasks, {
@@ -266,6 +267,33 @@ void main() {
 
         expect(desired.single.key, '1:due');
         expect(desired.single.fireAt, inAnHour);
+      });
+
+      test('an entry a snooze applies to is described as snoozed, the same '
+          'entry before its snooze and a late one as on time', () {
+        final snooze = Snooze(
+          key: '1:due',
+          until: inAnHour,
+          originalFireAt: anHourAgo,
+        );
+
+        expect(
+          plan([own(id: 1, due: anHourAgo)], snoozes: [snooze]).single.body,
+          'dueDate snoozed',
+        );
+        expect(plan([own(id: 1, due: inAnHour)]).single.body, 'dueDate');
+        expect(
+          planNotifications(
+            tasks: [own(id: 1, due: anHourAgo)],
+            userId: alice.id,
+            preferences: const NotificationPreferences(),
+            now: now,
+            late: const Duration(hours: 3),
+            snoozes: const [],
+            describe: describe,
+          ).single.body,
+          'dueDate',
+        );
       });
     });
 

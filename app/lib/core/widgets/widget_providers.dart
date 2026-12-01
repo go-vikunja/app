@@ -16,6 +16,7 @@ import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/security/privacy_providers.dart';
 import 'package:vikunja_mobile/core/settings/appearance_settings.dart';
 import 'package:vikunja_mobile/core/time/clock_provider.dart';
+import 'package:vikunja_mobile/core/time/clock_tick_provider.dart';
 import 'package:vikunja_mobile/core/widgets/no_widget_host.dart';
 import 'package:vikunja_mobile/core/widgets/plugin_widget_host.dart';
 import 'package:vikunja_mobile/core/widgets/widget_config.dart';
@@ -206,8 +207,8 @@ WidgetPublisher? widgetPublisher(Ref ref, String accountId) {
 /// Publishes on a resume after the app was hidden. The notification shade,
 /// a system dialog and the app lock's own prompt only make it inactive,
 /// which changes nothing a widget shows; the device's 24-hour switch and
-/// time zone, which a split screen changes without a hide, are compared on
-/// every resume.
+/// time zone, which a split screen or a flight changes without a hide, are
+/// compared on every resume and every minute's tick in front.
 AppLifecycleListener _publishOnReturn(
   Ref ref,
   WidgetPublisher publisher,
@@ -219,15 +220,24 @@ AppLifecycleListener _publishOnReturn(
   );
   var hidden = !_inFront();
   var seen = device();
+  void publish(({bool use24HourFormat, Duration utcOffset}) current) {
+    seen = current;
+    ref.invalidate(widgetAlwaysUse24HourFormatProvider);
+    publisher.publishQuietly();
+  }
+
+  ref.listen(clockTickProvider, (_, _) {
+    if (hidden) return;
+    final current = device();
+    if (current != seen) publish(current);
+  });
   return AppLifecycleListener(
     onHide: () => hidden = true,
     onResume: () {
       final current = device();
       if (!hidden && current == seen) return;
       hidden = false;
-      seen = current;
-      ref.invalidate(widgetAlwaysUse24HourFormatProvider);
-      publisher.publishQuietly();
+      publish(current);
     },
   );
 }

@@ -19,12 +19,13 @@ final _log = Logger('Notifications');
 typedef _Pending = ({Set<int> own, Set<int> foreign});
 
 /// The texts of one notification; [project] is the task's project when it
-/// is known locally.
+/// is known locally, and [snoozed] an entry that comes back from a snooze.
 typedef NotificationDescriber = ({String title, String body}) Function(
   Task task,
   ScheduledNotificationKind kind,
-  Project? project,
-);
+  Project? project, {
+  bool snoozed,
+});
 
 /// How one run words the notifications and what the OS may show of them
 /// while the device is locked: the device's privacy settings, read anew
@@ -39,7 +40,8 @@ typedef NotificationPresentation = ({
 /// a clock and a timer factory are injected, so the background action
 /// isolate runs it like the UI does.
 ///
-/// [reconcile] loads the open tasks and the stored snoozes, plans what the
+/// [reconcile] loads the open tasks with a due date or a reminder instant
+/// (`loadNotifiableOpenTasks`) and the stored snoozes, plans what the
 /// account should have, diffs that against what the table says the OS
 /// holds, minus what the gateway no longer lists as pending (so a fired
 /// notification is scheduled again when it is still wanted), cancels and
@@ -310,7 +312,19 @@ final class NotificationScheduler {
     };
     final existing = await dao.find(key) ?? await dao.find(resolvedKey);
     final foreign = (await _pending())?.foreign ?? const <int>{};
+    final task = await _db.tasksDao.find(resolvedId);
+    final projects = task == null
+        ? const <Project>[]
+        : await _db.projectsDao.loadAll();
+    // As the next plan words the snoozed entry, so that it changes nothing.
+    ({String title, String body}) describeSnoozed(Task task) => describe(
+      task,
+      parsed.kind,
+      projects.where((p) => p.id == task.projectId).firstOrNull,
+      snoozed: true,
+    );
     if (existing != null) {
+      final texts = task == null ? null : describeSnoozed(task);
       return existing.copyWith(
         // Another account may have taken the id over since it fired; the
         // id stays that account's, uncancelled.
@@ -321,6 +335,8 @@ final class NotificationScheduler {
               )
             : null,
         fireAt: until,
+        title: texts?.title,
+        body: texts?.body,
         exact: exact,
         hiddenOnLockScreen: privacy.hiddenOnLockScreen,
         doneNeedsUnlock: privacy.doneNeedsUnlock,
@@ -332,16 +348,10 @@ final class NotificationScheduler {
         parked: false,
       );
     }
-    final task = await _db.tasksDao.find(resolvedId);
     if (task == null || task.done) return null;
     final instant = notificationInstantOf(task, parsed.kind, parsed.ordinal);
     if (instant == null || instant.isAfter(now)) return null;
-    final projects = await _db.projectsDao.loadAll();
-    final (:title, :body) = describe(
-      task,
-      parsed.kind,
-      projects.where((p) => p.id == task.projectId).firstOrNull,
-    );
+    final (:title, :body) = describeSnoozed(task);
     return ScheduledNotificationRow(
       key: resolvedKey,
       osId: nextFreeNotificationOsId(
@@ -478,7 +488,7 @@ final class NotificationScheduler {
     final now = _now();
     final rows = await _db.scheduledNotificationsDao.all();
     final pending = await _pending();
-    final openTasks = await _db.tasksDao.loadOpenTasks();
+    final openTasks = await _db.tasksDao.loadNotifiableOpenTasks();
     final outdated = await _outdatedInTray({
       for (final task in openTasks) task.id: task,
     });
@@ -524,7 +534,8 @@ final class NotificationScheduler {
       now: now,
       late: lateLimit,
       snoozes: snoozes,
-      describe: (task, kind) => describe(task, kind, projects[task.projectId]),
+      describe: (task, kind, {snoozed = false}) =>
+          describe(task, kind, projects[task.projectId], snoozed: snoozed),
       snoozeOnlyProjects: snoozeOnlyProjectIds(projects.values),
       subscribed: _followSubscriptions
           ? SubscribedTasks(
@@ -586,6 +597,11 @@ final class NotificationScheduler {
                 exact: capabilities.exactAlarms,
                 privacy: privacy,
                 snoozeOnly: entry.snoozeOnly,
+                dueAt:
+                    entry.kind == ScheduledNotificationKind.dueDate &&
+                        entry.snooze == null
+                    ? entry.occurrence
+                    : null,
               ),
             );
           }
@@ -652,10 +668,10 @@ final class NotificationScheduler {
   }
 
   /// The ids of this account's reminders and due dates in the tray that no
-  /// longer apply: their task is done or gone, or its instant for the key
-  /// is another than the one they showed. One shown without that instant
-  /// (scheduled before step 40e) goes only with its task. Empty when the
-  /// gateway cannot say.
+  /// longer apply: their task is done, gone or without any instant, or its
+  /// instant for the key is another than the one they showed. One shown
+  /// without that instant (scheduled before step 40e) goes only with its
+  /// task or the task's last instant. Empty when the gateway cannot say.
   Future<Set<int>> _outdatedInTray(Map<int, Task> openTasks) async {
     final List<DeliveredNotification> delivered;
     try {

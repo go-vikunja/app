@@ -5,11 +5,13 @@ import 'package:logging/logging.dart';
 final _log = Logger('ForegroundActivity');
 
 /// The activity sync while the app is in front, riding on the foreground
-/// sync's ticks: on start, on resume and on the first tick at least [every]
-/// after its last run. The ticks come one to five minutes apart, so that
-/// is about every five minutes. The active account's inbox shows what
-/// arrives; the other accounts get OS notifications. Runs never overlap;
-/// errors are logged.
+/// sync's ticks. The active account's on start, on resume and on the first
+/// tick at least [every] after its last run; the ticks come one to five
+/// minutes apart, so that is about every five minutes. The other accounts'
+/// on start and then at most every [every], resumes included, as the
+/// background job is skipped while the app is in front. The active
+/// account's inbox shows what arrives; the other accounts get OS
+/// notifications. Runs never overlap; errors are logged.
 final class ForegroundActivity {
   new({
     required this._syncActive,
@@ -22,30 +24,35 @@ final class ForegroundActivity {
   final Future<void> Function() _syncInactive;
   final DateTime Function() _clock;
   final Duration every;
-  DateTime? _lastRunAt;
+  DateTime? _activeRunAt;
+  DateTime? _othersRunAt;
   Future<void>? _running;
 
   /// [timed] for a timer tick, false for the start and a resume.
   void onForeground({required bool timed}) {
+    if (_running != null) return;
     final now = _clock();
-    final sinceLastRun = switch (_lastRunAt) {
-      final at? => now.difference(at),
-      null => null,
-    };
-    if (timed &&
-        sinceLastRun != null &&
-        !sinceLastRun.isNegative &&
-        sinceLastRun < every) {
-      return;
-    }
-    _lastRunAt = now;
-    _running ??= _sync().whenComplete(() => _running = null);
+    final active = !timed || _due(_activeRunAt, now);
+    final others = _due(_othersRunAt, now);
+    if (!active && !others) return;
+    if (active) _activeRunAt = now;
+    if (others) _othersRunAt = now;
+    _running = _sync(
+      active: active,
+      others: others,
+    ).whenComplete(() => _running = null);
   }
 
-  Future<void> _sync() async {
+  bool _due(DateTime? lastRunAt, DateTime now) {
+    if (lastRunAt == null) return true;
+    final since = now.difference(lastRunAt);
+    return since.isNegative || since >= every;
+  }
+
+  Future<void> _sync({required bool active, required bool others}) async {
     for (final (what, sync) in [
-      ('active', _syncActive),
-      ('inactive', _syncInactive),
+      if (active) ('active', _syncActive),
+      if (others) ('inactive', _syncInactive),
     ]) {
       try {
         await sync();

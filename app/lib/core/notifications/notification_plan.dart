@@ -124,7 +124,9 @@ Set<int> snoozeOnlyProjectIds(Iterable<Project> projects) => {
 /// left to the due date, so the moment rings once. A snooze whose
 /// `originalFireAt` is the entry's own instant and whose `until` is still ahead
 /// moves the entry there, which is how a notification that has fired comes
-/// back. Titles and bodies are built by [describe] (localised by the caller).
+/// back. Titles and bodies are built by [describe] (localised by the caller),
+/// which learns whether a snooze applies; a late entry is described as on
+/// time, as its texts must not change at its instant (see [diffSchedule]).
 /// Entries of a task in [snoozeOnlyProjects] offer only the snoozes.
 /// Sorted by [DesiredNotification.fireAt], then by key.
 ///
@@ -141,8 +143,9 @@ List<DesiredNotification> planNotifications({
   required List<Snooze> snoozes,
   required ({String title, String body}) Function(
     Task task,
-    ScheduledNotificationKind kind,
-  )
+    ScheduledNotificationKind kind, {
+    bool snoozed,
+  })
   describe,
   SubscribedTasks? subscribed,
   Duration late = Duration.zero,
@@ -167,7 +170,7 @@ List<DesiredNotification> planNotifications({
         snooze.until.isAfter(instant.isAfter(now) ? now : since);
     final fireAt = applies ? snooze.until.toUtc() : instant;
     if (!fireAt.isAfter(since)) return null;
-    final (:title, :body) = describe(task, kind);
+    final (:title, :body) = describe(task, kind, snoozed: applies);
     return DesiredNotification(
       key: key,
       taskId: task.id,

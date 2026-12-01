@@ -53,6 +53,34 @@ void main() {
     );
   });
 
+  test('a due date back from a snooze says it is overdue, a reminder stays '
+      'a reminder', () {
+    final describe = describeNotificationsWith(AppLocalizationsEn());
+
+    expect(
+      describe(task, ScheduledNotificationKind.dueDate, work, snoozed: true),
+      (title: 'Water the plants', body: 'Overdue · Work'),
+    );
+    expect(
+      describe(
+        task,
+        ScheduledNotificationKind.dueDate,
+        null,
+        snoozed: true,
+      ).body,
+      'Overdue',
+    );
+    expect(
+      describe(
+        task,
+        ScheduledNotificationKind.reminder,
+        work,
+        snoozed: true,
+      ).body,
+      'Reminder · Work',
+    );
+  });
+
   test('German', () {
     final describe = describeNotificationsWith(AppLocalizationsDe());
 

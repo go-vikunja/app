@@ -10,6 +10,7 @@ abstract interface class BackgroundScheduler {
   /// a no-op on iOS, which has no on-demand background runs.
   Future<void> enqueueDrain();
 
-  /// Everything off; after the last account signed out.
+  /// The periodic sync and a pending drain off, nothing else of the app's
+  /// background work; after the last account signed out.
   Future<void> cancelAll();
 }

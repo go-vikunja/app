@@ -16,7 +16,7 @@ final class _Registration {
 
 final class _FakeWorkmanager implements WorkmanagerClient {
   final List<_Registration> registrations = [];
-  int cancelAllCalls = 0;
+  final List<String> cancelled = [];
 
   @override
   Future<void> registerPeriodicTask(
@@ -55,7 +55,8 @@ final class _FakeWorkmanager implements WorkmanagerClient {
   );
 
   @override
-  Future<void> cancelAll() async => cancelAllCalls++;
+  Future<void> cancelByUniqueName(String uniqueName) async =>
+      cancelled.add(uniqueName);
 }
 
 void main() {
@@ -123,10 +124,20 @@ void main() {
     expect(workmanager.registrations, isEmpty);
   });
 
-  test('cancelAll cancels everything', () async {
+  test('Android: cancelAll cancels only the sync and the drain, not the '
+      "app's other WorkManager work (Glance's widget sessions)", () async {
     await scheduler(TargetPlatform.android).cancelAll();
 
-    expect(workmanager.cancelAllCalls, 1);
+    expect(workmanager.cancelled, [
+      BackgroundTasks.sync,
+      BackgroundTasks.drain,
+    ]);
+  });
+
+  test('iOS: cancelAll cancels only the sync', () async {
+    await scheduler(TargetPlatform.iOS).cancelAll();
+
+    expect(workmanager.cancelled, [BackgroundTasks.sync]);
   });
 
   test('the iOS identifier is the one Info.plist and AppDelegate name', () {

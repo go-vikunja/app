@@ -186,7 +186,7 @@ How the code carries this out: [architecture 4.2](architecture.md#42-accounts-an
 - **The registry** holds no secrets, and no write may bring back a removed account or lose one this build cannot decode.
 - **Account id:** 32 hex digits of `sha256("${serverRoot}|${userId}")`, a guest's of `"${serverRoot}|share|${shareId}"`, so one server under two addresses is two accounts ([Connections](#connections)).
 - **No screen reads another account's database:** a switch closes what is over the shell and resets the tabs; one from outside (a link, a notification or widget tap, a share) first lets open pages go as Back would, and Keep editing refuses it.
-- Inactive accounts' outboxes drain in the foreground, but only the active account syncs there (why: queued changes are what cannot wait).
+- Inactive accounts' outboxes drain in the foreground, but only the active account syncs there (why: queued changes are what cannot wait); their server notifications are pulled there too, at most every 5 min ([Activity](#activity)).
 - **Removal is a full sign-out** (server logout, tokens, registry entry, database, notifications) and crash-safe: what failed is tried again at the next start (why: a reminder with a task title, a widget's content or an unsent comment must not outlive its account). A failed removal says so, and the account stays, marked to sign in again (why: its session was retired already).
 - **Signing straight back in** waits for a wipe of the account still running (why: the same id would attach to the old database isolate and work on deleted files).
 
@@ -611,7 +611,7 @@ How the code carries this out: [architecture 6.1](architecture.md#61-local-notif
 
 ### Which tasks notify
 
-- **Only undone tasks notify,** at each reminder's time and, with a due date, at the exact due time; a reminder at the due instant rings once, as "Due now".
+- **Only undone tasks notify,** at each reminder's time and, with a due date, at the exact due time; a reminder at the due instant rings once, as "Due now". A due date back from a snooze says "Overdue" (why: it would otherwise claim the task is due now). On Android an on-time or late due-date notification shows the task's due time as its time (why: a late one would otherwise claim the task is due now), a snoozed one the time it comes back (why: an old time stops a returning snooze from showing as a heads-up). A late one keeps "Due now" (why: a text that changed at the instant would show a deferred alarm early).
 - **On Vikunja 2.8.0 and later, the tasks the user follows notify,** reminders and due dates alike, so unfollowing a task silences it on the phone too (why: the server reminds only a task's subscribers); on older servers and for link-share guests the tasks the user created or is assigned to. Tasks seen only through shares get none.
 - **The gate is the server version alone,** development builds included (why: the server routes reminders whatever API the app speaks); server behavior in [research/subscriptions.md](research/subscriptions.md).
 - **The follow state costs no extra request:** a project's comes with the project lists, a task's only with its own read (server fact), so syncs never overwrite it. An opt-out never notifies (server fact: it holds through assignments and moves).
@@ -638,7 +638,7 @@ How the code carries this out: [architecture 6.1](architecture.md#61-local-notif
 
 ### Activity
 
-- **Server notifications are pulled per account:** the active account's on start, resume and every 5 min in front, every account's in each background run. An account's first pull stores everything as handled (why: a sign-in never floods the shade).
+- **Server notifications are pulled per account:** the active account's on start, resume and every 5 min in front, the other accounts' on start and at most every 5 min in front, resumes included (why: the background job is skipped while the app is in front, and each pull costs every other server a request), every account's in each background run. An account's first pull stores everything as handled (why: a sign-in never floods the shade).
 - **Comments, assignments, mentions and similar news show** while the Activity switch is on, 10 per account in the tray (why: Android drops posts beyond 50 per app); never `task.reminder` (why: the local one fired on time), nor the active account's while the app is in front.
 - **Only the inbox's Mark all read goes out as one "mark all read" request,** and only while nothing unread arrived since the user chose it (why: the server marks every notification read, older ones the phone does not keep included); every other mark goes out on its own, even one that leaves nothing unread on the phone.
 
@@ -657,7 +657,7 @@ Limits:
 - *Platform:* While the app is closed only background runs refill the window, and a reminder due during a force stop is lost unless due less than 3 h before the next start.
 - *Server:* A follow change made on the web reaches the phone only with the next read of the task; until then it may ring once more or stay silent.
 - *App:* Reminders that a background run, notification action or widget worker schedules for an account removed at that moment stay, and can ring, until the app's next start when the OS ends that isolate before it looks at the registry again.
-- *Platform:* iOS widgets refresh with the app closed only through background runs.
+- *Platform:* iOS widgets refresh with the app closed only through background runs; until then a time-zone change leaves their times and day words in the old zone (why: the extension only draws the texts the app wrote).
 - *Platform:* From a restart until the first unlock, iOS widgets cannot read the app's files, which stay protected until then (why: unprotected, the tasks could be read from a device not unlocked since its restart); a Tasks widget says "Open Vikunja to load your tasks", never "Account removed", a Quick add widget set to an account or a project only opens the app, and both look again every 15 minutes.
 - *App:* An iOS widget's Done reaches the server only at the app's next start, resume, background run or notification action (why: the extension holds no token).
 - *Platform:* On Android a notification action's hold begins only once its Dart code runs, and a worker past its expedited quota may start late; a process ended before then loses a Done or Snooze not yet written, its notification already gone.

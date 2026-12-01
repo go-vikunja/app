@@ -3110,6 +3110,20 @@
     }
   },
   "notificationDueBodyNoProject": "Due now",
+  "notificationOverdueBody": "Overdue · {project}",
+  "@notificationOverdueBody": {
+    "description": "Body of a due-date notification that comes back from a snooze after the task's due time; the title is the task's title.",
+    "placeholders": {
+      "project": {
+        "type": "String",
+        "example": "Work"
+      }
+    }
+  },
+  "notificationOverdueBodyNoProject": "Overdue",
+  "@notificationOverdueBodyNoProject": {
+    "description": "Body of a due-date notification that comes back from a snooze after the task's due time, when the task's project is not on this device; the title is the task's title."
+  },
   "cancel": "Cancel",
   "taskDetailSubtasks": "Subtasks",
   "taskDetailSubtasksDone": "{done} of {total} done",

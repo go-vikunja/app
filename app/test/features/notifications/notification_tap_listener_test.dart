@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
+import 'package:vikunja_logic/vikunja_logic.dart';
 import 'package:vikunja_mobile/app/router/app_router.dart';
 import 'package:vikunja_mobile/core/activity/activity_tray.dart';
 import 'package:vikunja_mobile/core/auth/account_registry.dart';
@@ -1547,7 +1548,40 @@ void main() {
       expect(find.byType(TeamPage), findsOneWidget);
     });
 
-    testWidgets('a tap for a task that is not on this device says so', (
+    testWidgets('a tap for a task that is not on this device reads it '
+        'online and opens it at the comment, as the inbox does', (
+      tester,
+    ) async {
+      data.activity.notifications = [comment(taskId: 99, commentId: 12)];
+      data.resolver.online[const TaskById(99)] = sampleTask(
+        id: 99,
+        title: 'Old chore',
+      );
+      await pumpSignedInApp(
+        tester,
+        auth: auth,
+        sync: data,
+        notifications: notifications,
+      );
+
+      notifications.taps.tap(
+        payload(
+          accountId: activeAccountId(tester),
+          taskId: 99,
+          key: 'activity:5',
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(data.activity.markedRead, [5]);
+      expect(data.resolver.onlineRequests, [const TaskById(99)]);
+      final shown = tester.widget<TaskDetailSheet>(sheet);
+      expect(shown.task.title, 'Old chore');
+      expect(shown.commentId, 12);
+      expect(find.text(en.inboxTaskNotLocal), findsNothing);
+    });
+
+    testWidgets('a tap for a task the server no longer has says so', (
       tester,
     ) async {
       await pumpSignedInApp(
@@ -1567,8 +1601,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(data.activity.markedRead, [5]);
+      expect(data.resolver.onlineRequests, [const TaskById(99)]);
       expect(sheet, findsNothing);
-      expect(find.text(en.inboxTaskNotLocal), findsOneWidget);
+      expect(find.text(en.taskOpenNotFound), findsOneWidget);
     });
 
     testWidgets('a tap for another account marks it read there after the '

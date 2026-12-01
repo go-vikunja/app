@@ -4,13 +4,14 @@ import 'package:vikunja_mobile/core/security/privacy_settings.dart';
 import 'package:vikunja_mobile/core/text/project_titles.dart';
 import 'package:vikunja_mobile/l10n/generated/app_localizations.dart';
 
-/// Title: the task's title. Body: `Reminder · Work` or `Due now · Work`;
-/// without the project part when the project is not known locally. With
-/// [NotificationContent.noTitles] only the kind, and nothing of the task.
+/// Title: the task's title. Body: `Reminder · Work` or `Due now · Work`, a
+/// due date back from a snooze `Overdue · Work`; without the project part
+/// when the project is not known locally. With [NotificationContent.noTitles]
+/// only the kind, and nothing of the task.
 NotificationDescriber describeNotificationsWith(
   AppLocalizations l10n, {
   NotificationContent content = NotificationContent.all,
-}) => (task, kind, project) {
+}) => (task, kind, project, {snoozed = false}) {
   if (content == NotificationContent.noTitles) {
     return (
       title: switch (kind) {
@@ -29,9 +30,13 @@ NotificationDescriber describeNotificationsWith(
       (ScheduledNotificationKind.reminder, null) =>
         l10n.notificationReminderBodyNoProject,
       (ScheduledNotificationKind.dueDate, final title?) =>
-        l10n.notificationDueBody(title),
+        snoozed
+            ? l10n.notificationOverdueBody(title)
+            : l10n.notificationDueBody(title),
       (ScheduledNotificationKind.dueDate, null) =>
-        l10n.notificationDueBodyNoProject,
+        snoozed
+            ? l10n.notificationOverdueBodyNoProject
+            : l10n.notificationDueBodyNoProject,
     },
   );
 };
