@@ -83,13 +83,7 @@ Finder timelineRowOf(int taskId) => find.byWidgetPredicate(
 /// Taps the first of [target] that is not inside the pane, scrolled into
 /// view first.
 Future<void> tapOutsidePane(WidgetTester tester, Finder target) async {
-  final outside = find
-      .byElementPredicate(
-        (element) =>
-            target.evaluate().contains(element) &&
-            element.findAncestorWidgetOfExactType<TaskDetailPane>() == null,
-      )
-      .first;
+  final outside = _OutsidePane(target).first;
   await tester.ensureVisible(outside);
   await tester.pumpAndSettle();
   await tester.tap(outside);
@@ -166,4 +160,19 @@ List<({String label, Tristate selected})> selectedStatesOf(
     tester.binding.renderViews.single.owner!.semanticsOwner!.rootSemanticsNode!,
   );
   return found;
+}
+
+class _OutsidePane extends ChainedFinder {
+  new(super.parent);
+
+  @override
+  String get description =>
+      '${parent.describeMatch(Plurality.many)} outside the pane';
+
+  @override
+  Iterable<Element> filter(Iterable<Element> parentCandidates) =>
+      parentCandidates.where(
+        (element) =>
+            element.findAncestorWidgetOfExactType<TaskDetailPane>() == null,
+      );
 }
