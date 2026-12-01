@@ -14,4 +14,10 @@ abstract interface class TaskResolver {
   /// The task when the local database has it, without a request; null
   /// otherwise. Lets a caller choose among accounts before going online.
   Future<Task?> findLocal(TaskReference reference);
+
+  /// The task [taskId] as the server has it now, read even when the local
+  /// database has it and stored as [resolve] stores a task read online.
+  /// Throws the read's `VikunjaFailure`, and `NotFound` code 4002 for a
+  /// task this device is deleting.
+  Future<Task> readFromServer(int taskId);
 }

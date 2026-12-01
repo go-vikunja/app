@@ -13,6 +13,7 @@ import 'package:vikunja_mobile/features/sharing/presentation/qr_code_view.dart';
 import 'package:vikunja_mobile/features/sharing/presentation/share_texts.dart';
 import 'package:vikunja_mobile/features/tasks/application/link_targets.dart';
 
+import '../../helpers/network_failures.dart';
 import '../../helpers/pump_app.dart';
 import '../../helpers/sample_data.dart';
 import '../../helpers/server_connections.dart';
@@ -158,11 +159,7 @@ void main() {
           ShareChange.addPerson,
           en.shareFailureUnconfirmed,
         ),
-        (
-          const NetworkFailure(NetworkProblem.unreachable),
-          ShareChange.addPerson,
-          en.shareFailureOffline,
-        ),
+        (offline, ShareChange.addPerson, en.shareFailureOffline),
         (
           const NetworkFailure(NetworkProblem.cleartextBlocked),
           ShareChange.createLink,
@@ -252,10 +249,7 @@ void main() {
       );
       expect(shareListOutdatedBy(const Forbidden()), isTrue);
       expect(shareListOutdatedBy(const DomainError(409, code: 7002)), isTrue);
-      expect(
-        shareListOutdatedBy(const NetworkFailure(NetworkProblem.unreachable)),
-        isFalse,
-      );
+      expect(shareListOutdatedBy(offline), isFalse);
       expect(shareListOutdatedBy(const ValidationFailed()), isFalse);
     });
 

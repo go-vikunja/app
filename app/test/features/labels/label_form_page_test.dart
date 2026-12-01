@@ -12,6 +12,7 @@ import 'package:vikunja_mobile/features/tasks/presentation/edit/color_row.dart';
 
 import '../../helpers/editor_bridge_fakes.dart';
 import '../../helpers/label_user_fakes.dart';
+import '../../helpers/network_failures.dart';
 import '../../helpers/pump_app.dart';
 import '../teams/organise_harness.dart';
 
@@ -295,11 +296,7 @@ void main() {
     for (final (name, failure, text) in [
       ('not the creator', const Forbidden(), en.labelsNotCreator),
       ('invalid', const ValidationFailed(code: 2002), en.labelsInvalid),
-      (
-        'offline',
-        const NetworkFailure(NetworkProblem.unreachable),
-        en.labelsNeedsConnection,
-      ),
+      ('offline', offline, en.labelsNeedsConnection),
     ]) {
       testWidgets('a refusal ($name) keeps the page open and says why', (
         tester,

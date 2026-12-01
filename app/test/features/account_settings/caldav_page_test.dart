@@ -14,6 +14,7 @@ import 'package:vikunja_mobile/features/account_settings/presentation/one_time_s
 
 import '../../helpers/account_security_fakes.dart';
 import '../../helpers/account_settings_fakes.dart';
+import '../../helpers/network_failures.dart';
 import '../../helpers/pump_app.dart';
 import 'security_harness.dart';
 
@@ -652,9 +653,7 @@ void main() {
   testWidgets('a token that cannot be made says why, and Back leaves again', (
     tester,
   ) async {
-    harness.security.failures['createCaldavToken'] = const NetworkFailure(
-      NetworkProblem.unreachable,
-    );
+    harness.security.failures['createCaldavToken'] = offline;
     await pumpPage(tester);
 
     await scrollTo(tester, find.text(en.caldavNewToken));

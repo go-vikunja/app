@@ -17,6 +17,7 @@ import 'package:vikunja_mobile/features/sharing/presentation/project_share_page.
 import 'package:vikunja_mobile/features/sharing/presentation/qr_code_view.dart';
 import 'package:vikunja_mobile/features/sync/presentation/offline_notice.dart';
 
+import '../../helpers/network_failures.dart';
 import '../../helpers/pump_app.dart';
 import '../../helpers/sample_data.dart';
 import '../../helpers/sync_fakes.dart';
@@ -810,9 +811,7 @@ void main() {
       });
 
       testWidgets('a refusal during the closing is a snackbar', (tester) async {
-        data.sharing.failures['createLinkShare'] = const NetworkFailure(
-          NetworkProblem.unreachable,
-        );
+        data.sharing.failures['createLinkShare'] = offline;
         await createAndDragShut(tester);
 
         answer.complete();

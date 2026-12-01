@@ -13,6 +13,7 @@ import 'package:vikunja_mobile/features/projects/presentation/project_tasks_scre
 import 'package:vikunja_mobile/features/projects/presentation/projects_screen.dart';
 import 'package:vikunja_mobile/features/trash/presentation/trash_feedback.dart';
 
+import '../../helpers/network_failures.dart';
 import '../../helpers/pump_app.dart';
 import '../../helpers/sample_data.dart';
 import '../../helpers/server_connections.dart';
@@ -262,7 +263,7 @@ void main() {
   });
 
   testWidgets('offline a change says it needs a connection', (tester) async {
-    data.projects.failure = const NetworkFailure(NetworkProblem.unreachable);
+    data.projects.failure = offline;
     await pumpProject(tester, 1);
 
     await choose(tester, en.projectAddToFavourites);

@@ -430,8 +430,8 @@ final class TaskOpener {
     await _readAndShow(accountId, (opening) async {
       await opening();
       return await withAccount(
-        accountServerTaskReadProvider(accountId),
-        (read) => read(taskId),
+        accountTaskResolverProvider(accountId),
+        (resolver) => resolver.readFromServer(taskId),
       );
     }, gone: gone);
   }
@@ -677,25 +677,6 @@ final class TaskOpener {
       ..removeListener(_forgetKeptPage)
       ..removeListener(_runWhenReady);
   }
-}
-
-/// Reads a task from the server even when this device has it, and stores
-/// it the way a task read online for a link is stored. Throws the
-/// `VikunjaFailure` of the read, and `NotFound` code 4002 for a task this
-/// device is deleting.
-typedef ServerTaskRead = Future<Task> Function(int taskId);
-
-@riverpod
-ServerTaskRead accountServerTaskRead(Ref ref, String accountId) {
-  final db = ref.watch(appDatabaseProvider(accountId));
-  final client = ref.watch(readClientProvider(accountId));
-  return (taskId) async {
-    final task = await client.tasks.read(taskId);
-    await db.tasksDao.upsertAll([task]);
-    // A row queued for deletion stays hidden through the upsert.
-    return await db.tasksDao.find(task.id) ??
-        (throw const NotFound(code: 4002));
-  };
 }
 
 @Riverpod(keepAlive: true)

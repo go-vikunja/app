@@ -14,6 +14,7 @@ import 'package:vikunja_mobile/features/tasks/presentation/rich_text/rich_html.d
 
 import '../../helpers/editor_bridge_fakes.dart';
 import '../../helpers/label_user_fakes.dart';
+import '../../helpers/network_failures.dart';
 import '../../helpers/pump_app.dart';
 import '../../helpers/sample_data.dart';
 import '../../helpers/sync_fakes.dart';
@@ -244,9 +245,7 @@ void main() {
     });
 
     testWidgets('offline it stays open and says why', (tester) async {
-      data.savedFilters.failure = const NetworkFailure(
-        NetworkProblem.unreachable,
-      );
+      data.savedFilters.failure = offline;
       await pumpAt(tester, AppRoutes.savedFilterNew);
 
       await tester.enterText(formField(en.projectTitleLabel), 'Some');
@@ -509,7 +508,10 @@ void main() {
       expect(fieldText(tester, en.filterLabel), 'priority = 5');
     });
 
-    testWidgets('a failed read says so and can be tried again', (tester) async {
+    testWidgets('a failed read says so, a broken connection as a missing '
+        'one, as a read changes nothing, and can be tried again', (
+      tester,
+    ) async {
       data.projects.savedFilters = const [
         SavedFilterRef(projectId: -2, title: 'Urgent'),
       ];
@@ -519,7 +521,7 @@ void main() {
           title: 'Urgent',
           filter: ViewFilter(filter: 'priority = 5'),
         )
-        ..failure = const NetworkFailure(NetworkProblem.unreachable);
+        ..failure = connectionReset;
       await pumpAt(tester, AppRoutes.savedFilterEdit(-2));
 
       expect(find.text(en.savedFilterLoadFailed), findsOneWidget);
@@ -573,9 +575,7 @@ void main() {
     testWidgets('offline nothing changes and a message says why', (
       tester,
     ) async {
-      data.savedFilters.failure = const NetworkFailure(
-        NetworkProblem.unreachable,
-      );
+      data.savedFilters.failure = offline;
       await pumpAt(tester, AppRoutes.project(urgent.projectId));
 
       await openMenu(tester);

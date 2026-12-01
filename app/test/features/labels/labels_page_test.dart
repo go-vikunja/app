@@ -9,6 +9,7 @@ import 'package:vikunja_mobile/features/smart_lists/presentation/label_tasks_scr
 import 'package:vikunja_mobile/features/sync/presentation/offline_notice.dart';
 
 import '../../helpers/label_user_fakes.dart';
+import '../../helpers/network_failures.dart';
 import '../../helpers/pump_app.dart';
 import '../teams/organise_harness.dart';
 
@@ -189,9 +190,7 @@ void main() {
     });
 
     testWidgets('offline it says a connection is needed', (tester) async {
-      harness.labels.changeFailure = const NetworkFailure(
-        NetworkProblem.unreachable,
-      );
+      harness.labels.changeFailure = offline;
       await harness.pump(tester, location: AppRoutes.labels);
 
       await openMenuItem(tester, 'Urgent', en.labelsDelete);

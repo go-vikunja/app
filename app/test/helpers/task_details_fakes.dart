@@ -291,7 +291,8 @@ final class FakeTaskDetailsRepository implements TaskDetailsRepository {
 /// fails with `NotFound` code 4002. Every reference [resolve] gets is
 /// recorded in [resolved], the ones that went online in [onlineRequests],
 /// and every [findLocal] in [localLookups]; [beforeResolve] can hold or
-/// fail a resolve.
+/// fail a resolve. A [readFromServer] is recorded in [serverReads] and
+/// answered by [serverRead], else online as an id, never locally.
 final class FakeTaskResolver implements TaskResolver {
   new({List<Task> Function()? local}) : _local = local ?? (() => const []);
 
@@ -301,7 +302,9 @@ final class FakeTaskResolver implements TaskResolver {
   final List<TaskReference> resolved = [];
   final List<TaskReference> onlineRequests = [];
   final List<TaskReference> localLookups = [];
+  final List<int> serverReads = [];
   Future<void> Function(TaskReference reference)? beforeResolve;
+  Future<Task> Function(int taskId)? serverRead;
 
   @override
   Future<Task> resolve(TaskReference reference) async {
@@ -317,6 +320,15 @@ final class FakeTaskResolver implements TaskResolver {
   Future<Task?> findLocal(TaskReference reference) async {
     localLookups.add(reference);
     return _findLocal(reference);
+  }
+
+  @override
+  Future<Task> readFromServer(int taskId) async {
+    serverReads.add(taskId);
+    if (serverRead case final read?) return await read(taskId);
+    final reference = TaskById(taskId);
+    if (failures[reference] case final failure?) throw failure;
+    return online[reference] ?? (throw const NotFound(code: 4002));
   }
 
   Task? _findLocal(TaskReference reference) => _local()

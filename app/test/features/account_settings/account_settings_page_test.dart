@@ -24,6 +24,7 @@ import '../../helpers/announcer_region.dart';
 import '../../helpers/auth_fakes.dart';
 import '../../helpers/connection_fakes.dart';
 import '../../helpers/fakes.dart';
+import '../../helpers/network_failures.dart';
 import '../../helpers/pump_app.dart';
 import '../../helpers/sample_data.dart';
 import '../../helpers/server_connections.dart';
@@ -795,9 +796,7 @@ void main() {
     testWidgets('no connection says so, reverts and makes the page read-only', (
       tester,
     ) async {
-      repository().failures['update'] = const NetworkFailure(
-        NetworkProblem.unreachable,
-      );
+      repository().failures['update'] = offline;
       await pumpPage(tester);
 
       final control = find.widgetWithText(

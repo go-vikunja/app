@@ -20,6 +20,7 @@ import '../../helpers/attachment_picker_fake.dart';
 import '../../helpers/auth_fakes.dart';
 import '../../helpers/fakes.dart';
 import '../../helpers/large_screens.dart';
+import '../../helpers/network_failures.dart';
 import '../../helpers/pump_app.dart';
 import '../../helpers/server_connections.dart';
 import '../../helpers/sync_fakes.dart';
@@ -508,11 +509,7 @@ void main() {
       const FileTooLarge(code: 4035),
       () => en.avatarImageTooLarge,
     ),
-    (
-      'without a connection',
-      const NetworkFailure(NetworkProblem.unreachable),
-      () => en.accountSettingsNeedsConnection,
-    ),
+    ('without a connection', offline, () => en.accountSettingsNeedsConnection),
   ]) {
     testWidgets('an upload refused as $name stays on the crop page', (
       tester,

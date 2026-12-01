@@ -48,6 +48,10 @@ final class LocalTaskResolver implements TaskResolver {
       (await _db.tasksDao.findByIdentifier(identifier, index))?.task,
   };
 
+  @override
+  Future<Task> readFromServer(int taskId) async =>
+      await _store(await _read.tasks.read(taskId));
+
   Future<Task> _store(Task task) async {
     await _db.tasksDao.upsertAll([task]);
     // A row queued for deletion stays hidden through the upsert.

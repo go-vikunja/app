@@ -304,4 +304,47 @@ void main() {
       },
     );
   });
+
+  group('from the server', () {
+    test('reads the task although this device has it, and stores what the '
+        'server answers', () async {
+      read.allTasks = [
+        sampleTask(id: 1, title: 'Water the plants', projectId: 7),
+      ];
+
+      final task = await resolver.readFromServer(1);
+
+      expect(read.requests, ['task 1']);
+      expect(task.title, 'Water the plants');
+      expect((await db.tasksDao.find(1))?.title, 'Water the plants');
+    });
+
+    test(
+      'a task in the bin fails as the server says and leaves the row',
+      () async {
+        read.beforeRequest = (_) async => throw const NotFound(
+          code: 4040,
+          trash: TrashDetails(id: 1, canRestore: true, projectId: 7),
+        );
+
+        await expectLater(
+          resolver.readFromServer(1),
+          throwsA(isA<NotFound>().having((f) => f.code, 'code', 4040)),
+        );
+        expect((await db.tasksDao.find(1))?.title, 'Task 1');
+      },
+    );
+
+    test('a task this device is deleting stays hidden', () async {
+      read.allTasks = [indexed(1, projectId: 7, index: 3)];
+      await (db.update(db.tasks)..where((t) => t.id.equals(1))).write(
+        const TasksCompanion(pendingDelete: Value(true)),
+      );
+
+      await expectLater(
+        resolver.readFromServer(1),
+        throwsA(isA<NotFound>().having((f) => f.code, 'code', 4002)),
+      );
+    });
+  });
 }

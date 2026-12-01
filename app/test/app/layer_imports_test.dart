@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
+import '../helpers/source_sites.dart';
+
 const _widgetsAsScreens =
     'the home-screen widgets show tasks as the screens do: grouped, '
     'formatted and named by the same code (architecture.md, Layers)';
@@ -117,6 +119,26 @@ List<String> layerViolations(
   return violations..sort();
 }
 
+/// What a screen's code reaches only through the repositories and the
+/// task resolver: an account's database, its clients and the DAOs.
+final _belowScreens = RegExp(
+  r'\b(appDatabaseProvider|readClientProvider|writeClientProvider|'
+  r'accountDioProvider|[A-Za-z_$][\w$]*Dao)\b',
+);
+
+final _screenCode = RegExp('^features/[^/]+/presentation/');
+
+/// Each use of [_belowScreens] in `features/*/presentation/` under [lib],
+/// as `<path>:<line> <name>`, outside line comments and generated files.
+List<String> presentationViolations(Directory lib) => [
+  for (final site in scanSourceSites(
+    lib,
+    _belowScreens,
+    include: _screenCode.hasMatch,
+  ))
+    '${site.location} ${site.name}',
+];
+
 void main() {
   test('core imports only core, l10n and app/l10n, main.dart and '
       "conditional imports' alternatives included, beyond the listed "
@@ -206,5 +228,54 @@ import 'package:vikunja_mobile/bootstrap/bootstrap.dart';
         'stale: core/widgets/listed.dart -> features/tasks/gone.dart',
       ],
     );
+  });
+
+  test("a screen's code names neither an account's database nor its "
+      'clients nor a DAO', () {
+    expect(
+      presentationViolations(Directory('lib')),
+      isEmpty,
+      reason:
+          'a screen reads and writes through the repositories and '
+          'TaskResolver, so that a rule for storing what the server answers '
+          'lives in one place: move the read or write into one of them '
+          '(architecture.md, Layers)',
+    );
+  });
+
+  test('the check finds each name in a screen, not in a comment, a '
+      'generated file or another layer', () {
+    final lib = Directory.systemTemp.createTempSync('presentation_names');
+    addTearDown(() => lib.deleteSync(recursive: true));
+    void write(String path, String text) => (File(
+      p.join(lib.path, path),
+    )..createSync(recursive: true)).writeAsStringSync(text);
+    const uses = '''
+final db = ref.watch(appDatabaseProvider(id));
+final read = ref.watch(readClientProvider(id)).tasks;
+final write = ref.read(writeClientProvider(id));
+final dio = ref.read(accountDioProvider(id));
+final task = await db.tasksDao.find(1);
+OutboxDao? outbox;
+''';
+    write('features/x/presentation/sheet.dart', '''
+/// Not [KanbanDao] nor appDatabaseProvider in a doc comment.
+// Nor readClientProvider in a comment.
+final daoCount = 0;
+$uses''');
+    write('features/x/presentation/sheet.g.dart', uses);
+    write('features/x/application/x_providers.dart', uses);
+    write('features/x/presentation_helpers.dart', uses);
+    write('core/repositories/x_repository.dart', uses);
+    write('app/widgets/x_card.dart', uses);
+
+    expect(presentationViolations(lib), [
+      'features/x/presentation/sheet.dart:4 appDatabaseProvider',
+      'features/x/presentation/sheet.dart:5 readClientProvider',
+      'features/x/presentation/sheet.dart:6 writeClientProvider',
+      'features/x/presentation/sheet.dart:7 accountDioProvider',
+      'features/x/presentation/sheet.dart:8 tasksDao',
+      'features/x/presentation/sheet.dart:9 OutboxDao',
+    ]);
   });
 }

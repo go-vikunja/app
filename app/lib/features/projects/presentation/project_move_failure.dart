@@ -14,8 +14,7 @@ String projectMoveFailureText(
   return switch (error) {
     _ when noOutage != null => noOutage,
     // The server may have moved it before the answer was lost.
-    NetworkFailure(problem: NetworkProblem.timeout) =>
-      l10n.projectMoveUnconfirmed,
+    NetworkFailure() when mayHaveApplied(error) => l10n.projectMoveUnconfirmed,
     NetworkFailure() => l10n.projectMoveNeedsConnection,
     Forbidden() when parentChanged => l10n.projectMoveAdminOnly,
     Forbidden() => l10n.projectMoveForbidden,

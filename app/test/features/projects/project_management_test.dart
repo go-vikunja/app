@@ -4,6 +4,7 @@ import 'package:vikunja_mobile/core/repositories/project_view_repository.dart';
 import 'package:vikunja_mobile/features/projects/application/project_management.dart';
 import 'package:vikunja_mobile/features/projects/presentation/manage/project_change_failure.dart';
 
+import '../../helpers/network_failures.dart';
 import '../../helpers/pump_app.dart';
 import '../../helpers/sample_data.dart';
 
@@ -157,10 +158,7 @@ void main() {
         'project screen pull to refresh, in a form check before trying '
         'again', () {
       const timeout = NetworkFailure(NetworkProblem.timeout);
-      expect(
-        text(const NetworkFailure(NetworkProblem.unreachable)),
-        en.projectChangeNeedsConnection,
-      );
+      expect(text(offline), en.projectChangeNeedsConnection);
       for (final change in [
         ProjectChange.favourite,
         ProjectChange.archive,

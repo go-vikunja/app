@@ -16,6 +16,7 @@ import 'package:vikunja_mobile/core/repositories/saved_filter_repository_provide
 import 'package:vikunja_mobile/core/repositories/task_lists.dart';
 import 'package:vikunja_mobile/core/sync/saved_filters.dart';
 import 'package:vikunja_mobile/core/text/html_to_text.dart';
+import 'package:vikunja_mobile/features/common/presentation/action_failure_text.dart';
 import 'package:vikunja_mobile/features/common/presentation/announce.dart';
 import 'package:vikunja_mobile/features/common/presentation/app_bar_text_action.dart';
 import 'package:vikunja_mobile/features/common/presentation/centered_scroll_view.dart';
@@ -394,7 +395,10 @@ class _SavedFilterFormPageState extends ConsumerState<SavedFilterFormPage> {
                 EmptyState(
                   icon: Icons.cloud_off_outlined,
                   title: l10n.savedFilterLoadFailed,
-                  body: savedFilterFailureText(l10n, error, fromForm: true),
+                  // A read changes nothing, so it is never unconfirmed.
+                  body: mayHaveApplied(error)
+                      ? l10n.savedFilterChangeNeedsConnection
+                      : savedFilterFailureText(l10n, error, fromForm: true),
                 ),
                 FilledButton.tonal(
                   onPressed: () => _read(pseudoProjectId),

@@ -53,7 +53,7 @@ String accountSettingsFailureText(AppLocalizations l10n, Object error) {
   return switch (error) {
     _ when noOutage != null => noOutage,
     // The server may have made the change before the answer was lost.
-    NetworkFailure(problem: NetworkProblem.timeout) =>
+    NetworkFailure() when mayHaveApplied(error) =>
       l10n.accountSettingsUnconfirmed,
     NetworkFailure() => l10n.accountSettingsNeedsConnection,
     SessionEnded() || TokenRejected() => l10n.accountSettingsSignInAgain,

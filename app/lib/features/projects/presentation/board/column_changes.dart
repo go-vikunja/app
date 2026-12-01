@@ -25,8 +25,7 @@ String columnChangeFailureText(
       l10n.boardColumnDeleteNewDefaultGone(newDefault.title, bucket.title),
     _ when noOutage != null => noOutage,
     // The server may have made the change before the answer was lost.
-    NetworkFailure(problem: NetworkProblem.timeout) =>
-      l10n.boardColumnUnconfirmed,
+    NetworkFailure() when mayHaveApplied(error) => l10n.boardColumnUnconfirmed,
     NetworkFailure() => l10n.boardColumnNeedsConnection,
     // Project write access is enough for the buckets themselves; the view's
     // done and default bucket need admin access.

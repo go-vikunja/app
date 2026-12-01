@@ -14,8 +14,9 @@ String commentFailureText(
     switch (error) {
       // A comment may have arrived before the answer was lost; a reaction or
       // a deletion can simply be tried again.
-      NetworkFailure(problem: NetworkProblem.timeout)
-          when write == CommentWrite.send || write == CommentWrite.save =>
+      NetworkFailure()
+          when (write == CommentWrite.send || write == CommentWrite.save) &&
+              mayHaveApplied(error) =>
         l10n.commentFailedUnconfirmed,
       NetworkFailure() => l10n.commentFailedNeedsConnection,
       VikunjaFailure(code: 3008) => l10n.commentsArchivedNote,

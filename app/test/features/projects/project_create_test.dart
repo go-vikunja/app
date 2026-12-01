@@ -6,6 +6,7 @@ import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/features/projects/presentation/manage/new_project_sheet.dart';
 import 'package:vikunja_mobile/features/projects/presentation/project_tasks_screen.dart';
 
+import '../../helpers/network_failures.dart';
 import '../../helpers/pump_app.dart';
 import '../../helpers/sample_data.dart';
 import '../../helpers/sync_fakes.dart';
@@ -201,9 +202,7 @@ void main() {
     expect(find.text(en.projectParentArchived), findsOneWidget);
     expect(find.byType(ProjectTasksScreen), findsNothing);
 
-    data.projects.failures['createProject'] = const NetworkFailure(
-      NetworkProblem.unreachable,
-    );
+    data.projects.failures['createProject'] = offline;
     await tester.tap(find.text(en.projectCreate));
     await tester.pumpAndSettle();
     expect(find.text(en.projectChangeNeedsConnection), findsOneWidget);

@@ -18,7 +18,7 @@ String teamFailureText(AppLocalizations l10n, Object error, TeamChange change) {
   return switch (error) {
     _ when noOutage != null => noOutage,
     // The server may have made the change before the answer was lost.
-    NetworkFailure(problem: NetworkProblem.timeout) => l10n.teamUnconfirmed,
+    NetworkFailure() when mayHaveApplied(error) => l10n.teamUnconfirmed,
     NetworkFailure() when change == TeamChange.create => l10n.teamsNewOffline,
     NetworkFailure() when change == TeamChange.addMember =>
       l10n.teamAddMemberOffline,

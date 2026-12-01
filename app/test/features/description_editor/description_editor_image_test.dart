@@ -16,6 +16,7 @@ import 'package:vikunja_mobile/features/description_editor/presentation/descript
 import '../../helpers/attachment_picker_fake.dart';
 import '../../helpers/auth_fakes.dart';
 import '../../helpers/editor_bridge_fakes.dart';
+import '../../helpers/network_failures.dart';
 import '../../helpers/pump_app.dart';
 import '../../helpers/sample_data.dart';
 import '../../helpers/server_connections.dart';
@@ -597,7 +598,7 @@ void main() {
     expect(find.text(en.attachmentFileTooLarge), findsOneWidget);
     await dismissMessage(tester);
 
-    data.attachments.failure = const NetworkFailure(NetworkProblem.unreachable);
+    data.attachments.failure = offline;
     await insertFrom(tester, en.attachmentSourcePhotos);
     expect(find.text(en.attachmentNeedsConnection), findsOneWidget);
     await dismissMessage(tester);

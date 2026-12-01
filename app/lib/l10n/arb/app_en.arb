@@ -897,7 +897,7 @@
   },
   "projectMoveUnconfirmed": "Couldn't confirm the move. Check your connection and pull down to refresh.",
   "@projectMoveUnconfirmed": {
-    "description": "The server did not answer in time and may have moved the project anyway."
+    "description": "Moving a project timed out or lost its connection before the answer arrived; the server may have moved the project anyway."
   },
   "projectMoveAdminOnly": "Only project admins can move a project under another one.",
   "projectMoveParentAdminOnly": "Only admins of “{project}” can move a project into it.",
@@ -3919,7 +3919,7 @@
   "boardColumnNeedsConnection": "Changing columns needs a connection to the server.",
   "boardColumnUnconfirmed": "Couldn't confirm the change. Check your connection and pull down to refresh the board.",
   "@boardColumnUnconfirmed": {
-    "description": "A change to a kanban column timed out; the server may have made it."
+    "description": "A change to a kanban column timed out or lost its connection before the answer arrived; the server may have made it."
   },
   "boardColumnAdminOnly": "Only project admins can choose the done or default column.",
   "@boardColumnAdminOnly": {
@@ -4761,11 +4761,11 @@
   "projectChangeNeedsConnection": "Managing projects needs a connection to the server.",
   "projectChangeUnconfirmed": "Couldn't confirm the change. Check your connection and pull down to refresh.",
   "@projectChangeUnconfirmed": {
-    "description": "The request timed out; the server may have made the change."
+    "description": "The request timed out or lost its connection before the answer arrived; the server may have made the change."
   },
   "projectFormUnconfirmed": "Couldn't confirm the change. It may have gone through, so check before trying again.",
   "@projectFormUnconfirmed": {
-    "description": "A form's request (new project, duplicate, edit, view) timed out; the server may have made the change, and trying again could make it twice."
+    "description": "A form's request (new project, duplicate, edit, view, saved filter) timed out or lost its connection before the answer arrived; the server may have made the change, and trying again could make it twice."
   },
   "projectChangeForbidden": "You don't have permission to change this project.",
   "projectCreateForbidden": "You don't have permission to add a project there.",
@@ -6257,7 +6257,7 @@
   "commentFailedTooLong": "This comment is too long.",
   "commentFailedUnconfirmed": "The server didn't answer. Check the comments before sending again.",
   "@commentFailedUnconfirmed": {
-    "description": "A comment write timed out: it may have arrived."
+    "description": "Sending or saving a comment timed out or lost its connection before the answer arrived: it may have arrived."
   },
   "commentFailedSend": "The comment couldn't be sent. Try again later.",
   "commentFailedSave": "The comment couldn't be saved. Try again later.",
@@ -6555,7 +6555,10 @@
   "linkShareQrTooLong": "This link is too long for a QR code",
   "linkShareQrHint": "Scan it with a phone's camera to open the project.",
   "shareFailureOffline": "This needs a connection.",
-  "shareFailureUnconfirmed": "The server did not answer in time. Check the list before trying again.",
+  "shareFailureUnconfirmed": "Couldn't confirm the change. Check the list before trying again.",
+  "@shareFailureUnconfirmed": {
+    "description": "A change to a project's shares (a person, a team or a link) timed out or lost its connection before the answer arrived; the server may have made it, and the list is read again."
+  },
   "shareFailureForbidden": "Only project admins can change who has access.",
   "shareFailureAlreadyShared": "This person already has access or owns the project.",
   "shareFailureUnknownUser": "There is no user with this username.",

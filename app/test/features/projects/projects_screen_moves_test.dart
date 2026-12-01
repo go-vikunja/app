@@ -12,6 +12,7 @@ import 'package:vikunja_mobile/features/projects/presentation/reorder_slot.dart'
 import 'package:vikunja_mobile/features/smart_lists/presentation/smart_list_row.dart';
 
 import '../../helpers/announcer_region.dart';
+import '../../helpers/network_failures.dart';
 import '../../helpers/pump_app.dart';
 import '../../helpers/sample_data.dart';
 import '../../helpers/sync_fakes.dart';
@@ -964,12 +965,7 @@ void main() {
         en.projectMoveGone,
       );
       expect(
-        await failureOf(
-          tester,
-          const NetworkFailure(NetworkProblem.unreachable),
-          title: 'Reports',
-          action: out,
-        ),
+        await failureOf(tester, offline, title: 'Reports', action: out),
         en.projectMoveNeedsConnection,
       );
       expect(

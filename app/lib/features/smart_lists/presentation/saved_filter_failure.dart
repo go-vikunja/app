@@ -3,8 +3,8 @@ import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/features/common/presentation/action_failure_text.dart';
 
 /// Why a change of a saved filter did not go through. [fromForm]: a
-/// timeout there may still have saved it, so the form says to check first;
-/// the list's menu can be pulled down instead.
+/// change whose answer was lost there may still have been saved, so the
+/// form says to check first; the list's menu can be pulled down instead.
 String savedFilterFailureText(
   AppLocalizations l10n,
   Object error, {
@@ -14,9 +14,9 @@ String savedFilterFailureText(
   final noOutage = noOutageFailureText(l10n, error);
   return switch (error) {
     _ when noOutage != null => noOutage,
-    NetworkFailure(problem: NetworkProblem.timeout) when fromForm =>
+    NetworkFailure() when mayHaveApplied(error) && fromForm =>
       l10n.projectFormUnconfirmed,
-    NetworkFailure(problem: NetworkProblem.timeout) =>
+    NetworkFailure() when mayHaveApplied(error) =>
       l10n.projectChangeUnconfirmed,
     NetworkFailure() => l10n.savedFilterChangeNeedsConnection,
     Forbidden() => l10n.savedFilterChangeForbidden,

@@ -7,6 +7,7 @@ import 'package:vikunja_mobile/features/account_settings/presentation/session_la
 
 import '../../helpers/account_security_fakes.dart';
 import '../../helpers/announcer_region.dart';
+import '../../helpers/network_failures.dart';
 import '../../helpers/pump_app.dart';
 import 'security_harness.dart';
 
@@ -136,9 +137,7 @@ void main() {
   testWidgets('ending all others that stops halfway says how far it got', (
     tester,
   ) async {
-    harness.security.revokeFailures[fakeScriptSessionId] = const NetworkFailure(
-      NetworkProblem.unreachable,
-    );
+    harness.security.revokeFailures[fakeScriptSessionId] = offline;
     await pumpPage(tester);
 
     await tester.tap(find.text(en.sessionsEndOthers));

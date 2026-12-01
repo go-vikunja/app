@@ -16,7 +16,6 @@ import 'package:vikunja_mobile/features/inbox/presentation/inbox_row.dart';
 import 'package:vikunja_mobile/features/inbox/presentation/inbox_screen.dart';
 import 'package:vikunja_mobile/features/projects/presentation/project_tasks_screen.dart';
 import 'package:vikunja_mobile/features/sync/presentation/offline_notice.dart';
-import 'package:vikunja_mobile/features/tasks/presentation/open/task_opener.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_detail_sheet.dart';
 import 'package:vikunja_mobile/features/teams/presentation/team_page.dart';
 
@@ -376,11 +375,9 @@ void main() {
     });
 
     group('on a deleted task on a server with the bin', () {
-      late List<int> serverReads;
       late Future<Task> Function() serverAnswer;
 
       setUp(() {
-        serverReads = [];
         data.activity.notifications = [deleted];
         // A row this device still has: its sync has not seen the delete.
         data.tasks.all = [
@@ -390,19 +387,12 @@ void main() {
       });
 
       Future<void> tapDeleted(WidgetTester tester) async {
+        data.resolver.serverRead = (_) => serverAnswer();
         await pumpSignedInApp(
           tester,
           sync: data,
           now: now,
           connection: fullServer280(),
-          overrides: [
-            accountServerTaskReadProvider.overrideWith(
-              (ref, accountId) => (taskId) {
-                serverReads.add(taskId);
-                return serverAnswer();
-              },
-            ),
-          ],
         );
         await tester.tap(find.byType(InboxButton));
         await tester.pumpAndSettle();
@@ -423,7 +413,7 @@ void main() {
 
         await tapDeleted(tester);
 
-        expect(serverReads, [99]);
+        expect(data.resolver.serverReads, [99]);
         expect(data.resolver.resolved, isEmpty);
         expect(inSheet('Old chore'), findsOneWidget);
         expect(find.text(en.inboxTaskWasDeleted), findsNothing);
@@ -439,7 +429,7 @@ void main() {
 
         await tapDeleted(tester);
 
-        expect(serverReads, [99]);
+        expect(data.resolver.serverReads, [99]);
         expect(find.byType(TaskDetailSheet), findsNothing);
         expect(find.text(en.taskOpenInTrash), findsOneWidget);
         expect(find.text(en.inboxTaskWasDeleted), findsNothing);
@@ -505,7 +495,7 @@ void main() {
 
           await tapDeleted(tester);
 
-          expect(serverReads, [99]);
+          expect(data.resolver.serverReads, [99]);
           expect(find.text(en.inboxTaskWasDeleted), findsOneWidget);
           expect(find.text(en.taskOpening), findsNothing);
           expect(find.byType(TaskDetailSheet), findsNothing);

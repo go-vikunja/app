@@ -13,6 +13,7 @@ import 'package:vikunja_mobile/features/account_settings/application/web_setting
 import 'package:vikunja_mobile/features/account_settings/presentation/account_settings_failure.dart';
 import 'package:vikunja_mobile/features/account_settings/presentation/searchable_option_sheet.dart';
 
+import '../../helpers/network_failures.dart';
 import '../../helpers/pump_app.dart';
 import '../../helpers/server_connections.dart';
 import 'avatar_fakes.dart';
@@ -399,10 +400,7 @@ void main() {
 
     test('anything else in a message', () {
       expect(
-        accountSettingsFailureText(
-          en,
-          const NetworkFailure(NetworkProblem.unreachable),
-        ),
+        accountSettingsFailureText(en, offline),
         en.accountSettingsNeedsConnection,
       );
       expect(
@@ -443,10 +441,7 @@ void main() {
         en.avatarImageUnusable,
       );
       expect(
-        avatarUploadFailureText(
-          en,
-          const NetworkFailure(NetworkProblem.unreachable),
-        ),
+        avatarUploadFailureText(en, offline),
         en.accountSettingsNeedsConnection,
       );
     });

@@ -10,7 +10,7 @@ String labelChangeFailureText(AppLocalizations l10n, Object error) {
   return switch (error) {
     _ when noOutage != null => noOutage,
     // The server may have made the change before the answer was lost.
-    NetworkFailure(problem: NetworkProblem.timeout) => l10n.labelsUnconfirmed,
+    NetworkFailure() when mayHaveApplied(error) => l10n.labelsUnconfirmed,
     NetworkFailure() => l10n.labelsNeedsConnection,
     Forbidden() => l10n.labelsNotCreator,
     NotFound() => l10n.labelsGone,

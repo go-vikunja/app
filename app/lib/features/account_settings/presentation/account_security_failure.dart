@@ -9,7 +9,7 @@ String accountSecurityFailureText(AppLocalizations l10n, Object error) {
   return switch (error) {
     _ when noOutage != null => noOutage,
     // The server may have done it before the answer was lost.
-    NetworkFailure(problem: NetworkProblem.timeout) =>
+    NetworkFailure() when mayHaveApplied(error) =>
       l10n.accountSecurityUnconfirmed,
     NetworkFailure() => l10n.accountSecurityNeedsConnection,
     SessionEnded() ||

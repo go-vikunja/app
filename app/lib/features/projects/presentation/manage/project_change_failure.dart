@@ -47,10 +47,9 @@ String projectChangeFailureText(
     LastViewNotDeletable() => l10n.projectViewLastOne,
     _ when noOutage != null => noOutage,
     // The server may have made the change before the answer was lost.
-    NetworkFailure(problem: NetworkProblem.timeout) when fromProjectScreen =>
+    NetworkFailure() when mayHaveApplied(error) && fromProjectScreen =>
       l10n.projectChangeUnconfirmed,
-    NetworkFailure(problem: NetworkProblem.timeout) =>
-      l10n.projectFormUnconfirmed,
+    NetworkFailure() when mayHaveApplied(error) => l10n.projectFormUnconfirmed,
     NetworkFailure() => l10n.projectChangeNeedsConnection,
     Forbidden() when change == ProjectChange.view => l10n.projectViewsAdminOnly,
     Forbidden() when change == ProjectChange.delete =>

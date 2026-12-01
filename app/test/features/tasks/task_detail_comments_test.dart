@@ -21,6 +21,7 @@ import 'package:vikunja_mobile/features/tasks/presentation/task_detail_sheet.dar
 import '../../helpers/auth_fakes.dart';
 import '../../helpers/editor_bridge_fakes.dart';
 import '../../helpers/label_user_fakes.dart';
+import '../../helpers/network_failures.dart';
 import '../../helpers/pump_app.dart';
 import '../../helpers/sample_data.dart';
 import '../../helpers/server_connections.dart';
@@ -342,7 +343,7 @@ void main() {
         ..beforeCall = (call) async {
           if (call.startsWith('addComment')) await hold.future;
         }
-        ..addCommentFailure = const NetworkFailure(NetworkProblem.unreachable);
+        ..addCommentFailure = offline;
       await openDetail(tester);
       await type(tester, 'Not yet');
 
@@ -403,7 +404,7 @@ void main() {
         ..beforeCall = (call) async {
           if (call.startsWith('addComment')) await hold.future;
         }
-        ..addCommentFailure = const NetworkFailure(NetworkProblem.unreachable);
+        ..addCommentFailure = offline;
       await openDetail(tester);
       await type(tester, 'Not yet');
 

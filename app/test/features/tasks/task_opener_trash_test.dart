@@ -1,14 +1,10 @@
 import 'dart:async';
 
-import 'package:drift/drift.dart' show Value;
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_logic/vikunja_logic.dart';
 import 'package:vikunja_mobile/core/auth/oauth_client.dart';
-import 'package:vikunja_mobile/core/db/app_database.dart';
-import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/repositories/task_repository.dart';
 import 'package:vikunja_mobile/features/accounts/application/account_switcher.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/open/task_opener.dart';
@@ -16,13 +12,11 @@ import 'package:vikunja_mobile/features/tasks/presentation/task_detail_sheet.dar
 import 'package:vikunja_mobile/features/trash/presentation/trash_feedback.dart';
 
 import '../../helpers/auth_fakes.dart';
-import '../../helpers/fake_sync_client.dart';
 import '../../helpers/guest_app.dart';
 import '../../helpers/pump_app.dart';
 import '../../helpers/sample_data.dart';
 import '../../helpers/server_connections.dart';
 import '../../helpers/sync_fakes.dart';
-import '../../helpers/test_database.dart';
 import '../accounts/accounts_harness.dart' show seedUser;
 
 const String _scheme = oauthCallbackScheme;
@@ -296,66 +290,6 @@ void main() {
 
     expect(find.text(de.taskOpenInTrash), findsOneWidget);
     expect(find.text(de.trashRestore), findsOneWidget);
-  });
-
-  group('accountServerTaskRead', () {
-    late AppDatabase db;
-    late FakeSyncClient server;
-    late ServerTaskRead read;
-
-    setUp(() async {
-      db = testDatabase();
-      addTearDown(db.close);
-      server = FakeSyncClient();
-      final container = ProviderContainer(
-        overrides: [
-          appDatabaseProvider.overrideWith((ref, _) => db),
-          readClientProvider.overrideWith((ref, _) => server),
-        ],
-      );
-      addTearDown(container.dispose);
-      read = container
-          .listen(accountServerTaskReadProvider('alice'), (_, _) {})
-          .read();
-      await db.projectsDao.upsertAll([sampleProject(id: 1, title: 'Work')]);
-      await db.tasksDao.upsertAll([sampleTask(id: 7, title: 'Stale')]);
-    });
-
-    test('reads the task although this device has it, and stores what the '
-        'server answers', () async {
-      server.allTasks = [sampleTask(id: 7, title: 'Water the plants')];
-
-      final task = await read(7);
-
-      expect(server.requests, ['task 7']);
-      expect(task.title, 'Water the plants');
-      expect((await db.tasksDao.find(7))?.title, 'Water the plants');
-    });
-
-    test(
-      'a task in the bin fails as the server says and leaves the row',
-      () async {
-        server.beforeRequest = (_) async => throw inTrash();
-
-        await expectLater(
-          read(7),
-          throwsA(isA<NotFound>().having((f) => f.code, 'code', 4040)),
-        );
-        expect((await db.tasksDao.find(7))?.title, 'Stale');
-      },
-    );
-
-    test('a task this device is deleting stays hidden', () async {
-      server.allTasks = [sampleTask(id: 7, title: 'Water the plants')];
-      await (db.update(db.tasks)..where((t) => t.id.equals(7))).write(
-        const TasksCompanion(pendingDelete: Value(true)),
-      );
-
-      await expectLater(
-        read(7),
-        throwsA(isA<NotFound>().having((f) => f.code, 'code', 4002)),
-      );
-    });
   });
 
   test('the failure texts name the bin for the task and its project', () {

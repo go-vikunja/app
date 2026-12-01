@@ -686,14 +686,6 @@ const guestActionInventory = <String, GuestActionEntry>{
     ),
     uses: {'restoreTask'},
   ),
-  'features/tasks/presentation/open/task_opener.dart accountServerTaskRead': (
-    Open(
-      "reads a linked task through the account's own client, a guest's "
-      'link-share session for a guest, which the server answers only for '
-      "the shared project's tasks",
-    ),
-    uses: {'readClientProvider'},
-  ),
   'features/tasks/presentation/pickers/assignee_picker.dart '
       '_AssigneePickerState._loadKnown': (
     _knownPeople,

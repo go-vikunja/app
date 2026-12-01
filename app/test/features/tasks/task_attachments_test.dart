@@ -17,6 +17,7 @@ import 'package:vikunja_mobile/features/tasks/presentation/task_detail_sheet.dar
 
 import '../../helpers/attachment_picker_fake.dart';
 import '../../helpers/auth_fakes.dart';
+import '../../helpers/network_failures.dart';
 import '../../helpers/pump_app.dart';
 import '../../helpers/sample_data.dart';
 import '../../helpers/server_connections.dart';
@@ -880,7 +881,7 @@ void main() {
       data.details.detailsByTask[4] = TaskDetails(attachments: [photo, pdf]);
       data.attachments.beforeCall = (call) async {
         if (call.startsWith('delete')) {
-          throw const NetworkFailure(NetworkProblem.unreachable);
+          throw offline;
         }
       };
 

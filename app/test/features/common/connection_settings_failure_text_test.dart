@@ -21,6 +21,7 @@ import 'package:vikunja_mobile/features/tasks/presentation/rich_text/attachment_
 import 'package:vikunja_mobile/features/teams/presentation/team_failure.dart';
 import 'package:vikunja_mobile/features/trash/presentation/trash_failure_text.dart';
 
+import '../../helpers/network_failures.dart';
 import '../../helpers/pump_app.dart';
 
 // A request the connection settings stopped is no outage: no text may call
@@ -105,7 +106,6 @@ void main() {
   }
 
   test('a failure that may pass keeps its words', () {
-    const offline = NetworkFailure(NetworkProblem.unreachable);
     const timeout = NetworkFailure(NetworkProblem.timeout);
     expect(failedOnConnectionSettings(offline), isFalse);
     expect(noOutageFailureText(en, offline), isNull);

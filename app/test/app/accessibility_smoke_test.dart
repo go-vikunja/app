@@ -93,6 +93,7 @@ import '../helpers/guest_app.dart';
 import '../helpers/guest_entry_fakes.dart';
 import '../helpers/guest_fakes.dart';
 import '../helpers/label_user_fakes.dart';
+import '../helpers/network_failures.dart';
 import '../helpers/pump_app.dart';
 import '../helpers/sample_data.dart';
 import '../helpers/server_connections.dart';
@@ -3410,8 +3411,7 @@ void main() {
           lastActive: now.subtract(const Duration(days: 20)),
         ),
       ];
-      data.accountSecurity.revokeFailures[fakeScriptSessionId] =
-          const NetworkFailure(NetworkProblem.unreachable);
+      data.accountSecurity.revokeFailures[fakeScriptSessionId] = offline;
       await pumpSignedInApp(tester, sync: data);
       await pushOverShell(tester, AppRoutes.accountSessions);
 

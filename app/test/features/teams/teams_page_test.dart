@@ -14,6 +14,7 @@ import 'package:vikunja_mobile/features/teams/presentation/team_badges.dart';
 import 'package:vikunja_mobile/features/teams/presentation/team_page.dart';
 import 'package:vikunja_mobile/features/teams/presentation/teams_page.dart';
 
+import '../../helpers/network_failures.dart';
 import '../../helpers/pump_app.dart';
 import '../../helpers/server_connections.dart';
 import 'organise_harness.dart';
@@ -236,9 +237,7 @@ void main() {
     });
 
     testWidgets('a refusal stays in the sheet and says why', (tester) async {
-      harness.teams.failures['create'] = const NetworkFailure(
-        NetworkProblem.unreachable,
-      );
+      harness.teams.failures['create'] = offline;
       await harness.pump(tester, location: AppRoutes.teams);
       await tester.tap(find.widgetWithText(FloatingActionButton, en.teamsNew));
       await tester.pumpAndSettle();
@@ -315,9 +314,7 @@ void main() {
       });
 
       testWidgets('a refusal during the closing is a snackbar', (tester) async {
-        harness.teams.failures['create'] = const NetworkFailure(
-          NetworkProblem.unreachable,
-        );
+        harness.teams.failures['create'] = offline;
         await createAndDragShut(tester);
 
         answer.complete();

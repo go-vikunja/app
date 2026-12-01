@@ -26,7 +26,7 @@ String attachmentFailureText(
     ),
     _ when noOutage != null => noOutage,
     // The server may have done it before the answer was lost.
-    NetworkFailure(problem: NetworkProblem.timeout) when !download =>
+    NetworkFailure() when !download && mayHaveApplied(error) =>
       l10n.attachmentUnconfirmed,
     NetworkFailure() => l10n.attachmentNeedsConnection,
     TaskNotSyncedYet() => l10n.attachmentNotSynced,

@@ -4,6 +4,7 @@ import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/core/auth/session_manager.dart';
 import 'package:vikunja_mobile/core/auth/token_store.dart';
+import 'package:vikunja_mobile/core/storage/process_lock.dart';
 import 'package:vikunja_mobile/features/account_settings/presentation/account_security_failure.dart';
 import 'package:vikunja_mobile/features/account_settings/presentation/account_settings_failure.dart';
 import 'package:vikunja_mobile/features/attachments/presentation/attachment_messages.dart';
@@ -23,6 +24,7 @@ import 'package:vikunja_mobile/features/tasks/presentation/rich_text/attachment_
 import 'package:vikunja_mobile/features/teams/presentation/team_failure.dart';
 import 'package:vikunja_mobile/features/trash/presentation/trash_failure_text.dart';
 
+import '../../helpers/network_failures.dart';
 import '../../helpers/pump_app.dart';
 
 // A request that got no token was never sent: no text may call it an
@@ -39,6 +41,10 @@ void main() {
   const cutoff = NetworkFailure(
     NetworkProblem.timeout,
     cause: RefreshDeferred.cutoff,
+  );
+  const tokenLock = NetworkFailure(
+    NetworkProblem.timeout,
+    cause: ProcessLockTimeout('vikunja.account-tokens.a'),
   );
 
   String notSent(AppLocalizations l10n, NetworkFailure failure) =>
@@ -87,7 +93,7 @@ void main() {
     'duplicating a task': taskDuplicateFailureText,
   };
 
-  for (final failure in const [unreadable, race, cutoff]) {
+  for (final failure in const [unreadable, race, cutoff, tokenLock]) {
     group('${failure.cause}', () {
       for (final MapEntry(key: what, value: text) in actions.entries) {
         test('$what says nothing was sent', () {
@@ -114,7 +120,6 @@ void main() {
 
   test('a request that was sent keeps its own words', () {
     const timeout = NetworkFailure(NetworkProblem.timeout);
-    const offline = NetworkFailure(NetworkProblem.unreachable);
     expect(notSentFailureText(en, timeout), isNull);
     expect(notSentFailureText(en, offline), isNull);
     expect(labelChangeFailureText(en, timeout), en.labelsUnconfirmed);
@@ -126,5 +131,6 @@ void main() {
   test('in German too', () {
     expect(labelChangeFailureText(de, unreadable), notSent(de, unreadable));
     expect(labelChangeFailureText(de, race), notSent(de, race));
+    expect(labelChangeFailureText(de, tokenLock), notSent(de, tokenLock));
   });
 }

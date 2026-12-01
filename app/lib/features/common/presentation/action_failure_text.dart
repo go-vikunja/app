@@ -3,6 +3,8 @@ import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/core/auth/failed_without_token.dart';
 import 'package:vikunja_mobile/core/auth/session_manager.dart';
 import 'package:vikunja_mobile/core/auth/token_store.dart';
+import 'package:vikunja_mobile/core/outbox/failure_retry.dart';
+import 'package:vikunja_mobile/core/storage/process_lock.dart';
 
 /// Our own text for failures any action can meet, whose server detail is
 /// English or empty; null for the rest, which each action words itself.
@@ -38,7 +40,8 @@ String? notSentFailureText(AppLocalizations l10n, Object? error) =>
       NetworkFailure(cause: SecureStorageUnreadable()) =>
         '${l10n.actionFailureSignInUnreadable} '
             '${l10n.failureSignInUnreadableSuggestion}',
-      NetworkFailure(cause: RefreshDeferred()) =>
+      // Another isolate held the token lock to store a renewed sign-in.
+      NetworkFailure(cause: RefreshDeferred() || ProcessLockTimeout()) =>
         '${l10n.actionFailureRenewalDeferred} '
             '${l10n.failureRenewalDeferredSuggestion}',
       _ => null,
@@ -58,6 +61,15 @@ String? connectionSettingsFailureText(AppLocalizations l10n, Object? error) =>
 String? noOutageFailureText(AppLocalizations l10n, Object? error) =>
     notSentFailureText(l10n, error) ??
     connectionSettingsFailureText(l10n, error);
+
+/// Whether an online write that failed with [error] may have been carried
+/// out all the same: a network failure after which the request may have
+/// reached the server, by the outbox's rule ([mayHaveReachedServer]), such
+/// as a timeout after sending or a connection reset on the way. Its text
+/// says the change could not be confirmed; any other network failure's
+/// says it needs a connection.
+bool mayHaveApplied(Object? error) =>
+    error is NetworkFailure && mayHaveReachedServer(error);
 
 /// What a notice says about a read that failed with [failure]: [offline]
 /// after an outage, else [failed], followed on a line of its own by the

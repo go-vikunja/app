@@ -19,6 +19,7 @@ import 'package:vikunja_mobile/features/projects/presentation/board/new_column_t
 import '../../helpers/auth_fakes.dart';
 import '../../helpers/guest_app.dart';
 import '../../helpers/label_user_fakes.dart';
+import '../../helpers/network_failures.dart';
 import '../../helpers/pump_app.dart';
 import '../../helpers/sample_data.dart';
 import '../../helpers/sync_fakes.dart';
@@ -1179,7 +1180,7 @@ void main() {
     testWidgets('offline the change fails with a heavy haptic and the '
         'reason, and nothing changes', (tester) async {
       final haptics = recordHaptics(tester);
-      data.buckets.failure = const NetworkFailure(NetworkProblem.unreachable);
+      data.buckets.failure = offline;
       await pumpBoard(tester);
 
       await choose(tester, 'Doing', ColumnAction.rename);
@@ -1275,10 +1276,7 @@ void main() {
       String text(Object error, [ColumnChange change = ColumnChange.rename]) =>
           columnChangeFailureText(en, error, change);
 
-      expect(
-        text(const NetworkFailure(NetworkProblem.unreachable)),
-        en.boardColumnNeedsConnection,
-      );
+      expect(text(offline), en.boardColumnNeedsConnection);
       expect(
         text(const NetworkFailure(NetworkProblem.timeout)),
         en.boardColumnUnconfirmed,
