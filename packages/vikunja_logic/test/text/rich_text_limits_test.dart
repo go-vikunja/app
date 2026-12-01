@@ -4,6 +4,13 @@ import 'package:vikunja_logic/src/text/rich_text_parser.dart'
     show taskItemContentVisits;
 import 'package:vikunja_logic/vikunja_logic.dart';
 
+import '../helpers/budgets.dart';
+
+// Unguarded, package:html takes tens of seconds on such input; guarded, under
+// a second on an idle machine and a few on a busy CI runner. The tight budget
+// counts only in a benchmark run (tool/ci/budgets.sh), this bar always.
+const _stuck = Duration(seconds: 10);
+
 final Uri _apiRoot = Uri.parse('https://tasks.example.com');
 
 RichDocument _parse(String html) =>
@@ -372,13 +379,15 @@ void main() {
 
         final document = _parse(html);
 
-        expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
+        expectWithinBudget(watch.elapsedMilliseconds, 3000, 'parsing $name');
+        expect(watch.elapsed, lessThan(_stuck));
         expect(document.truncated, truncated);
 
         watch.reset();
         commentHtmlFromText('', reply: QuotedComment(id: 1, html: html));
 
-        expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
+        expectWithinBudget(watch.elapsedMilliseconds, 3000, 'quoting $name');
+        expect(watch.elapsed, lessThan(_stuck));
       });
     }
 
