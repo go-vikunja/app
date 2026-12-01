@@ -22,13 +22,21 @@ ALLOWED_ACTIONS = {'actions/checkout', 'actions/cache', 'actions/setup-node', 'a
                    'actions/download-artifact'}
 RUNNERS = {'ubuntu-24.04', 'xcode-27'}
 CI_JOB_SCRIPTS = {
-    'checks': {'tool/ci/checks.sh', 'tool/ci/test.sh', 'tool/ci/outdated.sh'},
+    'checks': {'tool/ci/needs_succeeded.sh'},
+    'static-checks': {'tool/ci/checks.sh', 'tool/ci/outdated.sh'},
+    'app-tests': {'tool/ci/test.sh'},
+    'package-tests': {'tool/ci/test.sh'},
     'editor': {'tool/ci/editor.sh'},
     'contract': {'tool/ci/contract.sh'},
     'android': {'tool/ci/android.sh'},
     'osv': {'tool/ci/osv.sh'},
     'ios': {'tool/ci/ios.sh'},
 }
+# The checks "main protect" requires (docs/releasing.md), and the jobs each
+# gathers: a job of ci.yaml not named here is no required check.
+REQUIRED_CHECKS = {'checks': {'static-checks', 'app-tests', 'package-tests'}, 'editor': set(), 'contract': set(),
+                   'android': set(), 'osv': set(), 'ios': set()}
+GATE_RUN = 'tool/ci/needs_succeeded.sh'
 RELEASE_JOBS = ('build', 'build-ios', 'secret-scope', 'publish', 'publish-ios', 'dry-run', 'dry-run-ios')
 # The one cache outside .cache/: the sqlite3 build hook keeps its downloads
 # there and takes one again only when it matches its package's SHA-256.
@@ -356,6 +364,8 @@ class GitHubWorkflowsTest(unittest.TestCase):
                 elif name == 'ios':
                     self.assertEqual(job['if'],
                                      f"{NOT_SCHEDULED} && ({OFFICIAL} || vars.VIKUNJA_APP_IOS_JOB == 'true')")
+                elif REQUIRED_CHECKS.get(name):
+                    self.assertEqual(job['if'], f'always() && {NOT_SCHEDULED}')
                 else:
                     self.assertEqual(job['if'], NOT_SCHEDULED)
 
@@ -441,6 +451,37 @@ class GitHubWorkflowsTest(unittest.TestCase):
                 self.assertEqual(scripts, expected)
         self.assertLessEqual(set(RELEASE_JOBS), set(self.release['jobs']))
 
+    def test_the_required_checks_gather_every_other_job(self):
+        jobs = self.ci['jobs']
+        gathered = set().union(*REQUIRED_CHECKS.values())
+        self.assertEqual(set(jobs), set(REQUIRED_CHECKS) | gathered)
+        for name, parts in REQUIRED_CHECKS.items():
+            if not parts:
+                continue
+            with self.subTest(name):
+                gate = jobs[name]
+                self.assertEqual(set(gate['needs']), parts)
+                self.assertEqual(kinds(gate), ['actions/checkout', 'run'])
+                self.assertEqual(runs(gate), [GATE_RUN])
+                self.assertEqual(step_running(gate, GATE_RUN)['env'], {'NEEDS': '${{ toJSON(needs) }}'})
+                for part in parts:
+                    self.assertNotIn('needs', jobs[part])
+        self.assertEqual(set(REQUIRED_CHECKS) & gathered, set())
+
+    def test_the_app_tests_run_every_shard(self):
+        job = self.ci['jobs']['app-tests']
+        self.assertIs(job['strategy']['fail-fast'], False)
+        self.assertEqual(list(job['strategy']['matrix']), ['shard'])
+        shards = job['strategy']['matrix']['shard']
+        self.assertGreater(len(shards), 1)
+        self.assertEqual(shards, list(range(1, len(shards) + 1)))
+        run = 'tool/ci/test.sh app "$APP_SHARD" "$APP_SHARDS"'
+        self.assertEqual(runs(job), [run])
+        self.assertEqual(step_running(job, run)['env'],
+                         {'APP_SHARD': '${{ matrix.shard }}', 'APP_SHARDS': '${{ strategy.job-total }}'})
+        self.assertEqual(runs(self.ci['jobs']['package-tests']), ['tool/ci/test.sh packages'])
+        self.assertEqual(runs(self.ci['jobs']['static-checks']), ['tool/ci/checks.sh', 'tool/ci/outdated.sh'])
+
     def test_the_scripts_exist_and_are_executable(self):
         named = set()
         for label, step in self.all_steps():
@@ -486,8 +527,10 @@ class GitHubWorkflowsTest(unittest.TestCase):
                     if [path.strip() for path in step['with']['path'].split('\n') if path.strip()]
                     == SQLITE_CACHE_PATH]
 
-        building = {'ci.yaml: checks': self.ci['jobs']['checks'], 'ci.yaml: contract': self.ci['jobs']['contract'],
-                    'ci.yaml: android': self.ci['jobs']['android'],
+        building = {'ci.yaml: static-checks': self.ci['jobs']['static-checks'],
+                    'ci.yaml: app-tests': self.ci['jobs']['app-tests'],
+                    'ci.yaml: package-tests': self.ci['jobs']['package-tests'],
+                    'ci.yaml: contract': self.ci['jobs']['contract'], 'ci.yaml: android': self.ci['jobs']['android'],
                     'contract-matrix.yaml: contract': self.matrix['jobs']['contract']}
         for label, job in building.items():
             with self.subTest(label):
@@ -771,7 +814,7 @@ class GitHubWorkflowsTest(unittest.TestCase):
                     allowed.append((label, step))
         self.assertEqual(len(allowed), 1)
         label, step = allowed[0]
-        self.assertEqual(label, 'ci.yaml: checks')
+        self.assertEqual(label, 'ci.yaml: static-checks')
         self.assertEqual(step, {'if': '${{ !cancelled() }}', 'continue-on-error': True, 'run': 'tool/ci/outdated.sh'})
         self.assertEqual(sum(text.count('continue-on-error') for text in self.texts.values()), 1)
 

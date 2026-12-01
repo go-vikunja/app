@@ -31,7 +31,7 @@ AI tools are allowed. If an AI wrote a meaningful part of your change, say so in
 
 Set up Flutter 3.50.1 and the other [prerequisites](docs/development.md#prerequisites), then run `flutter pub get` at the repository root. The [developer guide](docs/development.md#common-commands) has every command.
 
-A pull request runs `.github/workflows/ci.yaml` on GitHub Actions ([Releases](docs/decisions.md#releases)): the checks `checks`, `editor`, `contract`, `android`, `osv` and `ios` must pass. Each runs a script of `tool/ci/` that runs the same way on your machine (`tool/ci/checks.sh`, `tool/ci/test.sh` and so on). The usual ones, from the repository root:
+A pull request runs `.github/workflows/ci.yaml` on GitHub Actions ([Releases](docs/decisions.md#releases)): the checks `checks`, `editor`, `contract`, `android`, `osv` and `ios` must pass; `checks` passes once its jobs `static-checks`, `app-tests` (the app's test files in four shards) and `package-tests` have. Each job runs a script of `tool/ci/` that runs the same way on your machine (`tool/ci/checks.sh`, `tool/ci/test.sh` and so on). The usual ones, from the repository root:
 
 ```sh
 tool/check_format.sh                  # --fix formats in place

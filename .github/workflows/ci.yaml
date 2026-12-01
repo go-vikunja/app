@@ -27,10 +27,27 @@ env:
   GRADLE_USER_HOME: ${{ github.workspace }}/.cache/gradle
 
 jobs:
+  # The required check `checks` ("main protect"): the jobs static-checks,
+  # app-tests and package-tests, which run side by side.
   checks:
+    needs: [static-checks, app-tests, package-tests]
+    if: always() && github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: tool/ci/needs_succeeded.sh
+
+  static-checks:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
@@ -60,11 +77,87 @@ jobs:
           key: sqlite3-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pubspec.lock') }}
           restore-keys: sqlite3-${{ runner.os }}-${{ runner.arch }}-
       - run: tool/ci/checks.sh
-      - run: tool/ci/test.sh
       # For information only: upgrades are a decision of their own.
       - if: ${{ !cancelled() }}
         continue-on-error: true
         run: tool/ci/outdated.sh
+
+  # tool/ci/test.sh splits the app's test files into as many shards as the
+  # matrix has, each file into exactly one.
+  app-tests:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Cache Flutter
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/flutter
+          key: flutter-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tool/ci/pins.sh') }}
+      - name: Cache pub
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/pub
+          key: pub-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
+          restore-keys: pub-${{ runner.os }}-
+      # The sqlite3 build hook's downloads; the hook takes a cached file only
+      # when it matches the SHA-256 its package pins, and fetches it again
+      # otherwise.
+      - name: Cache SQLite
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .dart_tool/hooks_runner/shared/sqlite3/build/download-*
+            !.dart_tool/hooks_runner/shared/sqlite3/build/download-*/*.tmp
+          key: sqlite3-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pubspec.lock') }}
+          restore-keys: sqlite3-${{ runner.os }}-${{ runner.arch }}-
+      - env:
+          APP_SHARD: ${{ matrix.shard }}
+          APP_SHARDS: ${{ strategy.job-total }}
+        run: tool/ci/test.sh app "$APP_SHARD" "$APP_SHARDS"
+
+  package-tests:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Cache Flutter
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/flutter
+          key: flutter-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tool/ci/pins.sh') }}
+      - name: Cache pub
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/pub
+          key: pub-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
+          restore-keys: pub-${{ runner.os }}-
+      # The sqlite3 build hook's downloads; the hook takes a cached file only
+      # when it matches the SHA-256 its package pins, and fetches it again
+      # otherwise.
+      - name: Cache SQLite
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .dart_tool/hooks_runner/shared/sqlite3/build/download-*
+            !.dart_tool/hooks_runner/shared/sqlite3/build/download-*/*.tmp
+          key: sqlite3-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pubspec.lock') }}
+          restore-keys: sqlite3-${{ runner.os }}-${{ runner.arch }}-
+      - run: tool/ci/test.sh packages
 
   editor:
     if: github.event_name != 'schedule'

@@ -469,6 +469,8 @@ tool/ci/ios_release.sh --archive --dry-run   # on a Mac: build-ios's archive, si
 tool/ci/ios_publish.sh --dry-run             # then publish-ios's checks of that archive, without keys or upload
 ```
 
+The required check `checks` passes once its jobs have: `static-checks` (`checks.sh`, `outdated.sh`), `app-tests` (`test.sh app`, the app's test files in four shards) and `package-tests` (`test.sh packages`); the table names the check and the script.
+
 `osv.sh` downloads the pinned osv-scanner, on a CI runner always and elsewhere when none is on PATH; the OSV API's `querybatch` with package names and versions only is the fallback.
 
 | Check | Runs in (CI job → script) | Tests or script |

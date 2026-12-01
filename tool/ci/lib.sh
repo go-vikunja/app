@@ -138,6 +138,19 @@ flutter_test_concurrency() {
   fi
 }
 
+# shard, shards: 1 <= shard <= shards.
+valid_shard() {
+  [[ "$1" =~ ^[1-9][0-9]*$ && "$2" =~ ^[1-9][0-9]*$ ]] && (($1 <= $2))
+}
+
+# test directory, shard, shards: the files `flutter test` finds there, every
+# <shards>-th from the <shard>-th on, in an order that is the same on macOS
+# and Linux.
+test_files_of_shard() {
+  find "$1" -name '*_test.dart' -type f | LC_ALL=C sort |
+    awk -v shard="$2" -v shards="$3" '(NR - 1) % shards == shard - 1'
+}
+
 # The project's gradle.properties asks for 8 GB, more than a small runner has,
 # and GitHub's Ubuntu image defaults to JDK 17 where local development uses
 # 21. Only on a CI runner: never touches a developer's ~/.gradle or JDK.

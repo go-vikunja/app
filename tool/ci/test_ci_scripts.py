@@ -1,7 +1,9 @@
 """Checks the tool/ci scripts themselves: that they are executable, the
-files they call, the lockfiles osv.sh scans and the scanner it runs, and the
-scripts ShellCheck lints."""
+files they call, the lockfiles osv.sh scans and the scanner it runs, the
+scripts ShellCheck lints, the parts of test.sh and the gate of a split
+required check."""
 import glob
+import json
 import os
 import platform
 import re
@@ -141,6 +143,142 @@ class OsvScannerTest(unittest.TestCase):
                 self.assertIn('warning: osv-scanner 0.0.1 on PATH', result.stderr)
                 self.assertEqual(self.lines(self.fetched), [])
         self.assertEqual(len(self.lines(self.scanned)), 4)
+
+
+class TestShTest(unittest.TestCase):
+    """Runs tool/ci/test.sh with a fake flutter first on PATH, which records
+    each `flutter test` call: its folder, its TZ and its arguments."""
+
+    BERLIN = ('app', 'packages/vikunja_logic')
+    PACKAGES = ('packages/vikunja_domain', 'packages/vikunja_logic', 'packages/vikunja_api', 'plugins/vikunja_widgets',
+                'plugins/vikunja_storage_flush', 'plugins/vikunja_action_hold')
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        bin_dir = os.path.join(self.tmp, 'bin')
+        os.mkdir(bin_dir)
+        self.calls = os.path.join(self.tmp, 'calls')
+        with open(os.path.join(ROOT, 'tool/ci/pins.sh'), encoding='utf-8') as f:
+            version = re.search(r'^FLUTTER_VERSION=(\S+)$', f.read(), re.M)[1]
+        flutter = os.path.join(bin_dir, 'flutter')
+        with open(flutter, 'w', encoding='utf-8') as f:
+            f.write('#!/bin/sh\n'
+                    f'if [ "$1" = --version ]; then echo \'{{"frameworkVersion": "{version}"}}\'; exit 0; fi\n'
+                    'if [ "$1" != test ]; then exit 0; fi\n'
+                    'shift\n'
+                    f'printf \'%s\\t%s\\t%s\\n\' "$PWD" "$TZ" "$*" >>"{self.calls}"\n'
+                    'exit "${FAKE_FLUTTER_EXIT:-0}"\n')
+        os.chmod(flutter, 0o755)
+        self.path = bin_dir + os.pathsep + os.environ.get('PATH', os.defpath)
+
+    def run_test_sh(self, *args, **env):
+        if os.path.exists(self.calls):
+            os.remove(self.calls)
+        return subprocess.run(['bash', os.path.join(ROOT, 'tool/ci/test.sh'), *args], capture_output=True, text=True,
+                              timeout=120, env={'PATH': self.path, 'HOME': self.tmp, 'TMPDIR': self.tmp, **env})
+
+    def recorded(self):
+        if not os.path.exists(self.calls):
+            return []
+        with open(self.calls, encoding='utf-8') as f:
+            rows = [line.rstrip('\n').split('\t') for line in f]
+        root = os.path.realpath(ROOT)
+        return [(os.path.relpath(os.path.realpath(folder), root), zone, arguments.split())
+                for folder, zone, arguments in rows]
+
+    def app_test_files(self):
+        found = set()
+        for folder, _, files in os.walk(os.path.join(ROOT, 'app/test')):
+            found.update(os.path.relpath(os.path.join(folder, name), os.path.join(ROOT, 'app'))
+                         for name in files if name.endswith('_test.dart'))
+        return found
+
+    def assert_packages(self, calls):
+        self.assertEqual([(folder, zone) for folder, zone, _ in calls],
+                         [('app', 'Europe/Berlin'), ('packages/vikunja_domain', 'America/Los_Angeles'),
+                          ('packages/vikunja_logic', 'America/Los_Angeles'), ('packages/vikunja_logic', 'Europe/Berlin'),
+                          ('packages/vikunja_api', 'America/Los_Angeles'),
+                          *((folder, 'America/Los_Angeles') for folder in self.PACKAGES[3:])])
+        for folder, zone, arguments in calls:
+            with self.subTest(folder=folder, zone=zone):
+                self.assertRegex(arguments[0], r'^--concurrency=[1-9][0-9]*$')
+                if zone == 'Europe/Berlin':
+                    self.assertTrue(arguments[1:])
+                    self.assertTrue(all(path.startswith('test/') for path in arguments[1:]), arguments)
+                elif folder == 'packages/vikunja_api':
+                    self.assertEqual(arguments[1:], ['--exclude-tags', 'contract'])
+                else:
+                    self.assertEqual(arguments[1:], [])
+
+    def test_without_arguments_everything_in_order(self):
+        result = self.run_test_sh()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.recorded()
+        self.assertEqual(calls[0][:2], ('app', 'America/Los_Angeles'))
+        self.assertEqual(len(calls[0][2]), 1, 'the whole app, without a list of files')
+        self.assert_packages(calls[1:])
+
+    def test_the_packages(self):
+        result = self.run_test_sh('packages')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assert_packages(self.recorded())
+
+    def test_the_app_shards_run_every_file_once(self):
+        shards = 4
+        seen = []
+        for shard in range(1, shards + 1):
+            result = self.run_test_sh('app', str(shard), str(shards))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            ((folder, zone, arguments),) = self.recorded()
+            self.assertEqual((folder, zone), ('app', 'America/Los_Angeles'))
+            self.assertRegex(arguments[0], r'^--concurrency=[1-9][0-9]*$')
+            self.assertLessEqual(abs(len(arguments[1:]) - len(self.app_test_files()) / shards), 1)
+            seen += arguments[1:]
+        self.assertEqual(len(seen), len(set(seen)))
+        self.assertEqual(set(seen), self.app_test_files())
+
+    def test_a_failure_fails_the_part(self):
+        for args in ((), ('packages',), ('app', '2', '3')):
+            with self.subTest(args):
+                result = self.run_test_sh(*args, FAKE_FLUTTER_EXIT='1')
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(len(self.recorded()), 1)
+
+    def test_wrong_arguments(self):
+        for args in (('app',), ('app', '1'), ('app', '0', '4'), ('app', '5', '4'), ('app', '1', 'x'),
+                     ('app', '01', '4'), ('app', '1', '4', '5'), ('packages', 'x'), ('all',), ('--app',)):
+            with self.subTest(args):
+                result = self.run_test_sh(*args)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn('usage: tool/ci/test.sh', result.stderr)
+                self.assertEqual(self.recorded(), [])
+
+
+class NeedsSucceededTest(unittest.TestCase):
+    def run_gate(self, needs):
+        env = {'PATH': os.environ.get('PATH', os.defpath)}
+        if needs is not None:
+            env['NEEDS'] = needs
+        return subprocess.run(['bash', os.path.join(ROOT, 'tool/ci/needs_succeeded.sh')], capture_output=True,
+                              text=True, timeout=60, env=env)
+
+    def test_passes_only_when_every_needed_job_succeeded(self):
+        ok = {'result': 'success', 'outputs': {}}
+        result = self.run_gate(json.dumps({'static-checks': ok, 'app-tests': ok, 'package-tests': ok}))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('app-tests: success', result.stdout)
+        for outcome in ('failure', 'cancelled', 'skipped', None):
+            with self.subTest(outcome):
+                failed = {'result': outcome} if outcome else {}
+                result = self.run_gate(json.dumps({'static-checks': ok, 'app-tests': failed}))
+                self.assertEqual(result.returncode, 1)
+                self.assertIn('error: app-tests did not succeed', result.stderr)
+
+    def test_fails_without_needed_jobs(self):
+        for needs in (None, '', '{}'):
+            with self.subTest(needs):
+                self.assertEqual(self.run_gate(needs).returncode, 1)
 
 
 if __name__ == '__main__':
