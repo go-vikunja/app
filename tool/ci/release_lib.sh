@@ -125,7 +125,7 @@ release_env_value() {
 
 # tag, commit, work folder: exits unless the tag in GITHUB_REPOSITORY on
 # GitHub still points at the commit this run built. The tag may have been
-# moved since the build (the tag ruleset should forbid it), and the checkout's
+# moved since the build (a tag ruleset, if set, forbids it), and the checkout's
 # own tag is always the built commit, so only GitHub can tell.
 check_remote_tag() {
   local listing tagged
