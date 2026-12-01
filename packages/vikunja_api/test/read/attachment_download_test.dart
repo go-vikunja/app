@@ -118,6 +118,9 @@ final class _Endless {
         while (sent < total && !cancelled) {
           await Future<void>.delayed(Duration.zero);
           if (cancelled) break;
+          // Like a socket's flow control: nothing more while the reader is
+          // paused, as `await for` is while it writes a chunk.
+          if (controller.isPaused) continue;
           controller.add(Uint8List(chunkSize));
           sent += chunkSize;
         }
