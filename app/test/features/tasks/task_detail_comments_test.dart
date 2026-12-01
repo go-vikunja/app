@@ -15,6 +15,7 @@ import 'package:vikunja_mobile/features/description_editor/presentation/descript
 import 'package:vikunja_mobile/features/description_editor/presentation/mention_bar.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/details/comment_composer.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/details/comments_section.dart';
+import 'package:vikunja_mobile/features/tasks/presentation/details/reaction_chips.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/details/reaction_picker.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_detail_sheet.dart';
 
@@ -181,6 +182,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> openSheetMenu(WidgetTester tester) async {
+    await tester.tap(inSheet(find.byTooltip(en.moreActions)));
+    await tester.pumpAndSettle();
+  }
+
   String? fieldText(WidgetTester tester) =>
       tester.widget<TextField>(field()).controller?.text;
 
@@ -258,6 +264,23 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(data.details.sentHtml, ['<p>Ready</p>']);
+    });
+
+    testWidgets('the send button is a circle as tall as a one-line field, '
+        'level with it', (tester) async {
+      await openDetail(tester);
+
+      final box = tester.getRect(field());
+      final button = tester.getRect(sendButton());
+      expect(box.height, closeTo(48, 1));
+      expect(button.height, closeTo(box.height, 1));
+      expect(button.bottom, closeTo(box.bottom, 1));
+      final shape = tester
+          .widget<IconButton>(sendButton())
+          .style!
+          .shape!
+          .resolve(const {});
+      expect(shape, isA<CircleBorder>());
     });
 
     testWidgets('offline Send is off and says why; the text stays', (
@@ -1114,12 +1137,15 @@ void main() {
       expect(data.details.calls.where((c) => c.contains('Reaction')), isEmpty);
     });
 
-    testWidgets('Add reaction offers a quick set and any other emoji', (
+    testWidgets('Add reaction is in the menu while the task has none, then '
+        'beside its reactions, and offers a quick set and any other emoji', (
       tester,
     ) async {
       await openDetail(tester);
+      expect(inSheet(find.byType(ReactionChips)), findsNothing);
 
-      await tester.tap(inSheet(find.byTooltip(en.reactionAdd)));
+      await openSheetMenu(tester);
+      await tester.tap(find.text(en.reactionAdd));
       await tester.pumpAndSettle();
       for (final reaction in quickReactions) {
         expect(find.text(reaction), findsOneWidget);
@@ -1129,6 +1155,10 @@ void main() {
       expect(data.details.calls.last, 'addReaction task 4 🎉');
       expect(inSheet(find.text('🎉 1')), findsOneWidget);
 
+      await openSheetMenu(tester);
+      expect(find.text(en.reactionAdd), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       await tester.tap(inSheet(find.byTooltip(en.reactionAdd)));
       await tester.pumpAndSettle();
       final other = find.widgetWithText(TextField, en.reactionOther);
@@ -1144,6 +1174,46 @@ void main() {
       await tester.pumpAndSettle();
       expect(data.details.calls.last, 'addReaction task 4 🦙');
       expect(inSheet(find.text('🦙 1')), findsOneWidget);
+    });
+
+    testWidgets("offline the menu's Add reaction is off and says why", (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await openDetail(tester);
+      goOffline(tester);
+      await tester.pumpAndSettle();
+
+      await openSheetMenu(tester);
+      final item = tester.widget<PopupMenuItem<Object?>>(
+        find.ancestor(
+          of: find.text(en.reactionAdd),
+          matching: find.byWidgetPredicate((w) => w is PopupMenuItem),
+        ),
+      );
+      expect(item.enabled, isFalse);
+      expect(
+        tester.getSemantics(find.text(en.reactionAdd)),
+        isSemantics(
+          label: en.reactionAdd,
+          hint: en.commentFailedNeedsConnection,
+          hasEnabledState: true,
+          isEnabled: false,
+        ),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('a user who may only read finds no Add reaction in the '
+        'menu', (tester) async {
+      data.details.detailsByTask[4] = const TaskDetails(
+        maxPermission: Permission.read,
+      );
+      await openDetail(tester);
+
+      await openSheetMenu(tester);
+      expect(find.text(en.taskCopyLink), findsOneWidget);
+      expect(find.text(en.reactionAdd), findsNothing);
     });
 
     testWidgets('on a comment too', (tester) async {

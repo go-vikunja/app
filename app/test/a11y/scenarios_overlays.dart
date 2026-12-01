@@ -180,7 +180,7 @@ final List<SweepScenario> overlayScenarios = [
       pickDateTime(
         context,
         current: sweepNow.add(const Duration(days: 1)),
-        now: sweepNow,
+        clock: () => sweepNow,
         display: const DisplaySettings(),
       ),
     ),

@@ -129,6 +129,29 @@ void main() {
     });
   });
 
+  group('shortcutDayAt', () {
+    test('dates a shortcut shown before midnight by the new day', () {
+      final shown = buildDateShortcuts(DateTime(2026, 9, 11, 23, 59));
+      final later = DateTime(2026, 9, 12, 0, 0, 10);
+      Map<DateShortcut, DateTime> dayAt(DateTime now) => {
+        for (final option in shown) option.shortcut: shortcutDayAt(option, now),
+      };
+
+      expect(dayAt(later)[DateShortcut.today], DateTime(2026, 9, 12));
+      expect(dayAt(later)[DateShortcut.tomorrow], DateTime(2026, 9, 13));
+    });
+
+    test('keeps the day of a shortcut the new moment drops', () {
+      // Thursday's This weekend is Friday's Tomorrow, which drops it.
+      final weekend = buildDateShortcuts(DateTime(2026, 9, 10, 23, 59))
+          .firstWhere((option) => option.shortcut == DateShortcut.thisWeekend);
+      final friday = DateTime(2026, 9, 11, 0, 1);
+      expect(keysAt(friday), isNot(contains(DateShortcut.thisWeekend)));
+
+      expect(shortcutDayAt(weekend, friday), weekend.day);
+    });
+  });
+
   group('nearestBreakpointHour', () {
     test('matches the web examples', () {
       expect(nearestBreakpointHour(DateTime(2026, 1, 1, 5, 30)), 9);

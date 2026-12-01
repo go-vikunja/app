@@ -67,7 +67,8 @@ void main() {
         inSheet(find.widgetWithText(FilledButton, en.taskDetailMarkDone));
     Finder markNotDone() =>
         inSheet(find.widgetWithText(OutlinedButton, en.taskDetailMarkNotDone));
-    expect(inSheet(find.text(en.taskDetailStatusOpen)), findsOneWidget);
+    // The button says that the task is open.
+    expect(inSheet(find.text(en.taskDetailStatusOpen)), findsNothing);
     final doneSize = tester.getSize(markDone());
     final labelSize = tester
         .renderObject<RenderParagraph>(
@@ -109,7 +110,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(data.tasks.writes, ['setDone 2 true', 'undoDone 2']);
     expect(markDone(), findsOneWidget);
-    expect(inSheet(find.text(en.taskDetailStatusOpen)), findsOneWidget);
+    expect(inSheet(find.text(en.taskDone)), findsNothing);
+    expect(inSheet(find.text(en.taskDetailStatusOpen)), findsNothing);
     expect(
       inSheet(find.textContaining(en.taskDetailDoneWhen(''))),
       findsNothing,
@@ -540,7 +542,6 @@ void main() {
     useLocale(tester, const Locale('de'));
     await openDetail(tester, 'Bare task');
 
-    expect(inSheet(find.text(de.taskDetailStatusOpen)), findsOneWidget);
     expect(inSheet(find.text(de.taskDetailMarkDone)), findsOneWidget);
     expect(inSheet(find.byTooltip(de.taskAddFavourite)), findsOneWidget);
     await openMenu(tester, de.moreActions);

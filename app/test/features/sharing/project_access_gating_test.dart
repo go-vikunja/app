@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
@@ -180,6 +182,7 @@ void main() {
 
       expect(find.byType(TaskDetailSheet), findsOneWidget);
       expect(find.text(en.taskDetailMarkDone), findsNothing);
+      expect(inSheet(find.text(en.taskDetailStatusOpen)), findsOneWidget);
       expect(find.byTooltip(en.taskEdit), findsNothing);
       await tester.tap(inSheet(find.byTooltip(en.moreActions)));
       await tester.pumpAndSettle();
@@ -321,6 +324,36 @@ void main() {
         data.details.calls.where((call) => call == 'details 2'),
         hasLength(2),
       );
+    });
+
+    testWidgets('the edit page turns Save and the description off with the '
+        'read-only note when a sync stores a lowered permission while it is '
+        'open', (tester) async {
+      await pumpProject(tester, 3);
+      unawaited(
+        containerOf(tester).read(appRouterProvider).push(AppRoutes.taskEdit(2)),
+      );
+      await tester.pumpAndSettle();
+      final title = find.widgetWithText(TextField, en.taskEditTitleLabel);
+      final save = find.widgetWithText(TextButton, en.taskEditSave);
+      await tester.enterText(title, 'Write me twice');
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextButton>(save).onPressed, isNotNull);
+
+      storePermission(3, Permission.read);
+      await tester.pumpAndSettle();
+
+      expect(find.text(en.shareReadOnlyProjectNote), findsOneWidget);
+      expect(tester.widget<TextButton>(save).onPressed, isNull);
+      expect(
+        tester
+            .widget<ListTile>(
+              find.widgetWithText(ListTile, en.taskDetailDescription),
+            )
+            .enabled,
+        isFalse,
+      );
+      expect(data.tasks.updates, isEmpty);
     });
 
     testWidgets("a subtask's checkbox follows its own project", (tester) async {

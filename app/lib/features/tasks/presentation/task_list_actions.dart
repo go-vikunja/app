@@ -301,7 +301,7 @@ mixin TaskListActions<W extends ConsumerStatefulWidget> on ConsumerState<W> {
       context,
       repository: repository,
       task: task,
-      now: ref.read(clockProvider)(),
+      clock: ref.read(clockProvider),
       display: ref.read(displaySettingsProvider),
     );
   }

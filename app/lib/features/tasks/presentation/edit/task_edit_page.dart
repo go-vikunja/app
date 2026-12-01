@@ -16,11 +16,14 @@ import 'package:vikunja_mobile/core/time/clock_provider.dart';
 import 'package:vikunja_mobile/core/time/clock_tick_provider.dart';
 import 'package:vikunja_mobile/features/common/presentation/app_bar_text_action.dart';
 import 'package:vikunja_mobile/features/common/presentation/centered_scroll_view.dart';
+import 'package:vikunja_mobile/features/common/presentation/discard_changes_dialog.dart';
 import 'package:vikunja_mobile/features/common/presentation/empty_state.dart';
 import 'package:vikunja_mobile/features/common/presentation/form_parts.dart';
+import 'package:vikunja_mobile/features/common/presentation/list_note.dart';
 import 'package:vikunja_mobile/features/common/presentation/loading_placeholder.dart';
 import 'package:vikunja_mobile/features/common/presentation/local_change.dart';
 import 'package:vikunja_mobile/features/common/presentation/screen_title.dart';
+import 'package:vikunja_mobile/features/projects/application/project_access.dart';
 import 'package:vikunja_mobile/features/projects/application/project_tree.dart';
 import 'package:vikunja_mobile/features/projects/application/projects_provider.dart';
 import 'package:vikunja_mobile/features/quick_add/application/project_references.dart';
@@ -35,7 +38,6 @@ import 'package:vikunja_mobile/features/tasks/presentation/details/attribute_edi
 import 'package:vikunja_mobile/features/tasks/presentation/edit/assignees_section.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/edit/color_row.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/edit/date_field.dart';
-import 'package:vikunja_mobile/features/tasks/presentation/edit/discard_changes_dialog.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/edit/labels_section.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/edit/priority_chips.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/edit/reminders_section.dart';
@@ -59,7 +61,9 @@ enum TaskEditField { startDate, endDate, progress, repeat, assignees }
 /// under the id the row has by then (a queued create may have been
 /// answered meanwhile), then pops with true. The description opens the
 /// editor, which saves it on its own. With [field] the page opens
-/// scrolled to it.
+/// scrolled to it. Once the task's project is archived or known to be
+/// read only, which a sync can bring while the page is open, Save and the
+/// description are off under a note that says why.
 class TaskEditPage extends ConsumerStatefulWidget {
   const new({required this.taskId, this.field, super.key});
 
@@ -76,6 +80,7 @@ class _TaskEditPageState extends ConsumerState<TaskEditPage> {
   Task? _current;
   TaskDraft? _draft;
   bool _saving = false;
+  bool _locked = false;
   bool _descriptionSaved = false;
   bool _revealed = false;
   Map<int, int> _labelRemaps = const {};
@@ -94,7 +99,12 @@ class _TaskEditPageState extends ConsumerState<TaskEditPage> {
   bool get _titleFits => _draft!.titleFits(_original!);
 
   bool get _canSave =>
-      _dirty && _draft!.isValid && _titleFits && _current != null && !_saving;
+      _dirty &&
+      _draft!.isValid &&
+      _titleFits &&
+      _current != null &&
+      !_locked &&
+      !_saving;
 
   @override
   void dispose() {
@@ -234,9 +244,12 @@ class _TaskEditPageState extends ConsumerState<TaskEditPage> {
 
   Future<void> _leaveIfConfirmed() async {
     final router = GoRouter.of(context);
+    final l10n = context.l10n;
     final discard = await confirmDiscardChanges(
       context,
-      descriptionSaved: _descriptionSaved,
+      body: _descriptionSaved
+          ? l10n.taskEditDiscardBodyDescriptionSaved
+          : l10n.taskEditDiscardBody,
     );
     if (discard && mounted) router.pop();
   }
@@ -256,6 +269,12 @@ class _TaskEditPageState extends ConsumerState<TaskEditPage> {
         isArchivedInTree(current.projectId, {
           for (final project in projects) project.id: project,
         });
+    // The server would refuse the change, which would end as a sync
+    // problem; an unknown permission stays allowed.
+    final readOnly =
+        current != null &&
+        ref.watch(projectAccessProvider(current.projectId)).isReadOnly;
+    _locked = archived || readOnly;
 
     return PopScope(
       // Edits to a task no longer here cannot be saved: nothing to ask.
@@ -292,7 +311,18 @@ class _TaskEditPageState extends ConsumerState<TaskEditPage> {
                 draft: draft,
                 originalHexColor: _original?.hexColor.toLowerCase() ?? '',
                 description: current?.description ?? '',
-                onEditDescription: current == null || archived
+                note: archived
+                    ? ListNote(
+                        icon: Icons.archive_outlined,
+                        text: l10n.projectArchivedNote,
+                      )
+                    : readOnly
+                    ? ListNote(
+                        icon: Icons.visibility_outlined,
+                        text: l10n.shareReadOnlyProjectNote,
+                      )
+                    : null,
+                onEditDescription: current == null || _locked
                     ? null
                     : () => unawaited(_editDescription()),
                 titleController: _title,
@@ -325,6 +355,7 @@ class _Form extends ConsumerWidget {
     required this.draft,
     required this.originalHexColor,
     required this.description,
+    required this.note,
     required this.onEditDescription,
     required this.titleController,
     required this.saving,
@@ -344,6 +375,9 @@ class _Form extends ConsumerWidget {
 
   /// As stored now: the editor saves it on its own.
   final String description;
+
+  /// Why the task cannot be changed, above the fields.
+  final Widget? note;
   final VoidCallback? onEditDescription;
   final TextEditingController titleController;
   final bool saving;
@@ -386,6 +420,7 @@ class _Form extends ConsumerWidget {
     final used = titleController.text.runes.length;
     final left = Task.maxTitleLength - used;
     final project = this.project;
+    final note = this.note;
 
     return ReadableWidth.builder(
       maxWidth: ReadableWidth.form,
@@ -400,6 +435,11 @@ class _Form extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (note != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      child: note,
+                    ),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: TextField(

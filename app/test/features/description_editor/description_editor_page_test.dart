@@ -735,6 +735,42 @@ void main() {
       expect(result, [isTrue]);
     });
 
+    for (final (name, lock, note) in [
+      (
+        'archived',
+        (Project project) => project.copyWith(isArchived: true),
+        en.projectArchivedNote,
+      ),
+      (
+        'shared read only',
+        (Project project) => project.copyWith(maxPermission: Permission.read),
+        en.shareReadOnlyProjectNote,
+      ),
+    ]) {
+      testWidgets("a task's description is refused with the note once its "
+          'project is $name while the editor is open; editing goes on with '
+          'the text', (tester) async {
+        await openEditor(tester);
+        final bridge = bridges.last..edit('<p>Numbers and charts</p>');
+        await tester.pump();
+
+        data.projects.all = [
+          for (final project in data.projects.all) lock(project),
+        ];
+        await tester.pumpAndSettle();
+        await tester.tap(saveButton());
+        await tester.pumpAndSettle();
+
+        expect(find.text(note), findsOneWidget);
+        expect(data.tasks.descriptionUpdates, isEmpty);
+        expect(data.tasks.writes, isEmpty);
+        expect(find.byType(DescriptionEditorPage), findsOneWidget);
+        expect(bridge.readOnly, [true, false]);
+        expect(bridges.last, same(bridge));
+        expect(saveEnabled(tester), isTrue);
+      });
+    }
+
     testWidgets('an emptied document for a description never written '
         'changes nothing', (tester) async {
       final result = await openEditor(
@@ -885,6 +921,35 @@ void main() {
         (1, '<p>Mine</p>', '<p>From the web</p>'),
       ]);
       expect(find.byType(DescriptionEditorPage), findsNothing);
+    });
+
+    testWidgets('Overwrite is refused with the note when a sync archives '
+        "the task's project while the question is open", (tester) async {
+      await openEditor(tester);
+      final bridge = bridges.last..edit('<p>Mine</p>');
+      data.tasks.all = [
+        data.tasks.find(1)!.copyWith(description: '<p>From the web</p>'),
+        data.tasks.find(2)!,
+      ];
+      await tester.pump();
+      await tester.tap(saveButton());
+      await tester.pumpAndSettle();
+      expect(find.text(en.descriptionEditorChangedTitle), findsOneWidget);
+
+      data.projects.all = [
+        for (final project in data.projects.all)
+          project.copyWith(isArchived: true),
+      ];
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(en.descriptionEditorOverwrite));
+      await tester.pumpAndSettle();
+
+      expect(find.text(en.projectArchivedNote), findsOneWidget);
+      expect(data.tasks.descriptionUpdates, isEmpty);
+      expect(data.tasks.writes, isEmpty);
+      expect(find.byType(DescriptionEditorPage), findsOneWidget);
+      expect(bridge.readOnly, [true, false]);
+      expect(saveEnabled(tester), isTrue);
     });
 
     testWidgets('Reload opens the changed description instead and writes '

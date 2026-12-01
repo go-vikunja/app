@@ -1,12 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
 
-enum TaskDetailMenuAction { moveToColumn, copyLink, share, duplicate, delete }
+enum TaskDetailMenuAction {
+  moveToColumn,
+  copyLink,
+  share,
+  addReaction,
+  duplicate,
+  delete,
+}
 
 /// The detail's More menu: Move to column… with [moves], Copy link and
-/// Share with [links], then with [changes] Duplicate, disabled while
-/// [duplicating], and Delete. [buttonKey] is its button's, whose place
-/// the share sheet starts from on an iPad.
+/// Share with [links], Add reaction with [reacts] (a task without
+/// reactions, whose row would hold only that), disabled while [offline],
+/// then with [changes] Duplicate, disabled while [duplicating], and
+/// Delete. [buttonKey] is its button's, whose place the share sheet
+/// starts from on an iPad.
 class TaskDetailMenu extends StatelessWidget {
   const new({
     required this.moves,
@@ -16,12 +25,16 @@ class TaskDetailMenu extends StatelessWidget {
     required this.inPane,
     required this.taskTitle,
     required this.onSelected,
+    this.reacts = false,
+    this.offline = false,
     this.buttonKey,
     super.key,
   });
 
   final bool moves;
   final bool links;
+  final bool reacts;
+  final bool offline;
   final bool changes;
   final bool duplicating;
   final bool inPane;
@@ -39,20 +52,24 @@ class TaskDetailMenu extends StatelessWidget {
       String text, {
       bool enabled = true,
       Color? color,
+      String? hint,
     }) => PopupMenuItem(
       value: action,
       enabled: enabled,
-      child: Row(
-        children: [
-          Icon(icon, color: color),
-          const SizedBox(width: 12),
-          Flexible(
-            child: Text(
-              text,
-              style: color == null ? null : TextStyle(color: color),
+      child: Semantics(
+        hint: hint,
+        child: Row(
+          children: [
+            Icon(icon, color: color),
+            const SizedBox(width: 12),
+            Flexible(
+              child: Text(
+                text,
+                style: color == null ? null : TextStyle(color: color),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
     final menuItems = <PopupMenuEntry<TaskDetailMenuAction>>[
@@ -70,8 +87,16 @@ class TaskDetailMenu extends StatelessWidget {
           l10n.taskShareLink,
         ),
       ],
+      if (reacts)
+        menuItem(
+          TaskDetailMenuAction.addReaction,
+          Icons.add_reaction_outlined,
+          l10n.reactionAdd,
+          enabled: !offline,
+          hint: offline ? l10n.commentFailedNeedsConnection : null,
+        ),
       if (changes) ...[
-        if (moves || links) const PopupMenuDivider(),
+        if (moves || links || reacts) const PopupMenuDivider(),
         menuItem(
           TaskDetailMenuAction.duplicate,
           Icons.content_copy_outlined,

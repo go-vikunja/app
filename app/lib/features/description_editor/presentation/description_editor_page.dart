@@ -43,6 +43,7 @@ import 'package:vikunja_mobile/features/description_editor/presentation/mention_
 import 'package:vikunja_mobile/features/description_editor/presentation/webview_editor_bridge.dart';
 import 'package:vikunja_mobile/features/inbox/application/local_task_lookup.dart';
 import 'package:vikunja_mobile/features/labels/presentation/label_change_failure.dart';
+import 'package:vikunja_mobile/features/projects/application/project_access.dart';
 import 'package:vikunja_mobile/features/projects/application/project_tree.dart';
 import 'package:vikunja_mobile/features/projects/application/projects_provider.dart';
 import 'package:vikunja_mobile/features/projects/presentation/manage/project_change_failure.dart';
@@ -183,6 +184,9 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
   var _saving = false;
   var _closing = false;
   var _gone = false;
+
+  /// Why the task's description cannot be saved now, as of the last build.
+  String? _taskLock;
   var _editingLink = false;
   var _searching = false;
 
@@ -690,6 +694,27 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
     await bridge.focus();
   }
 
+  /// The note for a task whose project is archived or known to be read
+  /// only, which a sync can bring while the editor is open: the server
+  /// would refuse the change, which would end as a sync problem. Null for
+  /// other descriptions and an unknown permission.
+  String? _watchTaskLock() {
+    if (widget.target case TaskDescriptionTarget(:final taskId)) {
+      final projectId = ref.watch(
+        taskByIdProvider(taskId).select((task) => task.value?.projectId),
+      );
+      if (projectId == null) return null;
+      final projects = ref.watch(projectsProvider).value ?? const <Project>[];
+      final byId = {for (final project in projects) project.id: project};
+      final l10n = context.l10n;
+      if (isArchivedInTree(projectId, byId)) return l10n.projectArchivedNote;
+      if (ref.watch(projectAccessProvider(projectId)).isReadOnly) {
+        return l10n.shareReadOnlyProjectNote;
+      }
+    }
+    return null;
+  }
+
   /// The task an image would be attached to: online, on the server
   /// already, outside archived projects, on a server that takes
   /// attachments; null otherwise and for a project's description.
@@ -937,6 +962,7 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
       _close(saved: false);
       return;
     }
+    if (_refusedByLock()) return;
     var base = opened;
     var changed = switch (_storedDescription()) {
       final stored? when stored != opened => stored,
@@ -958,6 +984,8 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
             base = changed;
             setState(() => _saving = true);
         }
+        // A sync can lock the task while the question is open.
+        if (_refusedByLock()) return;
       }
       final outcome = await _write(html, base: base);
       if (!mounted) return;
@@ -972,6 +1000,16 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
           changed = current;
       }
     }
+  }
+
+  /// Whether the task's lock refused the save, with its note; the text
+  /// stays in the editor and its draft.
+  bool _refusedByLock() {
+    final note = _taskLock;
+    if (note == null) return false;
+    _resume();
+    _showMessage(note);
+    return true;
   }
 
   /// Back to editing after a save that did not close the page.
@@ -1222,6 +1260,7 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
     final gone = _gone = subject.hasValue && subject.value == null && !_closing;
     final unsaved = _unsaved;
     final imageTaskId = _imageTaskId();
+    _taskLock = _watchTaskLock();
     final uploadingImage = _imageUpload != null;
     final preparingImage = _preparingImage;
 

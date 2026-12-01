@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:ui' show Tristate;
+import 'dart:ui' show CheckedState, Tristate;
 
 import 'package:flutter/semantics.dart'
     show CustomSemanticsAction, SemanticsAction;
@@ -296,7 +296,9 @@ void main() {
     final done = tester.getSemantics(
       find.descendant(of: row, matching: find.byTooltip(en.taskMarkDone)),
     );
-    expect(done.tooltip, en.taskMarkDone);
+    expect(done.label, en.taskDone);
+    expect(done.tooltip, isEmpty);
+    expect(done.flagsCollection.isChecked, CheckedState.isFalse);
     expect(done.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
     expect(done.flagsCollection.isSelected, isNot(Tristate.isTrue));
     final star = tester.getSemantics(

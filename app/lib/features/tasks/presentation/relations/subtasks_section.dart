@@ -24,6 +24,7 @@ class SubtasksSection extends StatefulWidget {
     this.onRemove,
     this.onAdd,
     this.projectTitleOf,
+    this.onFocused,
     super.key,
   });
 
@@ -38,6 +39,9 @@ class SubtasksSection extends StatefulWidget {
 
   /// The project title to show for a subtask, null for none.
   final String? Function(Task subtask)? projectTitleOf;
+
+  /// Called when the add field gets the focus.
+  final VoidCallback? onFocused;
 
   @override
   State<SubtasksSection> createState() => _SubtasksSectionState();
@@ -58,6 +62,7 @@ class _SubtasksSectionState extends State<SubtasksSection>
   void initState() {
     super.initState();
     _title.addListener(_onTitleChanged);
+    _focus.addListener(_onFocusChanged);
   }
 
   @override
@@ -65,6 +70,10 @@ class _SubtasksSectionState extends State<SubtasksSection>
     _title.dispose();
     _focus.dispose();
     super.dispose();
+  }
+
+  void _onFocusChanged() {
+    if (_focus.hasFocus) widget.onFocused?.call();
   }
 
   void _onTitleChanged() {

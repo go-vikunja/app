@@ -1,4 +1,4 @@
-import 'package:flutter/semantics.dart' show SemanticsAction;
+import 'package:flutter/semantics.dart' show SemanticsAction, SemanticsNode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
@@ -358,6 +358,81 @@ void main() {
     await pumpRow(tester, richTask(done: true), onDoneChanged: changes.add);
     await tester.tap(find.byTooltip(en.taskMarkNotDone));
     expect(changes, [true, false]);
+  });
+
+  testWidgets('the done checkbox keeps the name Done and says whether it is '
+      'checked', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final changes = <bool>[];
+    await pumpRow(
+      tester,
+      sampleTask(id: 1, title: 'Row'),
+      onDoneChanged: changes.add,
+    );
+
+    SemanticsNode control() =>
+        tester.getSemantics(find.byType(TaskDoneControl));
+    expect(
+      control(),
+      isSemantics(
+        label: en.taskDone,
+        hasCheckedState: true,
+        isChecked: false,
+        hasEnabledState: true,
+        isEnabled: true,
+        hasTapAction: true,
+      ),
+    );
+    expect(control().tooltip, isEmpty);
+    control().owner!.performAction(control().id, SemanticsAction.tap);
+    expect(changes, [true]);
+
+    await pumpRow(
+      tester,
+      sampleTask(id: 1, title: 'Row', done: true),
+      onDoneChanged: changes.add,
+    );
+    expect(
+      control(),
+      isSemantics(
+        label: en.taskDone,
+        hasCheckedState: true,
+        isChecked: true,
+        isEnabled: true,
+      ),
+    );
+    control().owner!.performAction(control().id, SemanticsAction.tap);
+    expect(changes, [true, false]);
+    semantics.dispose();
+  });
+
+  testWidgets('a read-only done checkbox is off and says why', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: appSupportedLocales,
+        home: Scaffold(
+          body: TaskDoneControl(done: false, onChanged: null, readOnly: true),
+        ),
+      ),
+    );
+
+    final control = tester.getSemantics(find.byType(TaskDoneControl));
+    expect(
+      control,
+      isSemantics(
+        label: en.taskDone,
+        hint: en.shareTaskReadOnly,
+        hasCheckedState: true,
+        isChecked: false,
+        hasEnabledState: true,
+        isEnabled: false,
+        hasTapAction: false,
+      ),
+    );
+    expect(find.byTooltip(en.shareTaskReadOnly), findsOneWidget);
+    semantics.dispose();
   });
 
   testWidgets("a favourite's star is filled with the highlight colour", (

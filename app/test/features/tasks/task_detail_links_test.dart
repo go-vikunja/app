@@ -120,8 +120,8 @@ void main() {
   ];
 
   group('the menu', () {
-    testWidgets('of a task the user may change: the link, then Duplicate and '
-        'Delete', (tester) async {
+    testWidgets('of a task the user may change: the link, Add reaction, then '
+        'Duplicate and Delete', (tester) async {
       await pumpApp(tester);
       await openDetail(tester, 4);
       await openMenu(tester);
@@ -129,6 +129,7 @@ void main() {
       expect(menuItems(tester), [
         en.taskCopyLink,
         en.taskShareLink,
+        en.reactionAdd,
         '---',
         en.taskDuplicate,
         '---',

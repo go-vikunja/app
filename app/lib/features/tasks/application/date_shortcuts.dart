@@ -83,6 +83,17 @@ List<DateShortcutOption> buildDateShortcuts(DateTime now) {
   return options;
 }
 
+/// The day [option]'s shortcut stands for at [now], else (dropped at
+/// [now], as This weekend on a Sunday) its own: shortcuts shown a while
+/// ago can be from before midnight.
+DateTime shortcutDayAt(DateShortcutOption option, DateTime now) =>
+    buildDateShortcuts(now)
+        .firstWhere(
+          (current) => current.shortcut == option.shortcut,
+          orElse: () => option,
+        )
+        .day;
+
 /// [day] at a time of day: the one [current] already has, else the user's
 /// [defaultTime], else the breakpoint for [now]; on today never one that
 /// has passed, which becomes 23:59 (`notPassedToday`, QA-8; local time,

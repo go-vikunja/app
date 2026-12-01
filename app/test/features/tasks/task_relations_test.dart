@@ -441,6 +441,79 @@ void main() {
       expect(tester.widget<SectionCardItem>(slot()).last, isTrue);
       expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
     });
+
+    for (final (name, features) in [
+      ('without reduced motion', null),
+      (
+        "with Android's Remove animations",
+        const FakeAccessibilityFeatures(
+          disableAnimations: true,
+          supportsAnnounce: true,
+        ),
+      ),
+    ]) {
+      testWidgets('$name the sheet ${features == null ? 'glides' : 'jumps'} '
+          'to its full height when the Add subtask field gets the focus', (
+        tester,
+      ) async {
+        if (features != null) {
+          tester.platformDispatcher.accessibilityFeaturesTestValue = features;
+          addTearDown(
+            tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+          );
+        }
+        usePhoneSurface(tester, logicalSize: const Size(400, 800));
+        await pumpSignedInApp(tester, sync: data, now: now);
+        await tester.tap(find.text('Plan the trip').first);
+        await tester.pumpAndSettle();
+        final first = tester.getSize(sheet()).height;
+        // The sheet opens at 0.65 of the height it may take and grows to
+        // 0.95 of it.
+        final full = first / 0.65 * 0.95;
+        final field = inSheet(
+          find.widgetWithText(TextField, en.taskDetailAddSubtask),
+        );
+        await tester.ensureVisible(field);
+        await tester.pumpAndSettle();
+        expect(tester.getSize(sheet()).height, closeTo(first, 1));
+
+        await tester.tap(field);
+        await tester.pump();
+        await tester.pump();
+
+        if (features == null) {
+          expect(tester.getSize(sheet()).height, lessThan(full - 1));
+        } else {
+          expect(tester.getSize(sheet()).height, closeTo(full, 1));
+        }
+        await tester.pumpAndSettle();
+        expect(tester.getSize(sheet()).height, closeTo(full, 1));
+        expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+      });
+    }
+
+    testWidgets('each Remove relation button names its subtask', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await openDetail(tester, 'Plan the trip');
+
+      for (final title in ['Book flights', 'Pack the bags']) {
+        expect(
+          tester.getSemantics(
+            find.descendant(
+              of: rowOf(title),
+              matching: find.byType(IconButton),
+            ),
+          ),
+          isSemantics(
+            tooltip: en.taskRelationRemoveNamed(title),
+            isButton: true,
+          ),
+        );
+      }
+      semantics.dispose();
+    });
   });
 
   group('related tasks', () {
@@ -519,7 +592,9 @@ void main() {
         tester,
         find.descendant(
           of: rowOf('Renew passport'),
-          matching: find.byTooltip(en.taskRelationRemove),
+          matching: find.byTooltip(
+            en.taskRelationRemoveNamed('Renew passport'),
+          ),
         ),
       );
       expect(find.text(en.taskRelationRemoveTitle), findsOneWidget);
@@ -555,7 +630,9 @@ void main() {
         tester,
         find.descendant(
           of: rowOf('Renew passport'),
-          matching: find.byTooltip(en.taskRelationRemove),
+          matching: find.byTooltip(
+            en.taskRelationRemoveNamed('Renew passport'),
+          ),
         ),
       );
       await tester.tap(find.text(en.taskRelationRemoveConfirm));
@@ -573,7 +650,7 @@ void main() {
         tester,
         find.descendant(
           of: rowOf('Get a visa'),
-          matching: find.byTooltip(en.taskRelationRemove),
+          matching: find.byTooltip(en.taskRelationRemoveNamed('Get a visa')),
         ),
       );
       await tester.tap(find.text(en.cancel));
@@ -592,7 +669,7 @@ void main() {
         tester,
         find.descendant(
           of: rowOf('Book flights'),
-          matching: find.byTooltip(en.taskRelationRemove),
+          matching: find.byTooltip(en.taskRelationRemoveNamed('Book flights')),
         ),
       );
       await tester.tap(find.text(en.taskRelationRemoveConfirm));
@@ -615,7 +692,7 @@ void main() {
         tester,
         find.descendant(
           of: rowOf('Get a visa'),
-          matching: find.byTooltip(en.taskRelationRemove),
+          matching: find.byTooltip(en.taskRelationRemoveNamed('Get a visa')),
         ),
       );
 

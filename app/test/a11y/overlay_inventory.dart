@@ -131,6 +131,11 @@ const overlayInventory = <String, OverlayCoverage>{
     'the same Material date picker dialog as the first day, for '
     'the last day of the range',
   ),
+  'features/common/presentation/discard_changes_dialog.dart '
+      'confirmDiscardChanges showAdaptiveDialog': Exempt(
+    '$_sameAlertAsDelete; opened at 200 % in '
+    'test/app/accessibility_smoke_test.dart',
+  ),
   'features/common/presentation/option_sheet.dart '
       'showOptionSheet showReadableCupertinoSheet': Swept(
     'option sheet',
@@ -242,11 +247,6 @@ const overlayInventory = <String, OverlayCoverage>{
       'pickParentProject showPickerSheet': Exempt(
     '$_pickerList; opened at 200 % from the new project sheet in '
     'test/app/accessibility_smoke_test.dart',
-  ),
-  'features/projects/presentation/manage/project_confirmations.dart '
-      'confirmDiscardChanges showAdaptiveDialog': Exempt(
-    '$_sameAlertAsDelete; opened in '
-    'test/features/projects/project_edit_page_test.dart',
   ),
   'features/projects/presentation/manage/project_views_page.dart '
       '_ViewRow.build PopupMenuButton': Exempt(
@@ -376,11 +376,6 @@ const overlayInventory = <String, OverlayCoverage>{
     'a titled sheet of emoji buttons that read their emoji and a labelled '
     'field for another; '
     'opened at 200 % in '
-    'test/app/accessibility_smoke_test.dart',
-  ),
-  'features/tasks/presentation/edit/discard_changes_dialog.dart '
-      'confirmDiscardChanges showAdaptiveDialog': Exempt(
-    '$_sameAlertAsDelete; opened at 200 % in '
     'test/app/accessibility_smoke_test.dart',
   ),
   'features/tasks/presentation/open/account_picker.dart '

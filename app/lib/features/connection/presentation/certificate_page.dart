@@ -17,6 +17,7 @@ import 'package:vikunja_mobile/core/network/origin_key.dart';
 import 'package:vikunja_mobile/core/time/clock_provider.dart';
 import 'package:vikunja_mobile/features/account_settings/presentation/account_settings_rows.dart';
 import 'package:vikunja_mobile/features/attachments/application/attachment_picker.dart';
+import 'package:vikunja_mobile/features/common/presentation/discard_changes_dialog.dart';
 import 'package:vikunja_mobile/features/common/presentation/list_note.dart';
 import 'package:vikunja_mobile/features/common/presentation/loading_placeholder.dart';
 import 'package:vikunja_mobile/features/common/presentation/screen_title.dart';
@@ -24,7 +25,6 @@ import 'package:vikunja_mobile/features/connection/application/certificate_check
 import 'package:vikunja_mobile/features/connection/application/certificate_file.dart';
 import 'package:vikunja_mobile/features/connection/presentation/connection_texts.dart';
 import 'package:vikunja_mobile/features/connection/presentation/fingerprint_view.dart';
-import 'package:vikunja_mobile/features/projects/presentation/manage/project_confirmations.dart';
 
 final _log = Logger('CertificatePage');
 

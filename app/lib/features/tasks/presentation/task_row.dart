@@ -467,7 +467,8 @@ class _ChecklistCount extends StatelessWidget {
 }
 
 /// The square done checkbox of a task row; an indicator only without
-/// [onChanged], which [readOnly] says.
+/// [onChanged], which [readOnly] says. A screen reader hears a checkbox
+/// of the fixed name "Done"; the tooltip names what a tap does.
 class TaskDoneControl extends StatelessWidget {
   const new({
     required this.done,
@@ -484,8 +485,18 @@ class TaskDoneControl extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final onChanged = this.onChanged;
-    // One node of its own: a checkbox alone would melt into the row's.
-    return MergeSemantics(
+    final toggle = onChanged == null ? null : () => onChanged(!done);
+    // One node of its own, as a checkbox alone would melt into the row's;
+    // the checkbox's own semantics would add the tooltip, which flips with
+    // the state.
+    return Semantics(
+      container: true,
+      checked: done,
+      enabled: toggle != null,
+      label: l10n.taskDone,
+      hint: readOnly ? l10n.shareTaskReadOnly : null,
+      onTap: toggle,
+      excludeSemantics: true,
       child: Tooltip(
         message: readOnly
             ? l10n.shareTaskReadOnly

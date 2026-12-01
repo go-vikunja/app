@@ -18,6 +18,7 @@ void main() {
     WidgetTester tester, {
     DateTime? current,
     DisplaySettings display = twentyFour,
+    DateTime Function()? clock,
   }) async {
     final picked = <DateTime?>[];
     await tester.pumpWidget(
@@ -33,7 +34,7 @@ void main() {
                 await pickDateTime(
                   context,
                   current: current,
-                  now: now,
+                  clock: clock ?? () => now,
                   display: display,
                 ),
               ),
@@ -113,6 +114,21 @@ void main() {
     );
 
     await pickDay(tester, '19');
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(picked, [DateTime(2026, 10, 19, 23, 59)]);
+  });
+
+  testWidgets('Cancel in the time dialog after picking today is dated when it '
+      'closes: a default time that passed meanwhile gives 23:59 (QA-8)', (
+    tester,
+  ) async {
+    var time = DateTime(2026, 10, 19, 20, 55);
+    final picked = await open(tester, clock: () => time);
+
+    await pickDay(tester, '19');
+    time = DateTime(2026, 10, 19, 21, 1);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
 
@@ -291,6 +307,20 @@ void main() {
       final picked = await open(tester, current: DateTime(2026, 10, 21, 9, 30));
 
       await pickDayOnWheel(tester, DateTime(2026, 10, 19));
+      await tapWheel(tester, en.pickerCancel);
+
+      expect(picked, [DateTime(2026, 10, 19, 23, 59)]);
+    }, variant: iOS);
+
+    testWidgets('Cancel at the time after picking today is dated when it '
+        'closes: a default time that passed meanwhile gives 23:59 (QA-8)', (
+      tester,
+    ) async {
+      var time = DateTime(2026, 10, 19, 20, 55);
+      final picked = await open(tester, clock: () => time);
+
+      await pickDayOnWheel(tester, DateTime(2026, 10, 19));
+      time = DateTime(2026, 10, 19, 21, 1);
       await tapWheel(tester, en.pickerCancel);
 
       expect(picked, [DateTime(2026, 10, 19, 23, 59)]);

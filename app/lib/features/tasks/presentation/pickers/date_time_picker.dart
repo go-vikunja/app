@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:vikunja_logic/vikunja_logic.dart' show withDefaultTime;
+import 'package:vikunja_logic/vikunja_logic.dart'
+    show notPassedToday, withDefaultTime;
 import 'package:vikunja_mobile/app/l10n/picker_localizations.dart';
 import 'package:vikunja_mobile/features/common/presentation/day_picker.dart';
 import 'package:vikunja_mobile/features/tasks/application/date_shortcuts.dart';
@@ -9,18 +10,20 @@ import 'package:vikunja_mobile/features/tasks/presentation/pickers/time_picker.d
 /// A date with a time: the Material date picker followed by the time
 /// picker, or on iOS a wheel of days, months and years followed by one of
 /// hours and minutes. Starts from [current], else today at the user's
-/// default due time or the breakpoint time for [now]. The calendar starts
-/// the week and the clock counts the hours as [display] says.
-/// Returns a local instant, or null when the user backed out of the date.
-/// Backing out of the time keeps the picked day as a date-only pick
-/// ([dayWithTime]): at the time the clock started from, except a time on
-/// today that has passed, which becomes 23:59 (QA-8).
+/// default due time or the breakpoint time for the [clock]'s reading as it
+/// opens. The calendar starts the week and the clock counts the hours as
+/// [display] says. Returns a local instant, or null when the user backed
+/// out of the date. Backing out of the time keeps the picked day as a
+/// date-only pick ([dayWithTime]): at the time the clock started from,
+/// except a time on today that has passed by the time the dialogs close,
+/// which becomes 23:59 (QA-8).
 Future<DateTime?> pickDateTime(
   BuildContext context, {
   required DateTime? current,
-  required DateTime now,
+  required DateTime Function() clock,
   required DisplaySettings display,
 }) {
+  final now = clock();
   // The default time even when it has passed today: the user picks the
   // day first, and the time next.
   final initial =
@@ -32,6 +35,7 @@ Future<DateTime?> pickDateTime(
       current: current,
       initial: initial,
       now: now,
+      clock: clock,
       display: display,
     ),
     _ => _pickWithMaterialDialogs(
@@ -39,6 +43,7 @@ Future<DateTime?> pickDateTime(
       current: current,
       initial: initial,
       now: now,
+      clock: clock,
       display: display,
     ),
   };
@@ -63,6 +68,7 @@ Future<DateTime?> _pickWithCupertinoWheels(
   required DateTime? current,
   required DateTime initial,
   required DateTime now,
+  required DateTime Function() clock,
   required DisplaySettings display,
 }) async {
   final range = _dayRange(initial, now);
@@ -80,7 +86,14 @@ Future<DateTime?> _pickWithCupertinoWheels(
     display: display,
     title: MaterialLocalizations.of(context).formatFullDate(day),
   );
-  return _withTime(day, time, current: current, now: now, display: display);
+  return _withTime(
+    day,
+    time,
+    current: current,
+    now: now,
+    clock: clock,
+    display: display,
+  );
 }
 
 Future<DateTime?> _pickWithMaterialDialogs(
@@ -88,6 +101,7 @@ Future<DateTime?> _pickWithMaterialDialogs(
   required DateTime? current,
   required DateTime initial,
   required DateTime now,
+  required DateTime Function() clock,
   required DisplaySettings display,
 }) async {
   final formats = pickerFormatsBuilder(
@@ -109,7 +123,14 @@ Future<DateTime?> _pickWithMaterialDialogs(
     initialTime: TimeOfDay.fromDateTime(initial),
     builder: formats,
   );
-  return _withTime(day, time, current: current, now: now, display: display);
+  return _withTime(
+    day,
+    time,
+    current: current,
+    now: now,
+    clock: clock,
+    display: display,
+  );
 }
 
 DateTime _withTime(
@@ -117,12 +138,16 @@ DateTime _withTime(
   TimeOfDay? time, {
   required DateTime? current,
   required DateTime now,
+  required DateTime Function() clock,
   required DisplaySettings display,
 }) => time == null
-    ? dayWithTime(
-        day,
-        current: current,
-        now: now,
-        defaultTime: display.defaultDueTime,
+    ? notPassedToday(
+        dayWithTime(
+          day,
+          current: current,
+          now: now,
+          defaultTime: display.defaultDueTime,
+        ),
+        now: clock(),
       )
     : DateTime(day.year, day.month, day.day, time.hour, time.minute);

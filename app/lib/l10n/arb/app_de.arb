@@ -3064,10 +3064,6 @@
   },
   "taskRelationCopiedFrom": "Kopiert von",
   "taskRelationCopiedTo": "Kopiert nach",
-  "taskRelationRemove": "Verknüpfung entfernen",
-  "@taskRelationRemove": {
-    "description": "Tooltip of the button that removes a relation; the task itself stays."
-  },
   "taskRelationRemoveTitle": "Verknüpfung entfernen?",
   "taskRelationRemoveBody": "Die Verknüpfung mit „{title}“ wird auch auf dem Server entfernt. Die Aufgabe selbst bleibt.",
   "@taskRelationRemoveBody": {

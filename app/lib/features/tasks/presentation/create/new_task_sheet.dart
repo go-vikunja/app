@@ -18,9 +18,9 @@ import 'package:vikunja_mobile/core/text/project_titles.dart';
 import 'package:vikunja_mobile/core/time/clock_provider.dart';
 import 'package:vikunja_mobile/core/time/clock_tick_provider.dart';
 import 'package:vikunja_mobile/features/common/presentation/announce.dart';
+import 'package:vikunja_mobile/features/common/presentation/discard_changes_dialog.dart';
 import 'package:vikunja_mobile/features/projects/application/board_moves.dart';
 import 'package:vikunja_mobile/features/projects/application/projects_provider.dart';
-import 'package:vikunja_mobile/features/projects/presentation/manage/project_confirmations.dart';
 import 'package:vikunja_mobile/features/quick_add/application/project_references.dart';
 import 'package:vikunja_mobile/features/quick_add/application/quick_add_hints.dart';
 import 'package:vikunja_mobile/features/quick_add/application/quick_add_lines.dart';
@@ -181,7 +181,8 @@ class NewTaskSheet extends ConsumerStatefulWidget {
   final NewTaskColumn? column;
 
   /// The local day of the due date the sheet starts with, at the user's
-  /// default due time like a day chip.
+  /// default due time like a day chip; while it is today and unchanged,
+  /// that time is dated again as the clock moves on (QA-8).
   final DateTime? dueDay;
 
   /// The `transitionAnimationController` of the sheet's route, which the
@@ -206,6 +207,10 @@ class _NewTaskSheetState extends ConsumerState<NewTaskSheet> {
   final GlobalKey _repeatAmountKey = GlobalKey();
   int? _pickedProjectId;
   DateTime? _due;
+
+  /// Whether [_due] is still [NewTaskSheet.dueDay]'s, untouched by the
+  /// user: a picked moment equal to it is the user's and stays.
+  late bool _presetKept = widget.dueDay != null;
   int? _priority;
   bool _moreOptions = false;
   List<Label> _labels = const [];
@@ -248,14 +253,10 @@ class _NewTaskSheetState extends ConsumerState<NewTaskSheet> {
   @override
   void initState() {
     super.initState();
-    if (widget.dueDay case final day?) {
-      _due = dayWithTime(
-        day,
-        current: null,
-        now: ref.read(clockProvider)(),
-        defaultTime: ref.read(displaySettingsProvider).defaultDueTime,
-      ).toUtc();
-    }
+    _datePreset(
+      ref.read(clockProvider)(),
+      ref.read(displaySettingsProvider).defaultDueTime,
+    );
     _text.addListener(_onTextChanged);
     _description.addListener(_noteTyped);
   }
@@ -495,24 +496,39 @@ class _NewTaskSheetState extends ConsumerState<NewTaskSheet> {
     final picked = await pickDateTime(
       context,
       current: _due,
-      now: ref.read(clockProvider)(),
+      clock: ref.read(clockProvider),
       display: ref.read(displaySettingsProvider),
     );
-    if (picked != null && mounted) setState(() => _due = picked.toUtc());
+    if (picked != null && mounted) {
+      setState(() {
+        _presetKept = false;
+        _due = picked.toUtc();
+      });
+    }
+  }
+
+  /// Dates the preset due day by [now] when the sheet opens, and again
+  /// while it is still the due date and its day is today: its default time
+  /// can pass while the sheet is open, which would make the task overdue
+  /// at once (QA-8). Another day keeps its moment, which the sheet shows.
+  void _datePreset(DateTime now, ClockTime? defaultTime) {
+    final day = widget.dueDay;
+    if (day == null || !_presetKept) return;
+    if (_due != null && !DateUtils.isSameDay(day, now)) return;
+    _due = dayWithTime(
+      day,
+      current: null,
+      now: now,
+      defaultTime: defaultTime,
+    ).toUtc();
   }
 
   /// The due date [option]'s chip sets, dated at the tap: the chips can be
   /// a minute old, from before midnight or before a default time passed.
   DateTime _shortcutDue(DateShortcutOption option, ClockTime? defaultTime) {
     final now = ref.read(clockProvider)();
-    final day = buildDateShortcuts(now)
-        .firstWhere(
-          (current) => current.shortcut == option.shortcut,
-          orElse: () => option,
-        )
-        .day;
     return dayWithTime(
-      day,
+      shortcutDayAt(option, now),
       current: _due,
       now: now,
       defaultTime: defaultTime,
@@ -637,6 +653,10 @@ class _NewTaskSheetState extends ConsumerState<NewTaskSheet> {
     });
     _guardSwipe();
 
+    _datePreset(
+      ref.read(clockProvider)(),
+      ref.read(displaySettingsProvider).defaultDueTime,
+    );
     final QuickAddResult result;
     try {
       result = await service.submit(
@@ -879,6 +899,10 @@ class _NewTaskSheetState extends ConsumerState<NewTaskSheet> {
     // show the day it set.
     ref.watch(clockTickProvider);
     final now = ref.watch(clockProvider)();
+    final defaultDueTime = ref.watch(
+      displaySettingsProvider.select((display) => display.defaultDueTime),
+    );
+    _datePreset(now, defaultDueTime);
     final service = ref.watch(quickAddServiceProvider);
     final settings =
         ref.watch(userSettingsProvider).value ?? const UserSettings();
@@ -975,9 +999,6 @@ class _NewTaskSheetState extends ConsumerState<NewTaskSheet> {
         ? l10n.newTaskNoProject
         : projectLabel(project, projects, titleOf: titleOf);
     final formatter = MomentFormatter.watch(context, ref);
-    final defaultDueTime = ref.watch(
-      displaySettingsProvider.select((display) => display.defaultDueTime),
-    );
     final magicHint = prefixes == null
         ? null
         : quickAddHint([for (final line in lines) ?_plan(line.text)]);
@@ -1132,11 +1153,10 @@ class _NewTaskSheetState extends ConsumerState<NewTaskSheet> {
           selectedDay: dueDay,
           selectedTime: shownDue == null ? null : formatter.timeOfDay(shownDue),
           enabled: !dueLocked,
-          onSelected: (option) => setState(
-            () => _due = option == null
-                ? null
-                : _shortcutDue(option, defaultDueTime),
-          ),
+          onSelected: (option) => setState(() {
+            _presetKept = false;
+            _due = option == null ? null : _shortcutDue(option, defaultDueTime);
+          }),
           trailing: [
             if (shownDue case final due? when !dueOnShortcut)
               InputChip(
@@ -1148,7 +1168,12 @@ class _NewTaskSheetState extends ConsumerState<NewTaskSheet> {
                   semanticsLabel: formatter.semanticsLabel(due),
                 ),
                 selected: true,
-                onDeleted: dueLocked ? null : () => setState(() => _due = null),
+                onDeleted: dueLocked
+                    ? null
+                    : () => setState(() {
+                        _presetKept = false;
+                        _due = null;
+                      }),
                 deleteButtonTooltipMessage: l10n.taskEditClearDueDate,
               ),
             ActionChip(

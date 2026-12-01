@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
+import 'package:vikunja_mobile/core/time/clock_provider.dart';
 import 'package:vikunja_mobile/features/tasks/application/date_shortcuts.dart';
 import 'package:vikunja_mobile/features/tasks/application/display_settings.dart';
 import 'package:vikunja_mobile/features/tasks/application/reminder_editing.dart';
@@ -125,7 +126,7 @@ class _ReminderPickerState extends ConsumerState<ReminderPicker> {
     final picked = await pickDateTime(
       context,
       current: current,
-      now: now,
+      clock: ref.read(clockProvider),
       display: display,
     );
     // Once closed from outside (by an add, a switch or an opening), the

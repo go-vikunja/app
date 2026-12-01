@@ -285,7 +285,7 @@ class _CommentComposerState extends ConsumerState<CommentComposer> {
     if (!widget.maxHeight.isFinite) return most;
     final lineHeight =
         scaler.scale(style?.fontSize ?? 16) * (style?.height ?? 1.2);
-    final fitting = ((widget.maxHeight - 1 - 16 - 28) / lineHeight * 0.6)
+    final fitting = ((widget.maxHeight - 1 - 16 - 24) / lineHeight * 0.6)
         .floor();
     return math.max(1, math.min(most, fitting));
   }
@@ -331,9 +331,10 @@ class _CommentComposerState extends ConsumerState<CommentComposer> {
                     filled: true,
                     fillColor: colors.surfaceContainerHigh,
                     isDense: true,
+                    // One line is as tall as the send button.
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 20,
-                      vertical: 14,
+                      vertical: 12,
                     ),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(24),
@@ -447,7 +448,7 @@ class _SendButton extends StatelessWidget {
         backgroundColor: colors.primaryContainer,
         foregroundColor: colors.onPrimaryContainer,
         minimumSize: const Size.square(48),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: const CircleBorder(),
       ),
       icon: sending
           ? const SizedBox.square(

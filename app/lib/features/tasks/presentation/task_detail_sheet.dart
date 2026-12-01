@@ -126,9 +126,9 @@ Future<void> showTaskDetail(
   }
 }
 
-/// The Android sheet, which grows to its full height when the comment
-/// field gets the focus: at its first height the keyboard would leave the
-/// list next to no room.
+/// The Android sheet, which grows to its full height when a text field
+/// (the comment or the subtask field) gets the focus: at its first height
+/// the keyboard would leave the list next to no room.
 class _DraggableTaskDetail extends StatefulWidget {
   const new({
     required this.task,
@@ -1042,6 +1042,12 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
             subject: task.title,
           ),
         );
+      case TaskDetailMenuAction.addReaction:
+        unawaited(
+          _actions.pickThenReact(
+            (value) => _actions.reactToTask(task, value, add: true),
+          ),
+        );
       case TaskDetailMenuAction.duplicate:
         if (changer != null) unawaited(_actions.duplicate(changer, task));
       case TaskDetailMenuAction.delete:
@@ -1262,6 +1268,12 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
                   : null;
               final moves = moveChoice != null;
               final links = linkBases != null && task.id > 0;
+              final hasReactions =
+                  details != null &&
+                  details.reactions.values.any((users) => users.isNotEmpty);
+              // A row of a lone add chip would push the attributes down.
+              final reactsFromMenu =
+                  details != null && mayReact && !hasReactions;
               final header = TaskDetailHeader(
                 task: task,
                 project: project,
@@ -1287,11 +1299,13 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
                           ),
                         ),
                       ),
-                menu: moves || links || changer != null
+                menu: moves || links || reactsFromMenu || changer != null
                     ? TaskDetailMenu(
                         buttonKey: _menuKey,
                         moves: moves,
                         links: links,
+                        reacts: reactsFromMenu,
+                        offline: offline,
                         changes: changer != null,
                         duplicating: _actions.duplicating,
                         inPane: pane != null,
@@ -1336,9 +1350,12 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
                           : () => unawaited(_edit(task)),
                     ),
                   ),
-                  _Inset(
-                    child: TaskStatusLine(done: task.done, pending: pending),
-                  ),
+                  // The done button says an open task's state, unless the
+                  // task is locked and the button gone.
+                  if (task.done || pending || locked)
+                    _Inset(
+                      child: TaskStatusLine(done: task.done, pending: pending),
+                    ),
                   // The shell's banner is under the sheet; while the
                   // session has ended, the shell's session strip stands
                   // in for it, as a Retry could not get through.
@@ -1351,8 +1368,7 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
                         ),
                       ),
                     ),
-                  if (details != null &&
-                      (details.reactions.isNotEmpty || mayReact))
+                  if (details != null && hasReactions)
                     _Inset(
                       child: ReactionChips(
                         reactions: details.reactions,
@@ -1402,7 +1418,7 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
                         context,
                         repository: editor,
                         task: task,
-                        now: ref.read(clockProvider)(),
+                        clock: ref.read(clockProvider),
                         display: ref.read(displaySettingsProvider),
                       ),
                     ),
@@ -1493,6 +1509,7 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
                       onAdd: changer == null
                           ? null
                           : (title) => _addSubtask(changer, task, title),
+                      onFocused: widget.expand,
                     ),
                   ...descriptionSection(
                     task: task,

@@ -519,6 +519,40 @@ void main() {
       expect(await popped, isNull);
     });
 
+    testWidgets('Save and the description turn off with the archived note '
+        'when the project is archived while the page is open; leaving still '
+        'asks', (tester) async {
+      await openEditPage(tester, 1);
+      await tester.enterText(titleField(), 'Changed');
+      await tester.pumpAndSettle();
+      expect(saveEnabled(tester), isTrue);
+      expect(find.text(en.projectArchivedNote), findsNothing);
+
+      data.projects.all = [
+        for (final project in data.projects.all)
+          if (project.id == 1) project.copyWith(isArchived: true) else project,
+      ];
+      await tester.pumpAndSettle();
+
+      expect(find.text(en.projectArchivedNote), findsOneWidget);
+      expect(saveEnabled(tester), isFalse);
+      expect(
+        tester
+            .widget<ListTile>(
+              find.widgetWithText(ListTile, en.taskDetailDescription),
+            )
+            .enabled,
+        isFalse,
+      );
+      await tester.tap(saveButton());
+      await tester.pumpAndSettle();
+      expect(data.tasks.updates, isEmpty);
+      expect(find.byType(TaskEditPage), findsOneWidget);
+
+      await pressBack(tester);
+      expect(find.text(en.taskEditDiscardTitle), findsOneWidget);
+    });
+
     testWidgets('the dialog is a Cupertino alert on iOS', (tester) async {
       await openEditPage(tester, 1);
       await tester.enterText(titleField(), 'Changed');

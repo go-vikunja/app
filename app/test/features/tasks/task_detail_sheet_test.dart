@@ -6,6 +6,7 @@ import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/widgets/adaptive_navigation_bar.dart';
 import 'package:vikunja_mobile/features/projects/presentation/projects_screen.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/details/attribute_editors.dart';
+import 'package:vikunja_mobile/features/tasks/presentation/details/reaction_chips.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_detail_sheet.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_meta.dart';
 
@@ -76,7 +77,8 @@ void main() {
       findsNothing,
     );
     expect(inSheet('Work'), findsOneWidget);
-    expect(inSheet(en.taskDetailStatusOpen), findsOneWidget);
+    // The done button says that the task is open.
+    expect(inSheet(en.taskDetailStatusOpen), findsNothing);
     expect(
       find.descendant(
         of: sheet,
@@ -109,14 +111,29 @@ void main() {
     );
   });
 
-  testWidgets('a bare task shows its status, no property rows, and offers '
-      'a description and each property', (tester) async {
+  testWidgets('a bare task shows no status word or reaction row above its '
+      'done button, no property rows, and offers a description and each '
+      'property', (tester) async {
     await openDetail(tester, 'Bare task');
 
     final sheet = find.byType(TaskDetailSheet);
     expect(
       find.descendant(of: sheet, matching: find.text(en.taskDetailStatusOpen)),
-      findsOneWidget,
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: sheet, matching: find.byType(ReactionChips)),
+      findsNothing,
+    );
+    final title = find.descendant(of: sheet, matching: find.text('Bare task'));
+    final done = find.descendant(
+      of: sheet,
+      matching: find.widgetWithText(FilledButton, en.taskDetailMarkDone),
+    );
+    // Only the gap above the button between them.
+    expect(
+      tester.getTopLeft(done).dy - tester.getBottomLeft(title).dy,
+      lessThan(24),
     );
     expect(
       find.descendant(

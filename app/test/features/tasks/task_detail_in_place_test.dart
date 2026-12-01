@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/router/app_router.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
+import 'package:vikunja_mobile/core/time/clock_provider.dart';
 import 'package:vikunja_mobile/features/common/presentation/announce.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/details/attribute_editors.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/details/comment_composer.dart';
@@ -305,6 +306,41 @@ void main() {
       ));
     });
 
+    for (final (name, opened, tapped, expected) in [
+      (
+        'past midnight it sets the new day',
+        DateTime(2026, 10, 10, 23, 59, 30),
+        DateTime(2026, 10, 11, 0, 0, 10),
+        DateTime(2026, 10, 11, 9),
+      ),
+      (
+        'past the default time it sets 23:59 (QA-8)',
+        DateTime(2026, 10, 10, 20, 55),
+        DateTime(2026, 10, 10, 21, 1),
+        DateTime(2026, 10, 10, 23, 59),
+      ),
+    ]) {
+      testWidgets('Today is dated when it is tapped: $name', (tester) async {
+        var clock = opened;
+        usePhoneSurface(tester, logicalSize: const Size(400, 1600));
+        await pumpSignedInApp(
+          tester,
+          sync: data,
+          overrides: [clockProvider.overrideWithValue(() => clock)],
+        );
+        await openStored(tester, 2);
+        await tap(tester, addButton(en.taskDetailDueDate));
+
+        clock = tapped;
+        await tap(tester, over(find.text(en.shortcutToday)));
+
+        expect(data.tasks.updates.single, (
+          2,
+          TaskChanges(dueDate: DateChange.set(expected.toUtc())),
+        ));
+      });
+    }
+
     testWidgets('the due date, priority and reminder rows are buttons with '
         'their hints, the start date opens the edit page, labels have a '
         'button of their own', (tester) async {
@@ -511,6 +547,7 @@ void main() {
     await openStored(tester, 4);
 
     expect(inSheet(find.text(en.taskDetailMarkDone)), findsNothing);
+    expect(inSheet(find.text(en.taskDetailStatusOpen)), findsOneWidget);
     expect(inSheet(find.byTooltip(en.taskEdit)), findsNothing);
     expect(
       tester

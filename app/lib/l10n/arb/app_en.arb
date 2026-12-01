@@ -720,6 +720,9 @@
     "description": "Semantic label of the icon on an archived project in the project tree."
   },
   "projectArchivedNote": "This project is read-only because it is archived: no new tasks, no changes.",
+  "@projectArchivedNote": {
+    "description": "Note above the task list of an archived project (or one below an archived parent), above the fields of the task edit page for a task in it, and the message when saving such a task's description is refused."
+  },
   "savedFiltersHeading": "Saved filters",
   "savedFilterUnknownTitle": "Saved filter",
   "@savedFilterUnknownTitle": {
@@ -957,6 +960,9 @@
     "description": "Tooltip of the refresh button in the app bar, the single-tap alternative to pull-to-refresh."
   },
   "taskDone": "Done",
+  "@taskDone": {
+    "description": "A task's done state: the status under a done task's title, the Done column of the table view, what a screen reader says for a done task in the Add relation search, and the fixed screen reader name of the done checkbox, read with its checked state."
+  },
   "taskDueSemantics": "Due {when}",
   "@taskDueSemantics": {
     "description": "Screen reader: a task's due date in a task row, a board card or a widget row; when is the date as spoken, for example in 3 days.",
@@ -1700,11 +1706,11 @@
   },
   "taskMarkDone": "Mark as done",
   "@taskMarkDone": {
-    "description": "Tooltip and screen reader label of the done checkbox of an open task, in a task list and in a task's Subtasks section. Done is the task's state."
+    "description": "Tooltip of the done checkbox of an open task, in a task list and in a task's Subtasks section, and the name of the task row's screen reader action. Done is the task's state."
   },
   "taskMarkNotDone": "Mark as not done",
   "@taskMarkNotDone": {
-    "description": "Tooltip and screen reader label of the done checkbox of a done task, in a task list and in a task's Subtasks section: makes the task open again. Done and open are states."
+    "description": "Tooltip of the done checkbox of a done task, in a task list and in a task's Subtasks section, and the name of the task row's screen reader action: makes the task open again. Done and open are states."
   },
   "taskMarkedDone": "Marked as done",
   "@taskMarkedDone": {
@@ -3170,9 +3176,15 @@
   },
   "taskRelationCopiedFrom": "Copied from",
   "taskRelationCopiedTo": "Copied to",
-  "taskRelationRemove": "Remove relation",
-  "@taskRelationRemove": {
-    "description": "Tooltip of the button that removes a relation; the task itself stays."
+  "taskRelationRemoveNamed": "Remove relation to {title}",
+  "@taskRelationRemoveNamed": {
+    "description": "Tooltip and screen reader name of the button that removes the relation to a related task; the task itself stays. title is that task's title, for example Book flights.",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "example": "Book flights"
+      }
+    }
   },
   "taskRelationRemoveTitle": "Remove relation?",
   "taskRelationRemoveBody": "The relation to “{title}” will be removed on the server too. The task itself stays.",
@@ -6603,9 +6615,12 @@
   "shareFailureInvalid": "The server did not accept this.",
   "shareFailureGeneric": "That did not work. Try again.",
   "shareReadOnlyProjectNote": "Read only: you can see this project but not change it.",
+  "@shareReadOnlyProjectNote": {
+    "description": "Note above the task list of a project the user may only read, above the fields of the task edit page for a task in it, and the message when saving such a task's description is refused."
+  },
   "shareTaskReadOnly": "Read only",
   "@shareTaskReadOnly": {
-    "description": "Spoken for a task's done checkbox in a project the user may only read."
+    "description": "Screen reader hint and tooltip of a task's done checkbox in a project the user may only read."
   },
   "accountOrganiseHeading": "Organize",
   "@accountOrganiseHeading": {

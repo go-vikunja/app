@@ -48,7 +48,7 @@ class DateField extends ConsumerWidget {
     final picked = await pickDateTime(
       context,
       current: value,
-      now: ref.read(clockProvider)(),
+      clock: ref.read(clockProvider),
       display: ref.read(displaySettingsProvider),
     );
     if (picked != null) onChanged(picked);
@@ -83,15 +83,9 @@ class DateField extends ConsumerWidget {
               return;
             }
             final now = ref.read(clockProvider)();
-            final day = buildDateShortcuts(now)
-                .firstWhere(
-                  (current) => current.shortcut == option.shortcut,
-                  orElse: () => option,
-                )
-                .day;
             onChanged(
               dayWithTime(
-                day,
+                shortcutDayAt(option, now),
                 current: value,
                 now: now,
                 defaultTime: defaultTime,

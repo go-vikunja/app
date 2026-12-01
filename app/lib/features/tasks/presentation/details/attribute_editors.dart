@@ -38,10 +38,10 @@ sealed class _DueChoice {
   const new();
 }
 
-final class _DueAt extends _DueChoice {
-  const new(this.moment);
+final class _DueOn extends _DueChoice {
+  const new(this.option);
 
-  final DateTime moment;
+  final DateShortcutOption option;
 }
 
 final class _PickDue extends _DueChoice {
@@ -119,15 +119,16 @@ bool dueChangeMergesReminders(Task task, DateTime? due) =>
 
 /// Sets [task]'s due date from Today, Tomorrow and Next week, each at the
 /// time it already has (else the user's default due time, else the next
-/// breakpoint after [now]), from the date picker, or clears it, with "Due
-/// … · Undo". A due date that would put two reminders on one moment is
-/// asked about first; with the screen that asked gone, it is not written,
-/// and that is said.
+/// breakpoint), from the date picker, or clears it, with "Due … · Undo".
+/// The [clock] dates a shortcut again when it is chosen, as the sheet can
+/// have been open past midnight or a default time. A due date that would
+/// put two reminders on one moment is asked about first; with the screen
+/// that asked gone, it is not written, and that is said.
 Future<void> editDueDate(
   BuildContext context, {
   required TaskRepository repository,
   required Task task,
-  required DateTime now,
+  required DateTime Function() clock,
   required DisplaySettings display,
 }) => _withLatest(context, task, (latest) async {
   final l10n = context.l10n;
@@ -138,18 +139,17 @@ Future<void> editDueDate(
   final formatter = MomentFormatter.of(context, display);
   final due = task.dueDate?.toLocal();
   final dueDay = due == null ? null : DateTime(due.year, due.month, due.day);
+  DateTime dated(DateTime day, DateTime now) => dayWithTime(
+    day,
+    current: task.dueDate,
+    now: now,
+    defaultTime: display.defaultDueTime,
+  );
+  final now = clock();
   final shortcuts = [
     for (final option in buildDateShortcuts(now))
       if (dueDateShortcuts.contains(option.shortcut))
-        (
-          option,
-          dayWithTime(
-            option.day,
-            current: task.dueDate,
-            now: now,
-            defaultTime: display.defaultDueTime,
-          ),
-        ),
+        (option, dated(option.day, now)),
   ];
   final picked = await showOptionSheet<_DueChoice>(
     context,
@@ -157,7 +157,7 @@ Future<void> editDueDate(
     options: [
       for (final (option, moment) in shortcuts)
         SheetOption(
-          value: _DueAt(moment),
+          value: _DueOn(option),
           label: shortcutLabel(l10n, option.shortcut),
           subtitle: formatter.absolute(moment),
           subtitleSemanticsLabel: formatter.semanticsLabel(moment),
@@ -172,14 +172,15 @@ Future<void> editDueDate(
   switch (picked) {
     case null:
       return;
-    case _DueAt(moment: final at):
-      moment = at;
+    case _DueOn(:final option):
+      final chosenAt = clock();
+      moment = dated(shortcutDayAt(option, chosenAt), chosenAt);
     case _PickDue():
       if (!context.mounted) return;
       final chosen = await pickDateTime(
         context,
         current: task.dueDate,
-        now: now,
+        clock: clock,
         display: display,
       );
       if (chosen == null) return;

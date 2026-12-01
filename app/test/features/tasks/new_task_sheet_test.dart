@@ -390,6 +390,103 @@ void main() {
     expect(tester.widget<ChoiceChip>(today).selected, isFalse);
   });
 
+  testWidgets("Upcoming's today is dated again while it stays the due date: "
+      'a default time that passes gives 23:59 on the chip and at Add (QA-8)', (
+    tester,
+  ) async {
+    harness.now = DateTime(2026, 10, 10, 20, 55);
+    await harness.pumpApp(tester);
+    routerOf(tester).go(AppRoutes.upcoming);
+    await tester.pumpAndSettle();
+    await openSheet(tester);
+    expect(
+      chipText(en.shortcutAtTime(en.shortcutToday, '9:00 PM')),
+      findsOneWidget,
+    );
+    await typeLine(tester, 'Buy milk');
+
+    // Before the minute tick redraws the sheet.
+    harness.now = DateTime(2026, 10, 10, 21, 1);
+    await tester.tap(addButton());
+    await tester.pumpAndSettle();
+    expect(
+      harness.service.submits.single.fallbackDueDate,
+      DateTime(2026, 10, 10, 23, 59).toUtc(),
+    );
+
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    harness.now = DateTime(2026, 10, 10, 20, 59);
+    await openSheet(tester);
+    expect(
+      chipText(en.shortcutAtTime(en.shortcutToday, '9:00 PM')),
+      findsOneWidget,
+    );
+    harness.now = DateTime(2026, 10, 10, 21, 0, 30);
+    await tester.pump(ClockTick.period);
+    await tester.pumpAndSettle();
+    expect(
+      chipText(en.shortcutAtTime(en.shortcutToday, '9:00 PM')),
+      findsOneWidget,
+    );
+    harness.now = DateTime(2026, 10, 10, 21, 1, 30);
+    await tester.pump(ClockTick.period);
+    await tester.pumpAndSettle();
+    expect(
+      chipText(en.shortcutAtTime(en.shortcutToday, '11:59 PM')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets("a time picked on Upcoming's sheet stays, also one equal to "
+      "the day's own, when the clock passes it", (tester) async {
+    harness.now = DateTime(2026, 10, 10, 20, 55);
+    await harness.pumpApp(tester);
+    routerOf(tester).go(AppRoutes.upcoming);
+    await tester.pumpAndSettle();
+    await openSheet(tester);
+    await typeLine(tester, 'Buy milk');
+    await tapInSheet(tester, en.newTaskPickDate);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    harness.now = DateTime(2026, 10, 10, 21, 1, 30);
+    await tester.pump(ClockTick.period);
+    await tester.pumpAndSettle();
+    expect(
+      chipText(en.shortcutAtTime(en.shortcutToday, '9:00 PM')),
+      findsOneWidget,
+    );
+    await tester.tap(addButton());
+    await tester.pumpAndSettle();
+    expect(
+      harness.service.submits.single.fallbackDueDate,
+      DateTime(2026, 10, 10, 21).toUtc(),
+    );
+  });
+
+  testWidgets("past midnight Upcoming's day keeps the moment the sheet "
+      'shows, as the user chose that day there', (tester) async {
+    harness.now = DateTime(2026, 10, 10, 23, 50);
+    await harness.pumpApp(tester);
+    routerOf(tester).go(AppRoutes.upcoming);
+    await tester.pumpAndSettle();
+    await openSheet(tester);
+    await typeLine(tester, 'Buy milk');
+
+    harness.now = DateTime(2026, 10, 11, 0, 5);
+    await tester.pump(ClockTick.period);
+    await tester.pumpAndSettle();
+    await tester.tap(addButton());
+    await tester.pumpAndSettle();
+    expect(
+      harness.service.submits.single.fallbackDueDate,
+      DateTime(2026, 10, 10, 23, 59).toUtc(),
+    );
+  });
+
   testWidgets('a due day the sheet opens with is a removable chip at the '
       "user's default due time", (tester) async {
     harness.settings = const UserSettings(defaultDueTime: ClockTime(17, 45));

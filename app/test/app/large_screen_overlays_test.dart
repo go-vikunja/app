@@ -200,7 +200,7 @@ void main() {
           pickDateTime(
             _page(tester),
             current: sweepNow,
-            now: sweepNow,
+            clock: () => sweepNow,
             display: const DisplaySettings(),
           ),
         );

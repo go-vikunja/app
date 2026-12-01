@@ -92,9 +92,9 @@ sealed class _DueChoice {
 }
 
 final class _DueOn extends _DueChoice {
-  const new(this.day);
+  const new(this.option);
 
-  final DateTime day;
+  final DateShortcutOption option;
 }
 
 final class _PickDue extends _DueChoice {
@@ -108,9 +108,11 @@ final class _ClearDue extends _DueChoice {
 /// Sets the due date of [tasks] from Today, Tomorrow and Next week, each
 /// task keeping its time of day (else the user's default due time, else
 /// the next breakpoint; on today never a time that has passed), from the
-/// date and time picker, the same moment for all, or clears it. Asks once
-/// when some of them would get two reminders on one moment. Says "Due date
-/// changed for N tasks · Undo". False when nothing was written.
+/// date and time picker, the same moment for all, or clears it. A
+/// shortcut is dated when it is chosen, as the sheet can have been open
+/// past midnight or a default time. Asks once when some of them would get
+/// two reminders on one moment. Says "Due date changed for N tasks ·
+/// Undo". False when nothing was written.
 Future<bool> rescheduleTasks(
   BuildContext context,
   WidgetRef ref,
@@ -120,17 +122,17 @@ Future<bool> rescheduleTasks(
   final repository = ref.read(taskRepositoryProvider);
   if (repository == null || tasks.isEmpty) return false;
   final l10n = context.l10n;
-  final now = ref.read(clockProvider)();
+  final clock = ref.read(clockProvider);
   final display = ref.read(displaySettingsProvider);
   final localizations = MaterialLocalizations.of(context);
   final picked = await showOptionSheet<_DueChoice>(
     context,
     title: title,
     options: [
-      for (final option in buildDateShortcuts(now))
+      for (final option in buildDateShortcuts(clock()))
         if (dueDateShortcuts.contains(option.shortcut))
           SheetOption(
-            value: _DueOn(option.day),
+            value: _DueOn(option),
             label: shortcutLabel(l10n, option.shortcut),
             subtitle: localizations.formatMediumDate(option.day),
           ),
@@ -142,7 +144,9 @@ Future<bool> rescheduleTasks(
   if (picked == null || !context.mounted) return false;
   final DateTime? Function(Task task) dueOf;
   switch (picked) {
-    case _DueOn(:final day):
+    case _DueOn(:final option):
+      final now = clock();
+      final day = shortcutDayAt(option, now);
       dueOf = (task) => dayWithTime(
         day,
         current: task.dueDate,
@@ -153,7 +157,7 @@ Future<bool> rescheduleTasks(
       final chosen = await pickDateTime(
         context,
         current: null,
-        now: now,
+        clock: clock,
         display: display,
       );
       if (chosen == null || !context.mounted) return false;

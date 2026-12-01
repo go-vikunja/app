@@ -160,7 +160,7 @@ void main() {
           page(tester),
           repository: data.tasks,
           task: task(id),
-          now: now,
+          clock: () => now,
           display: display,
         ),
       );
@@ -882,7 +882,7 @@ void main() {
           context,
           repository: data.tasks,
           task: task(2),
-          now: now,
+          clock: () => now,
           display: slashed,
         ),
         (tester) => tapIn(tester, find.byType(BottomSheet), en.shortcutToday),
@@ -893,7 +893,7 @@ void main() {
           context,
           repository: data.tasks,
           task: task(2),
-          now: now,
+          clock: () => now,
           display: slashed,
         ),
         (tester) =>
@@ -988,7 +988,7 @@ void main() {
           context,
           repository: data.tasks,
           task: task(2),
-          now: now,
+          clock: () => now,
           display: slashed,
         ),
       );
@@ -1046,7 +1046,7 @@ void main() {
           screen.context,
           repository: data.tasks,
           task: task(2),
-          now: now,
+          clock: () => now,
           display: slashed,
         ),
       );
@@ -1069,7 +1069,7 @@ void main() {
           screen.context,
           repository: data.tasks,
           task: task(2),
-          now: now,
+          clock: () => now,
           display: slashed,
         ),
       );

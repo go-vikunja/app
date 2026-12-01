@@ -59,7 +59,7 @@ class RelationRow extends StatelessWidget {
           ? null
           : IconButton(
               onPressed: onRemove,
-              tooltip: l10n.taskRelationRemove,
+              tooltip: l10n.taskRelationRemoveNamed(task.title),
               icon: const Icon(Icons.link_off),
             ),
     );

@@ -66,7 +66,7 @@ void main() {
       pickDateTime(
         context,
         current: DateTime(2026, 10, 19, 9, 30),
-        now: now,
+        clock: () => now,
         display: display,
       ),
     ),
@@ -171,7 +171,7 @@ void main() {
         onOpen: (context) async => picked = await pickDateTime(
           context,
           current: DateTime(2026, 10, 19, 9, 30),
-          now: now,
+          clock: () => now,
           display: display,
         ),
       );
@@ -347,7 +347,7 @@ void main() {
         onOpen: (context) async => picked = await pickDateTime(
           context,
           current: DateTime(2026, 10, 19, 9, 30),
-          now: now,
+          clock: () => now,
           display: const DisplaySettings(timeFormat: TimeFormat.twelveHour),
         ),
       );
