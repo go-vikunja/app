@@ -30,6 +30,10 @@ CI_JOB_SCRIPTS = {
     'ios': {'tool/ci/ios.sh'},
 }
 RELEASE_JOBS = ('build', 'build-ios', 'secret-scope', 'publish', 'publish-ios', 'dry-run', 'dry-run-ios')
+# The one cache outside .cache/: the sqlite3 build hook keeps its downloads
+# there and takes one again only when it matches its package's SHA-256.
+SQLITE_CACHE_PATH = ['.dart_tool/hooks_runner/shared/sqlite3/build/download-*',
+                     '!.dart_tool/hooks_runner/shared/sqlite3/build/download-*/*.tmp']
 SIGNING_SECRETS = ('KEYSTORE_BASE64', 'KEY_PROPERTIES', 'APK_KEYSTORE_BASE64', 'APK_KEY_PROPERTIES')
 PLAY_SECRET = 'GOOGLE_PLAY_SERVICE_ACCOUNT_JSON'
 S3_SECRETS = ('S3_ACCESS_KEY', 'S3_SECRET_KEY', 'S3_ENDPOINT', 'S3_BUCKET', 'S3_REGION')
@@ -382,7 +386,7 @@ class GitHubWorkflowsTest(unittest.TestCase):
         self.assertEqual(list(self.matrix['jobs']), ['contract'])
         job = self.matrix['jobs']['contract']
         self.assertEqual(job['if'], f"github.event_name != 'schedule' || {OFFICIAL}")
-        self.assertEqual(kinds(job), ['actions/checkout', 'actions/cache', 'actions/cache', 'run'])
+        self.assertEqual(kinds(job), ['actions/checkout'] + ['actions/cache'] * 3 + ['run'])
         self.assertEqual(runs(job), ['tool/ci/contract.sh'])
         self.assertEqual(step_running(job, 'tool/ci/contract.sh')['env'],
                          {'VIKUNJA_APP_TEST_VIKUNJA_IMAGE': '${{ matrix.image }}',
@@ -458,10 +462,12 @@ class GitHubWorkflowsTest(unittest.TestCase):
                     self.assertTrue(files)
                     for path in files:
                         self.assertTrue(os.path.isfile(os.path.join(ROOT, path)), path)
-                for path in step['with']['path'].split('\n'):
-                    if path.strip():
-                        self.assertTrue(path.strip().startswith('.cache/'), path)
-                        self.assertNotIn('..', path)
+                paths = [path.strip() for path in step['with']['path'].split('\n') if path.strip()]
+                if paths == SQLITE_CACHE_PATH:
+                    continue
+                for path in paths:
+                    self.assertTrue(path.startswith('.cache/'), path)
+                    self.assertNotIn('..', path)
         for label, job in [*((name, self.release['jobs'][name]) for name in RELEASE_JOBS),
                            *self.crowdin['jobs'].items()]:
             with self.subTest(label):
@@ -470,6 +476,29 @@ class GitHubWorkflowsTest(unittest.TestCase):
                     if action(step).startswith('actions/setup-'):
                         self.assertNotIn('cache', step.get('with', {}))
                 self.assertNotIn('restore-keys', json.dumps(job))
+
+    def test_the_sqlite_cache(self):
+        def sqlite_caches(job):
+            return [step for step in steps_using(job, 'actions/cache')
+                    if [path.strip() for path in step['with']['path'].split('\n') if path.strip()]
+                    == SQLITE_CACHE_PATH]
+
+        building = {'ci.yaml: checks': self.ci['jobs']['checks'], 'ci.yaml: contract': self.ci['jobs']['contract'],
+                    'ci.yaml: android': self.ci['jobs']['android'],
+                    'contract-matrix.yaml: contract': self.matrix['jobs']['contract']}
+        for label, job in building.items():
+            with self.subTest(label):
+                (step,) = sqlite_caches(job)
+                self.assertEqual(step['with']['key'],
+                                 "sqlite3-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pubspec.lock') }}")
+                self.assertEqual(step['with']['restore-keys'], 'sqlite3-${{ runner.os }}-${{ runner.arch }}-')
+                self.assertLess(steps(job).index(step), kinds(job).index('run'), 'restored before the first script')
+        # iOS links the system's SQLite, and a release builds without caches.
+        others = [('ci.yaml: ios', self.ci['jobs']['ios']),
+                  *((f'release.yaml: {name}', self.release['jobs'][name]) for name in RELEASE_JOBS)]
+        for label, job in others:
+            with self.subTest(label):
+                self.assertEqual(sqlite_caches(job), [])
 
     def test_node_matches_the_editor(self):
         with open(EDITOR_NODE, encoding='utf-8') as f:
