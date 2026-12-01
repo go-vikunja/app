@@ -50,7 +50,8 @@ const _monthAbbreviations = [
   'dec',
 ];
 
-// The grammar is English only, like on the web, so these stay untranslated.
+// The grammar is English only, like on the web, so these stay untranslated
+// and are marked as English, so that screen readers speak them in English.
 // The calendar dates are the 27th of next month, so that a copied example
 // is never overdue.
 List<String> _dateExamples(DateTime now) {
@@ -81,6 +82,8 @@ List<String> _dateExamples(DateTime now) {
     'in 30 minutes',
   ];
 }
+
+const _english = Locale('en');
 
 const _timeExamples = ['at 15:00', 'at 3pm', '@ 9am'];
 const _repeatExamples = [
@@ -115,11 +118,16 @@ class QuickAddHelpSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final example =
-        '${l10n.quickAddHelpExampleTask} '
-        '${prefixes.label}${l10n.quickAddHelpExampleLabel} '
-        '${prefixes.project}${l10n.quickAddHelpExampleProject} '
-        '${prefixes.priority}3 tomorrow at 9:00 every week';
+    final example = TextSpan(
+      text:
+          '${l10n.quickAddHelpExampleTask} '
+          '${prefixes.label}${l10n.quickAddHelpExampleLabel} '
+          '${prefixes.project}${l10n.quickAddHelpExampleProject} '
+          '${prefixes.priority}3 ',
+      children: const [
+        TextSpan(text: 'tomorrow at 9:00 every week', locale: _english),
+      ],
+    );
     final modeName = switch (mode) {
       QuickAddMagicMode.todoist => 'Todoist',
       _ => 'Vikunja',
@@ -191,9 +199,9 @@ class QuickAddHelpSheet extends StatelessWidget {
           children: [
             Text(l10n.quickAddHelpEnglish),
             Text(l10n.quickAddHelpDatesBody),
-            _Examples(_dateExamples(now)),
+            _Examples(_dateExamples(now), locale: _english),
             Text(l10n.quickAddHelpTimesBody),
-            const _Examples(_timeExamples),
+            const _Examples(_timeExamples, locale: _english),
           ],
         ),
         _Section(
@@ -201,7 +209,7 @@ class QuickAddHelpSheet extends StatelessWidget {
           icon: Icons.repeat,
           title: l10n.quickAddHelpRepeatsTitle,
           children: [
-            const _Examples(_repeatExamples),
+            const _Examples(_repeatExamples, locale: _english),
             Text(l10n.quickAddHelpRepeatsBody),
           ],
         ),
@@ -272,22 +280,27 @@ class _Section extends StatelessWidget {
 }
 
 class _Examples extends StatelessWidget {
-  const new(this.examples);
+  const new(this.examples, {this.locale});
 
   final List<String> examples;
+  final Locale? locale;
 
   @override
   Widget build(BuildContext context) => Wrap(
     spacing: 6,
     runSpacing: 6,
-    children: [for (final example in examples) _Code(example)],
+    children: [
+      for (final example in examples)
+        _Code(TextSpan(text: example, locale: locale)),
+    ],
   );
 }
 
 class _Code extends StatelessWidget {
-  const new(this.text);
+  const new(this.span);
 
-  final String text;
+  // Only a span's locale reaches screen readers, not the Text's.
+  final TextSpan span;
 
   @override
   Widget build(BuildContext context) {
@@ -299,8 +312,8 @@ class _Code extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        child: Text(
-          text,
+        child: Text.rich(
+          span,
           style: theme.textTheme.bodyMedium?.merge(AppTheme.monospace),
         ),
       ),

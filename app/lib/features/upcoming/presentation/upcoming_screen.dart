@@ -528,10 +528,21 @@ class _UpcomingSections extends StatelessWidget {
     final theme = Theme.of(context);
     final local = now.toLocal();
     final today = DateTime(local.year, local.month, local.day);
-    final days = [
+    // A day's heading with its first row, then each further row on its
+    // own, so that a long day is built lazily.
+    final dayEntries = [
       for (final section in sections)
-        if (section is DaySection) section,
+        if (section is DaySection) ...[
+          (section: section, row: 0),
+          for (var row = 1; row < section.tasks.length; row++)
+            (section: section, row: row),
+        ],
     ];
+    final entryIndex = <Key, int>{
+      for (final (index, (:section, :row)) in dayEntries.indexed)
+        row == 0 ? ValueKey(section.day) : ValueKey(section.tasks[row].id):
+            index,
+    };
     final subtitleText = Text(
       subtitle,
       style: theme.textTheme.bodyMedium?.copyWith(
@@ -611,19 +622,33 @@ class _UpcomingSections extends StatelessWidget {
                   itemCount: tasks.length,
                   itemBuilder: (context, index) => _row(context, tasks[index]),
                 ),
-            if (days.isNotEmpty)
+            if (dayEntries.isNotEmpty)
               SliverPadding(
                 padding: const EdgeInsets.only(top: 16),
                 sliver: SliverList.builder(
-                  itemCount: days.length,
+                  itemCount: dayEntries.length,
+                  // A row keeps its state when the rows above it change.
+                  findChildIndexCallback: (key) => entryIndex[key],
                   itemBuilder: (context, index) {
-                    final DaySection(:day, :tasks) = days[index];
-                    return TimelineDay(
-                      key: ValueKey(day),
-                      day: day,
-                      title: dayTitle(context, day, now),
-                      today: day == today,
-                      rows: [for (final task in tasks) _row(context, task)],
+                    final (section: DaySection(:day, :tasks), :row) =
+                        dayEntries[index];
+                    if (row == 0) {
+                      return TimelineDayHead(
+                        key: ValueKey(day),
+                        day: day,
+                        title: dayTitle(context, day, now),
+                        today: day == today,
+                        count: tasks.length,
+                        firstRow: tasks.isEmpty
+                            ? null
+                            : _row(context, tasks.first),
+                      );
+                    }
+                    final task = tasks[row];
+                    return TimelineDayRow(
+                      key: ValueKey(task.id),
+                      last: row == tasks.length - 1,
+                      row: _row(context, task),
                     );
                   },
                 ),

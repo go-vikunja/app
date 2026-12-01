@@ -15,8 +15,8 @@ remote_dump=/data/local/tmp/vikunja-e2e-ui.xml
 remote_recording=/data/local/tmp/vikunja-e2e.mp4
 # The message keys the scripts look for on the screen.
 screen_keys="previousAppNoteTitle previousAppNoteSignInAgain previousAppNoteSignIn previousAppNoteSignedIn
-previousAppNoteWidgets previousAppNoteWidgetsAfterSignIn previousAppSigningIn connectTagline tabOverview
-crashReportsQuestionTitle crashReportsQuestionDecline"
+previousAppNoteWidgets previousAppNoteWidgetsAfterSignIn previousAppSigningIn firstSyncDone firstSyncContinue
+connectTagline tabOverview crashReportsQuestionTitle crashReportsQuestionDecline"
 passed=0
 failed=0
 skipped=0
@@ -311,6 +311,17 @@ shows() {
   ui find "${out}/${name}.xml" "$@"
 }
 
+# tap_on <name> <find arguments...>: taps the first node of the app in the
+# last dump of <name> that shows one of the texts; returns 1 when none does.
+tap_on() {
+  local name="$1" point
+  shift
+  point="$(ui point "${out}/${name}.xml" "$@")" || return 1
+  guard_device
+  # shellcheck disable=SC2086 # the point is two words, x and y.
+  adb_ shell input tap $point || die "cannot tap on ${serial}"
+}
+
 # wait_until <seconds> <name> <command...>: dumps the screen as <name> until
 # the command holds, then takes the screenshot <name>.png.
 wait_until() {
@@ -595,15 +606,12 @@ shows_or_asks() {
 # seconds (default 4, as it comes a moment after the shell), taps No thanks.
 # Returns 1 when it did not show: a build without a DSN, or answered before.
 decline_crash_reports() {
-  local name=crash-question point
+  local name=crash-question
   wait_until "${1:-4}" "$name" asks_about_crash_reports "$name" || return 1
-  if ! point="$(ui point "${out}/${name}.xml" crashReportsQuestionDecline)"; then
+  if ! tap_on "$name" crashReportsQuestionDecline; then
     fail "the crash reports question has $(ui string en crashReportsQuestionDecline) (see ${name}.png)"
     return 0
   fi
-  guard_device
-  # shellcheck disable=SC2086 # the point is two words, x and y.
-  adb_ shell input tap $point || die "cannot tap on ${serial}"
   if wait_until 10 "$name" crash_question_gone "$name"; then
     pass "a build with crash reports asked once; $(ui string en crashReportsQuestionDecline) declined them"
   else

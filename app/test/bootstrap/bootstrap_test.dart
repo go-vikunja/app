@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/router/app_router.dart';
+import 'package:vikunja_mobile/app/router/splash_screen.dart';
 import 'package:vikunja_mobile/app/vikunja_app.dart';
 import 'package:vikunja_mobile/bootstrap/bootstrap.dart';
 import 'package:vikunja_mobile/core/auth/account_registry.dart';
@@ -14,8 +15,11 @@ import 'package:vikunja_mobile/core/crash_reports/crash_report_providers.dart';
 import 'package:vikunja_mobile/core/platform/launch_theme.dart';
 import 'package:vikunja_mobile/core/previous_app/previous_app_record.dart';
 import 'package:vikunja_mobile/core/settings/appearance_settings.dart';
+import 'package:vikunja_mobile/core/settings/user_settings_providers.dart';
+import 'package:vikunja_mobile/core/sync/sync_status.dart';
 import 'package:vikunja_mobile/features/onboarding/application/previous_app.dart';
 import 'package:vikunja_mobile/features/onboarding/presentation/connect/connect_server_screen.dart';
+import 'package:vikunja_mobile/features/sync/presentation/first_sync_screen.dart';
 
 import '../helpers/auth_fakes.dart';
 import '../helpers/crash_report_fakes.dart';
@@ -24,6 +28,7 @@ import '../helpers/launch_theme_fakes.dart';
 import '../helpers/previous_app_fakes.dart';
 import '../helpers/pump_app.dart';
 import '../helpers/server_connections.dart';
+import '../helpers/sync_fakes.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -203,6 +208,67 @@ void main() {
     release.complete();
     await tester.pumpAndSettle();
     expect(find.byType(ConnectServerScreen), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    container.dispose();
+  });
+
+  testWidgets('after a slow account read the settings stay kept, and an '
+      'account synced before waits on the splash for its engine, never '
+      'passing the first-sync screen', (tester) async {
+    final release = Completer<void>();
+    final auth = AuthFakes();
+    final entry = await auth.seedAccount(
+      fullServer270(),
+      tokens: issueTokens(issuedAt: DateTime.now().toUtc()),
+    );
+    auth.preferences.values[installMarkerKey] = '1';
+    auth.preferences.beforeRead = (key) async {
+      if (key == AccountRegistry.storageKey) await release.future;
+    };
+    final now = DateTime.now();
+    final sync = SyncFakes(now: now);
+    final account = AccountDataFakes(now: now, restored: false)
+      ..settings = const UserSettings(weekStart: 1);
+    sync.accounts[entry.id] = account;
+    final container = createAppContainer(
+      overrides: [
+        ...appOverrides(auth: auth, sync: sync),
+        previousAppPlatformProvider.overrideWithValue(
+          FakePreviousAppPlatform(),
+        ),
+        ...crashReportOverrides(dsn: null),
+      ],
+    );
+    var prepared = false;
+    unawaited(prepareFirstFrame(container).then((_) => prepared = true));
+    await tester.pump(startupReadLimit);
+    expect(prepared, isTrue);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const VikunjaApp(),
+      ),
+    );
+    release.complete();
+    for (var frame = 0; frame < 10; frame++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byType(SplashScreen), findsOneWidget);
+      expect(find.byType(FirstSyncScreen), findsNothing);
+    }
+    // Only bootstrap's listener keeps them while the splash shows.
+    expect(container.read(userSettingsProvider).value?.weekStart, 1);
+
+    account.engine.emit(SyncIdle(lastSyncedAt: now));
+    for (var frame = 0; frame < 10; frame++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byType(FirstSyncScreen), findsNothing);
+    }
+    await tester.pumpAndSettle();
+    expect(
+      container.read(appRouterProvider).state.matchedLocation,
+      AppRoutes.overview,
+    );
     await tester.pumpWidget(const SizedBox());
     container.dispose();
   });

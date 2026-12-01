@@ -86,12 +86,16 @@ Future<void> prepareFirstFrame(ProviderContainer container) async {
   // Behind the native launch screen, so the router starts on its first
   // real screen in the colours it keeps. A timed-out wait must not cancel
   // migration: keep listening for the registry, including after a retry.
+  // The appearance starts before the read, so that its limit skips neither
+  // the theme nor the settings' listener.
   try {
     final accountsRead = container.read(accountsProvider.future);
     final migration = _migrateAfterAccountRead(container, previousApp);
+    final appearance = loadAppearance(container);
     final accounts = await accountsRead.timeout(startupReadLimit);
     await Future.wait([
-      loadAppearance(container),
+      appearance,
+      loadAccountSettings(container),
       migration,
       if (accounts.activeAccount case final entry?) ...[
         firstSyncStatus(container, entry.id),

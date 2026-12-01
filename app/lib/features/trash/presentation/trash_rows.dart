@@ -181,7 +181,7 @@ class TrashDeletedLines extends ConsumerWidget {
           container: true,
           label: deleted(formatter.spokenAbsolute(deletedAt)),
           excludeSemantics: true,
-          child: Text(deleted(formatter.relative(deletedAt, now: now))),
+          child: Text(deleted(formatter.past(deletedAt, now: now))),
         ),
         Text(l10n.trashDeletedForGoodIn(trashDaysLeft(deletedAt, now: now))),
       ],

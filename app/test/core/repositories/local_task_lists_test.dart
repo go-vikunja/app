@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/core/db/app_database.dart';
+import 'package:vikunja_mobile/core/filters/filter_zone.dart';
 import 'package:vikunja_mobile/core/outbox/outbox_sender.dart';
 import 'package:vikunja_mobile/core/repositories/local/local_task_repository.dart';
 import 'package:vikunja_mobile/core/repositories/task_lists.dart';
@@ -310,20 +311,23 @@ void main() {
       expect((await db.kanbanDao.load(70)).loadedAt, isNull);
     });
 
-    test("a view's relative dates are rounded in the user's time zone "
-        'setting, as the web asks for them', () async {
-      read.viewPositions[70] = {1: 10};
-      await repository.refreshProjectList(7, viewId: 70);
-      expect(read.tasks.queries.last.filterTimezone, isNull);
+    test(
+      "a view's relative dates are rounded in the zone the device's "
+      "filters use: the user's time zone setting, else the device's",
+      () async {
+        read.viewPositions[70] = {1: 10};
+        await repository.refreshProjectList(7, viewId: 70);
+        expect(read.tasks.queries.last.filterTimezone, deviceLocation().name);
 
-      await db.syncStateDao.write({
-        SyncStateKeys.userSettings: encodeUserSettings(
-          const UserSettings(timezone: 'Europe/Berlin'),
-        ),
-      });
-      await repository.refreshProjectList(7, viewId: 70);
-      expect(read.tasks.queries.last.filterTimezone, 'Europe/Berlin');
-    });
+        await db.syncStateDao.write({
+          SyncStateKeys.userSettings: encodeUserSettings(
+            const UserSettings(timezone: 'Europe/Berlin'),
+          ),
+        });
+        await repository.refreshProjectList(7, viewId: 70);
+        expect(read.tasks.queries.last.filterTimezone, 'Europe/Berlin');
+      },
+    );
 
     test('a long view takes several pages', () async {
       final many = [
@@ -616,10 +620,10 @@ void main() {
       );
     });
 
-    test("relative dates are rounded in the user's time zone setting, as "
-        'the web asks for them', () async {
+    test("relative dates are rounded in the zone the device's filters use: "
+        "the user's time zone setting, else the device's", () async {
       await repository.refreshSavedFilter(-3);
-      expect(read.tasks.queries.last.filterTimezone, isNull);
+      expect(read.tasks.queries.last.filterTimezone, deviceLocation().name);
 
       await db.syncStateDao.write({
         SyncStateKeys.userSettings: encodeUserSettings(

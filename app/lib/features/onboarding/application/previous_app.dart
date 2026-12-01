@@ -110,6 +110,9 @@ final class PreviousAppState {
 
   PreviousAppState withoutRecord() =>
       PreviousAppState(note: note, session: session);
+
+  PreviousAppState withoutNote() =>
+      PreviousAppState(record: record, session: session);
 }
 
 /// What this app took over from the previous Vikunja app it replaced on
@@ -202,6 +205,14 @@ class PreviousApp extends _$PreviousApp {
     }
     if (!ref.mounted) return;
     state = AsyncData((state.value ?? current).copyWith(session: outcome));
+  }
+
+  /// Drops the note once Continue on the first-sync screen was tapped, which
+  /// keeps it until then while the session was kept.
+  void acknowledgeNote() {
+    if (state.value case final current? when current.note != null) {
+      state = AsyncData(current.withoutNote());
+    }
   }
 
   /// Uses up the one try without sending the token, once Connect is offered:

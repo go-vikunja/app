@@ -406,6 +406,49 @@ void main() {
     );
   });
 
+  testWidgets('projects of the same title show their parents, and labels '
+      'of the same title who made them', (tester) async {
+    const anna = User(id: 7, username: 'anna', name: 'Anna');
+    const kim = User(id: 9, username: 'kim', name: 'Kim');
+    labels = FakeLabelRepository(
+      labels: const [
+        Label(id: 30, title: 'urgent', createdBy: anna),
+        Label(id: 31, title: 'Urgent', createdBy: kim),
+        Label(id: 2, title: 'Home', createdBy: anna),
+      ],
+    );
+    data.projects.all = [
+      ...data.projects.all,
+      sampleProject(id: 20, title: 'Work'),
+      sampleProject(id: 21, title: 'Home'),
+      sampleProject(id: 22, title: 'Backlog', parent: 20),
+      sampleProject(id: 23, title: 'Backlog', parent: 21),
+    ];
+    await openNewSavedFilter(tester);
+
+    await type(tester, 'project = ');
+    expect(chipLabels(tester), [
+      'Office',
+      'Garden',
+      'Work',
+      'Home',
+      'Work › Backlog',
+      'Home › Backlog',
+    ]);
+    await choose(tester, 'Home › Backlog');
+    expect(filterText(tester), 'project = 23 ');
+
+    await type(tester, 'project = 23 && labels in ');
+    expect(chipLabels(tester), ['Home', 'urgent', 'Urgent']);
+    expect(find.byTooltip(en.labelsCreatedBy('Anna')), findsOneWidget);
+    expect(find.byTooltip(en.labelsCreatedBy('Kim')), findsOneWidget);
+    expect(
+      tester.widget<ActionChip>(chip('urgent')).tooltip,
+      en.labelsCreatedBy('Anna'),
+    );
+    expect(tester.widget<ActionChip>(chip('Home')).tooltip, isNull);
+  });
+
   testWidgets('projects by title saved as ids, people by username', (
     tester,
   ) async {

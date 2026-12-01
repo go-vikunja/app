@@ -278,6 +278,7 @@ GoRouter appRouter(Ref ref) {
     ..listen(activeAccountIdProvider, (_, _) => checkAccount())
     ..listen(syncStatusProvider, (_, _) => checkAccount())
     ..listen(previousAppDecidingProvider, (_, _) => checkAccount())
+    ..listen(previousAppProvider, (_, _) => checkAccount())
     ..listen(
       notificationsOnboardingProvider,
       (_, next) => onboarded.value = next,
@@ -333,6 +334,10 @@ GoRouter appRouter(Ref ref) {
         accounts: registry,
         previousAppDeciding: ref.read(previousAppDecidingProvider),
         syncStatus: _syncStatusOfActive(ref, registry),
+        previousAppNotePending: _previousAppNotePending(
+          ref,
+          registry.value?.activeAccount?.id,
+        ),
         notificationsOnboarded: onboarded.value,
         hasServer: currentServer.value != null,
       );
@@ -677,7 +682,9 @@ typedef _RoutedAccount = ({
   bool previousAppDeciding,
   String? id,
   bool guest,
+  bool statusLoading,
   bool firstSyncDue,
+  bool previousAppNotePending,
 });
 
 /// Each value [_redirect] and the guest gate read of the registry and the
@@ -685,26 +692,50 @@ typedef _RoutedAccount = ({
 _RoutedAccount _routedAccount(Ref ref) {
   final accounts = ref.read(accountsProvider);
   final active = accounts.value?.activeAccount;
+  final status = _syncStatusOfActive(ref, accounts);
   return (
     reading: accountsStillOpening(accounts),
     previousAppDeciding: ref.read(previousAppDecidingProvider),
     id: active?.id,
     guest: active?.account.isLinkShare ?? false,
-    firstSyncDue: needsFirstSync(_syncStatusOfActive(ref, accounts).value),
+    statusLoading: _statusLoading(status),
+    firstSyncDue: needsFirstSync(status.value),
+    previousAppNotePending: _previousAppNotePending(ref, active?.id),
   );
 }
+
+/// The previous app's note waits on the first-sync screen for Continue
+/// while its session was kept for the active account.
+bool _previousAppNotePending(Ref ref, String? activeId) =>
+    switch (ref.read(previousAppProvider).value) {
+      PreviousAppState(
+        note: _?,
+        session: PreviousAppSessionKept(:final accountId),
+      ) =>
+        accountId == activeId,
+      _ => false,
+    };
+
+/// The engine has not reported yet: not the same as a first sync due.
+bool _statusLoading(AsyncValue<SyncStatus> status) =>
+    status is AsyncLoading<SyncStatus> && !status.hasValue;
 
 /// The account registry, the sync state and the onboarding flag are local,
 /// so the start screen never waits for the network. Signed in, the shell
 /// waits for the account's first full sync (and for its engine to report
 /// at all), then for the notification setup, once per device; the splash
-/// holds until the flag is read, which bootstrap does before the first
-/// frame, and while the start decides on the previous app's session.
+/// holds until the flag is read and the active account's engine has
+/// reported, which bootstrap waits for before the first frame unless the
+/// account list is slow (why: an account synced before never passes the
+/// first-sync screen), and while the start decides on the previous app's
+/// session. With that session kept, the first-sync screen stays after the
+/// sync until its note was read.
 String? _redirect({
   required String location,
   required AsyncValue<AccountRegistryState> accounts,
   required bool previousAppDeciding,
   required AsyncValue<SyncStatus> syncStatus,
+  required bool previousAppNotePending,
   required AsyncValue<bool> notificationsOnboarded,
   required bool hasServer,
 }) {
@@ -729,13 +760,14 @@ String? _redirect({
       ? true
       : notificationsOnboarded.value;
   return switch (location) {
+    AppRoutes.splash when _statusLoading(syncStatus) => null,
     AppRoutes.splash when !synced => AppRoutes.firstSync,
     AppRoutes.splash => switch (onboarded) {
       null => null,
       false => AppRoutes.notificationsSetup,
       true => AppRoutes.overview,
     },
-    AppRoutes.firstSync when synced =>
+    AppRoutes.firstSync when synced && !previousAppNotePending =>
       onboarded == false ? AppRoutes.notificationsSetup : AppRoutes.overview,
     AppRoutes.notificationsSetup when !synced => AppRoutes.firstSync,
     AppRoutes.notificationsSetup when onboarded ?? true => AppRoutes.overview,

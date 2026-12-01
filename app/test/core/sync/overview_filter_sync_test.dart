@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/core/db/app_database.dart';
+import 'package:vikunja_mobile/core/filters/filter_zone.dart';
 import 'package:vikunja_mobile/core/repositories/list_preferences.dart';
 import 'package:vikunja_mobile/core/repositories/local/local_list_preferences.dart';
 import 'package:vikunja_mobile/core/repositories/task_lists.dart';
@@ -291,6 +292,23 @@ void main() {
         client.requests.indexOf(overviewRequest),
         greaterThan(lastTaskPage),
       );
+    });
+
+    test("its relative dates are rounded in the zone the device's filters "
+        "use: the user's time zone setting, else the device's", () async {
+      settings = const UserSettings(filterIdUsedOnOverview: -14);
+      await engine().ensureInitialSync();
+      expect(client.requests.last, overviewRequest);
+      expect(client.tasks.queries.last.filterTimezone, deviceLocation().name);
+
+      settings = const UserSettings(
+        filterIdUsedOnOverview: -14,
+        timezone: 'Europe/Berlin',
+      );
+      now = now.add(const Duration(hours: 1));
+      await engine().refresh();
+      expect(client.requests.last, overviewRequest);
+      expect(client.tasks.queries.last.filterTimezone, 'Europe/Berlin');
     });
 
     test('a refresh downloads it again, and a background run too', () async {

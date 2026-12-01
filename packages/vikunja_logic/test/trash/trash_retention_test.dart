@@ -32,7 +32,7 @@ void main() {
     expect(daysLeftAfter(trashRetention - const Duration(seconds: 1)), 1);
   });
 
-  test('exactly 30 days later: 0, deleted for good today', () {
+  test('exactly 30 days later: 0, deleted for good soon', () {
     expect(daysLeftAfter(trashRetention), 0);
   });
 

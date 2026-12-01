@@ -18,6 +18,7 @@ import 'package:vikunja_mobile/features/filters/presentation/filter_text_control
 import 'package:vikunja_mobile/features/labels/presentation/label_color_dot.dart';
 import 'package:vikunja_mobile/features/projects/application/projects_provider.dart';
 import 'package:vikunja_mobile/features/quick_add/application/known_users_provider.dart';
+import 'package:vikunja_mobile/features/quick_add/application/project_references.dart';
 import 'package:vikunja_mobile/features/tasks/application/label_providers.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_formatting.dart';
 
@@ -567,6 +568,11 @@ class _FilterFieldState extends ConsumerState<FilterField>
                 (name != null && foldForSearch(name).contains(needle)));
         void insertValue(String value) =>
             _complete(completion, filterValueText(value, list: list));
+        final labelTitles = [for (final label in labels) label.title];
+        final named = [
+          for (final project in projects)
+            if (!project.isPseudo) project,
+        ];
         final values = switch (kind) {
           FilterFieldKind.done => [
             for (final value in const ['true', 'false'])
@@ -601,13 +607,17 @@ class _FilterFieldState extends ConsumerState<FilterField>
                 _SuggestionChip(
                   avatar: LabelChipAvatar(hexColor: label.hexColor),
                   label: label.title,
+                  tooltip: switch (label.createdBy) {
+                    final creator?
+                        when !_titleIsUnique(label.title, labelTitles) =>
+                      l10n.labelsCreatedBy(creator.displayName),
+                    _ => null,
+                  },
                   onPressed: () {
                     // A title a value cannot hold, or another label's
                     // too, goes as its id.
                     if (canBeFilterValue(label.title, list: list) &&
-                        _titleIsUnique(label.title, [
-                          for (final other in labels) other.title,
-                        ])) {
+                        _titleIsUnique(label.title, labelTitles)) {
                       insertValue(label.title);
                       return;
                     }
@@ -623,12 +633,11 @@ class _FilterFieldState extends ConsumerState<FilterField>
                   avatar: project.isArchived
                       ? const Icon(Icons.archive_outlined)
                       : ProjectIcon(hexColor: project.hexColor),
-                  label: project.title,
+                  label: projectLabel(project, named),
                   onPressed: () {
                     if (canBeFilterValue(project.title, list: list) &&
                         _titleIsUnique(project.title, [
-                          for (final other in projects)
-                            if (!other.isPseudo) other.title,
+                          for (final other in named) other.title,
                         ])) {
                       insertValue(project.title);
                       return;

@@ -45,8 +45,9 @@ final class MomentFormatter {
           ) !=
           HourFormat.h;
 
-  /// Where the app says how far away [moment] is: task rows, the metadata
-  /// line, comments and the inbox.
+  /// Where the app says how far away [moment] is: the dates of task rows;
+  /// [past] for the moments the server stamped (the metadata line, comments,
+  /// the inbox, the trash and sessions).
   String relative(DateTime moment, {required DateTime now}) {
     if (chosenAbsolute(moment) case final text?) return text;
     if (settings.dateDisplay == DateDisplay.relative &&
@@ -55,6 +56,13 @@ final class MomentFormatter {
     }
     return formatRelativeTime(l10n, moment, now: now);
   }
+
+  /// [relative] for a moment the server stamped, which has passed: never
+  /// "in 2 minutes", while the tick lags behind a fresh download or the
+  /// server's clock runs ahead. A picked absolute format shows [moment].
+  String past(DateTime moment, {required DateTime now}) =>
+      chosenAbsolute(moment) ??
+      relative(moment.isAfter(now) ? now : moment, now: now);
 
   /// Where the app shows [moment] itself: the detail sheet's dates and
   /// reminders, the edit page and the new-task sheet.

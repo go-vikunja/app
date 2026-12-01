@@ -248,7 +248,7 @@ class _SessionsPageState extends ConsumerState<SessionsPage> with LatestReads {
               current: session.id == currentId,
               lastActive: switch (session.lastActive ?? session.created) {
                 final moment? => l10n.sessionsLastActive(
-                  formatter.relative(moment, now: now),
+                  formatter.past(moment, now: now),
                 ),
                 null => null,
               },
@@ -442,7 +442,7 @@ class _SessionDetails extends ConsumerWidget {
         if (lastActive != null)
           field(
             l10n.sessionsLastActiveLabel,
-            formatter.relative(lastActive, now: now),
+            formatter.past(lastActive, now: now),
           ),
         if (created != null)
           field(l10n.sessionsSignedIn, formatter.absolute(created)),

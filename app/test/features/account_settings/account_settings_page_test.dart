@@ -230,6 +230,27 @@ void main() {
     },
   );
 
+  testWidgets(
+    'explains at the priorities row that it changes only the flags, never '
+    'which tasks are listed',
+    (tester) async {
+      await pumpPage(tester);
+      final row = find.widgetWithText(
+        ListTile,
+        en.accountSettingsMinimumPriority,
+      );
+      await scrollTo(tester, row);
+
+      expect(
+        find.descendant(
+          of: row,
+          matching: find.text(en.accountSettingsMinimumPriorityHelp),
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+
   testWidgets('leaves the theme to the Account tab', (tester) async {
     await pumpPage(tester);
 
@@ -812,6 +833,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(en.accountSettingsNeedsConnection), findsOneWidget);
+      await scrollTo(tester, control);
       expect(tester.widget<SwitchListTile>(control).value, isFalse);
       expect(tester.widget<SwitchListTile>(control).onChanged, isNull);
       await scrollTo(tester, find.text(en.accountSettingsOffline));
@@ -863,6 +885,7 @@ void main() {
 
       expect(find.text(en.actionFailureConnectionSettings), findsWidgets);
       expect(find.text(en.accountSettingsNeedsConnection), findsNothing);
+      await scrollTo(tester, control);
       expect(tester.widget<SwitchListTile>(control).value, isFalse);
       expect(tester.widget<SwitchListTile>(control).onChanged, isNotNull);
       await scrollTo(tester, find.text(en.connectionOpenSettings));

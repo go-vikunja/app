@@ -92,7 +92,9 @@ final _hostRules = <(RegExp, String Function(Match))>[
 /// [text] through the app's redaction (`redactSecrets`), without server
 /// addresses, IP addresses, file paths and ids (32 hex characters, UUIDs),
 /// at most 1,000 characters. [hosts] are the registered servers' hosts,
-/// replaced wherever they appear.
+/// replaced wherever they appear as a whole name, also after a dot
+/// (`cdn.example.org` for `example.org`), but not inside a word
+/// (`VikunjaApi` for `vikunja`).
 String scrubCrashReportText(String text, {Iterable<String> hosts = const []}) {
   var result = redactSecrets(text);
   for (final (pattern, replacement) in _hostRules) {
@@ -101,7 +103,10 @@ String scrubCrashReportText(String text, {Iterable<String> hosts = const []}) {
   for (final host in hosts) {
     if (host.length < 3) continue;
     result = result.replaceAll(
-      RegExp(RegExp.escape(host), caseSensitive: false),
+      RegExp(
+        '(?<![\\w-])${RegExp.escape(host)}(?![\\w-])',
+        caseSensitive: false,
+      ),
       serverPlaceholder,
     );
   }
@@ -215,7 +220,9 @@ SentryEvent scrubCrashReport(
     // ignore: deprecated_member_use
     event.extra = _scrubMap(extra, scrub);
   }
-  _scrubContexts(event.contexts, scrub);
+  // The allowlisted contexts name no server: a one-word host such as
+  // `vikunja` would garble the app's name and identifier.
+  _scrubContexts(event.contexts, scrubCrashReportText);
   for (final image in event.debugMeta?.images ?? const <DebugImage>[]) {
     image
       ..codeFile = _withoutInstallFolder(image.codeFile)

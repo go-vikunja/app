@@ -228,6 +228,31 @@ void main() {
     );
   });
 
+  testWidgets('a notification stamped by a server clock ahead of the '
+      "device's reads now, not in 2 minutes", (tester) async {
+    data.activity.notifications = [
+      inboxNotification(
+        id: 6,
+        name: 'task.comment',
+        created: now.add(const Duration(minutes: 2)),
+        payload: comment.payload,
+      ),
+    ];
+    await openInbox(tester);
+
+    expect(
+      find.descendant(
+        of: find.ancestor(
+          of: inInbox(find.text(commentText)),
+          matching: find.byType(ListTile),
+        ),
+        matching: find.text(en.relativeNow),
+      ),
+      findsOneWidget,
+    );
+    expect(inInbox(find.text(en.relativeInMinutes(2))), findsNothing);
+  });
+
   testWidgets('unread rows are bold and announced as unread', (tester) async {
     final semantics = tester.ensureSemantics();
     usePhoneSurface(tester, logicalSize: const Size(400, 1400));

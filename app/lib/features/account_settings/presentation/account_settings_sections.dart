@@ -322,6 +322,7 @@ Widget defaultsSection({
           l10n,
           TaskPriority.fromValue(settings.effectiveMinimumPriority),
         ),
+        help: l10n.accountSettingsMinimumPriorityHelp,
         error: errors[AccountSettingsField.minimumPriority],
         onTap: editing.whenChangeable(
           () => onChoose<TaskPriority>(

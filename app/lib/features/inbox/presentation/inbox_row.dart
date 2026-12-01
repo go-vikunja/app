@@ -50,7 +50,7 @@ class InboxRow extends ConsumerWidget {
               style: theme.textTheme.bodyMedium,
             ),
           Text(
-            formatter.relative(item.created, now: now),
+            formatter.past(item.created, now: now),
             semanticsLabel: formatter.semanticsLabel(item.created),
             style: detailStyle,
           ),

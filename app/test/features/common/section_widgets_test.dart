@@ -335,11 +335,12 @@ void main() {
         'Accounts',
       ),
       'Upcoming day': (
-        TimelineDay(
+        TimelineDayHead(
           day: DateTime(2026, 10, 10),
           title: 'Accounts',
           today: false,
-          rows: [tile()],
+          count: 1,
+          firstRow: tile(),
         ),
         'Accounts\n${en.sectionTaskCount(1)}',
       ),

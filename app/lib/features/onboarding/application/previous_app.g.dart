@@ -206,7 +206,7 @@ final class PreviousAppProvider
   PreviousApp create() => PreviousApp();
 }
 
-String _$previousAppHash() => r'3d99d95d94732145cfa86a4284b9aea09f6811e1';
+String _$previousAppHash() => r'be9b18e8ef78964983bd6746894cb2efeb96611c';
 
 /// What this app took over from the previous Vikunja app it replaced on
 /// Android, for Connect and the first sync.

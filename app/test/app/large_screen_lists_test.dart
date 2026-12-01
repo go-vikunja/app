@@ -391,7 +391,9 @@ void main() {
         rows: find.byElementPredicate(
           (element) =>
               element.widget is TaskRow &&
-              element.findAncestorWidgetOfExactType<TimelineDay>() == null,
+              element.findAncestorWidgetOfExactType<TimelineDayHead>() ==
+                  null &&
+              element.findAncestorWidgetOfExactType<TimelineDayRow>() == null,
         ),
         margin: 16,
         root: false,

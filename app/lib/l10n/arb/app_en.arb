@@ -1424,6 +1424,14 @@
     "description": "Progress text on the first-sync screen before the download of the account's data starts."
   },
   "firstSyncCancel": "Cancel and sign out",
+  "firstSyncDone": "Your tasks are on this device.",
+  "@firstSyncDone": {
+    "description": "First-sync screen after the sync has finished, while the note about the previous app (previousAppNoteTitle) waits for firstSyncContinue; shown only on the first start after the update from the previous app with its session kept."
+  },
+  "firstSyncContinue": "Continue",
+  "@firstSyncContinue": {
+    "description": "Button on the first-sync screen after the sync, below firstSyncDone: goes on to the notification setup or the Overview, after the user has read the note about the previous app."
+  },
   "syncPhaseAccount": "Checking your account…",
   "syncPhaseProjects": "Loading projects…",
   "syncPhaseLabels": "Loading labels…",
@@ -3913,7 +3921,7 @@
   "@boardDeleteColumnTitle": {
     "description": "Title of the confirmation for deleting a kanban column."
   },
-  "boardDeleteColumnBody": "Are you sure you want to delete the column “{column}”?",
+  "boardDeleteColumnBody": "“{column}” will be deleted from this board.",
   "@boardDeleteColumnBody": {
     "description": "Body of the confirmation for deleting a kanban column; column is the column's title, for example Doing.",
     "placeholders": {
@@ -5026,7 +5034,10 @@
   "@savedFilterFavouriteHint": {
     "description": "Subtitle of the Favorite switch on the saved filter form."
   },
-  "savedFilterFilterRequired": "A saved filter needs a filter.",
+  "savedFilterFilterRequired": "Enter a filter.",
+  "@savedFilterFilterRequired": {
+    "description": "Error under the filter field of the saved filter form when it is empty."
+  },
   "savedFilterCreated": "Saved filter created",
   "savedFilterSaved": "Saved filter saved",
   "savedFilterDeleted": "Saved filter deleted",
@@ -5223,7 +5234,14 @@
   "projectEditDescription": "Description",
   "projectEditNoDescription": "No description",
   "syncProblemDescriptionConflict": "The description was changed on the web too.",
-  "syncProblemRecurringScheduleConflict": "This repeating task moved to its next occurrence. Some changes could not be safely applied again, so the server’s version was kept for them. Keep your version to apply them now, except anything that has changed since, or discard them.",
+  "syncProblemRecurringScheduleKept": "This repeating task moved to its next occurrence. Some changes could not be safely applied again, so the server's version was kept for them.",
+  "@syncProblemRecurringScheduleKept": {
+    "description": "Sync notice of a repeating task whose changes from this device arrived after the server had moved it to its next occurrence. syncProblemRecurringScheduleKeep follows when Keep my version is offered."
+  },
+  "syncProblemRecurringScheduleKeep": "Tap Keep my version to apply them now, except anything that has changed since, or Discard to drop them.",
+  "@syncProblemRecurringScheduleKeep": {
+    "description": "Follows syncProblemRecurringScheduleKept when the held changes include something besides dates and reminders, so the Keep my version (syncProblemKeepMine) and Discard (syncProblemDiscard) buttons are both shown. “them” are the changes that were not applied."
+  },
   "syncProblemHeldChanges": "Not applied: {changes}",
   "@syncProblemHeldChanges": {
     "description": "Under a repeating task's sync notice: the comma-separated fields it held back.",
@@ -5380,7 +5398,11 @@
   "accountSettingsQuickAddMagicTodoist": "Todoist",
   "accountSettingsMinimumPriority": "Priorities shown from",
   "@accountSettingsMinimumPriority": {
-    "description": "The lowest priority task rows show, the web's minimum visible task priority."
+    "description": "The lowest priority whose flag task rows show (the web's minimum visible task priority); every task stays listed."
+  },
+  "accountSettingsMinimumPriorityHelp": "Task rows show the priority from this level up. No task is hidden.",
+  "@accountSettingsMinimumPriorityHelp": {
+    "description": "Help line under the Priorities shown from row in Account settings. The setting changes only which task rows show a priority flag, never which tasks are listed."
   },
   "accountSettingsOverviewFilter": "Overview shows",
   "@accountSettingsOverviewFilter": {
@@ -5396,7 +5418,10 @@
   "accountSettingsTimeAndLanguage": "Time and language",
   "accountSettingsTimezone": "Time zone",
   "accountSettingsTimezoneServerDefault": "The server's default",
-  "accountSettingsTimezoneHelp": "For saved filters, emails and reminders sent by the server. The app shows times in this device's zone.",
+  "accountSettingsTimezoneHelp": "For dates in filters and for emails and reminders sent by the server. While none is set, filters use this device's zone. The app shows times in this device's zone.",
+  "@accountSettingsTimezoneHelp": {
+    "description": "Help line under the Time zone row in Account settings. The app places a filter's dates (now/d, bare dates) in this zone, on the device and in what it asks the server for; while the setting is empty (The server's default), in the device's zone. The server uses the setting for its emails and reminders."
+  },
   "accountSettingsTimezoneSearch": "Search time zones",
   "accountSettingsTimezoneDevice": "This device",
   "accountSettingsTimezoneSameAsDevice": "Same time as this device",
@@ -6151,6 +6176,36 @@
       }
     }
   },
+  "upcomingTodaySemantics": "Today, {day}, {count, plural, =0{nothing open} one{{count} open} other{{count} open}}",
+  "@upcomingTodaySemantics": {
+    "description": "Screen reader: label of today's day in Upcoming's day strip, which is shown tonal.",
+    "placeholders": {
+      "day": {
+        "type": "String",
+        "example": "Wed, Oct 14"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "2"
+      }
+    }
+  },
+  "upcomingPastDaySemantics": "{day}, {count, plural, =0{nothing open} one{{count} overdue} other{{count} overdue}}",
+  "@upcomingPastDaySemantics": {
+    "description": "Screen reader: label of a day before today in Upcoming's day strip: every open task due that day is overdue, which the strip shows with red dots.",
+    "placeholders": {
+      "day": {
+        "type": "String",
+        "example": "Mon, Oct 12"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "1"
+      }
+    }
+  },
   "upcomingShowDayHint": "Show only this day",
   "@upcomingShowDayHint": {
     "description": "Screen reader: hint of a day in Upcoming's day strip that is not selected."
@@ -6329,7 +6384,10 @@
     "description": "Hint in the field for any emoji in the add-reaction sheet; the system keyboard offers them."
   },
   "reactionOtherAdd": "Add",
-  "reactionTooLong": "At most 20 characters",
+  "reactionTooLong": "Enter at most 20 characters.",
+  "@reactionTooLong": {
+    "description": "Error under the field for any emoji in the add-reaction sheet; a reaction holds at most 20 characters."
+  },
   "reactionAddMine": "add your reaction",
   "@reactionAddMine": {
     "description": "Screen reader hint for a tap on a reaction chip the user has not reacted with."
@@ -6681,7 +6739,7 @@
   },
   "labelsCreatedBy": "By {name}",
   "@labelsCreatedBy": {
-    "description": "Who created another person's label.",
+    "description": "Who created a label: on the labels page for another person's label, and as the tooltip of a label suggestion in the filter builder when another label has the same title (also the user's own).",
     "placeholders": {
       "name": {
         "type": "String",
@@ -6758,7 +6816,10 @@
   },
   "labelsColour": "Color",
   "labelsCustomColour": "Custom color",
-  "labelsCustomColourHelper": "Six hex digits, like 1973ff",
+  "labelsCustomColourHelper": "Three or six hex digits, like 1973ff",
+  "@labelsCustomColourHelper": {
+    "description": "Helper under the Custom color field of the label form; 1973ff is an example value and stays as it is."
+  },
   "labelsCustomColourInvalid": "Enter three or six hex digits.",
   "labelsDescription": "Description",
   "labelsNoDescription": "No description",
@@ -7163,9 +7224,9 @@
       }
     }
   },
-  "trashDeletedForGoodIn": "{days, plural, =0{Deleted forever today} one{Deleted forever in {days} day} other{Deleted forever in {days} days}}",
+  "trashDeletedForGoodIn": "{days, plural, =0{Deleted forever soon} one{Deleted forever in {days} day} other{Deleted forever in {days} days}}",
   "@trashDeletedForGoodIn": {
-    "description": "Line of a task or project on the trash page: the whole days left until the server deletes it forever.",
+    "description": "Line of a task or project on the trash page: the whole days left until the server deletes it forever. 0: the 30 days are over and the server deletes it at its next hourly cleanup; it can still be restored until then.",
     "placeholders": {
       "days": {
         "type": "int",
@@ -7539,9 +7600,9 @@
       }
     }
   },
-  "projectTimelineEmptyBody": "Choose another date range or show tasks without dates.",
+  "projectTimelineEmptyBody": "Choose another date range or turn on “Show undated”.",
   "@projectTimelineEmptyBody": {
-    "description": "Below the empty timeline's title while tasks without dates are hidden."
+    "description": "Below the empty timeline's title while tasks without dates are hidden. Show undated is the name of the filter chip above the timeline (projectTimelineShowUndated)."
   },
   "projectTimelineEmptyRangeBody": "Choose another date range.",
   "@projectTimelineEmptyRangeBody": {
@@ -9366,7 +9427,7 @@
   "@connectionHeaderNameEmpty": {
     "description": "Header name validation."
   },
-  "connectionHeaderNameInvalid": "Not a valid header name.",
+  "connectionHeaderNameInvalid": "Enter a valid header name.",
   "@connectionHeaderNameInvalid": {
     "description": "Header name validation: not an HTTP token."
   },
@@ -9386,11 +9447,11 @@
   "@connectionHeaderValueNonAscii": {
     "description": "Header value validation."
   },
-  "connectionHeaderValueTooLong": "At most 4 KB.",
+  "connectionHeaderValueTooLong": "Shorten the value to 4 KB or less.",
   "@connectionHeaderValueTooLong": {
     "description": "Header value validation."
   },
-  "connectionHeadersTooMany": "At most 10 headers.",
+  "connectionHeadersTooMany": "Remove headers to keep at most 10.",
   "@connectionHeadersTooMany": {
     "description": "Header list validation."
   },

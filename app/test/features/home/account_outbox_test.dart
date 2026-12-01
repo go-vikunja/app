@@ -467,8 +467,12 @@ void main() {
     await pumpAccountTab(tester);
 
     expect(
-      find.textContaining(en.syncProblemRecurringScheduleConflict),
+      find.textContaining(en.syncProblemRecurringScheduleKept),
       findsNWidgets(2),
+    );
+    expect(
+      find.textContaining(en.syncProblemRecurringScheduleKeep),
+      findsOneWidget,
     );
     expect(find.text(en.retry), findsNothing);
     expect(find.text(en.syncProblemDiscard), findsNWidgets(2));

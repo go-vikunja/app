@@ -125,14 +125,16 @@ class _DayPill extends StatelessWidget {
         past ? colors.error : colors.primary,
       ),
     };
+    final date = MaterialLocalizations.of(context).formatMediumDate(day);
     return Semantics(
       container: true,
       button: true,
       selected: selected,
-      label: l10n.upcomingDaySemantics(
-        MaterialLocalizations.of(context).formatMediumDate(day),
-        openCount,
-      ),
+      label: today
+          ? l10n.upcomingTodaySemantics(date, openCount)
+          : past
+          ? l10n.upcomingPastDaySemantics(date, openCount)
+          : l10n.upcomingDaySemantics(date, openCount),
       hint: selected ? l10n.upcomingShowRangeHint : l10n.upcomingShowDayHint,
       onTap: onTap,
       excludeSemantics: true,

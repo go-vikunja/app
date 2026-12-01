@@ -124,7 +124,10 @@ void main() {
         ),
       ),
       [
-        en.syncProblemRecurringScheduleConflict,
+        [
+          en.syncProblemRecurringScheduleKept,
+          en.syncProblemRecurringScheduleKeep,
+        ].join(' '),
         en.syncProblemHeldChanges(
           '${en.syncProblemHeldValue(en.taskEditTitleLabel, 'Mine')}, '
           '${en.taskEditProject}',
@@ -146,7 +149,10 @@ void main() {
         projectName: (id) => id == 4 ? 'Home' : null,
       ),
       [
-        en.syncProblemRecurringScheduleConflict,
+        [
+          en.syncProblemRecurringScheduleKept,
+          en.syncProblemRecurringScheduleKeep,
+        ].join(' '),
         en.syncProblemHeldChanges(
           [
             en.syncProblemHeldValue(en.taskDetailDescription, 'Buy oat milk'),
@@ -154,6 +160,25 @@ void main() {
             en.syncProblemHeldValue(en.taskDetailPriority, en.priorityHigh),
           ].join(', '),
         ),
+      ].join('\n'),
+    );
+  });
+
+  test('an outdated recurring schedule holding only dates offers no Keep '
+      'my version', () {
+    expect(
+      describeSyncProblem(
+        en,
+        problem(
+          recurringScheduleConflict,
+          changes: TaskChanges(
+            dueDate: DateChange.set(DateTime.utc(2026, 10, 12)),
+          ),
+        ),
+      ),
+      [
+        en.syncProblemRecurringScheduleKept,
+        en.syncProblemHeldSchedule(en.taskDetailDueDate),
       ].join('\n'),
     );
   });

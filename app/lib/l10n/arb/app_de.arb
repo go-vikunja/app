@@ -5067,7 +5067,6 @@
   "projectEditDescription": "Beschreibung",
   "projectEditNoDescription": "Keine Beschreibung",
   "syncProblemDescriptionConflict": "Die Beschreibung wurde auch im Web geändert.",
-  "syncProblemRecurringScheduleConflict": "Diese wiederkehrende Aufgabe ist zum nächsten Termin übergegangen. Einige Änderungen ließen sich nicht sicher erneut übernehmen, deshalb wurde dafür die Version des Servers beibehalten. Behalte deine Version, um sie jetzt anzuwenden, außer was sich seitdem geändert hat, oder verwirf sie.",
   "syncProblemHeldChanges": "Nicht übernommen: {changes}",
   "@syncProblemHeldChanges": {
     "description": "Under a repeating task's sync notice: the comma-separated fields it held back.",

@@ -5,6 +5,7 @@ import 'package:vikunja_api/vikunja_api.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/core/db/app_database.dart';
 import 'package:vikunja_mobile/core/db/sent_view_moves.dart';
+import 'package:vikunja_mobile/core/filters/filter_zone.dart';
 import 'package:vikunja_mobile/core/filters/local_filters.dart';
 import 'package:vikunja_mobile/core/repositories/list_preferences.dart';
 import 'package:vikunja_mobile/core/repositories/task_lists.dart';
@@ -28,8 +29,10 @@ Future<Page<Task>> _direct(Future<Page<Task>> Function() send) => send();
 /// snapshot is rewritten only when its tasks or their order changed, so an
 /// unchanged filter leaves the lists on screen alone; the snapshots of
 /// other filters go, and so does this one's once the device evaluates the
-/// filter. Every request goes through [request]. A failed download is
-/// logged, not thrown: the Overview keeps the previous one.
+/// filter. Relative dates in the filter are rounded in the zone of the
+/// device's filters ([_filterZone]). Every request goes through [request].
+/// A failed download is logged, not thrown: the Overview keeps the previous
+/// one.
 Future<void> downloadOverviewFilter({
   required AppDatabase db,
   required VikunjaReadClient client,
@@ -44,6 +47,7 @@ Future<void> downloadOverviewFilter({
     return;
   }
   final key = overviewSnapshotKey(filter.projectId);
+  final zone = await _filterZone(db);
   final Map<int, Task> tasks;
   try {
     tasks = await collectPages<Task>(
@@ -55,6 +59,7 @@ Future<void> downloadOverviewFilter({
             sort: TaskQuery.dueDateSort,
             page: page,
             perPage: perPage,
+            filterTimezone: zone,
           ),
         ),
       ),
@@ -81,12 +86,12 @@ Future<void> downloadOverviewFilter({
 /// A saved filter's tasks into its snapshot: the Overview's request
 /// without its `done = false`, so the done tasks come too unless the filter
 /// leaves them out itself, as in the web's list of it; relative dates in
-/// the filter rounded in the user's time zone setting as the web asks for
-/// them. The open ones come first, all of them; the done ones, most
-/// recently done first, only until more than [SavedFilterTasks.doneLimit]
-/// are in, as the list shows no more. Always rewritten, so its `loadedAt`
-/// says when the list was last checked. Throws the download's
-/// `VikunjaFailure`; the previous snapshot stays then.
+/// the filter rounded in the zone of the device's filters ([_filterZone]).
+/// The open ones come first, all of them; the done ones, most recently done
+/// first, only until more than [SavedFilterTasks.doneLimit] are in, as the
+/// list shows no more. Always rewritten, so its `loadedAt` says when the
+/// list was last checked. Throws the download's `VikunjaFailure`; the
+/// previous snapshot stays then.
 Future<void> downloadSavedFilter({
   required AppDatabase db,
   required VikunjaReadClient client,
@@ -94,7 +99,7 @@ Future<void> downloadSavedFilter({
   required int pseudoProjectId,
   required DateTime Function() now,
 }) async {
-  final zone = await _timezoneSetting(db);
+  final zone = await _filterZone(db);
   final tasks = await collectPages<Task>(
     fetch: (page) => client.tasks.listInProject(
       pseudoProjectId,
@@ -125,8 +130,8 @@ const _openThenRecentlyDone = [
 
 /// A view's tasks with their positions in it, all pages, sorted by
 /// position like the web's List view, into the view's snapshot. Relative
-/// dates in the view's filter are rounded in the user's time zone setting,
-/// as the web asks for them. Throws the download's `VikunjaFailure`; the
+/// dates in the view's filter are rounded in the zone of the device's
+/// filters ([_filterZone]). Throws the download's `VikunjaFailure`; the
 /// previous snapshot stays then.
 Future<void> downloadViewSnapshot({
   required AppDatabase db,
@@ -137,7 +142,7 @@ Future<void> downloadViewSnapshot({
   required DateTime Function() now,
 }) => _inTurn(db, viewId, () async {
   final mark = SentViewMoves.of(db).mark;
-  final zone = await _timezoneSetting(db);
+  final zone = await _filterZone(db);
   final tasks = await collectPages<Task>(
     fetch: (page) => client.tasks.listInView(
       projectId,
@@ -177,8 +182,8 @@ const _boardPageLimit = 50;
 /// of which more pages were loaded before, those pages again, so the
 /// cards the user scrolled to stay. A card the server lists in two buckets
 /// (a filter-mode board) stays in the first. Relative dates in the view's
-/// filter are rounded in the user's time zone setting. Throws the
-/// download's `VikunjaFailure`; the previous board stays then.
+/// filter are rounded in the zone of the device's filters ([_filterZone]).
+/// Throws the download's `VikunjaFailure`; the previous board stays then.
 Future<void> downloadBoard({
   required AppDatabase db,
   required VikunjaReadClient client,
@@ -190,7 +195,7 @@ Future<void> downloadBoard({
   // A change the server makes while the board is read counts as newer.
   final startedAt = now().toUtc();
   final mark = SentViewMoves.of(db).mark;
-  final zone = await _timezoneSetting(db);
+  final zone = await _filterZone(db);
   final size = _boardPageSize(perPage);
   final loadedBefore = await db.kanbanDao.loadedPages(viewId);
   final columns = await client.buckets.board(
@@ -318,7 +323,7 @@ Future<void> downloadNextBucketPage({
     bucketId,
     page: loaded + 1,
     perPage: size,
-    filterTimezone: await _timezoneSetting(db),
+    filterTimezone: await _filterZone(db),
   );
   await db.kanbanDao.appendToBucket(
     viewId,
@@ -337,12 +342,14 @@ Future<void> downloadNextBucketPage({
 int _boardPageSize(int perPage) =>
     perPage < 1 || perPage > _boardPageLimit ? _boardPageLimit : perPage;
 
-/// Null while the user has none stored.
-Future<String?> _timezoneSetting(AppDatabase db) async {
-  final zone = decodeUserSettings(
+/// The zone the device's filters use: the user's timezone setting, else
+/// the device's, so that a list the server filters agrees with one the
+/// device filters, also while the setting is empty.
+Future<String> _filterZone(AppDatabase db) async {
+  final setting = decodeUserSettings(
     (await db.syncStateDao.readAll())[SyncStateKeys.userSettings],
   ).timezone;
-  return zone.isEmpty ? null : zone;
+  return locationForFilters([setting]).name;
 }
 
 bool _sameOrder(Map<int, double> a, Map<int, double> b) {

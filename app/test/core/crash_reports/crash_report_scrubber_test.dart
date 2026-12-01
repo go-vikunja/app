@@ -84,6 +84,32 @@ void main() {
       expect(_scrub('localhost: no'), 'localhost: no');
     });
 
+    test('a host goes as a whole name in any case, also after a dot, but '
+        'not inside a word', () {
+      String scrub(String text, String host) =>
+          scrubCrashReportText(text, hosts: [host]);
+
+      expect(
+        scrub('Failed to reach vikunja:3456', 'vikunja'),
+        'Failed to reach <server>:3456',
+      );
+      expect(scrub('VIKUNJA down', 'vikunja'), '<server> down');
+      expect(scrub('at vikunja.lan', 'vikunja'), 'at <server>.lan');
+      expect(
+        scrub('cdn.example.org failed', 'example.org'),
+        'cdn.<server> failed',
+      );
+      for (final kept in [
+        'VikunjaApi',
+        'package:vikunja_mobile/core/sync/sync.dart',
+        'vikunja-app',
+      ]) {
+        expect(scrub(kept, 'vikunja'), kept);
+      }
+      expect(scrub('application', 'app'), 'application');
+      expect(scrub('the app crashed', 'app'), 'the <server> crashed');
+    });
+
     test('cuts a long text at 1,000 characters', () {
       final scrubbed = _scrub('word ' * 400);
       expect(scrubbed.length, 1001);
@@ -683,6 +709,38 @@ void main() {
         '/private/var/containers/Bundle/Application/app/Runner.app/Runner',
       );
       expect(macho.debugId, bundle);
+    });
+
+    test("a one-word host leaves the app's name and identifier, its "
+        'loggers and its packages', () {
+      final scrubbed = scrubCrashReport(
+        SentryEvent(
+          culprit: 'package:vikunja_mobile/core/sync/sync.dart',
+          message: SentryMessage('vikunja did not answer'),
+          breadcrumbs: [
+            Breadcrumb(
+              message: 'Retrying vikunja',
+              category: crashReportLogCategory,
+              data: const {'logger': 'VikunjaApi'},
+            ),
+          ],
+          contexts: Contexts(
+            app: SentryApp(name: 'Vikunja', identifier: 'io.vikunja.app'),
+          ),
+        ),
+        part: 'app',
+        hosts: ['vikunja'],
+      );
+
+      expect(scrubbed.contexts.app!.toJson(), {
+        'app_name': 'Vikunja',
+        'app_identifier': 'io.vikunja.app',
+      });
+      expect(scrubbed.culprit, 'package:vikunja_mobile/core/sync/sync.dart');
+      expect(scrubbed.message!.formatted, '<server> did not answer');
+      final [breadcrumb] = scrubbed.breadcrumbs!;
+      expect(breadcrumb.message, 'Retrying <server>');
+      expect(breadcrumb.data, {'logger': 'VikunjaApi'});
     });
 
     test("breadcrumbs: only the app's own, scrubbed", () {

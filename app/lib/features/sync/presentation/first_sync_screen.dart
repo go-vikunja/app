@@ -23,10 +23,12 @@ import 'package:vikunja_mobile/features/onboarding/presentation/previous_app_not
 import 'package:vikunja_mobile/features/session/application/sign_in_controller.dart';
 import 'package:vikunja_mobile/features/session/application/sign_out_controller.dart';
 import 'package:vikunja_mobile/features/session/presentation/sign_in_failure_message.dart';
+import 'package:vikunja_mobile/features/sync/application/sync_status_queries.dart';
 import 'package:vikunja_mobile/features/sync/presentation/sync_phase_label.dart';
 
 /// The full pull after sign-in. Routing keeps the shell away until the
-/// account's engine reports a completed first sync.
+/// account's engine reports a completed first sync, and while the previous
+/// app's note shows for a kept session, until Continue.
 class FirstSyncScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
@@ -100,6 +102,7 @@ class _FirstSyncScreenState extends ConsumerState<FirstSyncScreen> {
         note,
       _ => null,
     };
+    final waitsForContinue = previousAppNote != null && !needsFirstSync(status);
 
     // Like the shell: back must not end the isolate in the middle of a
     // sign-out.
@@ -182,7 +185,7 @@ class _FirstSyncScreenState extends ConsumerState<FirstSyncScreen> {
                               : null,
                         ),
                       ],
-                    ] else
+                    ] else if (!waitsForContinue)
                       switch (status) {
                         SyncFailed(:final failure) => DataFailureCard(
                           error: failure,
@@ -197,16 +200,29 @@ class _FirstSyncScreenState extends ConsumerState<FirstSyncScreen> {
                           ),
                         _ => _Progress(label: l10n.firstSyncPreparing),
                       },
-                    const SizedBox(height: 32),
-                    TextButton(
-                      onPressed: signingOut
-                          ? null
-                          : () => unawaited(_cancel(entry)),
-                      child: Text(
-                        signingOut ? l10n.homeSigningOut : l10n.firstSyncCancel,
-                        textAlign: TextAlign.center,
+                    // Also below the banner of a session that ended after
+                    // the sync, which the shell asks to renew as well.
+                    if (waitsForContinue) ...[
+                      if (sessionEnded) const SizedBox(height: 24),
+                      _Done(
+                        onContinue: () => ref
+                            .read(previousAppProvider.notifier)
+                            .acknowledgeNote(),
                       ),
-                    ),
+                    ] else ...[
+                      const SizedBox(height: 32),
+                      TextButton(
+                        onPressed: signingOut
+                            ? null
+                            : () => unawaited(_cancel(entry)),
+                        child: Text(
+                          signingOut
+                              ? l10n.homeSigningOut
+                              : l10n.firstSyncCancel,
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -214,6 +230,37 @@ class _FirstSyncScreenState extends ConsumerState<FirstSyncScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The sync has finished; the previous app's note above waits to be read.
+class _Done extends StatelessWidget {
+  const new({required this.onContinue});
+
+  final VoidCallback onContinue;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          container: true,
+          liveRegion: true,
+          child: Text(
+            l10n.firstSyncDone,
+            style: Theme.of(context).textTheme.titleMedium,
+            textAlign: TextAlign.center,
+          ),
+        ),
+        const SizedBox(height: 16),
+        FilledButton(
+          onPressed: onContinue,
+          child: Text(l10n.firstSyncContinue),
+        ),
+      ],
     );
   }
 }

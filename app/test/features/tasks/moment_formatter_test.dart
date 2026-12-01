@@ -277,6 +277,33 @@ void main() {
     });
   });
 
+  group('a past moment ahead of the tick', () {
+    final now = DateTime(2026, 10, 19, 12);
+    final ahead = now.add(const Duration(minutes: 3));
+
+    test('reads now, never "in 3 minutes"', () {
+      expect(formatter().past(ahead, now: now), en.relativeNow);
+      expect(
+        formatter(display: DateDisplay.relative).past(ahead, now: now),
+        en.relativeJustNow,
+      );
+      expect(
+        formatter().past(now.subtract(const Duration(minutes: 5)), now: now),
+        en.relativeMinutesAgo(5),
+      );
+    });
+
+    test('a picked absolute format shows the moment itself', () {
+      expect(
+        formatter(
+          display: DateDisplay.yearMonthDayDashed,
+          time: TimeFormat.twentyFourHour,
+        ).past(ahead, now: now),
+        '2026-10-19 12:03',
+      );
+    });
+  });
+
   group('never set', () {
     final now = DateTime(2026, 10, 19, 12);
 

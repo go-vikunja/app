@@ -1,6 +1,7 @@
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/core/attachments/upload_policy.dart';
+import 'package:vikunja_mobile/core/outbox/apply_task_changes.dart';
 import 'package:vikunja_mobile/core/outbox/sync_problem.dart';
 import 'package:vikunja_mobile/core/text/html_to_text.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_formatting.dart';
@@ -17,7 +18,12 @@ String describeSyncProblem(
     final held = _heldValues(l10n, changes, projectName);
     final schedule = _heldSchedule(l10n, changes);
     return [
-      l10n.syncProblemRecurringScheduleConflict,
+      [
+        l10n.syncProblemRecurringScheduleKept,
+        // Only where Keep my version shows, as dates and reminders alone
+        // belong to the previous occurrence.
+        if (!heldBody(changes).isEmpty) l10n.syncProblemRecurringScheduleKeep,
+      ].join(' '),
       if (held.isNotEmpty) l10n.syncProblemHeldChanges(held.join(', ')),
       if (schedule.isNotEmpty)
         l10n.syncProblemHeldSchedule(schedule.join(', ')),

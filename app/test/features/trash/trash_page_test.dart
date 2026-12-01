@@ -191,7 +191,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(en.trashDeletedForGoodIn(0), 'Deleted forever today');
+      expect(en.trashDeletedForGoodIn(0), 'Deleted forever soon');
       expect(en.trashDeletedForGoodIn(1), 'Deleted forever in 1 day');
       expect(en.trashDeletedForGoodIn(27), 'Deleted forever in 27 days');
     });

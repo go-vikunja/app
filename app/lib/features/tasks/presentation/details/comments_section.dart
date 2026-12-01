@@ -432,9 +432,9 @@ class CommentTile extends ConsumerWidget {
     final created = comment.created;
     final updated = comment.updated;
     final when = [
-      if (created != null) formatter.relative(created, now: now),
+      if (created != null) formatter.past(created, now: now),
       if (comment.isEdited && updated != null)
-        l10n.commentEdited(formatter.relative(updated, now: now)),
+        l10n.commentEdited(formatter.past(updated, now: now)),
     ].join(' · ');
     final whenLabel = [
       if (created != null) spoken(created),

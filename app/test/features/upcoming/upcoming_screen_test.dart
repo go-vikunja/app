@@ -15,6 +15,7 @@ import 'package:vikunja_mobile/features/common/presentation/list_section_header.
 import 'package:vikunja_mobile/features/inbox/presentation/inbox_button.dart';
 import 'package:vikunja_mobile/features/inbox/presentation/inbox_screen.dart';
 import 'package:vikunja_mobile/features/overview/presentation/overview_screen.dart';
+import 'package:vikunja_mobile/features/tasks/presentation/swipe_actions.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_row.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_write_feedback.dart';
 import 'package:vikunja_mobile/features/upcoming/presentation/day_strip.dart';
@@ -100,7 +101,8 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder day(String label) => find.bySemanticsLabel(RegExp('^$label, '));
+  Finder day(String label) =>
+      find.bySemanticsLabel(RegExp('^(?:Today, )?$label, '));
 
   testWidgets('shows the next seven days by day below the pinned overdue '
       "tasks, with each task's project", (tester) async {
@@ -393,7 +395,7 @@ void main() {
 
     expect(find.byType(DayStrip), findsOneWidget);
     for (final label in [
-      en.upcomingDaySemantics('Tue, Oct 13', 2),
+      en.upcomingTodaySemantics('Tue, Oct 13', 2),
       en.upcomingDaySemantics('Wed, Oct 14', 1),
       en.upcomingDaySemantics('Thu, Oct 15', 0),
       en.upcomingDaySemantics('Tue, Oct 20', 0),
@@ -422,6 +424,25 @@ void main() {
       en.sectionTomorrow,
       'Fri, Oct 16',
     ]);
+    semantics.dispose();
+  });
+
+  testWidgets('the day strip tells screen readers which day is today and '
+      "that a past day's open tasks are overdue", (tester) async {
+    data.listPreferences.setUpcoming(
+      const UpcomingPreferences(preset: DateRangePreset.thisWeek),
+    );
+    final semantics = tester.ensureSemantics();
+    await pumpUpcoming(tester);
+
+    for (final label in [
+      en.upcomingPastDaySemantics('Mon, Oct 12', 1),
+      en.upcomingTodaySemantics('Tue, Oct 13', 2),
+      en.upcomingDaySemantics('Wed, Oct 14', 1),
+      en.upcomingDaySemantics('Thu, Oct 15', 0),
+    ]) {
+      expect(find.bySemanticsLabel(label), findsOneWidget);
+    }
     semantics.dispose();
   });
 
@@ -673,7 +694,10 @@ void main() {
 
     expect(find.textContaining(de.rangeNext7Days), findsOneWidget);
     expect(find.textContaining('3 offen'), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('^Di., 13. Okt.')), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(de.upcomingTodaySemantics('Di., 13. Okt.', 2)),
+      findsOneWidget,
+    );
     expect(sectionTitles(tester).take(3), [
       de.sectionOverdue,
       de.sectionToday,
@@ -796,6 +820,80 @@ void main() {
     );
   });
 
+  testWidgets('a long day builds only the rows near the screen', (
+    tester,
+  ) async {
+    data.tasks.all = [
+      for (var id = 1; id <= 200; id++)
+        sampleTask(
+          id: id,
+          title: 'Task $id',
+          due: DateTime(2026, 10, 14, 8).add(Duration(minutes: id)),
+        ),
+    ];
+    usePhoneSurface(tester);
+    await pumpSignedInApp(tester, sync: data, now: now);
+    await openTab(tester, en.tabUpcoming);
+
+    expect(
+      find.byType(TaskRow, skipOffstage: false).evaluate().length,
+      lessThan(40),
+    );
+    expect(
+      tester
+          .widget<ListSectionHeader>(
+            find.widgetWithText(ListSectionHeader, en.sectionTomorrow),
+          )
+          .count,
+      200,
+    );
+    await tester.scrollUntilVisible(
+      find.text('Task 200'),
+      500,
+      scrollable: find
+          .descendant(
+            of: find.byType(UpcomingScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(find.text('Task 200'), findsOneWidget);
+    expect(
+      find.byType(TaskRow, skipOffstage: false).evaluate().length,
+      lessThan(40),
+    );
+  });
+
+  testWidgets("a day's row keeps its state when a row above it leaves", (
+    tester,
+  ) async {
+    data.tasks.all = [
+      for (var id = 1; id <= 5; id++)
+        sampleTask(
+          id: id,
+          title: 'Task $id',
+          due: DateTime(2026, 10, 14, 8).add(Duration(minutes: id)),
+        ),
+    ];
+    await pumpUpcoming(tester);
+    State<StatefulWidget> swipeOf(String title) => tester.state(
+      find.descendant(
+        of: find.widgetWithText(TaskRow, title),
+        matching: find.byType(SwipeActions),
+      ),
+    );
+    final state = swipeOf('Task 4');
+
+    data.tasks.all = [
+      for (final task in data.tasks.all)
+        if (task.id != 2) task,
+    ];
+    await tester.pumpAndSettle();
+
+    expect(rowTitles(tester), ['Task 1', 'Task 3', 'Task 4', 'Task 5']);
+    expect(swipeOf('Task 4'), same(state));
+  });
+
   group('large text', () {
     void useTextScale(WidgetTester tester, double scale) {
       tester.platformDispatcher.textScaleFactorTestValue = scale;
@@ -803,7 +901,7 @@ void main() {
     }
 
     Finder dayNumber(String number) => find.descendant(
-      of: find.byType(TimelineDay),
+      of: find.byType(TimelineDayHead),
       matching: find.text(number),
     );
 

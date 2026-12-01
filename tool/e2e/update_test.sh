@@ -171,7 +171,7 @@ sleep 1
 start_app
 screenshot first-frame
 if ((kept)); then
-  seen_progress=0 seen_note=0 shell_shown=0
+  seen_progress=0 seen_note=0 continued=0 shell_shown=0
   deadline=$((SECONDS + 120))
   while [[ -n "$recording_pid" ]] && ((SECONDS < deadline)); do
     if dump_screen first-start; then
@@ -187,6 +187,12 @@ if ((kept)); then
       fi
       if asks_about_crash_reports first-start; then
         decline_crash_reports 0 || true
+      elif ((!continued)) && shows first-start firstSyncDone; then
+        # The note stays after the sync until Continue (decision log: The
+        # previous app).
+        cp "${out}/first-start.xml" "${out}/synced-note.xml"
+        screenshot synced-note
+        if tap_on first-start firstSyncContinue; then continued=1; fi
       elif shows first-start "${synced[@]}"; then
         shell_shown=1
         break
@@ -204,14 +210,13 @@ if ((kept)); then
     tester_confirms "Connect showed the progress line while it kept the session" \
       "Does ${out}/first-start.mp4 show $(label previousAppSigningIn) (host ${host_port}) with Cancel?"
   fi
-  if ((seen_note)); then
-    pass "the first-sync screen showed the note that you're still signed in"
-    if ((old_widgets > 0)); then
-      check "the note asks to set up the previous app's widgets" shows note previousAppNoteWidgets
-    fi
-  else
-    tester_confirms "the first-sync screen showed the note that you're still signed in" \
-      "Does ${out}/first-start.mp4 show $(label previousAppNoteSignedIn)?"
+  check "the first-sync screen showed the note that you're still signed in" test "$seen_note" = 1
+  if ((seen_note && old_widgets > 0)); then
+    check "the note asks to set up the previous app's widgets" shows note previousAppNoteWidgets
+  fi
+  check "after the sync the note stayed with $(label firstSyncContinue), which was tapped" test "$continued" = 1
+  if ((continued)); then
+    check "the note was still there after the sync" shows synced-note previousAppNoteSignedIn
   fi
   check "the previous app's session was kept and the first sync shows the tasks" test "$shell_shown" = 1
   expect_theme light first-start

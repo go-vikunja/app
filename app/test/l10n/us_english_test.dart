@@ -12,6 +12,8 @@ final _british = RegExp(
   caseSensitive: false,
 );
 
+final _curlyApostrophe = RegExp('[‘’]');
+
 // ARB keys keep their British spelling, and descriptions name them.
 final _identifier = RegExp(r'\b[a-z]+(?:[A-Z][A-Za-z0-9]*)+\b');
 
@@ -83,6 +85,21 @@ void main() {
     };
 
     expect(british, isEmpty);
+  });
+
+  test('English messages, descriptions and native texts use the ASCII '
+      'apostrophe', () {
+    final curly = {
+      for (final MapEntry(:key, :value) in _arbTexts('en').entries)
+        if (_curlyApostrophe.hasMatch(value)) key: value,
+    };
+    final offenders = _offenders([
+      File('android/app/src/main/res/values/strings.xml'),
+      ..._widgetStrings('en'),
+    ], _curlyApostrophe.hasMatch);
+
+    expect(curly, isEmpty);
+    expect(offenders, isEmpty);
   });
 
   test('the native English texts use US spelling', () {

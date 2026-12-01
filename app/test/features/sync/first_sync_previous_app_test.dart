@@ -1,11 +1,16 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vikunja_mobile/app/router/app_router.dart';
+import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/core/auth/oauth_client.dart';
 import 'package:vikunja_mobile/core/sync/sync_status.dart';
+import 'package:vikunja_mobile/features/home/presentation/reauth_banner.dart';
 import 'package:vikunja_mobile/features/onboarding/application/previous_app.dart';
 import 'package:vikunja_mobile/features/onboarding/presentation/previous_app_note.dart';
+import 'package:vikunja_mobile/features/sync/presentation/first_sync_screen.dart';
 
+import '../../helpers/auth_fakes.dart';
 import '../../helpers/pump_app.dart';
 import '../../helpers/server_connections.dart';
 import '../../helpers/sync_fakes.dart';
@@ -25,23 +30,30 @@ void main() {
   final activeId = accountIdFor(fullServer270().rootUri, 7);
   const note = PreviousAppNote(serverFilledIn: true, placedWidgets: 0);
 
-  /// On the first-sync screen, with the run held open; the completer is
-  /// created here, in the test's zone.
+  /// On the first-sync screen, with the run held open until [run]
+  /// completes; a completer is created here, in the test's zone.
   Future<void> pumpFirstSync(
     WidgetTester tester,
-    PreviousAppState previous,
-  ) async {
+    PreviousAppState previous, {
+    Completer<void>? run,
+    bool onboarded = true,
+  }) async {
     final data = SyncFakes(now: now, status: const SyncNeverRun());
-    data.engine.onEnsureInitialSync = () => Completer<void>().future;
+    final held = run ?? Completer<void>();
+    data.engine.onEnsureInitialSync = () => held.future;
     await pumpSignedInApp(
       tester,
       sync: data,
+      auth: AuthFakes(notificationsOnboarded: onboarded),
       now: now,
       settle: false,
       overrides: [previousAppProvider.overrideWith(() => _Fixed(previous))],
     );
     await pumpUntil(tester, find.text(en.syncPhaseAccount));
   }
+
+  String location(WidgetTester tester) =>
+      containerOf(tester).read(appRouterProvider).state.matchedLocation;
 
   testWidgets('a kept session of the previous app shows the note, that the '
       'user is still signed in', (tester) async {
@@ -70,6 +82,88 @@ void main() {
     expect(find.text(en.previousAppNoteWidgets), findsOneWidget);
     expect(find.text(en.previousAppNoteWidgetsAfterSignIn), findsNothing);
   });
+
+  for (final (onboarded, next) in [
+    (false, AppRoutes.notificationsSetup),
+    (true, AppRoutes.overview),
+  ]) {
+    testWidgets('with a kept session the note stays after the sync, with '
+        'Continue, which goes on to $next', (tester) async {
+      final run = Completer<void>();
+      await pumpFirstSync(
+        tester,
+        PreviousAppState(note: note, session: PreviousAppSessionKept(activeId)),
+        run: run,
+        onboarded: onboarded,
+      );
+
+      run.complete();
+      await tester.pumpAndSettle();
+      expect(location(tester), AppRoutes.firstSync);
+      expect(find.byType(PreviousAppNoteCard), findsOneWidget);
+      expect(find.text(en.firstSyncDone), findsOneWidget);
+      expect(find.text(en.syncPhaseAccount), findsNothing);
+      expect(find.text(en.firstSyncCancel), findsNothing);
+
+      await tester.ensureVisible(find.text(en.firstSyncContinue));
+      await tester.tap(find.text(en.firstSyncContinue));
+      await tester.pumpAndSettle();
+      expect(location(tester), next);
+      expect(find.byType(FirstSyncScreen), findsNothing);
+      expect(containerOf(tester).read(previousAppProvider).value?.note, isNull);
+    });
+  }
+
+  testWidgets('a session that ends while the note waits keeps Continue, '
+      'below the banner, and Continue goes on to the shell', (tester) async {
+    final run = Completer<void>();
+    await pumpFirstSync(
+      tester,
+      PreviousAppState(note: note, session: PreviousAppSessionKept(activeId)),
+      run: run,
+    );
+    run.complete();
+    await tester.pumpAndSettle();
+
+    await containerOf(tester)
+        .read(accountRegistryProvider)
+        .markNeedsReauth(activeId);
+    await tester.pumpAndSettle();
+    expect(location(tester), AppRoutes.firstSync);
+    expect(find.byType(AccountReauthBanner), findsOneWidget);
+    expect(find.byType(PreviousAppNoteCard), findsOneWidget);
+    expect(find.text(en.firstSyncCancel), findsNothing);
+
+    await tester.ensureVisible(find.text(en.firstSyncContinue));
+    await tester.tap(find.text(en.firstSyncContinue));
+    await tester.pumpAndSettle();
+    expect(location(tester), AppRoutes.overview);
+    expect(find.byType(FirstSyncScreen), findsNothing);
+  });
+
+  for (final (name, previous) in [
+    (
+      'without a note',
+      PreviousAppState(session: PreviousAppSessionKept(activeId)),
+    ),
+    (
+      'with a note for another account',
+      const PreviousAppState(
+        note: note,
+        session: PreviousAppSessionKept('another'),
+      ),
+    ),
+  ]) {
+    testWidgets('a finished sync $name leaves at once', (tester) async {
+      final run = Completer<void>();
+      await pumpFirstSync(tester, previous, run: run);
+
+      run.complete();
+      await tester.pumpAndSettle();
+      expect(location(tester), AppRoutes.overview);
+      expect(find.byType(FirstSyncScreen), findsNothing);
+    });
+  }
 
   for (final (name, previous) in [
     (

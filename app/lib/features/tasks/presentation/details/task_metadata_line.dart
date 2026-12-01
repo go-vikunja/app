@@ -19,7 +19,7 @@ class TaskMetadataLine extends ConsumerWidget {
     final theme = Theme.of(context);
     final now = ref.watch(clockTickProvider);
     final formatter = MomentFormatter.watch(context, ref);
-    String relative(DateTime moment) => formatter.relative(moment, now: now);
+    String relative(DateTime moment) => formatter.past(moment, now: now);
     String spoken(DateTime moment) =>
         formatter.semanticsLabel(moment) ?? formatter.absolute(moment);
     final creator = task.createdBy?.displayName ?? '';

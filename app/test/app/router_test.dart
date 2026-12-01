@@ -143,6 +143,34 @@ void main() {
       expect(location(tester), AppRoutes.firstSync);
     });
 
+    testWidgets('an account synced before waits on the splash until its '
+        'engine reports, never passing the first-sync screen', (tester) async {
+      final auth = AuthFakes();
+      final entry = await auth.seedAccount(
+        fullServer270(),
+        tokens: issueTokens(issuedAt: DateTime.now().toUtc()),
+      );
+      final now = DateTime.now();
+      final sync = SyncFakes(now: now);
+      final account = sync.accounts[entry.id] = AccountDataFakes(
+        now: now,
+        restored: false,
+      );
+      await pumpVikunjaApp(tester, auth: auth, sync: sync, settle: false);
+
+      for (var frame = 0; frame < 10; frame++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(location(tester), AppRoutes.splash);
+        expect(find.byType(FirstSyncScreen), findsNothing);
+      }
+
+      account.engine.emit(SyncIdle(lastSyncedAt: now));
+      await tester.pumpAndSettle();
+
+      expect(location(tester), AppRoutes.overview);
+      expect(find.byType(HomeShell), findsOneWidget);
+    });
+
     testWidgets('with an account whose session ended still opens home', (
       tester,
     ) async {

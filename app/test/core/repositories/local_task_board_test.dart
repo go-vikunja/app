@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_logic/vikunja_logic.dart';
 import 'package:vikunja_mobile/core/db/app_database.dart';
+import 'package:vikunja_mobile/core/filters/filter_zone.dart';
 import 'package:vikunja_mobile/core/outbox/outbox_sender.dart';
 import 'package:vikunja_mobile/core/outbox/task_changes_json.dart';
 import 'package:vikunja_mobile/core/repositories/local/local_task_repository.dart';
@@ -289,18 +290,20 @@ void main() {
     expect(read.requests, isEmpty);
   });
 
-  test("the board's relative dates are rounded in the user's time zone "
-      'setting', () async {
+  test("the board's relative dates are rounded in the zone the device's "
+      "filters use: the user's time zone setting, else the device's", () async {
+    await repository.refreshBoard(7, 80);
+    expect(read.buckets.timezones, [deviceLocation().name]);
+
     await db.syncStateDao.write({
       SyncStateKeys.userSettings: encodeUserSettings(
         const UserSettings(timezone: 'Europe/Berlin'),
       ),
     });
-
     await repository.refreshBoard(7, 80);
     await repository.loadMoreOfBucket(7, 80, 1);
 
-    expect(read.buckets.timezones, ['Europe/Berlin', 'Europe/Berlin']);
+    expect(read.buckets.timezones.skip(1), ['Europe/Berlin', 'Europe/Berlin']);
   });
 
   test('a failed sync or download passes through and keeps the previous '
