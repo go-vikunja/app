@@ -103,7 +103,7 @@ The About page's links are in `app/lib/app/legal.dart` (`WebsitePage`, one `addr
 
 *Step 40a ([Releases](decisions.md#releases)): the English demo data's inbox task is "Change the tires" since then; the en-US phone screenshot 06 and the tablet's 03, which showed "Change the tyres", were retaken with it on 2026-11-17.*
 
-*The en-US phone screenshot 02 of 2026-11-27 was a copy of 03, the Kanban board, and the phone shots of that session showed 12-hour times beside the tablet's 24-hour ones, because the app was running when the script switched the clock. Until the next session, 02 is the List view of 2026-11-17 again. That session takes the phone motifs 07 and 08 for the first time, in both languages.*
+*The en-US phone screenshot 02 of 2026-11-27 was a copy of 03, the Kanban board, and the phone shots of that session showed 12-hour times beside the tablet's 24-hour ones, because the app was running when the script switched the clock. All 16 phone screenshots, 01 to 08 in en-US and de-DE, were retaken on 2026-12-01 with the build of `main` of that day (the task sheet without the status line and the reaction row), motifs 07 and 08 for the first time. The tablet ones are those of 2026-11-27 and still show the task sheet's earlier header; the home screen of 08 shows the launcher's date in the emulator's English.*
 
 **Motifs** (`tool/store_screenshots.sh --list`), each in English and German:
 
