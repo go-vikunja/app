@@ -537,6 +537,69 @@ describe('images', () => {
   })
 })
 
+describe('task links', () => {
+  const href = 'https://vikunja.example.com/tasks/7'
+  const other = 'https://vikunja.example.com/tasks/8'
+  const anchor = target => `<a href="${target}">${target}</a>`
+  const askedFor = () => posted.filter(message => message.type === 'taskLinks').map(message => message.hrefs)
+  const title = text => ({text, label: text, done: false})
+
+  test('the page names its task links once, and again only when they change', async () => {
+    const editor = await open(`<p>${anchor(href)} ${anchor(href)}</p>`)
+    await tick(80)
+    assert.deepEqual(askedFor(), [[href]])
+    assert.equal(posted.find(message => message.type === 'taskLinks').token, token)
+
+    posted.length = 0
+    editor.commands.insertContentAt(1, 'x')
+    await tick(80)
+    assert.deepEqual(askedFor(), [])
+
+    editor.commands.insertContentAt(1, {type: 'taskLink', attrs: {href: other}})
+    await tick(80)
+    assert.deepEqual(askedFor(), [[other, href]])
+  })
+
+  test('a document without task links asks for nothing', async () => {
+    await open(`<p>plain <a href="https://example.com/tasks/7">https://example.com/tasks/7</a></p>`)
+    await tick(80)
+    assert.deepEqual(askedFor(), [])
+  })
+
+  test('titles with another token, of the wrong type, too long or for no task link of the server change nothing', async () => {
+    const editor = await open(`<p>${anchor(href)}</p>`)
+    const shown = () => editor.view.dom.querySelector('.task-link').textContent
+    bridge.receive({type: 'taskLinkTitles', token: 'forged', titles: {[href]: title('Forged')}})
+    for (const titles of [
+      {[href]: {text: 7, label: 'Seven'}},
+      {[href]: {text: 'Seven', label: null}},
+      {[href]: {text: '', label: ''}},
+      {[href]: title('x'.repeat(4001))},
+      {[href]: 'Plain'},
+      {'https://elsewhere.example.com/tasks/7': title('Elsewhere')},
+      null,
+      'titles',
+    ]) {
+      send({type: 'taskLinkTitles', titles})
+    }
+    assert.equal(shown(), href)
+    assert.equal(posted.some(message => message.type === 'error'), false)
+
+    send({type: 'taskLinkTitles', titles: {[href]: title('Ship')}})
+    assert.equal(shown(), 'Ship')
+  })
+
+  test('a task link added after its title came shows it at once; a new page load forgets the titles', async () => {
+    const editor = await open('<p></p>')
+    send({type: 'taskLinkTitles', titles: {[href]: title('Ship')}})
+    editor.commands.insertContent({type: 'taskLink', attrs: {href}})
+    assert.equal(editor.view.dom.querySelector('.task-link').textContent, 'Ship')
+
+    const reloaded = await open(`<p>${anchor(href)}</p>`)
+    assert.equal(reloaded.view.dom.querySelector('.task-link').textContent, href)
+  })
+})
+
 describe('mentions', () => {
   test('typing @ asks the app, a pick inserts the web mention and a space', async () => {
     const editor = await open('<p>Hi </p>')
@@ -629,7 +692,14 @@ describe('init options', () => {
     await open('<p>a</p>', {
       theme: {
         dark: true,
-        colors: {text: '#e6e1e5', background: 0xff1c1b1f, primary: 'rgb(208, 188, 255)', link: 'url(https://x)', error: 'red'},
+        colors: {
+          text: '#e6e1e5',
+          background: 0xff1c1b1f,
+          primary: 'rgb(208, 188, 255)',
+          muted: '#cac4d0',
+          link: 'url(https://x)',
+          error: 'red',
+        },
         fontScale: 2,
       },
     })
@@ -637,6 +707,7 @@ describe('init options', () => {
     assert.equal(root.style.getPropertyValue('--text'), '#e6e1e5')
     assert.equal(root.style.getPropertyValue('--background'), 'rgba(28, 27, 31, 1)')
     assert.equal(root.style.getPropertyValue('--primary'), 'rgb(208, 188, 255)')
+    assert.equal(root.style.getPropertyValue('--muted'), '#cac4d0')
     assert.equal(root.style.getPropertyValue('--link'), '')
     assert.equal(root.style.getPropertyValue('--error'), '')
     assert.equal(root.style.getPropertyValue('--font-scale'), '2')

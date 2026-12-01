@@ -4,7 +4,14 @@
 import {Editor} from '@tiptap/core'
 import {isAllowedUri} from '@tiptap/extension-link'
 import {createExtensions, imageUrl, linkProtocols} from './extensions.js'
-import {attachmentRoots, httpBases, isAttachmentUrl, normalizeApiRoot, parseAttachmentUrl} from './links.js'
+import {
+  attachmentRoots,
+  httpBases,
+  isAttachmentUrl,
+  normalizeApiRoot,
+  parseAttachmentUrl,
+  parseTaskIdFromUrl,
+} from './links.js'
 import {applyTheme} from './theme.js'
 
 const parseOptions = {preserveWhitespace: true}
@@ -15,6 +22,8 @@ const hasOwn = (object, key) => Object.prototype.hasOwnProperty.call(object, key
 // What the app may send as an image preview: a raster image, base64.
 const previewUrl = /^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+=*$/
 const textOf = value => (typeof value === 'string' ? value : '')
+const maxTaskLinks = 100
+const maxTitleLength = 4000
 
 export function createBridge({mount, post, root}) {
   let token = null
@@ -29,6 +38,7 @@ export function createBridge({mount, post, root}) {
   let focused = false
   let pending = []
   let lastImages = ''
+  let lastTaskLinks = ''
 
   const context = {
     taskLinkBases: [],
@@ -39,6 +49,8 @@ export function createBridge({mount, post, root}) {
     shownImageLabel: '',
     previews: new Map(),
     imageViews: new Set(),
+    taskLinkTitles: new Map(),
+    taskLinkViews: new Set(),
     mention: {
       onStart: props => showMention(props),
       onUpdate: props => showMention(props),
@@ -111,6 +123,7 @@ export function createBridge({mount, post, root}) {
     stateTimer = null
     if (editor === null) return
     sendImages()
+    sendTaskLinks()
     const message = stateMessage()
     lastDirty = message.dirty
     const key = JSON.stringify(message)
@@ -133,6 +146,41 @@ export function createBridge({mount, post, root}) {
     if (key === lastImages) return
     lastImages = key
     if (urls.length > 0) send({type: 'images', urls})
+  }
+
+  // The task links in the document, each once, in order, whenever that list
+  // changes: the app answers with the titles of the tasks it has.
+  function sendTaskLinks() {
+    if (editor === null) return
+    const hrefs = []
+    editor.state.doc.descendants(node => {
+      if (node.type.name !== 'taskLink' || hrefs.length >= maxTaskLinks) return
+      const href = node.attrs.href
+      if (typeof href === 'string' && !hrefs.includes(href)) hrefs.push(href)
+    })
+    const key = JSON.stringify(hrefs)
+    if (key === lastTaskLinks) return
+    lastTaskLinks = key
+    if (hrefs.length > 0) send({type: 'taskLinks', hrefs})
+  }
+
+  // Titles are hostile text: they only ever become text and a label.
+  function setTaskLinkTitles(message) {
+    const titles = message.titles
+    if (titles === null || typeof titles !== 'object') return
+    const changed = new Set()
+    for (const [href, title] of Object.entries(titles)) {
+      if (parseTaskIdFromUrl(href, context.taskLinkBases) === null) continue
+      if (title === null || typeof title !== 'object') continue
+      const {text, label, done} = title
+      if (typeof text !== 'string' || text === '' || text.length > maxTitleLength) continue
+      if (typeof label !== 'string' || label === '' || label.length > maxTitleLength) continue
+      context.taskLinkTitles.set(href, {text, label, done: done === true})
+      changed.add(href)
+    }
+    for (const view of context.taskLinkViews) {
+      if (changed.has(view.href)) view.render()
+    }
   }
 
   function setImagePreviews(message) {
@@ -180,7 +228,9 @@ export function createBridge({mount, post, root}) {
     lastMention = null
     lastDirty = false
     lastImages = ''
+    lastTaskLinks = ''
     context.previews.clear()
+    context.taskLinkTitles.clear()
     revision = 0
     focused = false
     const created = new Editor({
@@ -309,6 +359,7 @@ export function createBridge({mount, post, root}) {
     command,
     insertMention,
     imagePreviews: setImagePreviews,
+    taskLinkTitles: setTaskLinkTitles,
     getHtml: message =>
       send({type: 'html', requestId: message.requestId, html: editor.getHTML(), dirty: isDirty()}),
     setTheme: message => applyTheme(root, message.theme),

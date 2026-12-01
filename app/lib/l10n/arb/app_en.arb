@@ -4286,9 +4286,13 @@
   },
   "editorImageNotAdded": "The image was not added.",
   "@editorImageNotAdded": {
-    "description": "Shown in the description editor when the user chose Save while an image was still uploading and then went back while the save waited for it: the upload stops and the description is saved without the image. Also shown when the user chose Save in the leave dialog while a picked image was still being made ready for upload."
+    "description": "Shown in the description editor when the user chose Save while an image was still uploading and then went back while the save waited for it: the upload stops and the description is saved without the image. Also shown when the user chose Save in the leave dialog while a picked image was still being made ready for upload, and when an image finished uploading after the editor stopped and the user saved the kept changes or left the editor before the reloaded editor was ready (the image stays in the task's attachments)."
   },
   "shareSignedOut": "Sign in to Vikunja first, then share again.",
+  "shareOwnFilesRefused": "Files can't be shared from Vikunja into Vikunja. To add one to another task, use Save to device, then add it from Files.",
+  "@shareOwnFilesRefused": {
+    "description": "Android: shown when the user picked Vikunja in the system share sheet that Vikunja's own Share of an attachment opened. Save to device is the attachment menu entry, Files the source in a task's Add attachment menu."
+  },
   "shareKeptEditing": "Save or discard your changes first, then share again.",
   "@shareKeptEditing": {
     "description": "Shown when something was shared into the app while a page or sheet with unsaved changes was open and stayed, such as an edit page before a switch to another account or the new-task sheet with a title typed: the user chose Keep editing when asked to discard the changes, or it could not be left just then. Nothing was shared, and the app stayed in the current account."
@@ -5072,6 +5076,10 @@
   "projectViewEmptyMatchingBody": "No task matches this view's filter.",
   "clearSearch": "Clear search",
   "descriptionEditorTitle": "Description",
+  "descriptionImagesOnly": "Images only",
+  "@descriptionImagesOnly": {
+    "description": "Subtitle of the Description row in Edit task and Edit project when the description holds one or more images but no text."
+  },
   "descriptionEditorPlaceholder": "Write a description…",
   "@descriptionEditorPlaceholder": {
     "description": "Shown in the empty editor."
@@ -6248,6 +6256,18 @@
     "description": "Screen reader text of a comment while its edit or deletion is on the way."
   },
   "commentEditorTitle": "Edit comment",
+  "commentEditorLeaveTitle": "Save the comment?",
+  "@commentEditorLeaveTitle": {
+    "description": "Title of the dialog when the user leaves the editor of one of their comments with changes that are not saved; its buttons are Keep editing, Discard and Save."
+  },
+  "commentEditorLeaveBody": "Your changes to the comment are not saved yet.",
+  "@commentEditorLeaveBody": {
+    "description": "Body of the dialog when the user leaves the editor of one of their comments with changes that are not saved."
+  },
+  "commentEditorRestoreBody": "You left this comment with changes that were not saved.",
+  "@commentEditorRestoreBody": {
+    "description": "Body of the dialog Restore unsaved changes? in the editor of one of the user's comments: the app kept changes from an earlier edit of this comment that was not saved, for example because the app was ended. Its buttons are Discard and Restore."
+  },
   "commentEmptyRefused": "A comment can't be empty",
   "commentsArchivedNote": "This project is archived, so its comments can't be changed.",
   "commentsReadOnlyNote": "You can only read this task.",

@@ -55,6 +55,7 @@ import 'package:vikunja_mobile/features/tasks/application/people_search.dart';
 import 'package:vikunja_mobile/features/tasks/application/task_providers.dart'
     show taskByIdProvider;
 import 'package:vikunja_mobile/features/tasks/presentation/details/comment_messages.dart';
+import 'package:vikunja_mobile/features/tasks/presentation/rich_text/inline_pills.dart';
 import 'package:vikunja_mobile/features/teams/presentation/team_failure.dart';
 
 final _log = Logger('DescriptionEditor');
@@ -105,7 +106,9 @@ typedef _Subject = ({String description, int? projectId});
 ///
 /// A task's description can take images while online: each is uploaded as
 /// an attachment of the task first and then inserted the way the web
-/// writes it. Like every attachment image in the editor, it shows as a
+/// writes it, into the reloaded page when the WebView stopped meanwhile;
+/// saved from the copy or left before that, the page says it was not
+/// added. Like every attachment image in the editor, it shows as a
 /// preview the app loads, with a placeholder until that arrives or when
 /// none can be had.
 class DescriptionEditorPage extends ConsumerStatefulWidget {
@@ -196,6 +199,11 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
 
   /// The upload a Save waits for, which Back stops.
   CancelToken? _awaitedUpload;
+
+  /// An image uploaded while its page load stopped or gave way to a reload:
+  /// it goes into the next one once that is ready, unless the edit is saved
+  /// from its copy or left before.
+  TaskAttachment? _pendingImage;
 
   /// What the current page load recognises attachment images by.
   EditorLinks? _links;
@@ -426,7 +434,7 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
             EditorInit(
               html: restored ?? opened,
               theme: theme,
-              placeholder: widget.target is CommentTarget
+              placeholder: _editsComment
                   ? l10n.commentComposerHint
                   : l10n.descriptionEditorPlaceholder,
               label: _title(l10n),
@@ -460,6 +468,7 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
         if (!_ready) return;
         _syncTheme();
         unawaited(_bridge?.focus());
+        unawaited(_insertPendingImage());
       case EditorStateChanged(:final state):
         final edited =
             state.revision != _revision || state.dirty != _state.dirty;
@@ -493,6 +502,10 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
         if (_bridge case final bridge?) {
           unawaited(_previews?.provide(urls, bridge.setImagePreviews));
         }
+      case EditorTaskLinksWanted(:final hrefs):
+        if (_bridge case final bridge?) {
+          unawaited(_sendTaskLinkTitles(bridge, hrefs));
+        }
       case EditorStopped():
         _copyTimer?.cancel();
         _mentions.end();
@@ -510,6 +523,50 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
       case EditorHtml():
         break;
     }
+  }
+
+  /// What the reader shows of each task link of [hrefs] whose task is on
+  /// this device ([taskLinkTitle]); others keep their address.
+  Future<void> _sendTaskLinkTitles(
+    EditorBridge bridge,
+    List<String> hrefs,
+  ) async {
+    final bases = ref.read(activeLinkBasesProvider);
+    final tasks = ref.read(taskRepositoryProvider);
+    if (bases == null || tasks == null) return;
+    final l10n = context.l10n;
+    final titles = <String, EditorTaskLinkTitle>{};
+    for (final href in hrefs) {
+      final taskId = parseTaskIdFromUrl(href, bases: bases.taskLinkBases);
+      if (taskId == null) continue;
+      final Task? task;
+      try {
+        task = await findLocalTask(tasks, taskId);
+      } on Object catch (error) {
+        _log.fine('Reading a linked task failed: ${error.runtimeType}');
+        continue;
+      }
+      if (!mounted) return;
+      if (task == null) continue;
+      final (:text, :label) = taskLinkTitle(
+        task,
+        ref.read(projectByIdProvider(task.projectId)),
+        projectId: _projectId,
+        l10n: l10n,
+      );
+      titles[href] = EditorTaskLinkTitle(
+        text: text,
+        label: label,
+        done: task.done,
+      );
+    }
+    // The page names them before it reports itself ready.
+    if (titles.isEmpty ||
+        !identical(bridge, _bridge) ||
+        _load == EditorLoad.stopped) {
+      return;
+    }
+    await bridge.setTaskLinkTitles(titles);
   }
 
   /// With [force], the copy is written as the draft even when this page
@@ -653,16 +710,16 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
     return null;
   }
 
-  /// Picks one image, uploads it to the task and inserts it at the cursor;
-  /// leaving the page cancels the pick's preparing or the upload. The
-  /// picker's copy goes either way.
+  /// Picks one image, uploads it to the task and inserts it at the cursor,
+  /// of the page load ready by then; leaving the page cancels the pick's
+  /// preparing or the upload. The picker's copy goes either way.
   Future<void> _insertImage(AttachmentSource source, int taskId) async {
     final attachments = ref.read(attachmentRepositoryProvider);
-    final bridge = _bridge;
     if (attachments == null ||
-        bridge == null ||
+        _bridge == null ||
         _imagePick != null ||
-        _imageUpload != null) {
+        _imageUpload != null ||
+        _pendingImage != null) {
       return;
     }
     final l10n = context.l10n;
@@ -723,30 +780,9 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
         mimeType: picked.mimeType,
         cancel: cancel,
       );
-      _previews?.addUploaded(attachment);
-      final links = _links;
-      if (cancel.isCancelled ||
-          !mounted ||
-          !identical(bridge, _bridge) ||
-          !_ready ||
-          links == null) {
-        return;
-      }
-      await bridge.command(
-        EditorCommand.insertImage(
-          src: attachmentImageSrc(
-            links,
-            taskId: attachment.taskId,
-            attachmentId: attachment.id,
-          ),
-          id: attachmentImageId(
-            taskId: attachment.taskId,
-            attachmentId: attachment.id,
-          ),
-        ),
-      );
-      if (!mounted) return;
-      announce(context, l10n.editorImageInserted);
+      if (cancel.isCancelled || !mounted) return;
+      setState(() => _pendingImage = attachment);
+      await _insertPendingImage();
     } on Object catch (error) {
       if (cancel.isCancelled) return;
       _log.warning('Uploading an image failed: ${error.runtimeType}');
@@ -757,6 +793,35 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
       done.complete();
       if (mounted) setState(() => _imageUpload = null);
     }
+  }
+
+  /// The uploaded image that waits, inserted the way the web writes it once
+  /// the current page load is ready.
+  Future<void> _insertPendingImage() async {
+    final attachment = _pendingImage;
+    final bridge = _bridge;
+    final links = _links;
+    if (attachment == null || bridge == null || links == null || !_ready) {
+      return;
+    }
+    setState(() => _pendingImage = null);
+    _previews?.addUploaded(attachment);
+    final l10n = context.l10n;
+    await bridge.command(
+      EditorCommand.insertImage(
+        src: attachmentImageSrc(
+          links,
+          taskId: attachment.taskId,
+          attachmentId: attachment.id,
+        ),
+        id: attachmentImageId(
+          taskId: attachment.taskId,
+          attachmentId: attachment.id,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    announce(context, l10n.editorImageInserted);
   }
 
   void _cancelImagePick() {
@@ -848,7 +913,11 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
         );
         if (!mounted) return;
         _resume();
-        _showMessage(l10n.descriptionEditorSaveFailed);
+        _showMessage(
+          _editsComment
+              ? l10n.commentFailedSave
+              : l10n.descriptionEditorSaveFailed,
+        );
         return;
       }
       if (!mounted) return;
@@ -1054,7 +1123,11 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
         child: AlertDialog.adaptive(
           scrollable: true,
           title: Text(l10n.descriptionEditorRestoreTitle),
-          content: Text(l10n.descriptionEditorRestoreBody),
+          content: Text(
+            _editsComment
+                ? l10n.commentEditorRestoreBody
+                : l10n.descriptionEditorRestoreBody,
+          ),
           actions: [
             AdaptiveDialogAction(
               onPressed: () => Navigator.of(context).pop(false),
@@ -1088,8 +1161,16 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
       context: context,
       builder: (context) => AlertDialog.adaptive(
         scrollable: true,
-        title: Text(l10n.descriptionEditorLeaveTitle),
-        content: Text(l10n.descriptionEditorLeaveBody),
+        title: Text(
+          _editsComment
+              ? l10n.commentEditorLeaveTitle
+              : l10n.descriptionEditorLeaveTitle,
+        ),
+        content: Text(
+          _editsComment
+              ? l10n.commentEditorLeaveBody
+              : l10n.descriptionEditorLeaveBody,
+        ),
         actions: [
           AdaptiveDialogAction(
             onPressed: () => Navigator.of(context).pop(),
@@ -1235,7 +1316,10 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
                       ? null
                       : (source) =>
                             unawaited(_insertImage(source, imageTaskId)),
-                  imageEnabled: !uploadingImage && _imagePick == null,
+                  imageEnabled:
+                      !uploadingImage &&
+                      _imagePick == null &&
+                      _pendingImage == null,
                 ),
               ],
             ),
@@ -1244,7 +1328,12 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
     return PopScope(
       canPop: _closing || !unsaved,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) unawaited(_confirmLeave());
+        if (!didPop) {
+          unawaited(_confirmLeave());
+        } else if (_pendingImage != null) {
+          // Also after a save from the kept copy, which closes the page.
+          _showMessage(l10n.editorImageNotAdded);
+        }
       },
       child: Scaffold(
         appBar: AppBar(
@@ -1290,9 +1379,10 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
     );
   }
 
-  String _title(AppLocalizations l10n) => widget.target is CommentTarget
-      ? l10n.commentEditorTitle
-      : l10n.descriptionEditorTitle;
+  bool get _editsComment => widget.target is CommentTarget;
+
+  String _title(AppLocalizations l10n) =>
+      _editsComment ? l10n.commentEditorTitle : l10n.descriptionEditorTitle;
 
   /// About two lines of the page's text (16 px at line height 1.5) below
   /// its top padding.

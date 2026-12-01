@@ -60,8 +60,10 @@ internal class ShareCopyCache(private val root: File) {
 // MainActivity strips the share from its intent once taken. Shared files
 // are read only through content URIs of other apps (never file://, never
 // this app's own providers, which would hand out the app's private files),
-// and only those of the pending share; copies go to cache/share-inbox in
-// a directory per share, under random names. Nothing shared is logged.
+// and only those of the pending share; that the app's own files were
+// refused is passed on, so that Dart can say why nothing came. Copies go
+// to cache/share-inbox in a directory per share, under random names.
+// Nothing shared is logged.
 // A sending app's provider may never answer or never deliver: every
 // read runs on a thread of its own, at most MAX_PROVIDER_CALLS at a time.
 // The main thread watches the time limit. A provider that ran out
@@ -175,6 +177,7 @@ class ShareInbox(private val context: Context, messenger: BinaryMessenger) :
                         "files" to share.uris.mapIndexed { index, uri ->
                             files[index] ?: mapOf("uri" to uri.toString(), "name" to "")
                         },
+                        "ownFilesRefused" to share.ownFilesRefused,
                     )
                 },
             )
@@ -226,7 +229,12 @@ class ShareInbox(private val context: Context, messenger: BinaryMessenger) :
         }
     }
 
-    private class Share(val subject: String?, val text: String?, val uris: List<Uri>) {
+    private class Share(
+        val subject: String?,
+        val text: String?,
+        val uris: List<Uri>,
+        val ownFilesRefused: Boolean,
+    ) {
         val stalled = mutableSetOf<String>()
     }
 
@@ -275,6 +283,11 @@ class ShareInbox(private val context: Context, messenger: BinaryMessenger) :
 
     companion object {
         const val ACTION_SHARE = "io.vikunja.app.action.SHARE"
+
+        // Set by ShareTargetActivity when it left out files of the app's own
+        // providers. Anyone can set it, as MainActivity is exported; it
+        // carries no data and only makes Dart say why nothing came.
+        const val EXTRA_OWN_FILES_REFUSED = "io.vikunja.app.extra.OWN_FILES_REFUSED"
         private const val CHANNEL = "io.vikunja.app/share"
         private const val INBOX = "share-inbox"
         private const val MAX_TEXT_CHARS = 100_000
@@ -318,12 +331,17 @@ class ShareInbox(private val context: Context, messenger: BinaryMessenger) :
         // not acceptable is left out here too, as MainActivity is exported
         // and anyone may send it this action.
         fun receive(context: Context, intent: Intent) {
+            val streams = streamsOf(intent)
             val share = Share(
                 subject = textExtra(intent, Intent.EXTRA_SUBJECT),
                 text = textExtra(intent, Intent.EXTRA_TEXT),
-                uris = streamsOf(intent).filter { isForeignContent(context, it) },
+                uris = streams.filter { isForeignContent(context, it) },
+                ownFilesRefused = booleanExtra(intent, EXTRA_OWN_FILES_REFUSED) ||
+                    streams.any { isOwnContent(context, it) },
             )
-            if (share.subject != null || share.text != null || share.uris.isNotEmpty()) {
+            if (share.subject != null || share.text != null || share.uris.isNotEmpty() ||
+                share.ownFilesRefused
+            ) {
                 val previous = pending.replace(share)
                 shareCopies[previous?.id]?.stop()
             }
@@ -342,6 +360,13 @@ class ShareInbox(private val context: Context, messenger: BinaryMessenger) :
         } catch (_: RuntimeException) {
             // Extras another app sent that cannot be unparcelled.
             null
+        }
+
+        private fun booleanExtra(intent: Intent, name: String): Boolean = try {
+            intent.getBooleanExtra(name, false)
+        } catch (_: RuntimeException) {
+            // Extras another app sent that cannot be unparcelled.
+            false
         }
 
         // At most maxChars UTF-16 units, never half a surrogate pair, which
@@ -398,6 +423,31 @@ class ShareInbox(private val context: Context, messenger: BinaryMessenger) :
                 return false
             }
             return provider != ownPackage
+        }
+
+        fun isOwnContent(context: Context, uri: Uri): Boolean =
+            isOwnContent(uri.scheme, uri.authority, context.packageName) { authority ->
+                context.packageManager.resolveContentProvider(authority, 0)?.packageName
+            }
+
+        // A content URI of one of the app's own providers, which
+        // isForeignContent refuses; one whose provider cannot be looked up
+        // is refused too, but not counted as the app's own.
+        internal fun isOwnContent(
+            scheme: String?,
+            uriAuthority: String?,
+            ownPackage: String,
+            providerPackage: (String) -> String?,
+        ): Boolean {
+            if (scheme != ContentResolver.SCHEME_CONTENT) return false
+            val authority = uriAuthority?.substringAfterLast('@') ?: return false
+            if (authority.isEmpty()) return false
+            if (authority.startsWith(ownPackage)) return true
+            return try {
+                providerPackage(authority) == ownPackage
+            } catch (_: RuntimeException) {
+                false
+            }
         }
     }
 }

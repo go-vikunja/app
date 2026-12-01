@@ -13,7 +13,6 @@ import 'package:vikunja_mobile/app/layout/readable_width.dart';
 import 'package:vikunja_mobile/app/router/app_router.dart';
 import 'package:vikunja_mobile/app/router/pushed_pages.dart';
 import 'package:vikunja_mobile/core/repositories/team_repository_providers.dart';
-import 'package:vikunja_mobile/core/text/html_to_text.dart';
 import 'package:vikunja_mobile/core/text/title_order.dart';
 import 'package:vikunja_mobile/features/common/presentation/centered_scroll_view.dart';
 import 'package:vikunja_mobile/features/common/presentation/data_failure_card.dart';
@@ -409,7 +408,7 @@ class _TeamPageState extends ConsumerState<TeamPage>
   }
 }
 
-class _TeamView extends StatelessWidget {
+class _TeamView extends ConsumerWidget {
   const new({
     required this.team,
     required this.guards,
@@ -445,7 +444,7 @@ class _TeamView extends StatelessWidget {
   final ValueChanged<int> onTaskLink;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -460,7 +459,10 @@ class _TeamView extends StatelessWidget {
       });
     final leave = guards?.leave ?? TeamLeaveRule.unavailable;
     final canDelete = guards?.canDelete ?? false;
-    final hasDescription = htmlToPlainText(team.description).trim().isNotEmpty;
+    final hasDescription = !richDocumentOf(
+      team.description,
+      ref.watch(activeLinkBasesProvider),
+    ).isEmpty;
     final editsDescription = guards?.canEdit ?? false;
 
     return ReadableWidth.builder(

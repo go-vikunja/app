@@ -199,6 +199,18 @@ void main() {
     expect(data.shareSource.calls, ['pending', 'clear']);
   });
 
+  testWidgets("a share that only refused the app's own files says why and "
+      'opens no sheet', (tester) async {
+    await pumpSignedInApp(tester, sync: data);
+
+    data.shareSource.push(const IncomingShare(ownFilesRefused: true));
+    await tester.pumpAndSettle();
+
+    expect(sheet, findsNothing);
+    expect(find.text(en.shareOwnFilesRefused), findsOneWidget);
+    expect(data.shareSource.calls, ['pending', 'clear']);
+  });
+
   testWidgets('on About, which lies outside /home, the share counts as '
       'signed in: About goes and the sheet opens', (tester) async {
     await pumpSignedInApp(tester, sync: data);

@@ -34,10 +34,11 @@ const _clearLimit = Duration(seconds: 5);
 /// link is offered to open as a guest and an admin's invite to open for its
 /// check, signed in or out, both on the connect screen; nothing closes and
 /// no server is asked before the user chooses that, and signed in either
-/// can become a task instead. Whatever happens, the share is cleared at the
-/// end, which deletes the inbox copies that did not move into uploads; a
-/// clear the platform does not answer in time is not waited for. A newer
-/// share replaces one still being handled. Nothing shared is logged.
+/// can become a task instead. A share that only refused the app's own files
+/// says so. Whatever happens, the share is cleared at the end, which
+/// deletes the inbox copies that did not move into uploads; a clear the
+/// platform does not answer in time is not waited for. A newer share
+/// replaces one still being handled. Nothing shared is logged.
 class ShareIntentListener extends ConsumerStatefulWidget {
   const new({required this.child, super.key});
 
@@ -146,7 +147,12 @@ class _ShareIntentListenerState extends ConsumerState<ShareIntentListener> {
     required Future<void> Function() clear,
   }) async {
     bool current() => mounted && generation == _generation;
-    if (share.isEmpty) return;
+    if (share.isEmpty) {
+      if (share.ownFilesRefused) {
+        await _opener.showMessage((l10n) => l10n.shareOwnFilesRefused);
+      }
+      return;
+    }
     if (await _openedAsLink(
       share,
       generation,

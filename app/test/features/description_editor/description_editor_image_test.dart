@@ -590,6 +590,164 @@ void main() {
     expect(find.byType(DescriptionEditorPage), findsNothing);
   });
 
+  group('an editor that stops during the upload', () {
+    const src =
+        'https://tasks.example.org/vikunja/api/v2/tasks/1/attachments/500';
+
+    Iterable<EditorCommand> insertedImages(FakeEditorBridge bridge) => bridge
+        .commands
+        .where((command) => command.name == EditorCommandName.insertImage);
+
+    testWidgets('puts the image into the reloaded page once that is ready', (
+      tester,
+    ) async {
+      final upload = Completer<void>();
+      data.attachments.beforeCall = (_) => upload.future;
+      await openEditor(tester);
+      final stopped = bridges.last;
+      await insertFrom(tester, en.attachmentSourcePhotos, settle: false);
+
+      stopped.emit(const EditorStopped());
+      await pumpFrames(tester, 5);
+      bridges.readyOnStart = false;
+      await tester.tap(find.text(en.descriptionEditorReload));
+      await pumpFrames(tester, 5);
+      upload.complete();
+      await pumpFrames(tester, 5);
+      final reloaded = bridges.last;
+      expect(bridges.created, hasLength(2));
+      expect(insertedImages(reloaded), isEmpty);
+      expect(tester.takeAnnouncements(), isEmpty);
+
+      reloaded.emit(const EditorReady());
+      await tester.pumpAndSettle();
+
+      expect(insertedImages(reloaded), [
+        EditorCommand.insertImage(src: src, id: 'tiptap-image-1-500'),
+      ]);
+      expect(insertedImages(stopped), isEmpty);
+      expect(tester.takeAnnouncements(), [
+        isAccessibilityAnnouncement(en.editorImageInserted),
+      ]);
+      expect(find.text(en.editorImageNotAdded), findsNothing);
+      expect(imageEnabled(tester), isTrue);
+    });
+
+    testWidgets('while the photo is picked still puts it in after Reload', (
+      tester,
+    ) async {
+      picker.photosHeld = Completer<void>();
+      await openEditor(tester);
+      final stopped = bridges.last;
+      await insertFrom(tester, en.attachmentSourcePhotos, settle: false);
+
+      stopped.emit(const EditorStopped());
+      await pumpFrames(tester, 5);
+      picker.photosHeld!.complete();
+      await tester.pumpAndSettle();
+      expect(data.attachments.calls, ['uploadNow 1 IMG_1.jpg']);
+      expect(insertedImages(stopped), isEmpty);
+
+      await tester.tap(find.text(en.descriptionEditorReload));
+      await tester.pumpAndSettle();
+
+      expect(insertedImages(bridges.last), [
+        EditorCommand.insertImage(src: src, id: 'tiptap-image-1-500'),
+      ]);
+    });
+
+    testWidgets('Save from the kept copy before Reload saves it without the '
+        'image, and the page says so', (tester) async {
+      final upload = Completer<void>();
+      data.attachments.beforeCall = (_) => upload.future;
+      await openEditor(tester);
+      final bridge = bridges.last..edit('<p>a b</p>');
+      await tester.pump(DescriptionEditorPage.copyDelay);
+      await tester.pump();
+      await insertFrom(tester, en.attachmentSourcePhotos, settle: false);
+
+      bridge.emit(const EditorStopped());
+      await pumpFrames(tester, 5);
+      upload.complete();
+      await tester.pumpAndSettle();
+      expect(saveEnabled(tester), isTrue);
+
+      await tester.tap(find.widgetWithText(TextButton, en.taskEditSave));
+      await tester.pumpAndSettle();
+
+      expect(find.text(en.editorImageNotAdded), findsOneWidget);
+      expect(data.tasks.descriptionUpdates, [(1, '<p>a b</p>', '<p>a</p>')]);
+      expect(insertedImages(bridge), isEmpty);
+      expect(find.byType(DescriptionEditorPage), findsNothing);
+    });
+
+    for (final keepEditing in [true, false]) {
+      testWidgets(
+        'Save from the kept copy over a description changed meanwhile, then '
+        '${keepEditing ? 'Keep editing and Reload' : 'Reload in the dialog'}, '
+        'still puts the image in',
+        (tester) async {
+          final upload = Completer<void>();
+          data.attachments.beforeCall = (_) => upload.future;
+          await openEditor(tester);
+          final bridge = bridges.last..edit('<p>a b</p>');
+          await tester.pump(DescriptionEditorPage.copyDelay);
+          await tester.pump();
+          await insertFrom(tester, en.attachmentSourcePhotos, settle: false);
+
+          bridge.emit(const EditorStopped());
+          await pumpFrames(tester, 5);
+          upload.complete();
+          await tester.pumpAndSettle();
+          data.tasks.all = [
+            data.tasks.find(1)!.copyWith(description: '<p>From the web</p>'),
+            ...data.tasks.all.skip(1),
+          ];
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.widgetWithText(TextButton, en.taskEditSave));
+          await tester.pumpAndSettle();
+          expect(find.text(en.descriptionEditorChangedTitle), findsOneWidget);
+          if (keepEditing) {
+            await tester.tap(find.text(en.taskEditKeepEditing));
+            await tester.pumpAndSettle();
+            expect(bridges.created, hasLength(1));
+          }
+          await tester.tap(find.text(en.descriptionEditorReload).last);
+          await tester.pumpAndSettle();
+
+          expect(bridges.created, hasLength(2));
+          expect(insertedImages(bridges.last), [
+            EditorCommand.insertImage(src: src, id: 'tiptap-image-1-500'),
+          ]);
+          expect(find.text(en.editorImageNotAdded), findsNothing);
+          expect(data.tasks.descriptionUpdates, isEmpty);
+        },
+      );
+    }
+
+    testWidgets('leaving before Reload says the image was not added', (
+      tester,
+    ) async {
+      final upload = Completer<void>();
+      data.attachments.beforeCall = (_) => upload.future;
+      await openEditor(tester);
+      await insertFrom(tester, en.attachmentSourcePhotos, settle: false);
+
+      bridges.last.emit(const EditorStopped());
+      await pumpFrames(tester, 5);
+      upload.complete();
+      await tester.pumpAndSettle();
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DescriptionEditorPage), findsNothing);
+      expect(find.text(en.editorImageNotAdded), findsOneWidget);
+      expect(data.tasks.descriptionUpdates, isEmpty);
+    });
+  });
+
   testWidgets('a refused upload says why and inserts nothing', (tester) async {
     await openEditor(tester);
 

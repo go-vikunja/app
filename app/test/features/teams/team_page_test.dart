@@ -11,6 +11,7 @@ import 'package:vikunja_mobile/features/description_editor/application/descripti
 import 'package:vikunja_mobile/features/description_editor/presentation/description_editor_page.dart';
 import 'package:vikunja_mobile/features/sharing/presentation/person_search_sheet.dart';
 import 'package:vikunja_mobile/features/sync/presentation/offline_notice.dart';
+import 'package:vikunja_mobile/features/tasks/presentation/rich_text/rich_html.dart';
 import 'package:vikunja_mobile/features/teams/presentation/team_edit_sheet.dart';
 import 'package:vikunja_mobile/features/teams/presentation/team_page.dart';
 import 'package:vikunja_mobile/features/teams/presentation/teams_page.dart';
@@ -417,6 +418,23 @@ void main() {
       expect(find.text(en.descriptionEditorSaved), findsOneWidget);
       expect(find.textContaining('We draw'), findsNothing);
       expect(find.text(en.teamAddDescription), findsOneWidget);
+    });
+
+    testWidgets('a description of only an image is shown and offers Edit', (
+      tester,
+    ) async {
+      harness.teams.teams = [
+        design(
+          description:
+              '<p><img src="https://images.example.com/plan.png" '
+              'alt="Plan"></p>',
+        ),
+      ];
+      await openTeam(tester);
+
+      expect(find.byType(RichHtml), findsOneWidget);
+      expect(find.text(en.teamEditDescription), findsOneWidget);
+      expect(find.text(en.teamAddDescription), findsNothing);
     });
 
     testWidgets("the editor survives losing the push's team", (tester) async {

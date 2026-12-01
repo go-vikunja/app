@@ -107,6 +107,14 @@ final class FakeEditorBridge implements EditorBridge {
   Future<void> setImagePreviews(Map<String, String> previews) async =>
       imagePreviews.add(previews);
 
+  /// Every [setTaskLinkTitles] call, in order.
+  final taskLinkTitles = <Map<String, EditorTaskLinkTitle>>[];
+
+  @override
+  Future<void> setTaskLinkTitles(
+    Map<String, EditorTaskLinkTitle> titles,
+  ) async => taskLinkTitles.add(titles);
+
   @override
   Future<void> focus() async => focusCalls++;
 

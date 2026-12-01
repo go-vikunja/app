@@ -46,6 +46,10 @@ final class RichDocument {
   /// they are drawn.
   List<AttachmentRef> get attachmentImages =>
       List.unmodifiable(_attachmentImages(blocks, <AttachmentRef>{}));
+
+  /// An image of any kind anywhere, also in lists, task items, quotes and
+  /// table cells.
+  bool get hasImage => _hasImage(blocks);
 }
 
 @immutable
@@ -354,6 +358,24 @@ String _inlineText(List<RichInline> inlines) => inlines
       },
     )
     .join();
+
+bool _hasImage(List<RichBlock> blocks) => blocks.any(
+  (block) => switch (block) {
+    RichImage() => true,
+    RichBulletList(:final items) || RichOrderedList(:final items) => items.any(
+      (item) => _hasImage(item.blocks),
+    ),
+    RichTaskList(:final items) => items.any((item) => _hasImage(item.blocks)),
+    RichBlockquote(:final blocks) => _hasImage(blocks),
+    RichTable(:final rows) => rows.any(
+      (row) => row.cells.any((cell) => _hasImage(cell.blocks)),
+    ),
+    RichParagraph() ||
+    RichHeading() ||
+    RichCodeBlock() ||
+    RichHorizontalRule() => false,
+  },
+);
 
 Iterable<RichTaskItem> _taskItems(List<RichBlock> blocks) sync* {
   for (final block in blocks) {

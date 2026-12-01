@@ -29,7 +29,9 @@ import 'package:vikunja_mobile/features/projects/presentation/manage/form_parts.
 import 'package:vikunja_mobile/features/projects/presentation/manage/parent_picker.dart';
 import 'package:vikunja_mobile/features/projects/presentation/manage/project_change_failure.dart';
 import 'package:vikunja_mobile/features/projects/presentation/manage/project_confirmations.dart';
+import 'package:vikunja_mobile/features/tasks/application/account_context_providers.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/edit/color_row.dart';
+import 'package:vikunja_mobile/features/tasks/presentation/rich_text/rich_html.dart';
 
 final _log = Logger('ProjectEdit');
 
@@ -262,7 +264,7 @@ class _ProjectEditPageState extends ConsumerState<ProjectEditPage> {
   }
 }
 
-class _Form extends StatelessWidget {
+class _Form extends ConsumerWidget {
   const new({
     required this.titleController,
     required this.titleTooLong,
@@ -300,11 +302,20 @@ class _Form extends StatelessWidget {
   final String? parentLockedNote;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final colors = Theme.of(context).colorScheme;
     final hasTitle = titleController.text.trim().isNotEmpty;
-    final descriptionText = htmlToPlainText(description);
+    final descriptionText = switch (htmlToPlainText(description)) {
+      ''
+          when richDocumentOf(
+            description,
+            ref.watch(activeLinkBasesProvider),
+          ).hasImage =>
+        l10n.descriptionImagesOnly,
+      '' => l10n.projectEditNoDescription,
+      final text => text,
+    };
     return ReadableWidth.builder(
       maxWidth: ReadableWidth.form,
       builder: (_, _, inset) => ListView(
@@ -385,9 +396,7 @@ class _Form extends StatelessWidget {
             leading: Icon(Icons.notes, color: colors.onSurfaceVariant),
             title: Text(l10n.projectEditDescription),
             subtitle: Text(
-              descriptionText.isEmpty
-                  ? l10n.projectEditNoDescription
-                  : descriptionText,
+              descriptionText,
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
             ),

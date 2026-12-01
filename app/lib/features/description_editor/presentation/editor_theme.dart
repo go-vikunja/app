@@ -15,6 +15,7 @@ EditorTheme editorThemeOf(BuildContext context) {
       'background': cssColor(colors.surface),
       'primary': cssColor(colors.primary),
       'outline': cssColor(colors.outline),
+      'muted': cssColor(colors.onSurfaceVariant),
       'surface': cssColor(colors.surfaceContainerHigh),
       'error': cssColor(colors.error),
       'selection': cssColor(colors.primary.withValues(alpha: 0.3)),

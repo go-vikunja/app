@@ -50,6 +50,25 @@ class MentionPill extends StatelessWidget {
   }
 }
 
+/// What a link to [task] shows: its [project] when that is not the current
+/// [projectId], then its title; the label, what screen readers read, also
+/// says when it is done. The description editor's page shows the same.
+({String text, String label}) taskLinkTitle(
+  Task task,
+  Project? project, {
+  required int? projectId,
+  required AppLocalizations l10n,
+}) {
+  final prefix = task.projectId != projectId && project != null
+      ? '${project.displayTitle(l10n)} › '
+      : '';
+  final text = '$prefix${task.title}';
+  return (
+    text: text,
+    label: task.done ? '$text, ${l10n.taskDoneSemantics}' : text,
+  );
+}
+
 /// A link to a task of the account, as the web upgrades it: the local
 /// task's project (when it is not the current one) and title, checked and
 /// struck through once done; the href while the task is not on this device,
@@ -78,18 +97,9 @@ class TaskLinkPill extends ConsumerWidget {
     final project = task == null
         ? null
         : ref.watch(projectByIdProvider(task.projectId));
-    final String text;
-    final String semanticsLabel;
-    if (task == null) {
-      text = href;
-      semanticsLabel = href;
-    } else {
-      final prefix = task.projectId != projectId && project != null
-          ? '${project.displayTitle(l10n)} › '
-          : '';
-      text = '$prefix${task.title}';
-      semanticsLabel = task.done ? '$text, ${l10n.taskDoneSemantics}' : text;
-    }
+    final (:text, label: semanticsLabel) = task == null
+        ? (text: href, label: href)
+        : taskLinkTitle(task, project, projectId: projectId, l10n: l10n);
     final done = task?.done ?? false;
     final foreground = done ? colors.onSurfaceVariant : colors.primary;
     return Semantics(

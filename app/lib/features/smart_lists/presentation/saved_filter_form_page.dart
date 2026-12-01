@@ -29,6 +29,7 @@ import 'package:vikunja_mobile/features/projects/presentation/manage/form_parts.
 import 'package:vikunja_mobile/features/projects/presentation/manage/project_confirmations.dart';
 import 'package:vikunja_mobile/features/smart_lists/application/smart_list_providers.dart';
 import 'package:vikunja_mobile/features/smart_lists/presentation/saved_filter_failure.dart';
+import 'package:vikunja_mobile/features/tasks/application/account_context_providers.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/open/task_opener.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/rich_text/rich_html.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/rich_text/rich_link_actions.dart';
@@ -522,7 +523,7 @@ class _SavedFilterFormPageState extends ConsumerState<SavedFilterFormPage> {
 
 /// An existing saved filter's description as the web wrote it, and the way
 /// into the description editor.
-class _RichDescription extends StatelessWidget {
+class _RichDescription extends ConsumerWidget {
   const new({
     required this.html,
     required this.onEdit,
@@ -538,9 +539,12 @@ class _RichDescription extends StatelessWidget {
   final ValueChanged<int> onTaskLink;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final hasDescription = htmlToPlainText(html).trim().isNotEmpty;
+    final hasDescription = !richDocumentOf(
+      html,
+      ref.watch(activeLinkBasesProvider),
+    ).isEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

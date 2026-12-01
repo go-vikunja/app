@@ -333,7 +333,7 @@ class _LabelFormPageState extends ConsumerState<LabelFormPage> {
   }
 }
 
-class _Form extends StatelessWidget {
+class _Form extends ConsumerWidget {
   const new({
     required this.titleController,
     required this.titleError,
@@ -374,7 +374,7 @@ class _Form extends StatelessWidget {
   final ValueChanged<int> onTaskLink;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -382,7 +382,11 @@ class _Form extends StatelessWidget {
     final left = Label.maxTitleLength - used;
     final description = this.description;
     final hasDescription =
-        description != null && descriptionFirstLine(description).isNotEmpty;
+        description != null &&
+        !richDocumentOf(
+          description,
+          ref.watch(activeLinkBasesProvider),
+        ).isEmpty;
     final muted = theme.textTheme.bodyMedium?.copyWith(
       color: colors.onSurfaceVariant,
     );

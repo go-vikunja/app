@@ -165,6 +165,34 @@ class ShareInboxTest {
         assertFalse(ShareInbox.isForeignContent("content", GALLERY, OWN) { throw IllegalStateException() })
     }
 
+    private fun isOwn(
+        authority: String?,
+        scheme: String? = "content",
+        providers: Map<String, String> = mapOf(GALLERY to "com.example.gallery"),
+    ): Boolean = ShareInbox.isOwnContent(scheme, authority, OWN) {
+        looked += it
+        providers[it]
+    }
+
+    @Test
+    fun `the app's own files, as its own Share hands them out, count as its own`() {
+        for (authority in listOf("$OWN.flutter.share_provider", "10@$OWN.files", "$GALLERY@$OWN.files")) {
+            assertTrue(authority, isOwn(authority))
+        }
+        assertEquals(emptyList<String>(), looked)
+        assertTrue(isOwn("provider.of.a.library", providers = mapOf("provider.of.a.library" to OWN)))
+    }
+
+    @Test
+    fun `another app's files, other schemes and failed lookups are not the app's own`() {
+        assertFalse(isOwn(GALLERY))
+        assertFalse(isOwn("com.example.hidden"))
+        assertFalse(isOwn("$OWN.files", scheme = "file"))
+        assertFalse(isOwn(null))
+        assertFalse(isOwn("10@"))
+        assertFalse(ShareInbox.isOwnContent("content", GALLERY, OWN) { throw IllegalStateException() })
+    }
+
     @Test
     fun `a long text is cut after the last whole character that fits`() {
         val emoji = "\uD83D\uDE00"

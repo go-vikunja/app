@@ -27,6 +27,10 @@ abstract interface class EditorBridge {
   /// placeholders and stores nothing of them.
   Future<void> setImagePreviews(Map<String, String> previews);
 
+  /// What the page shows of its task links, by the address the page named
+  /// in [EditorTaskLinksWanted]; the HTML keeps the address.
+  Future<void> setTaskLinkTitles(Map<String, EditorTaskLinkTitle> titles);
+
   Future<void> focus();
 
   /// While [readOnly], neither typing nor commands change the document.

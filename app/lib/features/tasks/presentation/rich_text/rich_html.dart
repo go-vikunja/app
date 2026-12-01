@@ -6,6 +6,17 @@ import 'package:vikunja_mobile/features/tasks/application/account_context_provid
 import 'package:vikunja_mobile/features/tasks/application/link_targets.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/rich_text/rich_text_view.dart';
 
+/// [html] as [RichHtml] reads it for an account with [bases]: nothing
+/// without an account.
+RichDocument richDocumentOf(String html, AccountLinkBases? bases) =>
+    bases == null
+    ? const RichDocument([])
+    : parseRichText(
+        html,
+        apiRoot: bases.serverRoot,
+        taskLinkBases: bases.taskLinkBases,
+      );
+
 /// Parses [html] of the active account once per change and draws it with
 /// [RichTextView]; [empty] stands in when it has nothing visible. A tap on
 /// a checkbox goes to [onToggleTaskItem] with the exact HTML the item was
@@ -50,11 +61,7 @@ class _RichHtmlState extends ConsumerState<RichHtml> {
   RichDocument _parse(String html, AccountLinkBases bases) {
     if (_parsedFrom != (html, bases)) {
       _parsedFrom = (html, bases);
-      _document = parseRichText(
-        html,
-        apiRoot: bases.serverRoot,
-        taskLinkBases: bases.taskLinkBases,
-      );
+      _document = richDocumentOf(html, bases);
     }
     return _document;
   }

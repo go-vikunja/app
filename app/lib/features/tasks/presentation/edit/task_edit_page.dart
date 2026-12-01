@@ -24,6 +24,7 @@ import 'package:vikunja_mobile/features/common/presentation/screen_title.dart';
 import 'package:vikunja_mobile/features/projects/application/project_tree.dart';
 import 'package:vikunja_mobile/features/projects/application/projects_provider.dart';
 import 'package:vikunja_mobile/features/quick_add/application/project_references.dart';
+import 'package:vikunja_mobile/features/tasks/application/account_context_providers.dart';
 import 'package:vikunja_mobile/features/tasks/application/date_shortcuts.dart';
 import 'package:vikunja_mobile/features/tasks/application/label_providers.dart';
 import 'package:vikunja_mobile/features/tasks/application/reminder_editing.dart';
@@ -44,6 +45,7 @@ import 'package:vikunja_mobile/features/tasks/presentation/pickers/assignee_pick
 import 'package:vikunja_mobile/features/tasks/presentation/pickers/label_picker.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/pickers/project_picker.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/pickers/reminder_picker.dart';
+import 'package:vikunja_mobile/features/tasks/presentation/rich_text/rich_html.dart';
 
 /// The title's counter shows once this few code points are left.
 const _counterFrom = 50;
@@ -371,7 +373,16 @@ class _Form extends ConsumerWidget {
         if (dueDateShortcuts.contains(option.shortcut)) option,
     ];
     final percent = (draft.percentDone * 100).round();
-    final descriptionText = htmlToPlainText(description);
+    final descriptionText = switch (htmlToPlainText(description)) {
+      ''
+          when richDocumentOf(
+            description,
+            ref.watch(activeLinkBasesProvider),
+          ).hasImage =>
+        l10n.descriptionImagesOnly,
+      '' => l10n.taskDetailNoDescription,
+      final text => text,
+    };
     final used = titleController.text.runes.length;
     final left = Task.maxTitleLength - used;
     final project = this.project;
@@ -462,9 +473,7 @@ class _Form extends ConsumerWidget {
                     leading: Icon(Icons.notes, color: colors.onSurfaceVariant),
                     title: Text(l10n.taskDetailDescription),
                     subtitle: Text(
-                      descriptionText.isEmpty
-                          ? l10n.taskDetailNoDescription
-                          : descriptionText,
+                      descriptionText,
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                     ),

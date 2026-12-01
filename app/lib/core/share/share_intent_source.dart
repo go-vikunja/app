@@ -38,12 +38,22 @@ final class SharedFile {
 /// a browser, an email subject), files, or a mix.
 @immutable
 final class IncomingShare {
-  const new({this.id, this.subject, this.text, this.files = const []});
+  const new({
+    this.id,
+    this.subject,
+    this.text,
+    this.files = const [],
+    this.ownFilesRefused = false,
+  });
 
   final int? id;
   final String? subject;
   final String? text;
   final List<SharedFile> files;
+
+  /// Files of the app itself were left out, as the app's own Share hands
+  /// them out when the user picks the app; not part of [isEmpty].
+  final bool ownFilesRefused;
 
   bool get isEmpty =>
       (subject?.trim().isEmpty ?? true) &&
@@ -57,11 +67,13 @@ final class IncomingShare {
           ? other.id == id
           : other.subject == subject &&
                 other.text == text &&
-                listEquals(other.files, files));
+                listEquals(other.files, files) &&
+                other.ownFilesRefused == ownFilesRefused);
 
   @override
   int get hashCode =>
-      id?.hashCode ?? Object.hash(subject, text, Object.hashAll(files));
+      id?.hashCode ??
+      Object.hash(subject, text, Object.hashAll(files), ownFilesRefused);
 
   @override
   String toString() => 'IncomingShare(${files.length} files)';
@@ -100,7 +112,8 @@ final class SharedFileUnreadable implements Exception {
 /// `ShareTargetActivity`). The platform keeps the latest share until
 /// [clear]; it is never replayed from Recents or after a restore. Only
 /// `content://` URIs of other apps are accepted, never `file://` or the
-/// app's own providers. Nothing shared is ever logged.
+/// app's own providers, whose refusal a share reports as
+/// [IncomingShare.ownFilesRefused]. Nothing shared is ever logged.
 abstract interface class ShareIntentSource {
   /// The share waiting to be handled, if any.
   Future<IncomingShare?> pending();

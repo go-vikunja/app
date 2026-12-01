@@ -39,9 +39,11 @@ export function newTaskItemId() {
 
 // context: {taskLinkBases, apiRoot, placeholder, imageLabel, shownImageLabel,
 // previews (attachment URL to data: URL), imageViews (the image node views
-// on the page, so that a preview arriving redraws them), mention:
-// {onStart(props), onUpdate(props), onExit()}}; read when used, so that it
-// may change while the editor lives.
+// on the page, so that a preview arriving redraws them), taskLinkTitles
+// (task link href to {text, label, done}), taskLinkViews (likewise for the
+// task link node views), mention: {onStart(props), onUpdate(props),
+// onExit()}}; read when used, so that it may change while the editor
+// lives.
 export function createExtensions(context) {
   return [
     StarterKit.configure(Object.fromEntries(replacedStarterKitParts.map(part => [part, false]))),
@@ -165,7 +167,7 @@ function createTaskLink(context) {
     },
     renderHTML: ({node, HTMLAttributes}) => ['a', HTMLAttributes, node.attrs.href],
     renderText: ({node}) => node.attrs.href,
-    addNodeView: () => ({node}) => inlineView('task-link', node.attrs.href),
+    addNodeView: () => ({node}) => taskLinkView(node, context),
     addProseMirrorPlugins() {
       const taskLink = this.type
       const handlePaste = (view, event) => {
@@ -177,6 +179,42 @@ function createTaskLink(context) {
       return [new Plugin({key: new PluginKey('taskUrlPaste'), props: {handlePaste}})]
     },
   })
+}
+
+// The task's title as the app names it, which only the app knows (the page
+// has no network), set as text only; the address until then and for a task
+// the app does not have. The node, and so the HTML, keeps the address.
+function taskLinkView(node, context) {
+  const dom = document.createElement('span')
+  dom.setAttribute('role', 'link')
+  let current = node
+  const view = {
+    href: current.attrs.href,
+    render() {
+      const title = context.taskLinkTitles?.get(view.href)
+      // Only its own classes, as for images.
+      dom.classList.add('task-link')
+      dom.classList.toggle('done', title?.done === true)
+      dom.textContent = title?.text ?? view.href ?? ''
+      if (title !== undefined && title.label !== title.text) dom.setAttribute('aria-label', title.label)
+      else dom.removeAttribute('aria-label')
+    },
+  }
+  view.render()
+  context.taskLinkViews?.add(view)
+  return {
+    dom,
+    update(updated) {
+      if (updated.type !== current.type) return false
+      current = updated
+      view.href = updated.attrs.href
+      view.render()
+      return true
+    },
+    destroy() {
+      context.taskLinkViews?.delete(view)
+    },
+  }
 }
 
 const TableCellWithBackground = TableCell.extend({

@@ -166,6 +166,32 @@ void main() {
       );
     });
 
+    test('task link titles carry the text, the label and whether the task '
+        'is done, by address', () {
+      expect(
+        payloadOf(
+          EditorMessages.taskLinkTitles({
+            'https://x.example/tasks/3': const EditorTaskLinkTitle(
+              text: 'Home › Paint',
+              label: 'Home › Paint, Done',
+              done: true,
+            ),
+          }, token: token),
+        ),
+        {
+          'type': 'taskLinkTitles',
+          'token': token,
+          'titles': {
+            'https://x.example/tasks/3': {
+              'text': 'Home › Paint',
+              'label': 'Home › Paint, Done',
+              'done': true,
+            },
+          },
+        },
+      );
+    });
+
     test('getHtml, setTheme and focus', () {
       expect(payloadOf(EditorMessages.getHtml(7, token: token)), {
         'type': 'getHtml',
@@ -362,6 +388,35 @@ void main() {
           'message': 'init failed',
         }, expected: token),
         isA<EditorFailed>(),
+      );
+    });
+
+    test('task links: only addresses, of the first 100 at most, none '
+        'overlong', () {
+      final wanted =
+          decode({
+                'type': 'taskLinks',
+                'token': token,
+                'hrefs': [
+                  'https://x.example/tasks/1',
+                  7,
+                  null,
+                  'https://x.example/tasks/${'9' * 2048}',
+                  for (var id = 2; id < 130; id++)
+                    'https://x.example/tasks/$id',
+                ],
+              }, expected: token)!
+              as EditorTaskLinksWanted;
+      expect(wanted.hrefs, hasLength(97));
+      expect(wanted.hrefs.first, 'https://x.example/tasks/1');
+      expect(wanted.hrefs.last, 'https://x.example/tasks/97');
+      expect(
+        decode({
+          'type': 'taskLinks',
+          'token': token,
+          'hrefs': 'https://x.example/tasks/1',
+        }, expected: token),
+        isNull,
       );
     });
 

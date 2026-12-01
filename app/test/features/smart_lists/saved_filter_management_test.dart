@@ -433,6 +433,26 @@ void main() {
       );
     });
 
+    testWidgets('a description of only an image is shown and offers Edit', (
+      tester,
+    ) async {
+      data.projects.savedFilters = const [
+        SavedFilterRef(
+          projectId: -2,
+          title: 'Urgent',
+          description: '<p><img src="https://images.example.com/plan.png"></p>',
+          definition: SavedFilterDefinition(
+            filter: ViewFilter(filter: 'done = false'),
+          ),
+        ),
+      ];
+      await pumpAt(tester, AppRoutes.savedFilterEdit(-2));
+
+      expect(find.byType(RichHtml), findsOneWidget);
+      expect(find.text(en.savedFilterEditDescription), findsOneWidget);
+      expect(find.text(en.savedFilterAddDescription), findsNothing);
+    });
+
     testWidgets('a saved filter without a description offers to add one', (
       tester,
     ) async {

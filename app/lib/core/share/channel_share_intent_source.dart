@@ -117,8 +117,9 @@ final class ChannelShareIntentSource implements ShareIntentSource {
 const int maxSharedTextLength = 100000;
 
 /// A share as the channel reports it: `{id, subject, text, files: [{uri, name,
-/// size, mime}]}`; null when it carries nothing usable. File names are
-/// made safe to show and to send as an attachment name.
+/// size, mime}], ownFilesRefused}`; null when it carries nothing usable and
+/// refused none of the app's own files. File names are made safe to show
+/// and to send as an attachment name.
 IncomingShare? incomingShareFromChannel(Object? value) {
   if (value is! Map<Object?, Object?>) return null;
   final files = [
@@ -149,8 +150,9 @@ IncomingShare? incomingShareFromChannel(Object? value) {
     subject: _text(value['subject'], 1000),
     text: _text(value['text'], maxSharedTextLength),
     files: files,
+    ownFilesRefused: value['ownFilesRefused'] == true,
   );
-  return share.isEmpty ? null : share;
+  return share.isEmpty && !share.ownFilesRefused ? null : share;
 }
 
 String? _text(Object? value, int maxLength) => switch (value) {

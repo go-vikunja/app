@@ -3,6 +3,7 @@ const colorProperties = {
   background: '--background',
   primary: '--primary',
   outline: '--outline',
+  muted: '--muted',
   surface: '--surface',
   error: '--error',
   selection: '--selection',

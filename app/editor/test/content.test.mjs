@@ -103,6 +103,39 @@ describe('task links with the bases from init', () => {
     assert.equal(editor.getHTML(), '<p><a target="_blank" rel="noopener noreferrer nofollow" href="/tasks/5">/tasks/5</a></p>')
   })
 
+  test('the pill shows the address until the app names the task, then its title; the HTML keeps the address', async () => {
+    const href = 'https://vikunja.example.com/tasks/42'
+    const editor = await open(`<p>see ${pill(href)}</p>`, server)
+    const before = editor.getHTML()
+    const shown = () => editor.view.dom.querySelector('.task-link')
+    assert.equal(shown().textContent, href)
+    assert.equal(shown().getAttribute('role'), 'link')
+
+    bridge.receive({type: 'taskLinkTitles', token, titles: {[href]: {text: 'Buy milk', label: 'Buy milk', done: false}}})
+
+    assert.equal(shown().textContent, 'Buy milk')
+    assert.equal(shown().hasAttribute('aria-label'), false)
+    assert.equal(shown().classList.contains('done'), false)
+    assert.equal(editor.getHTML(), before)
+    assert.equal(editor.getText(), `see ${href}`)
+  })
+
+  test('a done task is marked and named so; a title holding markup stays text', async () => {
+    const href = 'https://web.example.com/vikunja/tasks/7'
+    const editor = await open(`<p>${pill(href)}</p>`, server)
+    editor.commands.setNodeSelection(1)
+    const text = '<img src=x onerror=alert(1)>Home › Ship'
+    bridge.receive({type: 'taskLinkTitles', token, titles: {[href]: {text, label: `${text}, Done`, done: true}}})
+
+    const shown = editor.view.dom.querySelector('.task-link')
+    assert.equal(shown.textContent, text)
+    assert.equal(shown.children.length, 0)
+    assert.equal(shown.getAttribute('aria-label'), `${text}, Done`)
+    assert.equal(shown.classList.contains('done'), true)
+    assert.equal(shown.classList.contains('ProseMirror-selectednode'), true)
+    assert.equal(editor.getHTML(), `<p>${pill(href)}</p>`)
+  })
+
   test('a typed URL becomes a link mark, as on the web', async () => {
     const editor = await open('<p></p>', server)
     paste(editor, 'docs at https://example.com/a and more')

@@ -3,6 +3,7 @@
   --background: #fef7ff;
   --primary: #65558f;
   --outline: #79747e;
+  --muted: #49454f;
   --surface: #ece6f0;
   --error: #b3261e;
   --selection: rgba(101, 85, 143, 0.3);
@@ -281,6 +282,19 @@ th {
   background: var(--surface);
   color: var(--primary);
   white-space: nowrap;
+}
+
+/* A task's title can be long; a pill that wraps keeps its ends rounded. */
+.task-link {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.task-link.done {
+  color: var(--muted);
+  text-decoration: line-through;
 }
 
 .suggestion {

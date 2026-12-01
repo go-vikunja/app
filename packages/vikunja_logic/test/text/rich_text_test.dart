@@ -684,4 +684,52 @@ void main() {
     expect(isRichTextEmpty('<p></p>'), isTrue);
     expect(isRichTextEmpty('<p><br></p>'), isFalse);
   });
+
+  group('hasImage', () {
+    const image = '<img src="https://example.com/a.png">';
+    const taskItem = '<ul data-type="taskList"><li data-type="taskItem">';
+    const screenshot =
+        '<p><img src="#" data-src="https://tasks.example.com/api/v2/tasks/'
+        '12/attachments/34" id="tiptap-image-12-34"></p>';
+
+    test('finds an image at the top, in a list, a task item, a quote and a '
+        'table cell', () {
+      for (final html in [
+        '<p>a</p>$image',
+        '<ul><li><p>a</p>$image</li></ul>',
+        '<ol><li><p>a</p><ul><li><p>b</p>$image</li></ul></li></ol>',
+        '$taskItem<p>a</p>$image</li></ul>',
+        '<blockquote><p>a</p>$image</blockquote>',
+        '<table><tr><td><p>a</p>$image</td></tr></table>',
+        screenshot,
+      ]) {
+        expect(_parse(html).hasImage, isTrue, reason: html);
+      }
+    });
+
+    test('is false for text, links, a rule and a dropped image', () {
+      for (final html in [
+        '',
+        '<p>a</p>',
+        '<p><a href="https://example.com/a.png">a</a></p>',
+        '<hr><table><tr><td><p>a</p></td></tr></table>',
+        '<img src="javascript:alert(1)">',
+      ]) {
+        expect(_parse(html).hasImage, isFalse, reason: html);
+      }
+    });
+
+    test("an attachment image counts only under the account's roots, as "
+        'it is drawn', () {
+      expect(_parse(screenshot).hasImage, isTrue);
+      expect(
+        parseRichText(
+          screenshot,
+          apiRoot: Uri.parse('https://elsewhere.example.com'),
+          taskLinkBases: const [],
+        ).hasImage,
+        isFalse,
+      );
+    });
+  });
 }

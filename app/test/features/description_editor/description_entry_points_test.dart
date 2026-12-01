@@ -13,6 +13,13 @@ import '../../helpers/route_report.dart';
 import '../../helpers/sample_data.dart';
 import '../../helpers/sync_fakes.dart';
 
+/// A screenshot pasted into a description on the web, uploaded to this
+/// server.
+const _screenshot =
+    '<p><img src="#" data-src="$_attachment" id="tiptap-image-5-34"></p>';
+const _attachment =
+    'https://tasks.example.org/vikunja/api/v2/tasks/5/attachments/34';
+
 void main() {
   final now = DateTime(2026, 10, 10, 12);
   late SyncFakes data;
@@ -322,6 +329,21 @@ void main() {
       );
     });
 
+    testWidgets("a description of only the web's pasted screenshot reads "
+        'as images, not as none', (tester) async {
+      data.tasks.all = [
+        ...data.tasks.all,
+        sampleTask(id: 5, title: 'Screenshot', description: _screenshot),
+      ];
+      await openEditPage(tester, 5);
+
+      expect(
+        find.widgetWithText(ListTile, en.descriptionImagesOnly),
+        findsOneWidget,
+      );
+      expect(find.text(en.taskDetailNoDescription), findsNothing);
+    });
+
     testWidgets('below an archived project the row cannot be opened', (
       tester,
     ) async {
@@ -377,6 +399,35 @@ void main() {
 
       expect(find.byType(DescriptionEditorPage), findsNothing);
       expect(find.text(en.descriptionEditorSaved), findsOneWidget);
+    });
+
+    testWidgets('a description of only an image reads as images, and one '
+        'without anything as none', (tester) async {
+      data.projects.all = [
+        copyProject(
+          sampleProject(id: 1, title: 'Work', identifier: 'WORK'),
+          description: _screenshot,
+        ),
+        sampleProject(id: 4, title: 'Bare', identifier: 'BARE'),
+      ];
+      await pumpApp(tester);
+      final router = containerOf(tester).read(appRouterProvider);
+      unawaited(router.push(AppRoutes.projectEdit(1)));
+      await tester.pumpAndSettle();
+      expect(
+        find.widgetWithText(ListTile, en.descriptionImagesOnly),
+        findsOneWidget,
+      );
+
+      router.pop();
+      await tester.pumpAndSettle();
+      unawaited(router.push(AppRoutes.projectEdit(4)));
+      await tester.pumpAndSettle();
+      expect(
+        find.widgetWithText(ListTile, en.projectEditNoDescription),
+        findsOneWidget,
+      );
+      expect(find.text(en.descriptionImagesOnly), findsNothing);
     });
   });
 }

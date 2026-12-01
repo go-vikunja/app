@@ -81,6 +81,28 @@ void main() {
       expect(long!.text, hasLength(maxSharedTextLength));
     });
 
+    test("a share that only refused the app's own files is kept with that "
+        'flag; it is not part of being empty', () {
+      final refused = incomingShareFromChannel({
+        'id': 3,
+        'files': <Object?>[],
+        'ownFilesRefused': true,
+      });
+      expect(refused!.ownFilesRefused, isTrue);
+      expect(refused.isEmpty, isTrue);
+      expect(refused.id, 3);
+      expect(incomingShareFromChannel({'id': 3}), isNull);
+      expect(
+        incomingShareFromChannel({'id': 3, 'ownFilesRefused': 'yes'}),
+        isNull,
+      );
+      expect(
+        incomingShareFromChannel({'text': 'Note', 'ownFilesRefused': false})!
+            .ownFilesRefused,
+        isFalse,
+      );
+    });
+
     test('a subject or text is cut after the last whole character that '
         'fits', () {
       const emoji = '\u{1F600}';

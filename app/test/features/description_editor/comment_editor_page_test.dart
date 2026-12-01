@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/router/app_router.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
+import 'package:vikunja_mobile/features/description_editor/application/description_drafts.dart';
 import 'package:vikunja_mobile/features/description_editor/application/description_target.dart';
 import 'package:vikunja_mobile/features/description_editor/application/editor_protocol.dart';
 import 'package:vikunja_mobile/features/description_editor/presentation/description_editor_page.dart';
@@ -41,10 +42,12 @@ void main() {
     );
   });
 
+  /// With [draft], the comment's editor kept that unsaved edit before.
   Future<List<Object?>> openEditor(
     WidgetTester tester, {
     TaskComment? comment,
     bool withTarget = true,
+    String? draft,
   }) async {
     usePhoneSurface(tester);
     await pumpSignedInApp(
@@ -57,9 +60,19 @@ void main() {
       ],
     );
     final target = comment ?? mine;
+    final container = containerOf(tester);
+    if (draft != null) {
+      await container
+          .read(descriptionDraftsProvider)
+          .save(
+            DescriptionDraft(html: draft, base: target.html),
+            account: container.read(activeAccountIdProvider)!,
+            target: CommentTarget(taskId: 4, projectId: 3, comment: target),
+          );
+    }
     final popped = <Object?>[];
     unawaited(
-      containerOf(tester)
+      container
           .read(appRouterProvider)
           .push<Object>(
             AppRoutes.commentEdit(4, target.id),
@@ -69,7 +82,12 @@ void main() {
           )
           .then(popped.add),
     );
-    await tester.pumpAndSettle();
+    // The page shows its spinner while it offers a draft.
+    if (draft == null) {
+      await tester.pumpAndSettle();
+    } else {
+      await pumpFrames(tester, 10);
+    }
     return popped;
   }
 
@@ -132,6 +150,50 @@ void main() {
     expect(find.text(en.commentEmptyRefused), findsOneWidget);
     expect(data.details.calls, isEmpty);
     expect(find.byType(DescriptionEditorPage), findsOneWidget);
+  });
+
+  testWidgets('Back after an edit asks to save the comment, not the '
+      'description', (tester) async {
+    await openEditor(tester);
+    bridges.last.edit('<p>Mine, edited</p>');
+    await tester.pump();
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    expect(find.text(en.commentEditorLeaveTitle), findsOneWidget);
+    expect(find.text(en.commentEditorLeaveBody), findsOneWidget);
+    expect(find.text(en.descriptionEditorLeaveTitle), findsNothing);
+  });
+
+  testWidgets("a kept edit of the comment is offered in the comment's "
+      'words', (tester) async {
+    await openEditor(tester, draft: '<p>Mine, kept</p>');
+
+    expect(find.text(en.descriptionEditorRestoreTitle), findsOneWidget);
+    expect(find.text(en.commentEditorRestoreBody), findsOneWidget);
+    expect(find.text(en.descriptionEditorRestoreBody), findsNothing);
+
+    await tester.tap(find.text(en.descriptionEditorRestore));
+    await tester.pumpAndSettle();
+    expect(bridges.last.init!.html, '<p>Mine, kept</p>');
+  });
+
+  testWidgets('a page that does not answer on Save says the comment was not '
+      'saved', (tester) async {
+    await openEditor(tester);
+    bridges.last
+      ..edit('<p>Mine, edited</p>')
+      ..htmlFailure = TimeoutException('no answer');
+    await tester.pump();
+
+    await tester.tap(saveButton());
+    await tester.pumpAndSettle();
+
+    expect(find.text(en.commentFailedSave), findsOneWidget);
+    expect(find.text(en.descriptionEditorSaveFailed), findsNothing);
+    expect(find.byType(DescriptionEditorPage), findsOneWidget);
+    expect(data.details.calls, isEmpty);
   });
 
   testWidgets('a refused save says why and keeps the edit', (tester) async {

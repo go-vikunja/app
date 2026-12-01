@@ -295,6 +295,15 @@ void main() {
     expect(lastPayload()['type'], 'setTheme');
     await bridge.focus();
     expect(lastPayload(), {'type': 'focus', 'token': token});
+    await bridge.setTaskLinkTitles({
+      'https://x.example/tasks/3': const EditorTaskLinkTitle(
+        text: 'Paint',
+        label: 'Paint',
+        done: false,
+      ),
+    });
+    expect(lastPayload()['type'], 'taskLinkTitles');
+    expect(lastPayload()['token'], token);
     await bridge.setReadOnly(readOnly: true);
     expect(lastPayload(), {
       'type': 'setReadOnly',

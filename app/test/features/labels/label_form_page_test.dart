@@ -332,6 +332,25 @@ void main() {
       expect(bridges.last.init!.html, '<p>Do these <strong>first</strong></p>');
     });
 
+    testWidgets('a description of only an image offers Edit, not Add', (
+      tester,
+    ) async {
+      harness.labels = FakeLabelRepository(
+        labels: [
+          ownLabel(
+            1,
+            'Urgent',
+            html: '<p><img src="https://images.example.com/plan.png"></p>',
+          ),
+        ],
+      );
+      await openForm(tester, AppRoutes.labelEdit(1));
+
+      expect(find.text(en.labelsEditDescription), findsOneWidget);
+      expect(find.text(en.labelsAddDescription), findsNothing);
+      expect(find.text(en.labelsNoDescription), findsNothing);
+    });
+
     testWidgets('a label deleted meanwhile shows that it is gone', (
       tester,
     ) async {

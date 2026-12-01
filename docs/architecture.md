@@ -311,6 +311,7 @@ Descriptions are edited in the web's own editor, TipTap, so the HTML stays what 
 - `app/editor/` builds one self-contained page with a strict content security policy; the WebView loads nothing from the network and gets no token.
 - The app and the page talk through one JavaScript channel with a token new for every load; `editor_protocol.dart` defines the messages, `bridge.js` the page's side.
 - The page asks for its attachment images by URL; the app loads them with the account's session, offline from the images it kept (section 5.5), and sends them back as `data:` URLs.
+- The page asks for the titles of its task links by address in the same way; the app answers for the tasks on the device as the reader shows them, and the page sets them as text only. The stored HTML keeps the address.
 - Reading a task does not use the WebView: `vikunja_logic` parses the stored HTML and Flutter renders it. Reading draws per text at most 5,000 blocks, list items, table rows and cells, links, mentions and task links, and 100,000 characters ([Rich text](decisions.md#rich-text)).
 - The plain text behind search, the inbox, notifications and the edit pages comes from a linear scan of the stored HTML, not from regular expressions, which took minutes on a long run of `<` or spaces.
 - At most the 20 most recently saved drafts are kept. Their writes are serialised app-wide, as every editor and the sign-out change the same list and no write may lose another.

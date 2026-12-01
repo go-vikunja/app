@@ -91,7 +91,7 @@ final class EditorTheme {
   final bool dark;
 
   /// By the names the page knows: text, background, primary, outline,
-  /// surface, error, selection, link, codeBackground.
+  /// muted, surface, error, selection, link, codeBackground.
   final Map<String, String> colors;
   final double fontScale;
 
@@ -126,6 +126,33 @@ final class EditorLinks {
     'taskLinkBases': taskLinkBases,
     'apiRoot': apiRoot,
   };
+}
+
+/// What the page shows of a task link in place of its address: [text], the
+/// task's title, after its project when that is not the edited one's, and
+/// [label], what screen readers read, which also says when it is [done].
+@immutable
+final class EditorTaskLinkTitle {
+  const new({required this.text, required this.label, required this.done});
+
+  final String text;
+  final String label;
+  final bool done;
+
+  Map<String, Object> toJson() => {'text': text, 'label': label, 'done': done};
+
+  @override
+  bool operator ==(Object other) =>
+      other is EditorTaskLinkTitle &&
+      other.text == text &&
+      other.label == label &&
+      other.done == done;
+
+  @override
+  int get hashCode => Object.hash(text, label, done);
+
+  @override
+  String toString() => 'EditorTaskLinkTitle($text, done: $done)';
 }
 
 /// The page's texts in the app's language: [label] names the editor for
@@ -354,6 +381,18 @@ final class EditorImagesWanted extends EditorEvent {
   final List<String> urls;
 }
 
+/// The page's task links, by address, in order; sent whenever that list
+/// changes. At most [maxTaskLinks] are taken, each at most [maxHrefLength]
+/// long.
+final class EditorTaskLinksWanted extends EditorEvent {
+  const new(this.hrefs);
+
+  static const maxTaskLinks = 100;
+  static const maxHrefLength = 2048;
+
+  final List<String> hrefs;
+}
+
 /// The page failed; [message] carries no content of the document.
 final class EditorFailed extends EditorEvent {
   const new(this.message);
@@ -424,6 +463,17 @@ abstract final class EditorMessages {
   }) =>
       _script({'type': 'imagePreviews', 'token': token, 'previews': previews});
 
+  static String taskLinkTitles(
+    Map<String, EditorTaskLinkTitle> titles, {
+    required String token,
+  }) => _script({
+    'type': 'taskLinkTitles',
+    'token': token,
+    'titles': {
+      for (final MapEntry(:key, :value) in titles.entries) key: value.toJson(),
+    },
+  });
+
   static String focus({required String token}) =>
       _script({'type': 'focus', 'token': token});
 
@@ -475,6 +525,15 @@ EditorEvent? decodeEditorMessage(String message, {required String? token}) {
       final List<Object?> urls => EditorImagesWanted([
         for (final url in urls)
           if (url is String) url,
+      ]),
+      _ => null,
+    },
+    'taskLinks' => switch (decoded['hrefs']) {
+      final List<Object?> hrefs => EditorTaskLinksWanted([
+        for (final href in hrefs.take(EditorTaskLinksWanted.maxTaskLinks))
+          if (href is String &&
+              href.length <= EditorTaskLinksWanted.maxHrefLength)
+            href,
       ]),
       _ => null,
     },

@@ -150,6 +150,7 @@ void main() {
           'background',
           'primary',
           'outline',
+          'muted',
           'surface',
           'error',
           'selection',
@@ -633,6 +634,87 @@ void main() {
     expect(max(400), 172);
     expect(max(110), 27);
     expect(max(40), 0);
+  });
+
+  group('task links', () {
+    String link(int taskId) {
+      final base = bridges.last.init!.links.taskLinkBases.first;
+      return '${base.endsWith('/') ? base : '$base/'}tasks/$taskId';
+    }
+
+    testWidgets('a page that names its task links gets the titles of the '
+        'tasks on this device: the project only for another one, done '
+        'for screen readers too', (tester) async {
+      data.projects.all = [
+        ...data.projects.all,
+        sampleProject(id: 2, title: 'Home', identifier: 'HOME'),
+      ];
+      data.tasks.all = [
+        ...data.tasks.all,
+        sampleTask(id: 3, title: 'Buy milk', done: true),
+        sampleTask(id: 4, title: 'Paint', projectId: 2),
+      ];
+      bridges.readyOnStart = false;
+      await openEditor(tester, settle: false);
+      // As the page sends them, before its first state.
+      final bridge = bridges.last
+        ..emit(
+          EditorTaskLinksWanted([
+            link(3),
+            link(4),
+            link(99),
+            'https://elsewhere.example.com/tasks/3',
+          ]),
+        );
+      await pumpFrames(tester, 3);
+      expect(bridge.taskLinkTitles, [
+        {
+          link(3): EditorTaskLinkTitle(
+            text: 'Buy milk',
+            label: 'Buy milk, ${en.taskDoneSemantics}',
+            done: true,
+          ),
+          link(4): const EditorTaskLinkTitle(
+            text: 'Home › Paint',
+            label: 'Home › Paint',
+            done: false,
+          ),
+        },
+      ]);
+      bridge.emit(const EditorReady());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets("a project's description names its own tasks without the "
+        'project; links to no task here get nothing', (tester) async {
+      await openEditor(tester, route: AppRoutes.projectDescription(1));
+      final bridge = bridges.last..emit(EditorTaskLinksWanted([link(2)]));
+      await tester.pumpAndSettle();
+      bridge.emit(EditorTaskLinksWanted([link(99)]));
+      await tester.pumpAndSettle();
+
+      expect(bridge.taskLinkTitles, [
+        {
+          link(2): const EditorTaskLinkTitle(
+            text: 'Bare task',
+            label: 'Bare task',
+            done: false,
+          ),
+        },
+      ]);
+    });
+
+    testWidgets('a page load that stopped gets no titles', (tester) async {
+      await openEditor(tester);
+      final stopped = bridges.last
+        ..emit(EditorTaskLinksWanted([link(2)]))
+        ..emit(const EditorStopped());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(en.descriptionEditorReload));
+      await tester.pumpAndSettle();
+
+      expect(stopped.taskLinkTitles, isEmpty);
+    });
   });
 
   group('saving', () {
