@@ -29,6 +29,7 @@ Future<void> explainAccountDeletionNotAllowed(BuildContext context) {
       actions: [
         AdaptiveDialogAction(
           onPressed: () => Navigator.of(context).pop(),
+          isDefault: true,
           child: Text(l10n.accountDeletionNotAllowedOk),
         ),
       ],
@@ -82,6 +83,7 @@ Future<bool> confirmAccountDeletion(
       actions: [
         AdaptiveDialogAction(
           onPressed: () => Navigator.of(context).pop(false),
+          isDefault: true,
           child: Text(l10n.cancel),
         ),
         AdaptiveDialogAction(

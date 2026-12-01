@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart'
@@ -9,6 +10,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:vikunja_mobile/core/auth/account_registry.dart';
 import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/core/links/widget_link_key.dart';
+import 'package:vikunja_mobile/core/network/client_identity.dart';
 import 'package:vikunja_mobile/core/notifications/local_notification_gateway_provider.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/security/privacy_providers.dart';
@@ -30,8 +32,23 @@ part 'widget_providers.g.dart';
 
 final _log = Logger('Widgets');
 
+/// False below iOS 17, whose devices never load the widget extension: the
+/// app then offers no widgets and writes no widget files.
+@Riverpod(keepAlive: true)
+bool widgetsSupported(Ref ref) =>
+    !Platform.isIOS || widgetsSupportedOn(Platform.operatingSystemVersion);
+
+/// [iosVersion] as `Platform.operatingSystemVersion` reports it; one that
+/// cannot be read counts as supported.
+@visibleForTesting
+bool widgetsSupportedOn(String iosVersion) {
+  final major = int.tryParse(extractOsVersion(iosVersion).split('.').first);
+  return major == null || major >= 17;
+}
+
 @Riverpod(keepAlive: true)
 WidgetHost widgetHost(Ref ref) => switch (defaultTargetPlatform) {
+  _ when !ref.watch(widgetsSupportedProvider) => const NoWidgetHost(),
   TargetPlatform.android ||
   TargetPlatform.iOS => PluginWidgetHost(VikunjaWidgets()),
   _ => const NoWidgetHost(),
@@ -70,7 +87,8 @@ Future<WidgetTexts> widgetTexts(Ref ref) async {
 /// lists and the quick add button are always written there.
 @Riverpod(keepAlive: true)
 Set<WidgetKind> widgetAlwaysPublishedKinds(Ref ref) =>
-    defaultTargetPlatform == TargetPlatform.iOS
+    defaultTargetPlatform == TargetPlatform.iOS &&
+        ref.watch(widgetsSupportedProvider)
     ? {
         const TodayKind(),
         const UpcomingKind(3),

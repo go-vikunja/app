@@ -78,6 +78,7 @@ Future<void> explainOnlyAdmin(BuildContext context) {
       actions: [
         AdaptiveDialogAction(
           onPressed: () => Navigator.of(context).pop(),
+          isDefault: true,
           child: Text(l10n.teamOk),
         ),
       ],

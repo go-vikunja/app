@@ -10,6 +10,7 @@ import 'package:vikunja_mobile/app/router/app_router.dart';
 import 'package:vikunja_mobile/core/auth/account_registry.dart';
 import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/core/repositories/account_settings_repository_providers.dart';
+import 'package:vikunja_mobile/core/widgets/widget_providers.dart';
 import 'package:vikunja_mobile/features/account_settings/application/web_settings_pages.dart';
 import 'package:vikunja_mobile/features/account_settings/presentation/account_deletion.dart';
 import 'package:vikunja_mobile/features/account_settings/presentation/web_settings_page_opener.dart';
@@ -47,12 +48,12 @@ import 'package:vikunja_mobile/features/widgets/presentation/widgets_section.dar
 /// Who is signed in with the way to the account's settings on the server,
 /// a session that needs a new sign-in, the account's labels and teams, the
 /// other accounts, the sync state with a note when the device limits the
-/// background sync and the changes still waiting for it,
-/// what is set on this device only (the home-screen widgets,
-/// notifications, privacy), the appearance, the server with its connection
-/// settings, sign-out and the line to the About page with the app's
-/// version. A link-share guest gets a note on what it may do instead of
-/// the settings and the labels and teams. A tap on the shell's session
+/// background sync and the changes still waiting for it, what is set on
+/// this device only (the home-screen widgets where the device can show
+/// them, notifications, privacy), the appearance, the server with its
+/// connection settings, sign-out and the line to the About page with the
+/// app's version. A link-share guest gets a note on what it may do instead
+/// of the settings and the labels and teams. A tap on the shell's session
 /// strip while the tab is in front scrolls back to the banner.
 class AccountTab extends ConsumerWidget {
   const new({super.key});
@@ -223,7 +224,7 @@ class AccountTab extends ConsumerWidget {
                   SyncProblemsSection(entry: entry),
                 ],
               ),
-              const WidgetsSection(),
+              if (ref.watch(widgetsSupportedProvider)) const WidgetsSection(),
               NotificationsSection(entry: entry),
               const PrivacySection(),
               const AppearanceSection(),

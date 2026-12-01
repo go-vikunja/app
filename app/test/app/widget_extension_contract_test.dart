@@ -1,10 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show Locale;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vikunja_mobile/core/notifications/notification_actions.dart';
 import 'package:vikunja_mobile/core/notifications/notification_plan.dart';
 import 'package:vikunja_mobile/core/widgets/widget_snapshot.dart';
+import 'package:vikunja_mobile/l10n/generated/app_localizations.dart';
 
 // The iOS extension decodes the app's JSON by property name and finds the
 // app's notifications by their payload, and the Android widgets read the
@@ -231,6 +233,79 @@ void main() {
       block(widgetData, 'func changeDates(', indent: '  '),
       contains(r'rows.compactMap(\.dueAt)'),
     );
+  });
+
+  test('every view of the iOS Tasks widget that shows a row shows its due '
+      "date with the overdue icon and speaks the row's label", () {
+    final tasksWidget = File('$extensionFolder/TasksWidget.swift')
+        .readAsStringSync();
+
+    expect(
+      block(tasksWidget, 'private struct DueText: View {', indent: ''),
+      contains('"exclamationmark.circle"'),
+    );
+    for (final view in ['SmallView', 'RectangularView']) {
+      final source = block(
+        tasksWidget,
+        'private struct $view: View {',
+        indent: '',
+      );
+      expect(source, contains('DueText(row: next'), reason: view);
+      expect(
+        source,
+        contains('.accessibilityLabel(Text(next.semanticsLabel))'),
+        reason: view,
+      );
+    }
+  });
+
+  test('the iOS list picker names each list as the Widgets page does, in '
+      'English and German', () {
+    final listKind = block(
+      File('$extensionFolder/ListConfiguration.swift').readAsStringSync(),
+      'enum ListKind: String, AppEnum {',
+      indent: '',
+    );
+    final names = {
+      for (final match in RegExp(
+        r'^    \.(\w+): "([^"]*)",$',
+        multiLine: true,
+      ).allMatches(listKind))
+        match[1]!: match[2]!,
+    };
+    Map<String, String> strings(String language) => {
+      for (final match
+          in RegExp(r'^"(.*)" = "(.*)";$', multiLine: true).allMatches(
+            File('$extensionFolder/$language.lproj/Localizable.strings')
+                .readAsStringSync(),
+          ))
+        match[1]!: match[2]!,
+    };
+    Map<String, String> pageNames(String language) {
+      final l10n = lookupAppLocalizations(Locale(language));
+      return {
+        'today': l10n.widgetKindToday,
+        'upcoming': l10n.widgetKindUpcoming,
+        'overdue': l10n.widgetKindOverdue,
+        'favorites': l10n.widgetKindFavorites,
+        'project': l10n.widgetKindProject,
+        'label': l10n.widgetKindLabel,
+        'savedFilter': l10n.widgetKindSavedFilter,
+      };
+    }
+
+    expect(names, pageNames('en'));
+    for (final language in ['en', 'de']) {
+      final translated = strings(language);
+      expect(
+        {
+          for (final MapEntry(:key, :value) in names.entries)
+            key: translated[value],
+        },
+        pageNames(language),
+        reason: language,
+      );
+    }
   });
 
   test("a widget's Done finds the task's reminders and due date by the "

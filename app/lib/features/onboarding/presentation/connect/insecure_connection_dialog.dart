@@ -35,6 +35,7 @@ Future<bool> confirmInsecureConnection(
       actions: [
         AdaptiveDialogAction(
           onPressed: () => Navigator.of(context).pop(false),
+          isDefault: true,
           child: Text(l10n.insecureDialogCancel),
         ),
         AdaptiveDialogAction(

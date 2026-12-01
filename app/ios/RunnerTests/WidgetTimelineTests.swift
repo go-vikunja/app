@@ -288,6 +288,29 @@ final class WidgetTimelineTests: XCTestCase {
     }
   }
 
+  func testAQuickAddWidgetOfARemovedAccountSaysSoAndOnlyOpensTheApp() throws {
+    let provider = QuickAddProvider()
+    let quickAdd = QuickAddWidgetIntent()
+    quickAdd.account = .active
+
+    let beforeTheAppRan = provider.entry(for: quickAdd)
+    XCTAssertTrue(beforeTheAppRan.canAdd)
+    XCTAssertEqual(
+      beforeTheAppRan.link?.absoluteString, "vikunja-io.vikunja.app://widget/new-task")
+
+    try writeCatalog("b", name: "Bob")
+    try writeHost(activeAccountId: "b", linkKey: nil)
+    quickAdd.account = AccountEntity(removed: "a")
+    quickAdd.project = ProjectEntity(item: project(accountId: "a"))
+
+    let removed = provider.entry(for: quickAdd)
+
+    XCTAssertFalse(removed.canAdd)
+    XCTAssertEqual(removed.title, "New task")
+    XCTAssertEqual(removed.detail, "Account removed")
+    XCTAssertEqual(removed.link?.absoluteString, "vikunja-io.vikunja.app://widget/open")
+  }
+
   // MARK: Before the first unlock
 
   func testFilesThatCannotBeReadYetAreNoRemovedAccount() throws {

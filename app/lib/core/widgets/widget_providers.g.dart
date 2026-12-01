@@ -8,6 +8,54 @@ part of 'widget_providers.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
+/// False below iOS 17, whose devices never load the widget extension: the
+/// app then offers no widgets and writes no widget files.
+
+@ProviderFor(widgetsSupported)
+final widgetsSupportedProvider = WidgetsSupportedProvider._();
+
+/// False below iOS 17, whose devices never load the widget extension: the
+/// app then offers no widgets and writes no widget files.
+
+final class WidgetsSupportedProvider
+    extends $FunctionalProvider<bool, bool, bool>
+    with $Provider<bool> {
+  /// False below iOS 17, whose devices never load the widget extension: the
+  /// app then offers no widgets and writes no widget files.
+  WidgetsSupportedProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'widgetsSupportedProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$widgetsSupportedHash();
+
+  @$internal
+  @override
+  $ProviderElement<bool> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  bool create(Ref ref) {
+    return widgetsSupported(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+}
+
+String _$widgetsSupportedHash() => r'b8191f75fbb53da69d539809f95e8f15b8f09709';
 
 @ProviderFor(widgetHost)
 final widgetHostProvider = WidgetHostProvider._();
@@ -48,7 +96,7 @@ final class WidgetHostProvider
   }
 }
 
-String _$widgetHostHash() => r'b067fdb315ec825b556b126906b0a50a3f3ff70c';
+String _$widgetHostHash() => r'd7c0b7017a89b48f19c8ec9c9d9e4a52a9223335';
 
 /// The device's 24-hour switch: read and noted by the app, the noted value
 /// in a headless isolate (false before the app ever noted one).
@@ -182,7 +230,7 @@ final class WidgetAlwaysPublishedKindsProvider
 }
 
 String _$widgetAlwaysPublishedKindsHash() =>
-    r'3bb0255e8802789c3154ec2de397e0f323ec724e';
+    r'8f4bfc1b75f68bac89b6c019134b74e3c57f466d';
 
 @ProviderFor(widgetPublishers)
 final widgetPublishersProvider = WidgetPublishersProvider._();

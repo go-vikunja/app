@@ -91,6 +91,7 @@ class _OneTimeSecretViewState extends ConsumerState<OneTimeSecretView> {
         actions: [
           AdaptiveDialogAction(
             onPressed: () => Navigator.of(context).pop(false),
+            isDefault: true,
             child: Text(l10n.oneTimeSecretStay),
           ),
           AdaptiveDialogAction(

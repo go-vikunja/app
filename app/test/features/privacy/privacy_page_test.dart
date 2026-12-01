@@ -10,6 +10,7 @@ import 'package:vikunja_mobile/core/platform/device_channel.dart';
 import 'package:vikunja_mobile/core/security/device_authenticator.dart';
 import 'package:vikunja_mobile/core/security/privacy_settings.dart';
 import 'package:vikunja_mobile/core/security/privacy_settings_store.dart';
+import 'package:vikunja_mobile/core/widgets/widget_providers.dart';
 import 'package:vikunja_mobile/features/account_settings/presentation/account_settings_rows.dart';
 import 'package:vikunja_mobile/features/common/presentation/list_section_header.dart';
 import 'package:vikunja_mobile/features/home/presentation/account_tab.dart';
@@ -55,13 +56,16 @@ void main() {
   /// Signed in on the privacy page; a lock already on is unlocked by the
   /// prompt at the start, which [FakeDeviceAuthenticator.promptTexts] then
   /// no longer holds.
-  Future<void> pumpPage(WidgetTester tester) async {
+  Future<void> pumpPage(
+    WidgetTester tester, {
+    List<Override> extra = const [],
+  }) async {
     useResumedLifecycle(tester);
     await pumpSignedInApp(
       tester,
       auth: auth,
       notifications: notifications,
-      overrides: overrides(),
+      overrides: [...overrides(), ...extra],
     );
     await pumpPastPromptSettle(tester);
     await openPage(tester);
@@ -464,6 +468,21 @@ void main() {
     expect(find.text(en.widgetsPrivacyNote), findsNothing);
     expect(authenticator.prompts, 0);
   });
+
+  testWidgets('below iOS 17, which the widgets need, there is no switch for '
+      'their titles', (tester) async {
+    // Tall enough for every section, which the list builds lazily.
+    usePhoneSurface(tester, logicalSize: const Size(400, 4000));
+    await pumpPage(
+      tester,
+      extra: [widgetsSupportedProvider.overrideWithValue(false)],
+    );
+
+    expect(find.text(en.privacyNotificationContentNoTitles), findsOneWidget);
+    expect(find.text(en.privacyWidgetsHeading), findsNothing);
+    expect(find.text(en.privacyWidgetTitles), findsNothing);
+    expect(find.text(en.widgetsPrivacyNote), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets(
     'on iOS there is no screenshot switch, and hiding from the lock screen '

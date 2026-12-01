@@ -816,18 +816,31 @@ void main() {
     });
   });
 
-  testWidgets('on iOS the questions are Cupertino alerts and the sheets '
-      'Cupertino sheets', (tester) async {
+  testWidgets('on iOS the questions are Cupertino alerts, whose one bold '
+      'action is Cancel before a delete and the confirm otherwise, and the '
+      'sheets Cupertino sheets', (tester) async {
     await pumpProject(tester, 2);
+    CupertinoDialogAction action(String label) =>
+        tester.widget<CupertinoDialogAction>(
+          find.widgetWithText(CupertinoDialogAction, label),
+        );
 
     await choose(tester, en.projectDelete);
     expect(find.byType(CupertinoAlertDialog), findsOneWidget);
-    final confirm = tester.widget<CupertinoDialogAction>(
-      find.widgetWithText(CupertinoDialogAction, en.projectDelete),
-    );
+    final confirm = action(en.projectDelete);
     expect(confirm.isDestructiveAction, isTrue);
+    expect(confirm.isDefaultAction, isFalse);
+    expect(action(en.cancel).isDefaultAction, isTrue);
     await tester.tap(find.text(en.cancel));
     await tester.pumpAndSettle();
+
+    await choose(tester, en.projectArchive);
+    expect(find.byType(CupertinoAlertDialog), findsOneWidget);
+    expect(action(en.projectArchive).isDefaultAction, isTrue);
+    expect(action(en.cancel).isDefaultAction, isFalse);
+    await tester.tap(find.text(en.cancel));
+    await tester.pumpAndSettle();
+    expect(data.projects.updates, isEmpty);
 
     await choose(tester, en.projectDuplicate);
     expect(

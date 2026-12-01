@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
 import 'package:vikunja_mobile/core/background/background_entry_point.dart';
 import 'package:vikunja_mobile/core/background/background_run_log.dart';
+import 'package:vikunja_mobile/core/background/background_sync_runner.dart';
 import 'package:vikunja_mobile/core/crash_reports/crash_report_consent.dart';
 import 'package:vikunja_mobile/core/crash_reports/crash_reporter.dart';
 import 'package:vikunja_mobile/core/logging/diagnostics_log.dart';
@@ -15,11 +16,20 @@ import '../../helpers/crash_report_fakes.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  final iosDeadline = backgroundRunDeadline(
+    BackgroundRunKind.sync,
+    TargetPlatform.iOS,
+  );
+
   Duration flush(
     TargetPlatform platform, {
     required Duration elapsed,
-    Duration deadline = const Duration(seconds: 25),
-  }) => backgroundFlushTimeout(platform, deadline: deadline, elapsed: elapsed);
+    Duration? deadline,
+  }) => backgroundFlushTimeout(
+    platform,
+    deadline: deadline ?? iosDeadline,
+    elapsed: elapsed,
+  );
 
   test('on iOS the crash reports get at most 2 s after a run, and never '
       "past the run's deadline", () {
@@ -28,13 +38,13 @@ void main() {
       const Duration(seconds: 2),
     );
     expect(
-      flush(TargetPlatform.iOS, elapsed: const Duration(milliseconds: 24500)),
+      flush(
+        TargetPlatform.iOS,
+        elapsed: iosDeadline - const Duration(milliseconds: 500),
+      ),
       const Duration(milliseconds: 500),
     );
-    expect(
-      flush(TargetPlatform.iOS, elapsed: const Duration(seconds: 25)),
-      Duration.zero,
-    );
+    expect(flush(TargetPlatform.iOS, elapsed: iosDeadline), Duration.zero);
     expect(
       flush(TargetPlatform.iOS, elapsed: const Duration(seconds: 31)),
       Duration.zero,

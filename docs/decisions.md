@@ -264,7 +264,7 @@ Limits:
 - *Platform:* On Android a force stop drops the background job and the session reminder until the next start.
 - *Platform:* A passing Keystore failure that lasts to a sign-in's third write wipes every account's tokens (the plugin's lost-key detection, read from its source only).
 - *Platform:* On Android, after a sign-in repaired the key, the open app keeps the plugin's reset until it is closed, as the plugin keeps the options its storage was first opened with: a token it cannot decrypt, which in practice only a background run still holding the old key writes, is deleted as if missing, so a user account must sign in again at once instead of being retried for a day; no later start could decrypt it either.
-- *Platform:* iOS gives a background run no stop signal, so an early expiry can still drop a refresh in flight unnoted.
+- *Platform:* iOS warns before it ends a background run, but workmanager_apple only logs that, so an early expiry can still drop a refresh in flight unnoted.
 - *App:* A key lost for good keeps the account failing for up to a day of app starts.
 - *App:* Retirement is per isolate.
 - *App:* The start waits up to 5 s for the saved accounts before drawing Flutter, then shows progress and Retry.
@@ -296,7 +296,7 @@ How the code carries this out: [architecture 5.1](architecture.md#51-database), 
 
 ### Background runs
 - **One periodic job for all accounts** (why: Vikunja has no push channel): Android every 30 min with a network and a battery not low, iOS `io.vikunja.app.sync`, 30 min at the earliest; skipped while the app is in front. No foreground service, battery exemption, exact alarm or expedited work (why: no special Play declaration).
-- **Deadlines** 9 min on Android (WorkManager stops at 10), 25 s on iOS; a run always reports success (why: a failure adds WorkManager's backoff).
+- **Deadlines** 9 min on Android (WorkManager stops at 10), 20 s on iOS, as the maintainer chose (why: with up to 5 s more for token answers and the engine's start, which the run does not count, it stays under the about 30 s iOS grants); a run always reports success (why: a failure adds WorkManager's backoff).
 - **Queues first:** the widgets' Done taps, then every account's queued changes, before any account syncs (why: the user's changes matter more than fresh data when the OS ends a run early); then the accounts, the longest waiting first, so none starves.
 - **An unreachable server skips the account's other network steps** (why: each would wait for its own timeout), and so does a proxy's 502, 503 or 504 on the sync (why: the activity would get the same answer). One on a queued change does not skip the sync (why: the sync shows whether the server is up, and the time it stores lets the change's next attempt count, [Outbox](#outbox)).
 - **One sync per account at a time** across isolates, through a lease; a run that no longer holds its lease deletes nothing (why: another run may have taken it, marked rows and let go, and a stalled run's lists can be older than the server's, so it could drop a project or label that is back, with the unsent edits that point to it).
@@ -651,6 +651,7 @@ How the code carries this out: [architecture 6.1](architecture.md#61-local-notif
 - **The widget kinds never change after the first release** (why: a placed widget refers to its kind, so a rename removes it); `app/test/app/widget_kinds_test.dart` checks both sides.
 - **Android (Glance):** Done is a button ([Accessibility](#accessibility)); the configure activity opens in the app's own task (why: no second Flutter engine on the same databases); `androidx.work` at 2.11.2 or later (why: below it R8 strips Glance's RemoteViews translator). Old widgets: [The previous app](#the-previous-app).
 - **iOS (WidgetKit):** an App Intent requiring authentication writes one file per tap into the App Group, with no network, keychain or database, and removes the task's notifications; the app imports taps before the reconcile at its start, on a return from the background and after a permission change (why: the scheduler would schedule their reminders again).
+- **No widgets below iOS 17,** as the maintainer chose (why: the extension needs iOS 17, so no Vikunja widget appears there): the app shows no Home screen section and no switch for task titles in widgets and writes no widget files, and the App Store descriptions say "iOS 17 or later".
 
 Limits:
 - *Platform:* While the app is closed only background runs refill the window, and a reminder due during a force stop is lost unless due less than 3 h before the next start.

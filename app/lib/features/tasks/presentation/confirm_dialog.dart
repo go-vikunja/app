@@ -10,6 +10,7 @@ Future<bool> confirmAdaptive(
   required String confirmLabel,
   String? cancelLabel,
   bool destructive = false,
+  bool cancelIsDefault = false,
 }) async {
   final l10n = context.l10n;
   final confirmed = await showAdaptiveDialog<bool>(
@@ -21,11 +22,13 @@ Future<bool> confirmAdaptive(
       actions: [
         AdaptiveDialogAction(
           onPressed: () => Navigator.of(context).pop(false),
+          isDefault: destructive || cancelIsDefault,
           child: Text(cancelLabel ?? l10n.cancel),
         ),
         AdaptiveDialogAction(
           onPressed: () => Navigator.of(context).pop(true),
           isDestructive: destructive,
+          isDefault: !destructive && !cancelIsDefault,
           child: Text(confirmLabel),
         ),
       ],

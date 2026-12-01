@@ -24,7 +24,7 @@ Alles zu einer Aufgabe
 Erinnerungen und Widgets
 • Benachrichtigungen zu jeder Erinnerung und zur Fälligkeit, auf dem Gerät geplant: Erledige die Aufgabe direkt dort oder lass dich in zehn Minuten, einer Stunde oder morgen früh erneut erinnern.
 • Vikunja verschickt keine Push-Benachrichtigungen: Erinnerungen und Zuweisungen aus dem Web kommen mit der nächsten Synchronisierung.
-• Widgets für den Home-Bildschirm und den Sperrbildschirm: „Heute“, die nächsten Tage, „Überfällig“, „Favoriten“, ein Projekt, ein Label oder ein gespeicherter Filter; Aufgaben hakst du auf dem Home-Bildschirm ab. Ein zweites Widget erstellt neue.
+• Widgets für den Home-Bildschirm und den Sperrbildschirm (ab iOS 17): „Heute“, die nächsten Tage, „Überfällig“, „Favoriten“, ein Projekt, ein Label oder ein gespeicherter Filter; Aufgaben hakst du auf dem Home-Bildschirm ab. Ein zweites Widget erstellt neue.
 
 Außerdem
 • Mehrere Accounts auf einem oder mehreren Servern und Gastzugang über einen geteilten Link.

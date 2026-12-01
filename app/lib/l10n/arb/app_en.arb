@@ -1568,7 +1568,7 @@
   },
   "accountBackgroundTurnOutOfTime": "the run's time ran out",
   "@accountBackgroundTurnOutOfTime": {
-    "description": "Outcome in accountBackgroundTurn: the background run reached its own time limit (9 minutes on Android, 25 seconds on iOS) during this account's turn; the system did not stop it."
+    "description": "Outcome in accountBackgroundTurn: the background run reached its own time limit (9 minutes on Android, 20 seconds on iOS) during this account's turn; the system did not stop it."
   },
   "accountBackgroundSyncIdle": "The system has not let the background sync run for over a day. Open the app now and then, or allow background usage in the app's battery settings.",
   "@accountBackgroundSyncIdle": {

@@ -99,6 +99,7 @@ Future<bool> confirmDiscardChanges(
       actions: [
         AdaptiveDialogAction(
           onPressed: () => Navigator.of(context).pop(false),
+          isDefault: true,
           child: Text(l10n.taskEditKeepEditing),
         ),
         AdaptiveDialogAction(

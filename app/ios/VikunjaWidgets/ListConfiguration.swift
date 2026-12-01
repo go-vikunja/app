@@ -9,7 +9,7 @@ enum ListKind: String, AppEnum {
     .today: "Today",
     .upcoming: "Upcoming",
     .overdue: "Overdue",
-    .favorites: "Favorite tasks",
+    .favorites: "Favorites",
     .project: "Project",
     .label: "Label",
     .savedFilter: "Saved filter",

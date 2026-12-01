@@ -12,6 +12,7 @@ import 'package:vikunja_mobile/core/security/app_lock_controller.dart';
 import 'package:vikunja_mobile/core/security/device_authenticator.dart';
 import 'package:vikunja_mobile/core/security/privacy_providers.dart';
 import 'package:vikunja_mobile/core/security/privacy_settings.dart';
+import 'package:vikunja_mobile/core/widgets/widget_providers.dart';
 import 'package:vikunja_mobile/features/account_settings/presentation/account_settings_rows.dart';
 import 'package:vikunja_mobile/features/common/presentation/announce.dart';
 import 'package:vikunja_mobile/features/common/presentation/list_note.dart';
@@ -27,9 +28,10 @@ final _log = Logger('PrivacyPage');
 
 /// The device's app lock and how long the app may be out of sight before it
 /// locks, screenshots (Android), what notifications show, whether widgets
-/// list task titles and, in a build that has them, crash reports. Turning
-/// the lock on or off takes the device's screen lock or biometrics first;
-/// without one, a note leads to the system settings to set one up.
+/// list task titles (where the device can show widgets) and, in a build
+/// that has them, crash reports. Turning the lock on or off takes the
+/// device's screen lock or biometrics first; without one, a note leads to
+/// the system settings to set one up.
 class PrivacyPage extends ConsumerStatefulWidget {
   const new({super.key});
 
@@ -308,33 +310,35 @@ class _PrivacyPageState extends ConsumerState<PrivacyPage> {
                   ],
                 ),
               ),
-              SectionCard(
-                title: l10n.privacyWidgetsHeading,
-                children: [
-                  SwitchListTile.adaptive(
-                    secondary: const Icon(Icons.widgets_outlined),
-                    title: Text(l10n.privacyWidgetTitles),
-                    subtitle: Text(l10n.privacyWidgetTitlesSubtitle),
-                    value: settings.widgetTitles,
-                    onChanged: stored == null
-                        ? null
-                        : (value) => unawaited(
-                            _change(
-                              (current) =>
-                                  current.copyWith(widgetTitles: value),
+              if (ref.watch(widgetsSupportedProvider)) ...[
+                SectionCard(
+                  title: l10n.privacyWidgetsHeading,
+                  children: [
+                    SwitchListTile.adaptive(
+                      secondary: const Icon(Icons.widgets_outlined),
+                      title: Text(l10n.privacyWidgetTitles),
+                      subtitle: Text(l10n.privacyWidgetTitlesSubtitle),
+                      value: settings.widgetTitles,
+                      onChanged: stored == null
+                          ? null
+                          : (value) => unawaited(
+                              _change(
+                                (current) =>
+                                    current.copyWith(widgetTitles: value),
+                              ),
                             ),
-                          ),
-                  ),
-                ],
-              ),
-              if (settings.widgetTitles)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                  child: ListNote(
-                    icon: Icons.visibility_outlined,
-                    text: l10n.widgetsPrivacyNote,
-                  ),
+                    ),
+                  ],
                 ),
+                if (settings.widgetTitles)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                    child: ListNote(
+                      icon: Icons.visibility_outlined,
+                      text: l10n.widgetsPrivacyNote,
+                    ),
+                  ),
+              ],
               const CrashReportsCard(),
             ],
           ),

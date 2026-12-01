@@ -495,6 +495,16 @@ void main() {
       find.widgetWithText(CupertinoDialogAction, en.taskDeleteDialogConfirm),
     );
     expect(confirm.isDestructiveAction, isTrue);
+    // The bold action is the safe one, as in iOS's own alerts.
+    expect(confirm.isDefaultAction, isFalse);
+    expect(
+      tester
+          .widget<CupertinoDialogAction>(
+            find.widgetWithText(CupertinoDialogAction, en.cancel),
+          )
+          .isDefaultAction,
+      isTrue,
+    );
 
     await tester.tap(find.text(en.taskDeleteDialogConfirm));
     await tester.pumpAndSettle();

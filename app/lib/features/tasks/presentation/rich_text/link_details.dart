@@ -59,6 +59,7 @@ Future<LinkDetailsChoice?> showLinkDetails(
         actions: [
           AdaptiveDialogAction(
             onPressed: () => choose(null),
+            isDefault: true,
             child: Text(l10n.cancel),
           ),
           AdaptiveDialogAction(

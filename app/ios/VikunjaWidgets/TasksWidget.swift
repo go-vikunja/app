@@ -262,6 +262,7 @@ private struct DoneButton: View {
 
 private struct DueText: View {
   var row: TaskRowContent
+  var font: Font = .caption2
 
   var body: some View {
     if let dueLabel = row.dueLabel {
@@ -270,7 +271,7 @@ private struct DueText: View {
         Image(systemName: row.dueTone == .overdue ? "exclamationmark.circle" : "calendar")
         Text(dueLabel)
       }
-      .font(.caption2)
+      .font(font)
       .foregroundStyle(row.dueTone.color)
       .lineLimit(1)
     }
@@ -362,10 +363,13 @@ private struct RectangularView: View {
         CountText(content: content).font(.headline)
       }
       if let next = content.rows.first {
-        Text(next.title).lineLimit(1).privacySensitive()
-        if let dueLabel = next.dueLabel {
-          Text(dueLabel).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        VStack(alignment: .leading, spacing: 0) {
+          Text(next.title).lineLimit(1)
+          DueText(row: next, font: .caption)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(next.semanticsLabel))
+        .privacySensitive()
       } else {
         Text(content.empty?.title ?? String(localized: "All done")).foregroundStyle(.secondary)
       }

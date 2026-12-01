@@ -55,16 +55,23 @@ struct QuickAddProvider: AppIntentTimelineProvider {
     return Timeline(entries: [entry(for: configuration)], policy: .never)
   }
 
-  /// Without a catalog (the app has not run, or the account was removed)
-  /// the button still opens a new task in the app's active account. While
-  /// the app's files are `locked`, one set to an account or a project only
-  /// opens the app: its new task would go to the active account.
+  /// One on the active account without any catalog (the app has not run)
+  /// still opens a new task in the app's active account. One set to an
+  /// account the app removed says so and only opens the app, as Android's
+  /// does from the removed account's snapshot. While the app's files are
+  /// `locked`, one set to an account or a project only opens the app. Both
+  /// would otherwise send the new task to the active account.
   func entry(for configuration: QuickAddWidgetIntent, locked: Bool = false) -> QuickAddEntry {
     if locked, configuration.account.chosenId != nil || configuration.project != nil {
       return QuickAddEntry(
         date: .now, title: String(localized: "New task"), canAdd: true, link: WidgetLinks.open())
     }
     let catalog = configuration.catalog
+    if configuration.account.chosenId != nil, catalog == nil {
+      return QuickAddEntry(
+        date: .now, title: String(localized: "New task"),
+        detail: String(localized: "Account removed"), canAdd: false, link: WidgetLinks.open())
+    }
     let snapshot = catalog?.quickAddKey.flatMap(ListSnapshot.load(key:))
     let canAdd = catalog?.canAddTasks ?? true
     let project = configuration.project?.item

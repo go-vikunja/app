@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -67,6 +68,25 @@ void main() {
       expect(question(), findsNothing);
       expect(stored(), 'allowed');
     });
+
+    testWidgets('on iOS neither answer is the bold default', (tester) async {
+      await pumpShell(tester);
+
+      expect(find.byType(CupertinoAlertDialog), findsOneWidget);
+      for (final answer in [
+        en.crashReportsQuestionDecline,
+        en.crashReportsQuestionAllow,
+      ]) {
+        final action = tester.widget<CupertinoDialogAction>(
+          find.widgetWithText(CupertinoDialogAction, answer),
+        );
+        expect(
+          (action.isDefaultAction, action.isDestructiveAction),
+          (false, false),
+          reason: answer,
+        );
+      }
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
     testWidgets('No thanks declines, and the question never comes again', (
       tester,

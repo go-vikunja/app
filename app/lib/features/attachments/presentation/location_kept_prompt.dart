@@ -33,6 +33,7 @@ Future<List<PickedFile>> withoutUnwantedLocations(
       ].join('\n'),
       confirmLabel: l10n.attachmentLocationKeptUpload,
       cancelLabel: l10n.attachmentLocationKeptSkip,
+      cancelIsDefault: true,
     );
     if (upload) return files;
   }

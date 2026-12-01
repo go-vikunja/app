@@ -74,6 +74,10 @@ class AdaptiveNavigationBar extends StatelessWidget {
           child: CupertinoTabBar(
             currentIndex: selectedIndex,
             onTap: onDestinationSelected,
+            // Cupertino's own bar is a neutral grey; the Android bar's
+            // surface at Cupertino's opacity keeps the blur behind it.
+            backgroundColor: Theme.of(context).colorScheme.surfaceContainer
+                .withValues(alpha: 0.94),
             // Cupertino's inactive grey reads at 2.7:1 on the bar.
             inactiveColor: Theme.of(context).colorScheme.onSurfaceVariant,
             items: [

@@ -1094,6 +1094,7 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
         actions: [
           AdaptiveDialogAction(
             onPressed: () => Navigator.of(context).pop(),
+            isDefault: true,
             child: Text(l10n.taskEditKeepEditing),
           ),
           AdaptiveDialogAction(
@@ -1136,6 +1137,7 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
             ),
             AdaptiveDialogAction(
               onPressed: () => Navigator.of(context).pop(true),
+              isDefault: true,
               child: Text(l10n.descriptionEditorRestore),
             ),
           ],
@@ -1174,6 +1176,7 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
         actions: [
           AdaptiveDialogAction(
             onPressed: () => Navigator.of(context).pop(),
+            isDefault: _gone,
             child: Text(l10n.taskEditKeepEditing),
           ),
           AdaptiveDialogAction(
@@ -1184,6 +1187,7 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
           if (!_gone)
             AdaptiveDialogAction(
               onPressed: () => Navigator.of(context).pop(_Leave.save),
+              isDefault: true,
               child: Text(l10n.taskEditSave),
             ),
         ],

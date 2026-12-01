@@ -172,6 +172,7 @@ Future<bool> confirmBrowserLeg(
         ),
         AdaptiveDialogAction(
           onPressed: () => Navigator.of(context).pop(true),
+          isDefault: true,
           child: Text(
             otherHost == null
                 ? l10n.connectionBrowserHintContinue

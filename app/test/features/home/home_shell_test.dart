@@ -219,9 +219,8 @@ void main() {
     }
 
     for (final brightness in Brightness.values) {
-      testWidgets('the inactive iOS tab labels are readable in $brightness', (
-        tester,
-      ) async {
+      testWidgets('the iOS tab bar has the tinted surface of the Android bar '
+          'and readable inactive labels in $brightness', (tester) async {
         tester.platformDispatcher.platformBrightnessTestValue = brightness;
         addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
         usePhoneSurface(tester);
@@ -230,11 +229,18 @@ void main() {
         final bar = tester.widget<CupertinoTabBar>(
           find.byType(CupertinoTabBar),
         );
+        final colors = Theme.of(tester.element(find.byType(CupertinoTabBar)))
+            .colorScheme;
+        expect(bar.inactiveColor, colors.onSurfaceVariant);
+        // The Android bar's tinted surface, not Cupertino's neutral grey,
+        // translucent so that the bar still blurs what is behind it.
         expect(
-          bar.inactiveColor,
-          Theme.of(tester.element(find.byType(CupertinoTabBar)))
-              .colorScheme
-              .onSurfaceVariant,
+          bar.backgroundColor,
+          colors.surfaceContainer.withValues(alpha: 0.94),
+        );
+        expect(
+          bar.opaque(tester.element(find.byType(CupertinoTabBar))),
+          isFalse,
         );
         await expectLater(tester, meetsGuideline(textContrastGuideline));
       }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));

@@ -57,20 +57,14 @@ final _log = Logger('BackgroundEntryPoint');
 final _running = <BackgroundSyncRunner>{};
 
 /// The drain task drains; everything else (the periodic sync, iOS's
-/// background fetch) is the full run. The deadline stays under what the
-/// OS grants: WorkManager stops a worker after 10 min, and iOS gives a
-/// refresh task about 30 s.
+/// background fetch) is the full run.
 Future<BackgroundRunOutcome> runBackgroundTask(String task) async {
   final started = Stopwatch()..start();
   final reports = startHeadlessCrashReports(AppPart.backgroundRun);
   final kind = task == BackgroundTasks.drain
       ? BackgroundRunKind.drain
       : BackgroundRunKind.sync;
-  final deadline = switch ((kind, defaultTargetPlatform)) {
-    (BackgroundRunKind.drain, _) => const Duration(minutes: 2),
-    (_, TargetPlatform.iOS) => const Duration(seconds: 25),
-    _ => const Duration(minutes: 9),
-  };
+  final deadline = backgroundRunDeadline(kind, defaultTargetPlatform);
   final runner = BackgroundSyncRunner(
     createContainer: createBackgroundContainer,
     deadline: deadline,
@@ -89,6 +83,20 @@ Future<BackgroundRunOutcome> runBackgroundTask(String task) async {
     );
   }
 }
+
+/// Stays under what the OS grants: WorkManager stops a worker after
+/// 10 min, and iOS gives a refresh task about 30 s, counted from before the
+/// engine starts, which the run's own clock misses, and the runner's settle
+/// for token answers comes on top of the deadline.
+@visibleForTesting
+Duration backgroundRunDeadline(
+  BackgroundRunKind kind,
+  TargetPlatform platform,
+) => switch ((kind, platform)) {
+  (BackgroundRunKind.drain, _) => const Duration(minutes: 2),
+  (_, TargetPlatform.iOS) => const Duration(seconds: 20),
+  _ => const Duration(minutes: 9),
+};
 
 /// How long a run waits for its crash reports to go out: on iOS at most
 /// 2 s and never past the run's deadline, which keeps the run inside the

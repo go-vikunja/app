@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_mobile/app/router/app_router.dart';
 import 'package:vikunja_mobile/core/security/app_excursions.dart';
 import 'package:vikunja_mobile/core/widgets/widget_config.dart';
+import 'package:vikunja_mobile/core/widgets/widget_providers.dart';
 import 'package:vikunja_mobile/features/home/presentation/account_tab.dart';
 import 'package:vikunja_mobile/features/widgets/presentation/widget_configure_page.dart';
 import 'package:vikunja_mobile/features/widgets/presentation/widgets_page.dart';
@@ -57,6 +58,21 @@ void main() {
     await scrollTo(tester, find.text(en.widgetsPrivacyNote));
     expect(find.text(en.widgetsPrivacyNote), findsOneWidget);
   });
+
+  testWidgets('below iOS 17, which the widgets need, the Account tab has no '
+      'way to them', (tester) async {
+    // Tall enough for every section, which the list builds lazily.
+    usePhoneSurface(tester, logicalSize: const Size(400, 4000));
+    await harness.pump(
+      tester,
+      overrides: [widgetsSupportedProvider.overrideWithValue(false)],
+    );
+    await openTab(tester, en.tabAccount);
+
+    expect(find.text(en.notificationsHeading), findsWidgets);
+    expect(find.text(en.widgetsHeading), findsNothing);
+    expect(find.text(en.widgetsEntryTitle), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('Android adds a kind for the active account', (tester) async {
     await harness.pump(tester, location: AppRoutes.widgets);

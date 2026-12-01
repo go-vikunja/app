@@ -257,6 +257,7 @@ class _TaskAttachmentsSectionState extends ConsumerState<TaskAttachmentsSection>
         actions: [
           AdaptiveDialogAction(
             onPressed: () => Navigator.of(context).pop(),
+            isDefault: true,
             child: Text(l10n.cancel),
           ),
           AdaptiveDialogAction(
