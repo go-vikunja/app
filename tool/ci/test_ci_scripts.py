@@ -168,6 +168,11 @@ class TestShTest(unittest.TestCase):
                     'if [ "$1" != test ]; then exit 0; fi\n'
                     'shift\n'
                     f'printf \'%s\\t%s\\t%s\\n\' "$PWD" "$TZ" "$*" >>"{self.calls}"\n'
+                    'if [ -n "$FAKE_NATIVE_ASSETS_FAIL_ONCE" ] && [ ! -e "$FAKE_NATIVE_ASSETS_FAIL_ONCE" ]; then\n'
+                    '  : >"$FAKE_NATIVE_ASSETS_FAIL_ONCE"\n'
+                    '  echo "Building native assets failed. See the logs for more details."\n'
+                    '  exit 1\n'
+                    'fi\n'
                     'exit "${FAKE_FLUTTER_EXIT:-0}"\n')
         os.chmod(flutter, 0o755)
         self.path = bin_dir + os.pathsep + os.environ.get('PATH', os.defpath)
@@ -244,6 +249,19 @@ class TestShTest(unittest.TestCase):
                 result = self.run_test_sh(*args, FAKE_FLUTTER_EXIT='1')
                 self.assertNotEqual(result.returncode, 0)
                 self.assertEqual(len(self.recorded()), 1)
+
+    def test_on_ci_native_assets_that_failed_to_build_run_once_more(self):
+        marker = os.path.join(self.tmp, 'failed-once')
+        result = self.run_test_sh('app', '1', '4', CI='true', FAKE_NATIVE_ASSETS_FAIL_ONCE=marker)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(self.recorded()), 2)
+        os.remove(marker)
+        result = self.run_test_sh('app', '1', '4', FAKE_NATIVE_ASSETS_FAIL_ONCE=marker)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(len(self.recorded()), 1)
+        result = self.run_test_sh('app', '1', '4', CI='true', FAKE_FLUTTER_EXIT='1')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(len(self.recorded()), 1)
 
     def test_in_parallel_the_same_calls_and_every_part_s_failure(self):
         result = self.run_test_sh('--parallel')

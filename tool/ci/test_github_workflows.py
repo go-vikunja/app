@@ -536,8 +536,8 @@ class GitHubWorkflowsTest(unittest.TestCase):
             with self.subTest(label):
                 (step,) = sqlite_caches(job)
                 self.assertEqual(step['with']['key'],
-                                 "sqlite3-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pubspec.lock') }}")
-                self.assertEqual(step['with']['restore-keys'], 'sqlite3-${{ runner.os }}-${{ runner.arch }}-')
+                                 "sqlite3-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('pubspec.lock') }}")
+                self.assertEqual(step['with']['restore-keys'], 'sqlite3-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-')
                 self.assertLess(steps(job).index(step), kinds(job).index('run'), 'restored before the first script')
         # iOS links the system's SQLite, and a release builds without caches.
         others = [('ci.yaml: ios', self.ci['jobs']['ios']),

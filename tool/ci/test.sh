@@ -38,6 +38,26 @@ concurrency="--concurrency=$(flutter_test_concurrency)"
 # day; in UTC, GitHub's runners' zone, a missing toLocal() goes unseen.
 export TZ=America/Los_Angeles
 
+# On CI a run whose native assets failed to build runs once more: the sqlite3
+# build hook does not check its download's HTTP status, so a download cut
+# short fails the build, and the next run fetches the file again.
+flutter_test() {
+  if [[ "${CI:-}" != true ]]; then
+    flutter test "$@"
+    return
+  fi
+  local log status=0
+  log="$(mktemp)"
+  flutter test "$@" 2>&1 | tee "$log" || status=$?
+  if ((status != 0)) && grep -q 'Building native assets failed' "$log"; then
+    echo "The native assets failed to build; once more." >&2
+    status=0
+    flutter test "$@" || status=$?
+  fi
+  rm -f "$log"
+  return "$status"
+}
+
 # The date math around a DST change needs a zone that has one: the test files
 # of the current package that import test/helpers/berlin.dart run once more
 # there.
@@ -50,7 +70,7 @@ run_again_in_berlin() {
     echo "error: no test of $(basename "$PWD") imports test/helpers/berlin.dart" >&2
     return 1
   fi
-  TZ=Europe/Berlin flutter test "$concurrency" "${files[@]}"
+  TZ=Europe/Berlin flutter_test "$concurrency" "${files[@]}"
 }
 
 # Every file runs in exactly one shard, as `flutter test` would run it.
@@ -64,21 +84,21 @@ app_shard() {
     return 1
   fi
   echo "Shard ${shard} of ${shards}: ${#files[@]} test files"
-  flutter test "$concurrency" "${files[@]}"
+  flutter_test "$concurrency" "${files[@]}"
 }
 
 package_tests() {
-  (cd "${repo_root}/packages/vikunja_domain" && flutter test "$concurrency")
-  (cd "${repo_root}/packages/vikunja_logic" && flutter test "$concurrency" && run_again_in_berlin)
-  (cd "${repo_root}/packages/vikunja_api" && flutter test "$concurrency" --exclude-tags contract)
-  (cd "${repo_root}/plugins/vikunja_widgets" && flutter test "$concurrency")
-  (cd "${repo_root}/plugins/vikunja_storage_flush" && flutter test "$concurrency")
-  (cd "${repo_root}/plugins/vikunja_action_hold" && flutter test "$concurrency")
+  (cd "${repo_root}/packages/vikunja_domain" && flutter_test "$concurrency")
+  (cd "${repo_root}/packages/vikunja_logic" && flutter_test "$concurrency" && run_again_in_berlin)
+  (cd "${repo_root}/packages/vikunja_api" && flutter_test "$concurrency" --exclude-tags contract)
+  (cd "${repo_root}/plugins/vikunja_widgets" && flutter_test "$concurrency")
+  (cd "${repo_root}/plugins/vikunja_storage_flush" && flutter_test "$concurrency")
+  (cd "${repo_root}/plugins/vikunja_action_hold" && flutter_test "$concurrency")
 }
 
 case "$part" in
   all)
-    (cd "${repo_root}/app" && flutter test "$concurrency" && run_again_in_berlin)
+    (cd "${repo_root}/app" && flutter_test "$concurrency" && run_again_in_berlin)
     package_tests
     ;;
   app)
@@ -92,7 +112,7 @@ case "$part" in
     logs="$(mktemp -d)"
     # A script's background jobs ignore Ctrl-C.
     trap 'trap - INT TERM; kill 0' INT TERM
-    (cd "${repo_root}/app" && flutter test "$concurrency" && run_again_in_berlin) >"${logs}/app.log" 2>&1 &
+    (cd "${repo_root}/app" && flutter_test "$concurrency" && run_again_in_berlin) >"${logs}/app.log" 2>&1 &
     app=$!
     package_tests >"${logs}/packages.log" 2>&1 &
     packages=$!
