@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # The CI job `osv`: OSV advisories for the three lockfiles, with the accepted
-# ones in osv-scanner.toml (decision log: Releases). Uses osv-scanner from PATH,
-# else downloads the pinned release and checks its sha256. Packages that only
-# the editor's tests use (tool/ci/editor_test_packages.py) are scanned too, but
-# their advisories do not fail the job, so they never block a release.
+# ones in osv-scanner.toml (decision log: Releases). On a CI runner it always
+# downloads the pinned release and checks its sha256; elsewhere it uses
+# osv-scanner from PATH, else that download. Packages that only the editor's
+# tests use (tool/ci/editor_test_packages.py) are scanned too, but their
+# advisories do not fail the job, so they never block a release.
 set -euo pipefail
 # shellcheck source=tool/ci/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -13,7 +14,7 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 python3 -I tool/ci/editor_test_packages.py app/editor/package-lock.json "${tmp}/editor"
 
-if command -v osv-scanner >/dev/null 2>&1; then
+if ! on_ci_runner && command -v osv-scanner >/dev/null 2>&1; then
   scanner=osv-scanner
   version="$(osv-scanner --version 2>/dev/null | sed -n 's/^osv-scanner version: *//p' || true)"
   if [[ "$version" != "$OSV_SCANNER_VERSION" ]]; then

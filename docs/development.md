@@ -17,7 +17,7 @@ How to set up, build and test the app, and where everything is. [CONTRIBUTING.md
 
 | Path | Contents |
 |---|---|
-| `app/` | The Flutter app, feature-first: `lib/features/*`, with shared code in `lib/core/`: auth, the Drift database in `db/`, the sync engine in `sync/`, the outbox and its sender in `outbox/`, repositories, the notification scheduler and its background action handler in `notifications/`, the background job in `background/`, the activity sync in `activity/`, the avatar and attachment image caches in `avatar/` and `attachments/`, the deep-link relay in `links/`, and the home-screen widgets' snapshots, publisher and tap import in `widgets/`. The Android widgets (Glance, Kotlin) are in `android/app/src/main/kotlin/io/vikunja/app/widgets/`, the iOS widget extension (Swift) in `ios/VikunjaWidgets/`. `drift_schemas/` holds the schema dumps the migration tests compare against |
+| `app/` | The Flutter app, feature-first: `lib/features/*`, with shared code in `lib/core/`: auth, the Drift database in `db/`, the sync engine in `sync/`, the outbox and its sender in `outbox/`, repositories, the notification scheduler and its background action handler in `notifications/`, the background job in `background/`, the activity sync in `activity/`, the avatar and attachment image caches in `avatar/` and `attachments/`, the deep-link relay in `links/`, and the home-screen widgets' snapshots, publisher and tap import in `widgets/`. The Android widgets (Glance, Kotlin) are in `android/app/src/main/kotlin/io/vikunja/app/widgets/`, the iOS widget extension (Swift) in `ios/VikunjaWidgets/`. `drift_schemas/` holds the schema dumps the migration tests compare against. `editor/` is the description editor's npm package, which `tool/build_editor.sh` builds into `assets/editor/`, both committed ([below](#the-description-editor)) |
 | `packages/vikunja_domain/` | Pure Dart domain model: the server version, capabilities, support tier and connection result; users, accounts, tokens and `VikunjaFailure`; projects, views, labels, tasks, reminders, relations, user settings, server notifications and task details |
 | `packages/vikunja_api/` | Pure Dart API client over `/api/v1` and `/api/v2`: address normalisation, the parallel `/info` probes, error normalisation, the OAuth 2.0 + PKCE token client, the authenticated transport, and the read and write clients. `test/fixtures/` holds real server responses |
 | `packages/vikunja_logic/` | Pure Dart client logic ported from the behaviour of the web frontend and pinned by its test vectors: the Quick Add Magic parser, the server's date math and the web's date ranges, the list views' subtask trees and sorts, the filter engine, the rich-text parser of the web editor's format, task links, deep links and the attachment rules |
@@ -54,6 +54,9 @@ The repository is a Dart [pub workspace](https://dart.dev/tools/pub/workspaces).
   Setting `DEVELOPER_DIR` is not enough. The Dart native-asset build hooks (for example `objective_c`, used by `cupertino_http`) ignore it, and iOS builds fail.
 - **Docker** for the test servers. Docker Desktop works, and so does [colima](https://github.com/abiosoft/colima) with the docker CLI. Either `docker compose` or the standalone `docker-compose` works.
 - **curl and jq** for the scripts in `tool/`, and **python3** (standard library only) for its Python scripts.
+- **macOS or Linux:** the scripts in `tool/` are bash. On Windows, use WSL with the clone in WSL's own file system; `.gitattributes` checks every text file out with LF line endings, which bash and the editor's byte-for-byte check need.
+- **Node 26** (`app/editor/.nvmrc`; CI runs 26.10.0) **and npm**, only for a change to the description editor ([below](#the-description-editor)); the app's builds use the committed page.
+- **ShellCheck** for the lint of the shell scripts in `tool/ci/checks.sh`: optional locally, where the check is skipped without it, and required on CI.
 
 ## Common commands
 
@@ -105,6 +108,16 @@ ruby tool/add_runner_tests.rb
 
 The in-app logo (`app/assets/branding/logo.png`) and the status bar icon (`ic_notification.png`) are separate exports of `branding/png/`; see [branding/README.md](../branding/README.md#using-the-assets-in-the-app).
 
+### The description editor
+
+The description editor is a page of its own, built from the npm package `app/editor/` into `app/assets/editor/editor.html` with its `NOTICES.md`, which are committed, so the app's builds need no Node ([architecture](architecture.md)). After a change in `app/editor/`, rebuild and commit both:
+
+```sh
+tool/build_editor.sh                             # npm ci, the editor's tests, then the page and its notices
+tool/build_editor.sh --check                     # as the CI job editor: fails when the committed files differ from a fresh build, byte for byte
+(cd app/editor && npm ci --ignore-scripts && npm test)   # the editor's tests alone
+```
+
 ### Tests
 
 ```sh
@@ -123,7 +136,15 @@ The in-app logo (`app/assets/branding/logo.png`) and the status bar icon (`ic_no
 tool/ci/budgets.sh   # before a release, on an idle machine: the time budgets, which the lines above only print
 ```
 
-`tool/ci/test.sh` runs the Dart lines as CI's job `checks` does, and `tool/ci/android.sh` the Kotlin tests after its APK build. A test that measures time prints it and checks its budget only with `VIKUNJA_BENCHMARK=1`, which `tool/ci/budgets.sh` sets; a test that a slow path would make many times slower checks a limit of seconds on every run instead.
+`tool/ci/test.sh` runs the Dart lines as CI's job `checks` does, every suite with `TZ=America/Los_Angeles`, a zone west of UTC with daylight saving time, where a server's UTC time and the local day differ (GitHub's runners are in UTC, which would hide a missing `.toLocal()`), and the files that import `helpers/berlin.dart` once more in Europe/Berlin; `tool/ci/android.sh` runs the Kotlin tests after its APK build. A test that measures time prints it and checks its budget only with `VIKUNJA_BENCHMARK=1`, which `tool/ci/budgets.sh` sets; a test that a slow path would make many times slower checks a limit of seconds on every run instead.
+
+The Kotlin code of the app and of the in-repo plugins calls an Android API newer than the app's `minSdk` 24 only behind a version check. `tool/ci/android.sh` checks that with lint after its release build, with lint's `NewApi`, `InlinedApi` and `UnspecifiedRegisterReceiverFlag` as errors and nothing else, and not on the third-party plugins; without `-Pvikunja.apiLevelLint=true`, `lintRelease` runs all of lint's checks instead:
+
+```sh
+(cd app && flutter build apk --release)
+(cd app/android && ./gradlew -Pvikunja.apiLevelLint=true :app:lintRelease :vikunja_widgets:lintRelease \
+  :vikunja_storage_flush:lintRelease :vikunja_action_hold:lintRelease -x compileFlutterBuildRelease)
+```
 
 On a Mac, the XCTests of the native iOS code (`app/ios/RunnerTests`: the photo location removal, the widgets' Done queue, timeline, account choice, request markers and links, and which notification plugin answers a response) run on a simulator, after an iOS build has generated `app/ios/Flutter/ephemeral` (for example `cd app && flutter build ios --no-codesign`), as the project needs the Swift package it holds; `xcrun simctl list devices available` names the simulators:
 
@@ -145,12 +166,14 @@ python3 -I tool/check_exported_components.py        # the merged release manifes
 flutter pub outdated --no-dev-dependencies          # informational
 ```
 
-The OSV scan runs in the job `osv`, also weekly; locally, `tool/ci/osv.sh` does the same (with `osv-scanner` from PATH, else the pinned release, downloaded and checked). The Android dependencies are locked in `app/android/app/gradle.lockfile`, and Gradle checks every file it fetches against `app/android/gradle/verification-metadata.xml`: after a plugin, Flutter or Android dependency change the build fails until both are written again; then read the diff and commit them ([releasing.md](releasing.md#gradle-dependency-verification)):
+The OSV scan runs in the job `osv`, also weekly; locally, `tool/ci/osv.sh` does the same (with `osv-scanner` from PATH, else the pinned release, downloaded and checked; on a CI runner always the pinned release). The Android dependencies are locked in `app/android/app/gradle.lockfile`, and Gradle checks every file it fetches against `app/android/gradle/verification-metadata.xml`: after a plugin, Flutter or Android dependency change the build fails until both are written again; then read the diff and commit them ([releasing.md](releasing.md#gradle-dependency-verification)):
 
 ```sh
 (cd app && flutter build apk --config-only)          # creates app/android/gradlew if it is missing
-(cd app/android && ./gradlew --write-verification-metadata sha256 --write-locks :app:dependencies \
-  :app:assembleRelease :app:bundleRelease :app:assembleDebug :app:assembleProfile :app:testDebugUnitTest)
+(cd app/android && ./gradlew --write-verification-metadata sha256 --write-locks -Pvikunja.apiLevelLint=true \
+  :app:dependencies :app:assembleRelease :app:bundleRelease :app:assembleDebug :app:assembleProfile \
+  :app:testDebugUnitTest :app:lintRelease :vikunja_widgets:lintRelease :vikunja_storage_flush:lintRelease \
+  :vikunja_action_hold:lintRelease)
 ```
 
 `app/android/settings.gradle.kts` changes one plugin's build ([Diagnostics](decisions.md#diagnostics)): sentry_flutter's build script puts the Android Gradle plugin 7.4.2 on its own classpath, which would fetch that plugin and its tools and need them in the verification metadata. A `gradle.beforeProject` hook removes `com.android.tools.build:gradle` from that classpath for the project `sentry_flutter` only, so that it builds with the app's 9.3.1, as every plugin does. The hook matches the group and the name, not the version, so a raise of sentry_flutter keeps it working.
@@ -167,10 +190,10 @@ python3 -I tool/build_android_notices.py --refresh-cronet
 CI runs on GitHub Actions ([Releases](decisions.md#releases)). `.github/workflows/` only says when each job runs; each job runs one script of `tool/ci/`, and every script runs the same way on a Mac, with the Flutter on PATH (a version other than the pinned one is only a warning there):
 
 ```sh
-tool/ci/checks.sh                   # generated code, format, pure-Dart packages, the Android notices, analyze, the Python tests of tool/ci/, ShellCheck, the self-test of tool/e2e/ui.py
+tool/ci/checks.sh                   # generated code, format, pure-Dart packages, the Android notices, analyze, the Python tests of tool/ci/, ShellCheck (required on CI, skipped locally when missing), the self-test of tool/e2e/ui.py
 tool/ci/test.sh                     # the tests of the app, the packages and the plugins, without the contract tests
 tool/ci/editor.sh                   # npm audit of the shipped packages, the editor's tests and the committed page
-tool/ci/android.sh                  # the release APK with the debug key, the exported components, the Kotlin tests
+tool/ci/android.sh                  # the release APK with the debug key, its 64-bit native libraries' 16 KB alignment, the exported components, the Kotlin tests, the API-level lint
 tool/ci/osv.sh                      # the vulnerability scan of the three lockfiles; the editor's test-only packages warn only
 tool/ci/contract.sh                 # the test servers in your Docker, then the contract tests of vikunja_api and the app
 tool/ci/ios.sh                      # on a Mac: the unsigned iOS build, its licence notices and required-reason APIs, then the XCTests on a simulator
@@ -302,6 +325,15 @@ tool/e2e/update_test.sh --server https://try.vikunja.io emulator-5554 <old.apk> 
 ```
 
 - **The emulator:** only the AVDs `Vikunja_Screens` and `Vikunja_Tablet`, the project's own emulators ([store-listing.md](store-listing.md#screenshots)), never your own or a physical device, as the scripts uninstall `io.vikunja.app` with its data; they refuse any other serial before they install anything, and ask before they wipe. Start the emulator yourself; the scripts never start or stop one. They ignore `ANDROID_SERIAL`, send every command to the adb transport they checked at the start, and check it and the AVD's name again after each of your answers and before each install, so they stop when another emulator has taken over the serial.
+- **Creating the two AVDs,** once: `Vikunja_Screens` is a Pixel 9 and `Vikunja_Tablet` a Pixel Tablet, both from Android 16's Google Play system image (an AOSP or Google APIs image has no Custom Tabs, so the sign-in through the browser fails). With the Android SDK's command-line tools on Apple silicon, and with `x86_64` in place of `arm64-v8a` on an Intel or AMD machine:
+
+  ```sh
+  sdkmanager "system-images;android-36.1;google_apis_playstore;arm64-v8a"
+  avdmanager create avd -n Vikunja_Screens -k "system-images;android-36.1;google_apis_playstore;arm64-v8a" -d pixel_9
+  avdmanager create avd -n Vikunja_Tablet -k "system-images;android-36.1;google_apis_playstore;arm64-v8a" -d pixel_tablet
+  ```
+
+  Android Studio's Device Manager makes the same with those names, devices and image.
 - **The server:** `--server` defaults to `http://localhost:34527`, the Docker test server, for which the scripts set `adb reverse`. Start it and seed both sign-in users and the demo data first; the first sync must show one of the demo's open tasks, or the tasks named with `--task`:
 
   ```sh

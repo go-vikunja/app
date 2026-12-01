@@ -5,6 +5,8 @@ plugins {
     id("com.android.library")
 }
 
+val apiLevelLint = providers.gradleProperty("vikunja.apiLevelLint").orNull == "true"
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
@@ -28,6 +30,16 @@ android {
 
     defaultConfig {
         minSdk = 24
+    }
+
+    // Set only by tool/ci/android.sh, as in the app's build.gradle.kts.
+    if (apiLevelLint) {
+        lint {
+            checkOnly += setOf("NewApi", "InlinedApi", "UnspecifiedRegisterReceiverFlag")
+            error += setOf("NewApi", "InlinedApi", "UnspecifiedRegisterReceiverFlag")
+            abortOnError = true
+            checkDependencies = false
+        }
     }
 }
 

@@ -27,7 +27,7 @@ Reminders and widgets
 • Notifications at each reminder and at the due time, planned on the device: mark the task done right there, or be reminded again in an hour or tomorrow morning.
 • Vikunja sends no push notifications: reminders and assignments from the web arrive with the next sync.
 • Home screen widgets for Today, the next days, Overdue, Favorites, a project, a label or a saved filter; check tasks off there. A second widget adds new ones.
-• Reminders at the exact minute need the permission for exact alarms (Android's “Alarms & reminders”); without it, Android may deliver them a few minutes late.
+• Reminders at the exact minute need the permission for exact alarms (Android's “Alarms & reminders”); without it, Android may deliver them up to an hour late.
 
 Also
 • Several accounts on one or more servers, and guest access through a shared link.

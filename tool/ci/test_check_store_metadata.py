@@ -2,6 +2,7 @@ import contextlib
 import importlib.util
 import io
 import os
+import re
 import shutil
 import struct
 import tempfile
@@ -26,9 +27,12 @@ def chunk(kind, data):
     return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
 
 
-def png(width, height, colour_type=2, transparency=False):
+def png(width, height, colour_type=2, transparency=False, text=b''):
+    """text makes images of one size differ, as two motifs do."""
     header = chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, colour_type, 0, 0, 0))
     extra = chunk(b'tRNS', b'\x00\x00\x00\x00\x00\x00') if transparency else b''
+    if text:
+        extra += chunk(b'tEXt', b'Comment\x00' + text)
     return b'\x89PNG\r\n\x1a\n' + header + extra + chunk(b'IDAT', b'') + chunk(b'IEND', b'')
 
 
@@ -72,10 +76,11 @@ class Tree:
             f.write(content if isinstance(content, bytes) else content.encode('utf-8'))
 
     def screenshots(self):
+        phones = check_store_metadata.PLAY_MOTIFS['phoneScreenshots']
         for locale in check_store_metadata.LOCALES:
-            for number in (1, 2):
-                self.write(f'fastlane/metadata/android/{locale}/images/phoneScreenshots/0{number}-x.png',
-                           png(1080, 1920))
+            for number, motif in enumerate(phones, 1):
+                self.write(f'fastlane/metadata/android/{locale}/images/phoneScreenshots/{number:02d}-{motif}.png',
+                           png(1080, 1920, text=motif.encode()))
             self.write(f'fastlane/screenshots/{locale}/01-x-1320x2868.png', png(1320, 2868))
             self.write(f'fastlane/screenshots/{locale}/01-x-1206x2622.png', png(1206, 2622))
             self.write(f'fastlane/screenshots/{locale}/01-x-2064x2752.png', png(2064, 2752))
@@ -378,22 +383,69 @@ class ScreenshotTest(unittest.TestCase):
 
     def test_play_rules(self):
         shots = 'fastlane/metadata/android/en-US/images/phoneScreenshots'
-        self.tree.write(f'{shots}/01.png', png(1080, 1920, colour_type=6))
-        self.tree.write(f'{shots}/02.png', png(1080, 2400))
-        self.tree.write(f'{shots}/03.jpg', jpeg(1080, 1920))
-        self.tree.write(f'{shots}/04.webp', b'RIFF')
-        self.tree.write('fastlane/metadata/android/en-US/images/tenInchScreenshots/01.png', png(1024, 600))
+        self.tree.write(f'{shots}/01-overview.png', png(1080, 1920, colour_type=6))
+        self.tree.write(f'{shots}/02-project-list.png', png(1080, 2400))
+        self.tree.write(f'{shots}/03-kanban.jpg', jpeg(1080, 1920))
+        self.tree.write(f'{shots}/04-task-detail.webp', b'RIFF')
+        self.tree.write('fastlane/metadata/android/en-US/images/tenInchScreenshots/01-list-detail.png', png(1024, 600))
         self.tree.write('fastlane/metadata/android/en-US/images/featureGraphic.png', png(1024, 500, colour_type=6))
         self.tree.write('fastlane/metadata/android/en-US/images/icon.png', png(512, 512, colour_type=6))
         errors = self.tree.check()
         self.assertEqual(sorted(errors), sorted([
-            f'{shots}/01.png: has an alpha channel',
-            f'{shots}/02.png: 1080x2400: sides 320-3840 px, the long side at most twice the short',
-            f'{shots}/04.webp: not a .png or .jpg file',
-            'fastlane/metadata/android/en-US/images/tenInchScreenshots/01.png: 1024x600: sides 1080-7680 px, the long '
-            'side at most twice the short',
+            f'{shots}/01-overview.png: has an alpha channel',
+            f'{shots}/02-project-list.png: 1080x2400: sides 320-3840 px, the long side at most twice the short',
+            f'{shots}/04-task-detail.webp: not a .png or .jpg file',
+            'fastlane/metadata/android/en-US/images/tenInchScreenshots/01-list-detail.png: 1024x600: sides '
+            '1080-7680 px, the long side at most twice the short',
             'fastlane/metadata/android/en-US/images/featureGraphic.png: must be 1024x500 without alpha',
         ]))
+
+    def test_the_same_image_twice_in_a_folder_fails(self):
+        shots = 'fastlane/metadata/android/en-US/images/phoneScreenshots'
+        self.tree.write(f'{shots}/01-overview.png', png(1080, 1920, text=b'overview'))
+        self.tree.write(f'{shots}/02-project-list.png', png(1080, 1920, text=b'board'))
+        self.tree.write(f'{shots}/03-kanban.png', png(1080, 1920, text=b'board'))
+        self.tree.write('fastlane/metadata/android/de-DE/images/phoneScreenshots/03-kanban.png',
+                        png(1080, 1920, text=b'board'))
+        self.tree.write('fastlane/screenshots/en-US/01-overview-1320x2868.png', png(1320, 2868))
+        self.tree.write('fastlane/screenshots/en-US/02-project-list-1320x2868.png', png(1320, 2868))
+        self.assertEqual(self.tree.check(), [
+            f'{shots}/03-kanban.png: the same image as 02-project-list.png',
+            'fastlane/screenshots/en-US/02-project-list-1320x2868.png: the same image as 01-overview-1320x2868.png',
+        ])
+
+    def test_play_s_screenshots_are_the_motifs_of_the_script(self):
+        shots = 'fastlane/metadata/android/en-US/images'
+        self.tree.write(f'{shots}/phoneScreenshots/02-overview.png', png(1080, 1920, text=b'1'))
+        self.tree.write(f'{shots}/phoneScreenshots/09-settings.png', png(1080, 1920, text=b'2'))
+        self.tree.write(f'{shots}/tenInchScreenshots/02-kanban.png', png(2560, 1440))
+        self.tree.write(f'{shots}/sevenInchScreenshots/01.png', png(1920, 1200))
+        errors = self.tree.check()
+        self.assertEqual(len(errors), 2, errors)
+        for name in ('02-overview.png', '09-settings.png'):
+            self.assertIn(f'{shots}/phoneScreenshots/{name}: not a motif of tool/store_screenshots.sh (01-overview, '
+                          '02-project-list, 03-kanban, 04-task-detail, 05-new-task, 06-upcoming, 07-dark, 08-widget)',
+                          errors)
+
+    def test_strict_needs_every_motif_in_a_folder_that_has_screenshots(self):
+        self.tree.screenshots()
+        shots = 'fastlane/metadata/android/de-DE/images'
+        os.remove(os.path.join(self.tree.root, shots, 'phoneScreenshots/07-dark.png'))
+        self.tree.write(f'{shots}/tenInchScreenshots/02-kanban.png', png(2560, 1440))
+        self.assertEqual(self.tree.check(), [])
+        self.assertEqual(self.tree.check(strict=True), [
+            f'{shots}/phoneScreenshots: missing the motifs 07-dark',
+            f'{shots}/tenInchScreenshots: missing the motifs 01-list-detail, 03-upcoming-detail, 04-project-detail',
+        ])
+
+    def test_the_motifs_are_those_of_the_script(self):
+        with open(os.path.join(TOOL, 'store_screenshots.sh'), encoding='utf-8') as f:
+            script = f.read()
+        for form, entry in (('phone', 'phoneScreenshots'), ('tablet', 'tenInchScreenshots')):
+            with self.subTest(form):
+                listed = re.search(rf'^{form}_motifs="([^"]*)"$', script, re.M)[1].split()
+                self.assertEqual(tuple(listed), check_store_metadata.PLAY_MOTIFS[entry])
+        self.assertLessEqual(len(check_store_metadata.PLAY_MOTIFS['phoneScreenshots']), 8)
 
     def test_apple_rules(self):
         self.tree.write('fastlane/screenshots/en-US/01.png', png(2868, 1320))

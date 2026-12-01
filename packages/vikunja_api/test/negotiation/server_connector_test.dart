@@ -1599,8 +1599,10 @@ void main() {
   });
 
   group('candidates overlap', () {
-    const probeTimeout = Duration(milliseconds: 400);
-    const stagger = Duration(milliseconds: 50);
+    // Seconds, so that a busy runner's late timers stay far from the bound:
+    // overlapped about 2.2 s, one after another 6 s, the bound 4 s.
+    const probeTimeout = Duration(seconds: 2);
+    const stagger = Duration(milliseconds: 100);
     Future<ServerConnection> connect(Dio dio, String input) =>
         DioServerConnector(
           dio,

@@ -21,7 +21,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Outside an environment a job sees only repository and organisation
+  # secrets: a Crowdin token there is readable by any workflow on any branch.
+  secret-scope:
+    if: github.repository == 'go-vikunja/app' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check that the Crowdin token is not readable outside the environment crowdin
+        env:
+          OUTSIDE_CROWDIN_ENVIRONMENT: ${{ secrets.CROWDIN_PERSONAL_TOKEN != '' }}
+        run: tool/ci/crowdin_sync.sh scope
+
   translations:
+    needs: secret-scope
     if: github.repository == 'go-vikunja/app' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 30

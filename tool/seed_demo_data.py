@@ -169,9 +169,12 @@ def login(env_name):
     return token, call('GET', '/user', token)
 
 
-def at(days=0, hours=0):
-    moment = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(days=days, hours=hours)
-    return moment.isoformat().replace('+00:00', 'Z')
+def at(days=0, hours=0, now=None):
+    """The full local hour that many days and hours from now, as the store
+    screenshots show it: 17:00, not the seeding's 17:13."""
+    now = now or datetime.now().astimezone()
+    moment = (now + timedelta(days=days, hours=hours)).replace(minute=0, second=0, microsecond=0)
+    return moment.astimezone(timezone.utc).isoformat().replace('+00:00', 'Z')
 
 
 def today_at(hour, now=None):

@@ -278,7 +278,8 @@ void main() {
             id: 7,
             title: 'Done today',
             done: true,
-            doneAt: now.subtract(const Duration(hours: 1)),
+            // Before the fake's done time, 12:00 UTC, in every zone.
+            doneAt: DateTime.utc(2026, 10, 10, 11),
           ),
           sampleTask(
             id: 8,

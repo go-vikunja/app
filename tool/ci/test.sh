@@ -7,6 +7,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 setup_flutter
 concurrency="--concurrency=$(flutter_test_concurrency)"
+# West of UTC and with DST, where a server's UTC time falls on another local
+# day; in UTC, GitHub's runners' zone, a missing toLocal() goes unseen.
+export TZ=America/Los_Angeles
 
 # The date math around a DST change needs a zone that has one: the test files
 # of the current package that import test/helpers/berlin.dart run once more

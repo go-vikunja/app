@@ -25,7 +25,7 @@ A sign-off goes through section 1 on the tree being signed off, section 2 on And
 
 ### 2.1 Setup
 
-- **Device:** the Pixel_Tablet emulator (Android 16, Google Play image). TalkBack 16 came preinstalled; Switch Access is part of the same Android Accessibility Suite. A phone with TalkBack works as well.
+- **Device:** the `Vikunja_Tablet` emulator (a Pixel Tablet, Android 16, Google Play image; [creating it](development.md#update-and-smoke-tests-on-an-emulator)), or `Vikunja_Screens` for a phone. TalkBack 16 came preinstalled; Switch Access is part of the same Android Accessibility Suite. A phone with TalkBack works as well.
 - **A person at the controls.** TalkBack ignores touch and key events that `adb` injects (its focus does not move, and its Alt+arrow shortcuts sent that way do nothing), and logging its node tree needs a four-finger gesture. On the emulator, use the host keyboard with TalkBack's keyboard shortcuts; check the keymap first (TalkBack settings › Advanced › Keyboard shortcuts) and note it in the results.
 - **Build:** the release APK, installed with `adb install -r`; the project's emulator rules apply (start lean, one emulator, stop it afterwards).
 - **Server and data:** the local test server, seeded with `tool/seed_demo_data.py` (German by default, `--reset --lang en` for the English flows; since step 37c it also sets up the Kanban view with a done column); make sure it has: an overdue task and a task due later today; a description with headings, a link and a checklist; a Kanban view with a done column; a Gantt view with one *blocking* and one *precedes* relation between tasks in range; two accounts; an API token, a CalDAV token and a second session (signed in on the web).

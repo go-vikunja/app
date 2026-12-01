@@ -6,6 +6,7 @@ and a platform's android.jar; CI's checks job has both."""
 import base64
 import glob
 import hashlib
+import importlib.util
 import os
 import re
 import shutil
@@ -15,8 +16,12 @@ import unittest
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-COPIED = ('release_sign.sh', 'lib.sh', 'pins.sh', 'release_lib.sh', 'release_version.py', 'key_properties.py')
+COPIED = ('release_sign.sh', 'lib.sh', 'pins.sh', 'release_lib.sh', 'release_version.py', 'key_properties.py',
+          'elf_alignment.py')
 ABIS = ('arm64-v8a', 'armeabi-v7a', 'x86_64')
+_spec = importlib.util.spec_from_file_location('test_elf_alignment', os.path.join(ROOT, 'tool/ci/test_elf_alignment.py'))
+test_elf_alignment = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(test_elf_alignment)
 TAG = 'v1.0.1'
 NAME = TAG[1:]
 NUMBER = '1000199'
@@ -90,7 +95,13 @@ class ReleaseSignTest(unittest.TestCase):
         os.makedirs(self.unsigned)
         self.make_unsigned()
 
-    def apk(self, path, abis):
+    @staticmethod
+    def library(abi, align):
+        if abi == 'armeabi-v7a':
+            return b'\x7fELF' + abi.encode() * 64
+        return test_elf_alignment.elf64(align)
+
+    def apk(self, path, abis, align):
         work = tempfile.mkdtemp(dir=self.tmp)
         manifest = os.path.join(work, 'AndroidManifest.xml')
         with open(manifest, 'w', encoding='utf-8') as f:
@@ -100,14 +111,16 @@ class ReleaseSignTest(unittest.TestCase):
                        check=True, capture_output=True)
         with zipfile.ZipFile(path, 'a', compression=zipfile.ZIP_STORED) as apk:
             for abi in abis:
-                apk.writestr(f'lib/{abi}/libapp.so', b'\x7fELF' + abi.encode() * 64)
+                apk.writestr(f'lib/{abi}/libapp.so', self.library(abi, align))
 
-    def make_unsigned(self):
-        self.apk(os.path.join(self.unsigned, 'app-release.apk'), ABIS)
+    def make_unsigned(self, align=0x4000):
+        self.apk(os.path.join(self.unsigned, 'app-release.apk'), ABIS, align)
         for abi in ABIS:
-            self.apk(os.path.join(self.unsigned, f'app-{abi}-release.apk'), (abi,))
+            self.apk(os.path.join(self.unsigned, f'app-{abi}-release.apk'), (abi,), align)
         with zipfile.ZipFile(os.path.join(self.unsigned, 'app-release.aab'), 'w') as bundle:
             bundle.writestr('base/manifest/AndroidManifest.xml', b'bundle')
+            for abi in ABIS:
+                bundle.writestr(f'base/lib/{abi}/libapp.so', self.library(abi, align))
         with open(os.path.join(self.unsigned, DESUGAR), 'wb') as f:
             f.write(b'desugar_jdk_libs source')
         values = {
@@ -231,6 +244,17 @@ class ReleaseSignTest(unittest.TestCase):
                            APK_KEY_PROPERTIES=apk_properties)
         self.assertEqual(result.returncode, 1)
         self.assertIn('gave two different files', result.stderr)
+
+    def test_a_library_linked_for_4_kb_pages_is_refused(self):
+        shutil.rmtree(self.unsigned)
+        os.makedirs(self.unsigned)
+        self.make_unsigned(align=0x1000)
+        keystore, properties, fingerprint = self.keystore('upload.jks', 'JKS', 'upload', 'store-0d7e', 'key-81fa')
+        self.commit_certificates(upload=fingerprint)
+        result = self.sign(KEYSTORE_BASE64=keystore, KEY_PROPERTIES=properties)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f'vikunja-app-{NAME}.apk: lib/arm64-v8a/libapp.so: a LOAD segment aligned to 0x1000, '
+                      '16 KB pages need 0x4000', result.stderr)
 
 
 if __name__ == '__main__':

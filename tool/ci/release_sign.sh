@@ -362,9 +362,10 @@ verify_apk() {
     exit 1
   fi
   if ! "$zipalign" -c -P 16 4 "$apk"; then
-    echo "error: ${name} is not aligned: 4 bytes, and native libraries at 16 KB pages" >&2
+    echo "error: ${name} is not aligned: 4 bytes, and native libraries at 16 KB offsets" >&2
     exit 1
   fi
+  python3 -I tool/ci/elf_alignment.py "$apk" "$@"
   check_apk_badging "$apk" "$("$aapt2" dump badging "$apk")" "$build_name" "$build_number" "$@"
 }
 verify_apk "$apk_signed" "${RELEASE_APK_ABIS[@]}"
@@ -389,6 +390,7 @@ if grep -q 'CN=Android Debug' <<<"$aab_certificate"; then
   echo "error: the bundle is signed with a debug key" >&2
   exit 1
 fi
+python3 -I tool/ci/elf_alignment.py "$aab_signed" "${RELEASE_APK_ABIS[@]}"
 
 cp "${release_unsigned_dir}/${desugar_archive}" "${release_signed_dir}/${desugar_archive}"
 (
@@ -437,4 +439,4 @@ NOT_RELEASABLE=${not_releasable}
 ENV
 cat "${release_signed_dir}/release.env"
 cat "${release_signed_dir}/SHA256SUMS"
-echo "Verified: the universal and the ${#RELEASE_APK_ABIS[@]} per-ABI APKs v2-signed by ${apk_signer} (${apk_label}) and aligned (zipalign -c -P 16 4), bundle verified and signed by ${aab_signer} (${upload_label}), version ${build_name} (${build_number})."
+echo "Verified: the universal and the ${#RELEASE_APK_ABIS[@]} per-ABI APKs v2-signed by ${apk_signer} (${apk_label}) and aligned (zipalign -c -P 16 4), bundle verified and signed by ${aab_signer} (${upload_label}), their 64-bit native libraries linked for 16 KB pages, version ${build_name} (${build_number})."

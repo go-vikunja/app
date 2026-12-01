@@ -27,7 +27,7 @@ Erinnerungen und Widgets
 • Benachrichtigungen zu jeder Erinnerung und zur Fälligkeit, auf dem Gerät geplant: Erledige die Aufgabe direkt dort oder lass dich in einer Stunde oder morgen früh erneut erinnern.
 • Vikunja verschickt keine Push-Benachrichtigungen: Erinnerungen und Zuweisungen aus dem Web kommen mit der nächsten Synchronisierung.
 • Widgets für den Startbildschirm: „Heute“, die nächsten Tage, „Überfällig“, „Favoriten“, ein Projekt, ein Label oder ein gespeicherter Filter; Aufgaben hakst du dort ab. Ein zweites Widget erstellt neue.
-• Erinnerungen auf die Minute brauchen die Berechtigung für genaue Alarme; ohne sie kann Android sie einige Minuten später zustellen.
+• Erinnerungen auf die Minute brauchen die Berechtigung für genaue Alarme; ohne sie kann Android sie bis zu einer Stunde später zustellen.
 
 Außerdem
 • Mehrere Accounts auf einem oder mehreren Servern und Gastzugang über einen geteilten Link.

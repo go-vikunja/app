@@ -30,7 +30,10 @@ python3 -I tool/e2e/ui.py --self-test
 flutter analyze
 python3 -I -m unittest discover -s tool/ci -p 'test_*.py'
 if command -v shellcheck >/dev/null 2>&1; then
-  shellcheck -x tool/ci/*.sh tool/*.sh tool/e2e/*.sh
+  shellcheck -x tool/ci/*.sh tool/*.sh tool/e2e/*.sh branding/*.sh
+elif [[ "${CI:-}" == true ]]; then
+  echo "error: shellcheck is not installed, and CI needs it" >&2
+  exit 1
 else
   echo "shellcheck is not installed; skipped."
 fi

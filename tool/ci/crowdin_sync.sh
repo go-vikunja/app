@@ -5,8 +5,11 @@
 # on GitHub Actions talks to Crowdin or pushes; --dry-run prints what it would
 # do.
 #
-# Usage: tool/ci/crowdin_sync.sh [--dry-run] upload|download|pull-request
+# Usage: tool/ci/crowdin_sync.sh [--dry-run] scope|upload|download|pull-request
 #
+#   scope         OUTSIDE_CROWDIN_ENVIRONMENT=true|false: whether
+#                 CROWDIN_PERSONAL_TOKEN is a repository or organisation
+#                 secret (job secret-scope)
 #   upload        CROWDIN_PERSONAL_TOKEN: app_en.arb into the file crowdin.yml
 #                 names (dest) of its project
 #   download      CROWDIN_PERSONAL_TOKEN, GITHUB_OUTPUT: the approved
@@ -43,7 +46,7 @@ ARB_NAME='^app_[a-z]{2,3}(_[A-Za-z0-9]{2,8})?\.arb$'
 DROPPED_LINE='^[A-Za-z0-9._?-]{1,80}$'
 
 usage() {
-  echo "usage: tool/ci/crowdin_sync.sh [--dry-run] upload|download|pull-request" >&2
+  echo "usage: tool/ci/crowdin_sync.sh [--dry-run] scope|upload|download|pull-request" >&2
   exit 2
 }
 
@@ -60,9 +63,33 @@ fi
 (($# == 1)) || usage
 step="$1"
 case "$step" in
-  upload | download | pull-request) ;;
+  scope | upload | download | pull-request) ;;
   *) usage ;;
 esac
+
+# A job outside the environment crowdin sees only repository and organisation
+# secrets: a token there is readable by any workflow pushed to any branch,
+# not only by this workflow on main.
+if [[ "$step" == scope ]]; then
+  if ((dry_run)); then
+    echo "Would check that CROWDIN_PERSONAL_TOKEN is no repository or organisation secret of ${OFFICIAL_REPOSITORY}."
+    exit 0
+  fi
+  case "${OUTSIDE_CROWDIN_ENVIRONMENT:-}" in
+    false)
+      echo "The Crowdin token is not readable outside the environment crowdin."
+      exit 0
+      ;;
+    true)
+      echo "::error title=Crowdin token outside its environment::${GITHUB_REPOSITORY:-this repository} can read" \
+        "CROWDIN_PERSONAL_TOKEN as a repository or organisation secret, so any workflow on any branch can. Delete" \
+        "the repository secret of that name, or remove the repository from the access list of the organisation" \
+        "secret; keep the token in the environment crowdin only (docs/releasing.md). The sync waits until then."
+      exit 1
+      ;;
+    *) fail "OUTSIDE_CROWDIN_ENVIRONMENT is ${OUTSIDE_CROWDIN_ENVIRONMENT:-unset}, not true or false" ;;
+  esac
+fi
 
 official_run() {
   [[ "${GITHUB_ACTIONS:-}" == true && "${GITHUB_REPOSITORY:-}" == "$OFFICIAL_REPOSITORY" &&

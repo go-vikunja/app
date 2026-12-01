@@ -7,6 +7,7 @@ Usage: python3 -I tool/check_store_metadata.py [--strict] [--root DIR]
             be submitted
 """
 import argparse
+import hashlib
 import os
 import re
 import struct
@@ -84,6 +85,13 @@ PLAY_SCREENSHOTS = {
     'phoneScreenshots': (320, 3840), 'sevenInchScreenshots': (1080, 7680), 'tenInchScreenshots': (1080, 7680),
 }
 PLAY_IMAGES = {'icon.png': ((512, 512), True), 'featureGraphic.png': ((1024, 500), False)}
+# The motifs of tool/store_screenshots.sh in its order, which names each file
+# <number>-<motif>.png.
+PLAY_MOTIFS = {
+    'phoneScreenshots': ('overview', 'project-list', 'kanban', 'task-detail', 'new-task', 'upcoming', 'dark',
+                         'widget'),
+    'tenInchScreenshots': ('list-detail', 'kanban', 'upcoming-detail', 'project-detail'),
+}
 # App Store Connect screenshot specifications, portrait sizes; landscape is
 # the same pair swapped. No alpha, 10 per size and language.
 APPLE_SIZES = {
@@ -348,6 +356,9 @@ class Checker:
             files = [name for name in sorted(os.listdir(path)) if not name.startswith('.')]
             if len(files) > 8:
                 self.error(path, f'{len(files)} screenshots, Play takes 8')
+            self.check_duplicates(path, files)
+            if entry in PLAY_MOTIFS:
+                self.check_motifs(path, files, PLAY_MOTIFS[entry])
             for name in files:
                 found = self.image(os.path.join(path, name))
                 if not found:
@@ -363,10 +374,35 @@ class Checker:
                     phones += 1
         return phones
 
+    def check_duplicates(self, directory, files):
+        """A store shows each file, so a motif saved twice shows twice."""
+        seen = {}
+        for name in files:
+            if not os.path.isfile(os.path.join(directory, name)):
+                continue
+            with open(os.path.join(directory, name), 'rb') as f:
+                digest = hashlib.sha256(f.read()).hexdigest()
+            if digest in seen:
+                self.error(os.path.join(directory, name), f'the same image as {seen[digest]}')
+            else:
+                seen[digest] = name
+
+    def check_motifs(self, directory, files, motifs):
+        names = [f'{number:02d}-{motif}' for number, motif in enumerate(motifs, 1)]
+        for name in files:
+            if os.path.splitext(name)[0] not in names:
+                self.error(os.path.join(directory, name),
+                           f'not a motif of tool/store_screenshots.sh ({", ".join(names)})')
+        if self.strict and files:
+            missing = sorted(set(names) - {os.path.splitext(name)[0] for name in files})
+            if missing:
+                self.error(directory, f'missing the motifs {", ".join(missing)}')
+
     def check_apple_screenshots(self, directory):
         classes = {}
         if not os.path.isdir(directory):
             return classes
+        self.check_duplicates(directory, [name for name in sorted(os.listdir(directory)) if not name.startswith('.')])
         for name in sorted(os.listdir(directory)):
             path = os.path.join(directory, name)
             if name.startswith('.'):

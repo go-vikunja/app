@@ -13,19 +13,19 @@ Vikunja is the open-source to-do app you can host yourself. The app is for every
 
 ## Features
 
-- **Projects and tasks the way the web shows them:** list, Kanban, table and timeline views, subtasks and related tasks, descriptions in a rich-text editor like the web's, with checklists, and dates, priorities, colors, repeats and reminders. Create, edit, archive, duplicate and share projects, manage their views, and sort tasks by hand or in any of the web's orders.
+- **Projects and tasks the way the web shows them:** List, Kanban, Table and Gantt views, subtasks and related tasks, descriptions in a rich-text editor like the web's, with checklists, and dates, priorities, colors, repeats and reminders. Create, edit, archive, duplicate and share projects, manage their views, and sort tasks by hand or in any of the web's orders.
 - **Works offline:** the app keeps your projects and tasks on the device. What you check off, create or change offline is sent as soon as your server can be reached, and a background sync keeps everything current while the app is closed.
 - **Quick add:** type a whole task in one line, with labels, project, people, priority, due date and repeat, in the syntax of Vikunja's Quick Add Magic. Several lines become several tasks, indented lines become subtasks. On Android, share text, links or files from another app straight into a task.
 - **Filters and search:** filtered views, saved filters with a filter builder, and a search across tasks, projects, saved filters and labels, all offline.
 - **Fast through your lists:** swipe a task to check it off or to give it a new due date, select several tasks to change them at once, and move every overdue task to a new day in one go.
 - **Working together:** comments with mentions and reactions, attachments from files, photos or the camera, labels, teams, and sharing with people, teams or a link with a QR code. On Vikunja 2.8.0 and newer, deleted tasks and projects go to the trash and can be restored.
-- **Notifications:** reminders and due dates arrive on time, even without a connection, with Done and Snooze right in the notification. Comments, assignments and mentions arrive in an inbox and as notifications, within a second while the app is open.
+- **Notifications:** reminders and due dates arrive on time, even without a connection, with Done and Snooze right in the notification. Comments, assignments and mentions arrive on the Activity page and as notifications, within a second while the app is open.
 - **Home-screen widgets:** a task list with checkboxes (today, the next days, overdue, favorites, a project, a label or a saved filter) and a New task button, on iPhone and iPad also on the Lock Screen.
 - **Several accounts:** switch between accounts on one or more servers, and open a project that someone shared by link as a guest, without an account of your own. Your profile, preferences, sessions, API tokens and CalDAV tokens are managed in the app.
 - **For self-hosted servers:** trust your server's own certificate or certificate authority, use a client certificate or access headers such as a Cloudflare Access token, and allow plain `http://` only for the servers you choose.
 - **App lock and privacy:** lock the app with your fingerprint, face or the device's screen lock, hide its content in the app switcher, block screenshots on Android, and keep task titles out of notifications and widgets. The app has no analytics, ads or tracking; your data goes only to the servers you add, and crash reports go to the Vikunja project only if you allow them, which you can turn off at any time ([privacy policy](https://vikunja.io/privacy/#mobile-app)).
 - **Your language:** English and German, and every language that Vikunja's translators bring along. The app follows your device's language, or the one you pick for it alone.
-- **Accessible and adaptive:** made for TalkBack and VoiceOver, high contrast, reduced motion and large text; light and dark themes and, on Android 12 and newer, your wallpaper's colors; on tablets, foldables and iPads the task opens beside the list.
+- **Accessible and adaptive:** screen-reader labels and announcements, high contrast, reduced motion and large text; light and dark themes and, on Android 12 and newer, your wallpaper's colors; on tablets, foldables and iPads the task opens beside the list.
 
 ## Download
 

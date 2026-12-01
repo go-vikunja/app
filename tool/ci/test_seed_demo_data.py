@@ -145,6 +145,11 @@ class TodayAtTest(unittest.TestCase):
     def test_late_in_the_evening_two_full_hours_later(self):
         self.assertEqual(seed_demo_data.today_at(21, self.at(20, 30)), '2026-11-03T21:00:00Z')
 
+    def test_days_and_hours_from_now_at_the_full_hour(self):
+        self.assertEqual(seed_demo_data.at(3, 0, self.at(15, 10)), '2026-11-06T14:00:00Z')
+        self.assertEqual(seed_demo_data.at(1, 2, self.at(15, 10)), '2026-11-04T16:00:00Z')
+        self.assertEqual(seed_demo_data.at(-1, 0, self.at(0, 59)), '2026-11-01T23:00:00Z')
+
 
 class SeedTest(unittest.TestCase):
     def test_the_german_default_sends_what_it_always_sent(self):

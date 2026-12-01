@@ -12,6 +12,7 @@ plugins {
 // (decision log: Releases). A local release build uses all four keys of
 // android/key.properties (never committed); otherwise the debug key signs.
 val unsigned = providers.environmentVariable("VIKUNJA_APP_UNSIGNED").orNull == "true"
+val apiLevelLint = providers.gradleProperty("vikunja.apiLevelLint").orNull == "true"
 val releaseSigning: Map<String, String>? = run {
     val keyProperties = rootProject.file("key.properties")
     if (unsigned || !keyProperties.isFile) {
@@ -42,7 +43,9 @@ android {
 
     defaultConfig {
         applicationId = "io.vikunja.app"
-        minSdk = flutter.minSdkVersion
+        // Android 7.0, which the README and the help page promise; a Flutter
+        // update must not raise it unnoticed (decision log: Releases).
+        minSdk = 24
         // Not Flutter's default, so that a Flutter update cannot raise it
         // unnoticed: API 37 needs ACCESS_LOCAL_NETWORK for servers on the
         // local network (decision log: Releases).
@@ -75,6 +78,17 @@ android {
         release {
             signingConfig = if (unsigned) null else signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             proguardFiles("proguard-rules.pro")
+        }
+    }
+
+    // Set only by tool/ci/android.sh: lintRelease then checks the API levels
+    // alone, and every other build keeps the release build's own lintVital.
+    if (apiLevelLint) {
+        lint {
+            checkOnly += setOf("NewApi", "InlinedApi", "UnspecifiedRegisterReceiverFlag")
+            error += setOf("NewApi", "InlinedApi", "UnspecifiedRegisterReceiverFlag")
+            abortOnError = true
+            checkDependencies = false
         }
     }
 }

@@ -61,7 +61,7 @@ x=30
 for n in ios_light a_circle t_light t_dark; do
   for z in 96 48; do
     magick "$t/$n.png" -resize ${z}x${z} "$t/s_${n}_$z.png"
-    args+=("$t/s_${n}_$z.png" -geometry +$x+$((20 + (96 - z) / 2)) -composite)
+    args+=("$t/s_${n}_$z.png" -geometry "+$x+$((20 + (96 - z) / 2))" -composite)
     x=$((x + z + 30))
   done
 done

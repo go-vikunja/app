@@ -3,10 +3,12 @@
 # motif at a time: open the motif on the device, press Enter, and the script
 # saves the screen into the fastlane layout (docs/store-listing.md). It sets a
 # clean status bar (full battery and Wi-Fi, no mobile signal, no
-# notifications) and, on Android, a 16:9 window, because Play takes no side
-# longer than twice the other; it restores the device when it ends, also after
-# Ctrl-C. The clock shows the device's own time at each shot, so it agrees
-# with the Overview's greeting and the due times.
+# notifications), light mode but for the motif dark and, on Android, the
+# 24-hour clock and a 16:9 window, because Play takes no side longer than
+# twice the other; it restores the device when it ends, also after Ctrl-C.
+# The clock shows the device's own time at each shot, so it agrees with the
+# Overview's greeting and the due times. A screen that another motif's file
+# shows too, the status bar aside, is not saved.
 #
 # Usage: tool/store_screenshots.sh [--no-wait] android <emulator serial> <en-US|de-DE> <phone|tablet> [motif...]
 #        tool/store_screenshots.sh [--no-wait] ios <simulator UDID> <en-US|de-DE> <phone|tablet> [motif...]
@@ -19,7 +21,8 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-phone_motifs="overview project-list kanban task-detail new-task upcoming"
+app_id=io.vikunja.app
+phone_motifs="overview project-list kanban task-detail new-task upcoming dark widget"
 tablet_motifs="list-detail kanban upcoming-detail project-detail"
 
 die() {
@@ -34,12 +37,14 @@ usage() {
 
 motif_hint() {
   case "$1" in
-    overview) echo "the Overview tab, scrolled to the top" ;;
+    overview) echo "the Overview tab, scrolled just so far that the New task button covers no count" ;;
     project-list) echo "the project Work (Arbeit) in its List view" ;;
     kanban) echo "the project Work (Arbeit) in its Kanban view" ;;
     task-detail) echo "the task Fix the dishwasher (Spülmaschine reparieren), its sheet pulled up and at its top" ;;
     new-task) echo "the New task sheet from the Overview, with a title typed in" ;;
     upcoming) echo "the Upcoming tab, scrolled to the end of its list" ;;
+    dark) echo "the Overview tab in the dark theme, which the script has switched on, scrolled as for 01" ;;
+    widget) echo "the home screen with the Tasks (Aufgaben) widget of Upcoming (Anstehend), at its full width" ;;
     list-detail) echo "the Overview with Fix the dishwasher (Spülmaschine reparieren) open beside it" ;;
     upcoming-detail) echo "the Upcoming tab with Prepare the 1:1 with Lena (1:1 mit Lena vorbereiten) open beside it" ;;
     project-detail) echo "the project Work (Arbeit) in its List view with Finish the quarterly report (Quartalsbericht fertigstellen) open beside it" ;;
@@ -118,9 +123,30 @@ check_android() {
   [[ "$qemu" == 1 || "$boot_qemu" == 1 ]] || die "refusing $device: it does not report itself as an emulator"
 }
 
+# light|dark
+appearance_android() {
+  local night=no
+  if [[ "$1" == dark ]]; then
+    night=yes
+  fi
+  adb_ shell cmd uimode night "$night" >/dev/null
+  sleep 1
+}
+
+# The app reads the 24-hour switch only when it starts.
+restart_android_app() {
+  if [[ -z "$(android_value pm path "$app_id" || true)" ]]; then
+    return
+  fi
+  adb_ shell am force-stop "$app_id"
+  adb_ shell monkey -p "$app_id" -c android.intent.category.LAUNCHER 1 >/dev/null
+  echo "$device: restarted $app_id, which takes the 24-hour clock only when it starts"
+}
+
 prepare_android() {
   old_demo_allowed="$(android_value settings get global sysui_demo_allowed)"
   old_12_24="$(android_value settings get system time_12_24)"
+  old_night="$(android_value cmd uimode night | sed -n 's/^Night mode: //p')"
   old_size="$(android_value wm size | sed -n 's/^Override size: //p')"
   old_density="$(android_value wm density | sed -n 's/^Override density: //p')"
   local physical width height short long
@@ -131,11 +157,17 @@ prepare_android() {
   if ((long * 9 > short * 16)); then long=$((short * 16 / 9)); else short=$((long * 9 / 16)); fi
   if ((width < height)); then window="${short}x${long}"; else window="${long}x${short}"; fi
   ((short >= 1080)) || echo "note: the short side is ${short} px; Play promotes only screenshots of at least 1080 px" >&2
+  if [[ "$old_12_24" != 24 ]] && ((!wait_for_enter)); then
+    die "the 24-hour clock is off, and the app already shown would keep its 12-hour times: run" \
+      "adb -s $device shell settings put system time_12_24 24, restart the app, open the motifs and try again," \
+      "or run without --no-wait"
+  fi
 
   prepared=1
   adb_ shell settings put global sysui_demo_allowed 1
   # The app writes 24-hour times in both languages.
   adb_ shell settings put system time_12_24 24
+  appearance_android light
   demo enter
   demo battery -e level 100 -e plugged false
   # Without fully, Wi-Fi carries the no-internet mark.
@@ -144,6 +176,9 @@ prepare_android() {
   demo notifications -e visible false
   adb_ shell wm size "$window"
   echo "$device: demo mode on, window ${window} (was ${old_size:-$physical})"
+  if [[ "$old_12_24" != 24 ]]; then
+    restart_android_app
+  fi
 }
 
 restore_android() {
@@ -158,9 +193,12 @@ restore_android() {
   else
     adb_ shell settings put system time_12_24 "$old_12_24" || true
   fi
+  if [[ -n "$old_night" ]]; then
+    adb_ shell cmd uimode night "$old_night" >/dev/null || true
+  fi
   adb_ shell wm size "${old_size:-reset}" || true
   adb_ shell wm density "${old_density:-reset}" || true
-  echo "$device: demo mode off, window and density restored"
+  echo "$device: demo mode off, clock format, theme, window and density restored"
 }
 
 capture_android() {
@@ -178,8 +216,16 @@ check_ios() {
   xcrun simctl list devices booted | grep -q "($device) (Booted)" || die "$device is not a booted simulator"
 }
 
+# light|dark
+appearance_ios() {
+  xcrun simctl ui "$device" appearance "$1"
+  sleep 1
+}
+
 prepare_ios() {
+  old_appearance="$(xcrun simctl ui "$device" appearance 2>/dev/null || true)"
   prepared=1
+  appearance_ios light
   xcrun simctl status_bar "$device" override --dataNetwork wifi --wifiMode active --wifiBars 3 \
     --cellularMode active --cellularBars 4 --operatorName '' --batteryState charged --batteryLevel 100
   echo "$device: status bar overridden"
@@ -187,7 +233,10 @@ prepare_ios() {
 
 restore_ios() {
   xcrun simctl status_bar "$device" clear || true
-  echo "$device: status bar cleared"
+  if [[ "$old_appearance" == light || "$old_appearance" == dark ]]; then
+    xcrun simctl ui "$device" appearance "$old_appearance" || true
+  fi
+  echo "$device: status bar cleared, appearance restored"
 }
 
 capture_ios() {
@@ -216,15 +265,33 @@ destination() {
   esac
 }
 
-take() {
-  local number="$1" motif="$2" size out
+# Captures the screen into $tmp/shot.png; sets size and out, its destination.
+shoot() {
+  local number="$1" motif="$2"
   "capture_$platform" "$tmp/raw.png"
   magick "$tmp/raw.png" -background black -alpha remove -alpha off -strip -define png:color-type=2 "$tmp/shot.png"
   size="$(magick identify -format '%wx%h' "$tmp/shot.png")"
   out="$(destination "$number" "$motif" "$size")"
-  mkdir -p "$(dirname "$out")"
-  mv "$tmp/shot.png" "$out"
-  echo "saved ${out#"$repo_root"/} ($size)"
+}
+
+# The size and pixels without the top tenth, which holds either platform's
+# status bar: its clock moves on between two shots of the same screen.
+screen_signature() {
+  magick "$1" -gravity North -chop 0x10% +repage -format '%wx%h %#' info:
+}
+
+# Prints another motif's file that shows the same screen as $tmp/shot.png: a
+# screen not yet changed to the next motif.
+same_image() {
+  local other shot
+  shot="$(screen_signature "$tmp/shot.png")"
+  for other in "$(dirname "$out")"/*.png; do
+    if [[ -f "$other" && "$other" != "$out" && "$(screen_signature "$other")" == "$shot" ]]; then
+      echo "${other#"$repo_root"/}"
+      return 0
+    fi
+  done
+  return 1
 }
 
 case "$platform" in
@@ -244,14 +311,31 @@ for motif in $all_motifs; do
     *) continue ;;
   esac
   number="$(printf '%02d' "$index")"
-  if ((wait_for_enter)); then
-    printf '%s/%s %s: open %s, then press Enter (s skips, q quits) ' "$index" "$total" "$motif" "$(motif_hint "$motif")"
-    read -r answer || break
-    case "$answer" in
-      s) continue ;;
-      q) break ;;
-    esac
+  if [[ "$motif" == dark ]]; then
+    "appearance_$platform" dark
   fi
-  take "$number" "$motif"
+  while true; do
+    if ((wait_for_enter)); then
+      printf '%s/%s %s: open %s, then press Enter (s skips, q quits) ' "$index" "$total" "$motif" "$(motif_hint "$motif")"
+      read -r answer || break 2
+      case "$answer" in
+        s) break ;;
+        q) break 2 ;;
+      esac
+    fi
+    shoot "$number" "$motif"
+    if same="$(same_image)"; then
+      echo "error: the screen is the same as ${same}, so it is not saved" >&2
+      ((wait_for_enter)) || exit 1
+      continue
+    fi
+    mkdir -p "$(dirname "$out")"
+    mv "$tmp/shot.png" "$out"
+    echo "saved ${out#"$repo_root"/} ($size)"
+    break
+  done
+  if [[ "$motif" == dark ]]; then
+    "appearance_$platform" light
+  fi
 done
 echo "Check them: python3 -I tool/check_store_metadata.py"

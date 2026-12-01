@@ -221,7 +221,8 @@ class UsageTest(Fixture):
             with self.subTest(arguments=arguments):
                 result = self.sync(*arguments)
                 self.assertEqual(result.returncode, 2)
-                self.assertIn('usage: tool/ci/crowdin_sync.sh [--dry-run] upload|download|pull-request', result.stderr)
+                self.assertIn('usage: tool/ci/crowdin_sync.sh [--dry-run] scope|upload|download|pull-request',
+                              result.stderr)
 
     def test_dry_runs_need_nothing(self):
         expected = {'upload': 'crowdin upload sources',
@@ -233,6 +234,38 @@ class UsageTest(Fixture):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn(text, result.stdout)
         self.assertEqual(self.calls(), [])
+
+
+class ScopeTest(Fixture):
+    def test_no_copy_outside_the_environment_passes(self):
+        result = self.sync('scope', OUTSIDE_CROWDIN_ENVIRONMENT='false')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, 'The Crowdin token is not readable outside the environment crowdin.\n')
+        self.assertEqual(self.calls(), [])
+
+    def test_a_repository_or_organisation_copy_fails(self):
+        result = self.sync('scope', OUTSIDE_CROWDIN_ENVIRONMENT='true')
+        self.assertEqual(result.returncode, 1)
+        (line,) = result.stdout.splitlines()
+        self.assertTrue(line.startswith('::error title=Crowdin token outside its environment::go-vikunja/app can '
+                                        'read CROWDIN_PERSONAL_TOKEN as a repository or organisation secret'), line)
+        self.assertIn('remove the repository from the access list of the organisation secret', line)
+        self.assertIn('keep the token in the environment crowdin only', line)
+        self.assertEqual(self.calls(), [])
+
+    def test_fails_closed(self):
+        for value in (None, '', 'True', '1', 'false '):
+            with self.subTest(value=value):
+                env = {} if value is None else {'OUTSIDE_CROWDIN_ENVIRONMENT': value}
+                result = self.sync('scope', **env)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn('not true or false', result.stderr)
+
+    def test_dry_run(self):
+        result = self.sync('--dry-run', 'scope', official=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, 'Would check that CROWDIN_PERSONAL_TOKEN is no repository or organisation '
+                                        'secret of go-vikunja/app.\n')
 
 
 class UploadTest(Fixture):

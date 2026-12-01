@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The CI job `android`: the release APK with the debug key (no key reaches
-# this job), its exported components and the widgets' Kotlin tests (decision
-# log: Releases).
+# this job), its 64-bit native libraries' alignment for 16 KB pages, its
+# exported components, the widgets' Kotlin tests and the API-level lint of the
+# app's and the in-repo plugins' Kotlin (decision log: Releases).
 set -euo pipefail
 # shellcheck source=tool/ci/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -9,8 +10,13 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 setup_flutter
 ci_gradle_setup
 (cd "${repo_root}/app" && flutter build apk --release)
+python3 -I "${repo_root}/tool/ci/elf_alignment.py" \
+  "${repo_root}/app/build/app/outputs/flutter-apk/app-release.apk" arm64-v8a x86_64
 python3 -I "${repo_root}/tool/check_exported_components.py" --self-test
 python3 -I "${repo_root}/tool/check_exported_components.py" \
   "${repo_root}/app/build/app/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml"
 # After the build, which writes gradlew, its wrapper jar and local.properties.
 (cd "${repo_root}/app/android" && ./gradlew :app:testDebugUnitTest -x compileFlutterBuildDebug)
+(cd "${repo_root}/app/android" && ./gradlew -Pvikunja.apiLevelLint=true :app:lintRelease \
+  :vikunja_widgets:lintRelease :vikunja_storage_flush:lintRelease :vikunja_action_hold:lintRelease \
+  -x compileFlutterBuildRelease)

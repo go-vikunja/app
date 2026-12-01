@@ -337,12 +337,13 @@ Descriptions are edited in the web's own editor, TipTap, so the HTML stays what 
 
 | Kind | Where | Runs |
 |---|---|---|
-| Unit and widget tests | `app/test/`, `packages/*/test/` | `tool/ci/test.sh` |
+| Unit and widget tests | `app/test/`, `packages/*/test/` | `tool/ci/test.sh`, in America/Los_Angeles |
 | Contract tests against a real server | `packages/vikunja_api/test/contract/`, `app/test/contract/` (tag `contract`) | `tool/ci/contract.sh`, with `test_servers/` |
 | Parity scenarios: the same cases against the fakes and the real server | `app/test/parity/`, run by `app/test/contract/parity_contract_test.dart` (tag `contract`) | the fakes' group in `tool/ci/test.sh`, both groups in `tool/ci/contract.sh` |
 | Editor page tests | `app/editor/test/` | `tool/ci/editor.sh` |
 | Format, analysis, generated code, the pure-Dart rule, licence notices, the scripts' own tests | `tool/`, `tool/ci/` | `tool/ci/checks.sh` |
 | Builds | | `tool/ci/android.sh`, `tool/ci/ios.sh` |
+| The 64-bit native libraries linked for 16 KB pages; the Kotlin code's Android APIs above `minSdk` only behind a version check (lint) | the release APK; `app/android/app/`, `plugins/*/android/` | `tool/ci/android.sh` |
 
 Test vectors ported from the web pin the shared logic. A large-account performance test lives under `app/test/performance/`, and `app/test/app/layer_imports_test.dart` checks the layers (section 3).
 

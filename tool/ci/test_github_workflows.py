@@ -53,6 +53,9 @@ JOB_PERMISSIONS = {'release.yaml: publish': {'contents': 'write'},
 ENVIRONMENTS = {'release.yaml: publish': 'release', 'release.yaml: publish-ios': 'release',
                 'crowdin.yaml: translations': 'crowdin'}
 CROWDIN_TOKEN = {'CROWDIN_PERSONAL_TOKEN': '${{ secrets.CROWDIN_PERSONAL_TOKEN }}'}
+# The Crowdin job outside the environment sees only a repository or
+# organisation copy of the token.
+OUTSIDE_CROWDIN_ENVIRONMENT = {'OUTSIDE_CROWDIN_ENVIRONMENT': "${{ secrets.CROWDIN_PERSONAL_TOKEN != '' }}"}
 CROWDIN_ARTIFACT = 'crowdin-translations'
 BANNED = ('pull_request_target', 'workflow_run', 'self-hosted', 'fetch-depth', 'ACTIONS_STEP_DEBUG',
           'ACTIONS_RUNNER_DEBUG', 'secrets: inherit')
@@ -699,11 +702,18 @@ class GitHubWorkflowsTest(unittest.TestCase):
 
     def test_the_crowdin_jobs(self):
         jobs = self.crowdin['jobs']
-        self.assertEqual(list(jobs), ['translations', 'pull-request'])
+        self.assertEqual(list(jobs), ['secret-scope', 'translations', 'pull-request'])
+
+        scope = jobs['secret-scope']
+        self.assertEqual(scope['if'], OFFICIAL_MAIN)
+        self.assertNotIn('needs', scope)
+        self.assertNotIn('environment', scope)
+        self.assertEqual(kinds(scope), ['actions/checkout', 'run'])
+        self.assertEqual(runs(scope), ['tool/ci/crowdin_sync.sh scope'])
 
         translations = jobs['translations']
         self.assertEqual(translations['if'], OFFICIAL_MAIN)
-        self.assertNotIn('needs', translations)
+        self.assertEqual(translations['needs'], 'secret-scope')
         self.assertEqual(kinds(translations), ['actions/checkout', 'run', 'run', 'actions/upload-artifact'])
         self.assertEqual(runs(translations), ['tool/ci/crowdin_sync.sh upload', 'tool/ci/crowdin_sync.sh download'])
         download = step_running(translations, 'tool/ci/crowdin_sync.sh download')
@@ -737,6 +747,11 @@ class GitHubWorkflowsTest(unittest.TestCase):
                 self.assertNotRegex(json.dumps(step), SECRETS_REFERENCE)
         self.assertEqual(set(re.findall(r'secrets\.(\w+)', self.texts['crowdin.yaml'])), {'CROWDIN_PERSONAL_TOKEN'})
         self.assertNotIn('github.token', json.dumps(translations))
+        scope = self.crowdin['jobs']['secret-scope']
+        check = step_running(scope, 'tool/ci/crowdin_sync.sh scope')
+        self.assertEqual(check['env'], OUTSIDE_CROWDIN_ENVIRONMENT)
+        without = dict(scope, steps=[dict(step, env={}) if step is check else step for step in steps(scope)])
+        self.assertNotRegex(json.dumps(without), SECRETS_REFERENCE)
         pull_request = self.crowdin['jobs']['pull-request']
         self.assertEqual(step_running(pull_request, 'tool/ci/crowdin_sync.sh pull-request')['env'],
                          {'GH_TOKEN': '${{ github.token }}'})
