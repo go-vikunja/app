@@ -944,10 +944,14 @@ final class TasksDao extends DatabaseAccessor<AppDatabase>
     return query.map((row) => row.read(tasks.id)!).get();
   }
 
-  Future<int> purgeInProjects(Iterable<int> projectIds) => transaction(
-    () async =>
-        await _purge(await _ids(tasks.projectId.isIn(projectIds) & _purgeable)),
-  );
+  Future<int> purgeInProjects(Iterable<int> projectIds) =>
+      transaction(() async {
+        final gone = <int>[];
+        for (final chunk in chunksOf(projectIds.toList())) {
+          gone.addAll(await _ids(tasks.projectId.isIn(chunk) & _purgeable));
+        }
+        return await _purge(gone);
+      });
 
   /// Only server tasks with queued work need a membership check: a stale
   /// cache entry for any other task can be evicted and refilled by sync.
@@ -1105,13 +1109,14 @@ final class TasksDao extends DatabaseAccessor<AppDatabase>
     return purged;
   }
 
-  /// Upserts the tasks with the users and labels they carry, replacing their
-  /// labels, assignees, reminders and relations; marks them seen in
-  /// [syncRunId]. Without one (a write's answer, a task read online) they
-  /// are marked as stored during the run that holds the account's lease,
-  /// whose purges leave them: the server had them when the answer came,
-  /// maybe after the run's read had passed them. With no run going a row
-  /// keeps the run it has. The comment count
+  /// Upserts the tasks with the users and labels they carry, those two only
+  /// where they changed (so an unchanged answer reloads no project or
+  /// label list), replacing their labels, assignees, reminders and
+  /// relations; marks them seen in [syncRunId]. Without one (a write's
+  /// answer, a task read online) they are marked as stored during the run
+  /// that holds the account's lease, whose purges leave them: the server
+  /// had them when the answer came, maybe after the run's read had passed
+  /// them. With no run going a row keeps the run it has. The comment count
   /// and unread flag are taken only [withCommentState], from a read that
   /// expanded both; otherwise the stored ones stay. The user's own
   /// subscription is never taken: no list or write answer carries it, so
@@ -1225,17 +1230,12 @@ final class TasksDao extends DatabaseAccessor<AppDatabase>
       );
     }
 
+    await attachedDatabase.usersDao.upsertChanged([
+      for (final task in all) ...[?task.createdBy, ...task.assignees],
+    ]);
+    await attachedDatabase.labelsDao.upsertChanged(storedLabels);
     await batch((b) {
       b
-        ..insertAllOnConflictUpdate(users, [
-          for (final task in all) ...[
-            if (task.createdBy case final user?) userRow(user),
-            ...task.assignees.map(userRow),
-          ],
-        ])
-        ..insertAllOnConflictUpdate(labels, [
-          for (final label in storedLabels) labelRow(label).toCompanion(false),
-        ])
         ..insertAllOnConflictUpdate(tasks, taskRows)
         ..deleteWhere(taskLabels, (t) => t.taskId.isIn(ids))
         ..deleteWhere(taskAssignees, (t) => t.taskId.isIn(ids))

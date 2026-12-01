@@ -126,8 +126,12 @@ registerAndLoginAgainLater(Dio dio, ServerConnection connection) async {
 
 /// A SQLite server without the immediate transactions of
 /// test_servers/docker-compose.yaml answers a lost write race ("database is
-/// locked") with a 500, which test files running in parallel provoke. Raw
-/// dio calls throw it as a `DioException`, the clients as a `ServerFailure`.
+/// locked") with a 500, which test files running in parallel provoke. Only
+/// against such a server (VIKUNJA_APP_TEST_DATABASE_PATH set) is a 5xx
+/// retried, each retry written to stderr with its status and message; under
+/// immediate transactions a race waits, so the first 5xx fails the test.
+/// Raw dio calls throw it as a `DioException`, the clients as a
+/// `ServerFailure`.
 Future<T> despiteWriteRaces<T>(Future<T> Function() call) async {
   for (var attempt = 1; ; attempt++) {
     try {
@@ -138,11 +142,25 @@ Future<T> despiteWriteRaces<T>(Future<T> Function() call) async {
         final DioException exception => normalizeError(exception),
         _ => null,
       };
-      if (failure is! ServerFailure || attempt == 8) rethrow;
+      if (!contractServerLosesWriteRaces ||
+          failure is! ServerFailure ||
+          attempt == 8) {
+        rethrow;
+      }
+      stderr.writeln(
+        'despiteWriteRaces: attempt $attempt answered '
+        '${failure.statusCode} "${failure.message}"; retrying',
+      );
       await Future<void>.delayed(_spread(Duration(seconds: attempt)));
     }
   }
 }
+
+/// The server's database path replaced, as for 2.3.0 in the workflow
+/// "Contract matrix", which sets it empty for the other releases: without
+/// immediate transactions a write that loses a race answers 500.
+final bool contractServerLosesWriteRaces =
+    (Platform.environment['VIKUNJA_APP_TEST_DATABASE_PATH'] ?? '').isNotEmpty;
 
 /// The same server, with [version] as its only API, so the read client
 /// under test uses it.

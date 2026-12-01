@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:vikunja_mobile/core/db/app_database.dart';
+import 'package:vikunja_mobile/core/db/chunks.dart';
 import 'package:vikunja_mobile/core/db/tables/lists.dart';
 
 part 'list_preferences_dao.g.dart';
@@ -22,6 +23,24 @@ final class ListPreferencesDao extends DatabaseAccessor<AppDatabase>
       into(listPreferenceEntries)
           .insertOnConflictUpdate(ListPreferenceRow(key: key, value: value));
 
-  Future<void> removeAll(Iterable<String> keys) =>
-      (delete(listPreferenceEntries)..where((p) => p.key.isIn(keys))).go();
+  Future<List<String>> keysUnder(Iterable<String> prefixes) {
+    final key = listPreferenceEntries.key;
+    final query = selectOnly(listPreferenceEntries)
+      ..addColumns([key])
+      ..where(
+        Expression.or([
+          for (final prefix in prefixes)
+            key.substr(1, prefix.length).equals(prefix),
+        ]),
+      );
+    return query.map((row) => row.read(key)!).get();
+  }
+
+  Future<void> removeAll(Iterable<String> keys) async {
+    for (final chunk in chunksOf(keys.toList())) {
+      await (delete(
+        listPreferenceEntries,
+      )..where((p) => p.key.isIn(chunk))).go();
+    }
+  }
 }

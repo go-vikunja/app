@@ -13,6 +13,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/core/db/app_database.dart';
 import 'package:vikunja_mobile/core/outbox/task_changes_json.dart';
+import 'package:vikunja_mobile/core/repositories/list_preferences.dart';
+import 'package:vikunja_mobile/core/repositories/local/local_list_preferences.dart';
 import 'package:vikunja_mobile/core/settings/user_profile_json.dart';
 import 'package:vikunja_mobile/core/settings/user_settings_json.dart';
 import 'package:vikunja_mobile/core/sync/incremental_run.dart';
@@ -878,6 +880,54 @@ void main() {
       expect(rows.first.syncRunId, isNot(firstRunId));
       expect(seen.whereType<SyncRunning>().every((s) => !s.initial), isTrue);
       expect(seen.last, SyncIdle(lastSyncedAt: now));
+    });
+
+    test('a project or view gone from the server takes what is kept for its '
+        "lists along; a pseudo project's stays", () async {
+      Project work(List<ProjectView> views) =>
+          sampleProject(id: 1, title: 'Work', position: 1, views: views);
+      final list = sampleListView(id: 10, projectId: 1);
+      client.allProjects = [
+        work([list, sampleListView(id: 11, projectId: 1, title: 'Second')]),
+        ...projects.skip(1),
+      ];
+      final sync = engine();
+      await sync.ensureInitialSync();
+      final preferences = LocalListPreferences(db);
+      for (final key in [
+        'view:10',
+        'view:11',
+        'project:2',
+        'project:${Project.favoritesId}',
+      ]) {
+        await preferences.saveView(key, const ViewPreferences(showDone: true));
+      }
+      await preferences.saveLastView(2, 20);
+      await preferences.saveProjectTree(
+        const ProjectTreePreferences(collapsed: {1, 2}),
+      );
+      client
+        ..allProjects = [
+          work([list]),
+          ...projects.skip(2),
+        ]
+        ..allTasks = [
+          for (final task in client.allTasks)
+            if (task.projectId != 2) task,
+        ];
+      now = now.add(const Duration(hours: 1));
+
+      await sync.fullResync();
+
+      expect(
+        await db.select(db.listPreferenceEntries).map((row) => row.key).get(),
+        unorderedEquals([
+          'list:view:10',
+          'list:project:${Project.favoritesId}',
+          LocalListPreferences.projectTreeKey,
+        ]),
+      );
+      expect((await preferences.watchProjectTree().first).collapsed, {1});
     });
 
     test('without a page count keeps the projects and labels past the first '

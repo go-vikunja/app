@@ -52,8 +52,8 @@ enum OutboxSenderState {
 ///
 /// Transient failures (network, 5xx, 429, a token the server rejected
 /// after the interceptor's own refresh, and answers that are not Vikunja's,
-/// such as a proxy's redirect, an access gate's 401 or 407, or a web
-/// server's 404) are retried with exponential backoff from
+/// such as a proxy's redirect, an access gate's 401 or 407, a proxy's
+/// 408, or a web server's 404) are retried with exponential backoff from
 /// [initialBackoff], doubling per attempt up to [maxBackoff], shortened by
 /// up to half at random; a `Retry-After` is honored instead. A request
 /// that the account's client refused because it was replaced while the op
@@ -805,8 +805,8 @@ final class OutboxSender {
             '${next.kind} for task ${next.taskId} is in flight elsewhere',
           );
         } else {
-          final due = next.nextAttemptAt?.difference(_now());
-          if (due == null || due <= Duration.zero) {
+          final due = _backoffLeft(next, _now());
+          if (due == null) {
             // Claimed as it is now: an edit merged in since the read goes too.
             _queueLane.previousAttemptAt = next.lastAttemptAt;
             final op = await _db.outboxDao.claim(next.id, at: _now());
@@ -877,8 +877,8 @@ final class OutboxSender {
         // reset by the drain the timer starts.
         until = _inFlightWait(upload);
       } else {
-        final due = upload.nextAttemptAt?.difference(now);
-        if (due == null || due <= Duration.zero) {
+        final due = _backoffLeft(upload, now);
+        if (due == null) {
           _uploadLane.previousAttemptAt = upload.lastAttemptAt;
           final op = await _db.outboxDao.claim(upload.id, at: now);
           if (op != null) await _sendUpload(op);
@@ -891,6 +891,17 @@ final class OutboxSender {
     }
     if (wait != null && !backingOff) _uploadLane.blockedBy = null;
     return (sent: false, wait: wait);
+  }
+
+  /// How long [op] still waits out its backoff; null once it is due.
+  static Duration? _backoffLeft(OutboxRow op, DateTime now) {
+    final left = op.nextAttemptAt?.difference(now);
+    // Every wait stored is at most maxBackoff, so a longer one was written
+    // before the clock was set back; clamping it would re-arm it each time.
+    if (left == null || left <= Duration.zero || left > maxBackoff) {
+      return null;
+    }
+    return left;
   }
 
   /// True when the server accepted the op. Only the request is guarded:

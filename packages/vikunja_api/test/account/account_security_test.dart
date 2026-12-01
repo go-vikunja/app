@@ -575,16 +575,43 @@ void main() {
       expect(adapterOf(empty).requests, hasLength(1));
     });
 
-    test('a v1 list without pagination headers is one page', () async {
+    test('a v1 list without pagination headers reads on while its pages '
+        'are full', () async {
       final dio = fakeDio({
         '$_v1/user/sessions?page=1&per_page=2': json([
           sessionJson('a'),
           sessionJson('b'),
         ]),
+        '$_v1/user/sessions?page=2&per_page=2': json([sessionJson('c')]),
       });
 
-      expect(await _port(dio, 'v1', perPage: 2).sessions(), hasLength(2));
-      expect(adapterOf(dio).requests, hasLength(1));
+      expect((await _port(dio, 'v1', perPage: 2).sessions()).map((s) => s.id), [
+        'a',
+        'b',
+        'c',
+      ]);
+      expect(adapterOf(dio).requests, hasLength(2));
+
+      final short = fakeDio({
+        '$_v1/user/sessions?page=1&per_page=2': json([sessionJson('a')]),
+      });
+      expect(await _port(short, 'v1', perPage: 2).sessions(), hasLength(1));
+      expect(adapterOf(short).requests, hasLength(1));
+    });
+
+    test('a v1 list without pagination headers that ignores paging ends at '
+        'the page that brings no new id', () async {
+      final everyPage = json([sessionJson('a'), sessionJson('b')]);
+      final dio = fakeDio({
+        '$_v1/user/sessions?page=1&per_page=2': everyPage,
+        '$_v1/user/sessions?page=2&per_page=2': everyPage,
+      });
+
+      expect((await _port(dio, 'v1', perPage: 2).sessions()).map((s) => s.id), [
+        'a',
+        'b',
+      ]);
+      expect(adapterOf(dio).requests, hasLength(2));
     });
 
     test('anything else is an unexpected response', () async {

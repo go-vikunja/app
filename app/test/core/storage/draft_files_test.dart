@@ -47,6 +47,50 @@ void main() {
     expect(await files.getString('description_editor.drafts'), '[]');
   });
 
+  for (final (what, write) in <(String, Future<void> Function())>[
+    ('removing a key', () => files.remove('comment_drafts.abc')),
+    ('writing a key', () => files.setString('comment_drafts.abc', '{}')),
+  ]) {
+    test('$what deletes the copies killed writes left that are over a minute '
+        "old, of any key; a younger one may be another isolate's write under "
+        'way and stays', () async {
+      final folder = Directory(p.join(directory.path, 'a', 'b'))
+        ..createSync(recursive: true);
+      final old = DateTime.now().subtract(const Duration(minutes: 2));
+      File temp(String name) =>
+          File(p.join(folder.path, name))
+            ..writeAsStringSync('{"1":{"text":"Half written"}}');
+      temp('comment_drafts.abc.json.dead.tmp').setLastModifiedSync(old);
+      temp('description_editor.drafts.json.dead.tmp').setLastModifiedSync(old);
+      temp('comment_drafts.abc.json.young.tmp');
+
+      await write();
+
+      expect(
+        [
+          for (final entry in folder.listSync())
+            if (p.extension(entry.path) == '.tmp') p.basename(entry.path),
+        ],
+        ['comment_drafts.abc.json.young.tmp'],
+      );
+    });
+  }
+
+  test('a sweep that cannot read the folder keeps no value from being '
+      'written or removed', () async {
+    await files.setString('comment_drafts.abc', '{"1":{}}');
+    final folder = p.join(directory.path, 'a', 'b');
+    // Written to and passed through, but not listed.
+    expect(Process.runSync('chmod', ['300', folder]).exitCode, 0);
+    addTearDown(() => Process.runSync('chmod', ['700', folder]));
+
+    await files.setString('comment_drafts.abc', '{"2":{}}');
+    expect(await files.getString('comment_drafts.abc'), '{"2":{}}');
+    await files.remove('comment_drafts.abc');
+
+    expect(await files.getString('comment_drafts.abc'), isNull);
+  });
+
   test('a key that is not a plain name is refused', () async {
     for (final key in ['', '../x', 'a/b', '.hidden']) {
       await expectLater(

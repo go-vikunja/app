@@ -60,6 +60,56 @@ void main() {
       },
     );
 
+    test('the users and labels a task carries are written only when they '
+        'change, so an unchanged answer reloads no project list', () async {
+      const task = Task(
+        id: 1,
+        title: 'Carried',
+        projectId: 5,
+        labels: [urgent],
+        assignees: [bob],
+        createdBy: alice,
+      );
+      await db.projectsDao.upsertAll([
+        sampleProject(id: 5, title: 'Work').copyWith(owner: alice),
+      ]);
+      await upsert([task]);
+      final updated = <String>[];
+      final updates = db
+          .tableUpdates(TableUpdateQuery.onAllTables([db.users, db.labels]))
+          .listen((all) => updated.addAll(all.map((u) => u.table)));
+      addTearDown(updates.cancel);
+      final projectLists = <List<Project>>[];
+      final projects = db.projectsDao.watchAll().listen(projectLists.add);
+      addTearDown(projects.cancel);
+      await pumpEventQueue();
+
+      await upsert([task.copyWith(title: 'Answered')]);
+      await pumpEventQueue();
+
+      expect(updated, isEmpty);
+      expect(projectLists, hasLength(1));
+      expect((await db.tasksDao.find(1))!.title, 'Answered');
+
+      const renamed = User(id: 7, username: 'alice', name: 'Alice B.');
+      await upsert([task.copyWith(createdBy: renamed)]);
+      await pumpEventQueue();
+
+      expect(updated, ['users']);
+      expect(projectLists, hasLength(2));
+      expect(projectLists.last.single.owner, renamed);
+      expect(await db.usersDao.loadAll(), [renamed, bob]);
+
+      const recoloured = Label(id: 3, title: 'urgent', hexColor: '1973ff');
+      await upsert([
+        task.copyWith(createdBy: renamed, labels: const [recoloured]),
+      ]);
+      await pumpEventQueue();
+
+      expect(updated, ['users', 'labels']);
+      expect((await db.tasksDao.find(1))!.labels, [recoloured]);
+    });
+
     test('an upsert replaces the child rows', () async {
       await upsert([
         Task(
@@ -414,6 +464,17 @@ void main() {
       expect(await db.tasksDao.purgeInProjects([5, 6]), 4);
       expect(await db.tasksDao.count(), 0);
       expect(await db.select(db.taskLabels).get(), isEmpty);
+    });
+
+    test('purging takes the tasks of more projects than one statement can '
+        'name', () async {
+      expect(
+        await db.tasksDao.purgeInProjects([
+          for (var id = 6; id <= 40000; id++) id,
+        ]),
+        1,
+      );
+      expect(await db.tasksDao.countInProject(5), 3);
     });
 
     test('purging except keeps the given ids and other projects', () async {

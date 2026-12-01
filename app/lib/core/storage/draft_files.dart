@@ -27,9 +27,15 @@ Future<Directory> draftsDirectory({
 );
 
 /// One file per key in a directory, each written whole beside it and then
-/// moved over it, so a reader never sees half a write.
+/// moved over it, so a reader never sees half a write. The copy a write
+/// killed before its move left behind goes with the next write or removal
+/// of any key, a sign-out's included, once it is [staleTempAfter] old.
 final class DraftFiles implements PreferencesStore {
   new({required this._directory});
+
+  /// Far longer than a write takes, so another isolate's write under way
+  /// keeps its copy.
+  static const staleTempAfter = Duration(minutes: 1);
 
   final Future<Directory> Function() _directory;
 
@@ -62,6 +68,7 @@ final class DraftFiles implements PreferencesStore {
       if (next.existsSync()) await next.delete();
       rethrow;
     }
+    await _removeStaleTemps(file.parent);
   }
 
   @override
@@ -71,6 +78,27 @@ final class DraftFiles implements PreferencesStore {
       await file.delete();
     } on PathNotFoundException {
       return;
+    } finally {
+      await _removeStaleTemps(file.parent);
+    }
+  }
+
+  Future<void> _removeStaleTemps(Directory directory) async {
+    final List<FileSystemEntity> entries;
+    try {
+      entries = await directory.list().toList();
+    } on FileSystemException {
+      return;
+    }
+    final before = DateTime.now().subtract(staleTempAfter);
+    for (final entry in entries) {
+      if (entry is! File || !entry.path.endsWith('.tmp')) continue;
+      try {
+        if (entry.lastModifiedSync().isBefore(before)) await entry.delete();
+      } on FileSystemException {
+        // Taken by another isolate's sweep, or out of reach: the next sweep
+        // tries again, and the draft's own write or removal is done.
+      }
     }
   }
 

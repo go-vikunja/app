@@ -78,8 +78,10 @@ Future<List<T>> readAllPages<T>(
 )).items;
 
 /// [collectPagesUpToCap] of [path]: v2 in an envelope, v1 as an array with
-/// paging headers, or without them as one page. With [pastTotal] a full
-/// last page is followed by one more.
+/// paging headers, or without them (a proxy may drop them) read on while
+/// a page is full, as the read client does; a route that ignores paging
+/// then ends at its second page, which brings no new id. With [pastTotal]
+/// a full last page is followed by one more.
 Future<({List<T> items, bool cut})> readPagesUpToCap<T>(
   WriteTransport transport,
   String path,
@@ -97,7 +99,7 @@ Future<({List<T> items, bool cut})> readPagesUpToCap<T>(
     );
     return transport.decode<({List<T> items, int totalPages})>(
       response,
-      (json) => _pageOf(json, response.headers, page, parse),
+      (json) => _pageOf(json, response.headers, page, perPage, parse),
     );
   },
   idOf: idOf,
@@ -109,6 +111,7 @@ Future<({List<T> items, bool cut})> readPagesUpToCap<T>(
   Object? json,
   Headers headers,
   int page,
+  int perPage,
   T Function(Object?) parse,
 ) => switch (json) {
   {'items': final List<Object?>? items, 'total_pages': final int pages} => (
@@ -118,7 +121,8 @@ Future<({List<T> items, bool cut})> readPagesUpToCap<T>(
   final List<Object?> items => (
     items: [...items.map(parse)],
     totalPages:
-        int.tryParse(headers.value('x-pagination-total-pages') ?? '') ?? page,
+        int.tryParse(headers.value('x-pagination-total-pages') ?? '') ??
+        (items.length >= perPage ? page + 1 : page),
   ),
   // v1 answers an empty list as null on a few routes.
   null => (items: <T>[], totalPages: page),

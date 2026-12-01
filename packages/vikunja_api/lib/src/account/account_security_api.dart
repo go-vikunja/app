@@ -112,9 +112,10 @@ final class AccountSecurityApi implements AccountSecurityPort {
         (json) => parseUserDataExport(_nullText(json) ? null : json),
       );
 
-  /// The v1 CalDAV list has neither page parameters nor headers, so it is
-  /// one page. Ids seen on an earlier page are skipped: a refresh between
-  /// two pages reorders the sessions.
+  /// The v1 CalDAV list has neither page parameters nor headers: a full
+  /// first page is asked for once more and ends the read, as it brings no
+  /// new id. Ids seen on an earlier page are skipped: a refresh between two
+  /// pages reorders the sessions.
   Future<List<T>> _allPages<T>(
     String path,
     T Function(Object?) parse, {

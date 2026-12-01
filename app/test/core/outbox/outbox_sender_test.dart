@@ -835,6 +835,25 @@ void main() {
       expect((await ops()).single.attempts, 21);
     });
 
+    test('a clock set back days during a backoff holds the queue no longer '
+        'than the backoff: a wait past 15 minutes is due', () async {
+      write.beforeRequest = (_) => fail(const ServerFailure(503));
+      await queue(1, done);
+      await queue(2, favorite);
+      final outbox = sender();
+      await outbox.drain();
+      expect(timers.pendingWait, OutboxSender.initialBackoff);
+
+      write.beforeRequest = null;
+      now = now.subtract(const Duration(days: 2)).add(timers.pendingWait);
+      timers.fireNext();
+      await pumpEventQueue();
+
+      expect(write.requests, ['update 1', 'update 1', 'update 2']);
+      expect(await db.outboxDao.count(), 0);
+      expect(timers.active, isEmpty);
+    });
+
     test('a 429 waits as long as Retry-After says, at most 15 '
         'minutes', () async {
       write.beforeRequest = (_) =>
@@ -946,6 +965,7 @@ void main() {
       const UnexpectedResponse(302),
       const UnexpectedResponse(401),
       const UnexpectedResponse(407),
+      const UnexpectedResponse(408),
       const NotFound(),
     ]) {
       test('$failure is not a Vikunja answer: retried with backoff', () async {

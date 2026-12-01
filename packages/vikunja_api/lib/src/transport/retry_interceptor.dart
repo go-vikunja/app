@@ -9,8 +9,9 @@ import 'package:vikunja_domain/vikunja_domain.dart';
 typedef RetryDelay = Future<void> Function(Duration delay);
 
 /// Retries idempotent requests (GET, HEAD) that failed on the network, with
-/// 502, 503 or 504, or with 429. Waits [initialBackoff] × 2^attempt with
-/// jitter, or as long as `Retry-After` asks.
+/// 502, 503 or 504, with a proxy's 408 (it gave up waiting for the request),
+/// or with 429. Waits [initialBackoff] × 2^attempt with jitter, or as long
+/// as `Retry-After` asks.
 final class RetryInterceptor extends Interceptor {
   new(
     this._dio, {
@@ -109,4 +110,4 @@ final class RetryInterceptor extends Interceptor {
   static Future<void> _sleep(Duration delay) => Future.delayed(delay);
 }
 
-const _retriedStatuses = {429, 502, 503, 504};
+const _retriedStatuses = {408, 429, 502, 503, 504};

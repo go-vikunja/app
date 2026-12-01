@@ -3,6 +3,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -103,7 +104,15 @@ void main() {
               await Future<void>.delayed(_pace);
               return;
             } on DioException catch (error) {
-              if (error.response?.statusCode != 500 || attempt == 3) rethrow;
+              if (!contractServerLosesWriteRaces ||
+                  error.response?.statusCode != 500 ||
+                  attempt == 3) {
+                rethrow;
+              }
+              stderr.writeln(
+                'rawWriteWithCode: attempt $attempt answered 500 '
+                '"${normalizeError(error).message}"; retrying',
+              );
               await _nextTotpWindow();
             }
           }

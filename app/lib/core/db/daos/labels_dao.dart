@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/core/db/app_database.dart';
+import 'package:vikunja_mobile/core/db/chunks.dart';
 import 'package:vikunja_mobile/core/db/mappers/label_mappers.dart';
 import 'package:vikunja_mobile/core/db/mappers/user_mappers.dart';
 import 'package:vikunja_mobile/core/db/tables/label_id_remaps.dart';
@@ -103,6 +104,27 @@ final class LabelsDao extends DatabaseAccessor<AppDatabase>
     ];
   }
 
+  /// Writes only the labels that are new or differ from their stored row,
+  /// as `UsersDao.upsertChanged` does for people.
+  Future<void> upsertChanged(Iterable<Label> all) => transaction(() async {
+    final found = all.map(labelRow).toList();
+    final ids = {for (final row in found) row.id}.toList();
+    final stored = <int, LabelRow>{};
+    for (final chunk in chunksOf(ids)) {
+      for (final row in await (select(
+        labels,
+      )..where((l) => l.id.isIn(chunk))).get()) {
+        stored[row.id] = row;
+      }
+    }
+    final changed = [
+      for (final row in found)
+        if (stored[row.id] != row) row.toCompanion(false),
+    ];
+    if (changed.isEmpty) return;
+    await batch((b) => b.insertAllOnConflictUpdate(labels, changed));
+  });
+
   /// Stores [all] as they are, with their creators.
   Future<void> storeRows(Iterable<Label> all) {
     if (all.isEmpty) return Future.value();
@@ -127,12 +149,14 @@ final class LabelsDao extends DatabaseAccessor<AppDatabase>
       transaction(() async {
         final query = selectOnly(labels)
           ..addColumns([labels.id])
-          ..where(labels.id.isNotIn(ids) & labels.id.isBiggerThanValue(0));
-        final gone = await query.map((row) => row.read(labels.id)!).get();
-        final kept = remappedBefore == null
-            ? const <int>{}
-            : (await remappedServerIds()).difference(remappedBefore);
-        final purged = gone.toSet().difference(kept);
+          ..where(labels.id.isBiggerThanValue(0));
+        final stored = await query.map((row) => row.read(labels.id)!).get();
+        final kept = {
+          ...ids,
+          if (remappedBefore != null)
+            ...(await remappedServerIds()).difference(remappedBefore),
+        };
+        final purged = stored.toSet().difference(kept);
         await _removeAll(purged);
         return purged.length;
       });
@@ -143,7 +167,9 @@ final class LabelsDao extends DatabaseAccessor<AppDatabase>
 
   Future<void> _removeAll(Set<int> ids) async {
     if (ids.isEmpty) return;
-    await (delete(labels)..where((l) => l.id.isIn(ids))).go();
+    for (final chunk in chunksOf(ids.toList())) {
+      await (delete(labels)..where((l) => l.id.isIn(chunk))).go();
+    }
     await attachedDatabase.outboxDao.forgetLabels(ids);
     await attachedDatabase.labelOpsDao.removeOpsOf(ids);
   }

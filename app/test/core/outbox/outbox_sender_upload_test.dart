@@ -981,6 +981,24 @@ void main() {
       expect(await db.outboxDao.count(), 0);
     });
 
+    test('a phone clock set back days during an upload backoff holds it no '
+        'longer than the backoff: a wait past 15 minutes is due', () async {
+      await queueUpload(1);
+      write.beforeRequest = (_) async => throw const RateLimited();
+      final outbox = sender();
+      await outbox.drain();
+      expect(timers.pendingWait, OutboxSender.initialBackoff);
+
+      write.beforeRequest = null;
+      now = now.subtract(const Duration(days: 2)).add(timers.pendingWait);
+      await fireNextAndSettle(outbox);
+
+      expect(write.requests, ['upload 1 photo.png', 'upload 1 photo.png']);
+      expect(write.serverAttachments[1]!.single.name, 'photo.png');
+      expect(await db.outboxDao.count(), 0);
+      expect(timers.active, isEmpty);
+    });
+
     test(
       'a lost answer with two byte-identical candidates stays blocked',
       () async {

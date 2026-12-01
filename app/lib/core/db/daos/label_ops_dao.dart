@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/core/db/app_database.dart';
+import 'package:vikunja_mobile/core/db/chunks.dart';
 import 'package:vikunja_mobile/core/db/daos/outbox_dao.dart';
 import 'package:vikunja_mobile/core/db/mappers/label_mappers.dart';
 import 'package:vikunja_mobile/core/db/mappers/user_mappers.dart';
@@ -618,14 +619,17 @@ final class LabelOpsDao extends DatabaseAccessor<AppDatabase>
       null;
 
   /// Every label op of [labelIds] not on its way goes: the labels are gone.
-  Future<void> removeOpsOf(Set<int> labelIds) =>
-      (delete(outbox)..where(
+  Future<void> removeOpsOf(Set<int> labelIds) async {
+    for (final chunk in chunksOf(labelIds.toList())) {
+      await (delete(outbox)..where(
             (o) =>
-                o.labelId.isIn(labelIds) &
+                o.labelId.isIn(chunk) &
                 o.kind.isIn(_labelKinds) &
                 o.state.equals(OutboxState.sending.name).not(),
           ))
           .go();
+    }
+  }
 
   Future<LabelRow?> _row(int id) =>
       (select(labels)..where((l) => l.id.equals(id))).getSingleOrNull();
@@ -669,10 +673,15 @@ final class LabelOpsDao extends DatabaseAccessor<AppDatabase>
       for (final id in taskIds) await attachedDatabase.tasksDao.resolveId(id),
     };
     final tasks = attachedDatabase.tasks;
-    final query = selectOnly(tasks)
-      ..addColumns([tasks.id])
-      ..where(tasks.id.isIn(resolved));
-    final present = [for (final row in await query.get()) row.read(tasks.id)!];
+    final present = <int>[];
+    for (final chunk in chunksOf(resolved.toList())) {
+      final query = selectOnly(tasks)
+        ..addColumns([tasks.id])
+        ..where(tasks.id.isIn(chunk));
+      present.addAll([
+        for (final row in await query.get()) row.read(tasks.id)!,
+      ]);
+    }
     await batch(
       (b) => b.insertAll(taskLabels, [
         for (final taskId in present)

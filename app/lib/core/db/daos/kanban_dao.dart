@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_logic/vikunja_logic.dart';
 import 'package:vikunja_mobile/core/db/app_database.dart';
+import 'package:vikunja_mobile/core/db/chunks.dart';
 import 'package:vikunja_mobile/core/db/sent_view_moves.dart';
 import 'package:vikunja_mobile/core/db/tables/kanban.dart';
 import 'package:vikunja_mobile/core/db/tables/lists.dart';
@@ -305,22 +306,27 @@ final class KanbanDao extends DatabaseAccessor<AppDatabase>
     final isBoard = {
       for (final view in views) view.id: view.kind == ProjectViewKind.kanban,
     };
-    if (isBoard.isEmpty) return;
     final kanban = ProjectViewKind.kanban.wireName;
-    final query = selectOnly(projectViews)
-      ..addColumns([projectViews.id, projectViews.kind])
-      ..where(projectViews.id.isIn(isBoard.keys));
-    final changed = [
-      for (final row in await query.get())
-        if ((row.read(projectViews.kind) == kanban) !=
-            isBoard[row.read(projectViews.id)!])
-          row.read(projectViews.id)!,
-    ];
-    if (changed.isEmpty) return;
-    final keys = [for (final viewId in changed) boardKey(viewId)];
-    await (delete(listSnapshotTasks)..where((t) => t.listKey.isIn(keys))).go();
-    await (delete(listSnapshots)..where((s) => s.listKey.isIn(keys))).go();
-    await (delete(kanbanBuckets)..where((b) => b.viewId.isIn(changed))).go();
+    final changed = <int>[];
+    for (final chunk in chunksOf(isBoard.keys.toList())) {
+      final query = selectOnly(projectViews)
+        ..addColumns([projectViews.id, projectViews.kind])
+        ..where(projectViews.id.isIn(chunk));
+      changed.addAll([
+        for (final row in await query.get())
+          if ((row.read(projectViews.kind) == kanban) !=
+              isBoard[row.read(projectViews.id)!])
+            row.read(projectViews.id)!,
+      ]);
+    }
+    for (final chunk in chunksOf(changed)) {
+      final keys = [for (final viewId in chunk) boardKey(viewId)];
+      await (delete(
+        listSnapshotTasks,
+      )..where((t) => t.listKey.isIn(keys))).go();
+      await (delete(listSnapshots)..where((s) => s.listKey.isIn(keys))).go();
+      await (delete(kanbanBuckets)..where((b) => b.viewId.isIn(chunk))).go();
+    }
   }
 
   /// Removes the boards and list snapshots of views this device no longer

@@ -102,6 +102,26 @@ void main() {
     ]);
   });
 
+  test("a proxy's 408 is retried like a gateway failure", () async {
+    final (:dio, :delays) = _client(
+      sequence([
+        status(408),
+        status(408),
+        json({'ok': true}),
+      ]),
+      random: 1,
+    );
+
+    final response = await dio.get<Object?>(_url);
+
+    expect(response.data, {'ok': true});
+    expect(adapterOf(dio).requests, hasLength(3));
+    expect(delays.waited, [
+      const Duration(milliseconds: 500),
+      const Duration(milliseconds: 1000),
+    ]);
+  });
+
   test('jitter takes at most half of the backoff away', () async {
     final (:dio, :delays) = _client(
       sequence([status(502), status(504), json({})]),

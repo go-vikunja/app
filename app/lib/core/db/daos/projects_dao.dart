@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/core/db/app_database.dart';
+import 'package:vikunja_mobile/core/db/chunks.dart';
 import 'package:vikunja_mobile/core/db/daos/tasks_dao.dart';
 import 'package:vikunja_mobile/core/db/mappers/project_mappers.dart';
 import 'package:vikunja_mobile/core/db/mappers/user_mappers.dart';
@@ -69,16 +70,17 @@ final class ProjectsDao extends DatabaseAccessor<AppDatabase>
           ])
           ..insertAllOnConflictUpdate(projects, [
             for (final project in real) projectRow(project).toCompanion(false),
-          ])
-          ..deleteWhere(
-            projectViews,
-            (v) => v.projectId.isIn([for (final project in real) project.id]),
-          )
-          ..insertAllOnConflictUpdate(projectViews, [
-            for (final project in real)
-              for (final view in project.views)
-                projectViewRow(view).toCompanion(false),
           ]);
+        for (final chunk in chunksOf([
+          for (final project in real) project.id,
+        ])) {
+          b.deleteWhere(projectViews, (v) => v.projectId.isIn(chunk));
+        }
+        b.insertAllOnConflictUpdate(projectViews, [
+          for (final project in real)
+            for (final view in project.views)
+              projectViewRow(view).toCompanion(false),
+        ]);
       });
     });
   }
@@ -286,10 +288,30 @@ final class ProjectsDao extends DatabaseAccessor<AppDatabase>
     ),
   );
 
-  /// Views go with their project through the foreign key.
-  Future<int> purgeNotIn(Iterable<int> ids) =>
-      (delete(projects)..where((p) => p.id.isNotIn(ids))).go();
+  Future<Set<int>> storedIds() async => {
+    for (final row in await (selectOnly(
+      projects,
+    )..addColumns([projects.id])).get())
+      row.read(projects.id)!,
+  };
 
-  Future<int> purge(Iterable<int> ids) =>
-      (delete(projects)..where((p) => p.id.isIn(ids))).go();
+  Future<Set<int>> storedViewIds() async => {
+    for (final row in await (selectOnly(
+      projectViews,
+    )..addColumns([projectViews.id])).get())
+      row.read(projectViews.id)!,
+  };
+
+  /// Views go with their project through the foreign key.
+  Future<int> purgeNotIn(Iterable<int> ids) => transaction(
+    () async => await purge((await storedIds()).difference(ids.toSet())),
+  );
+
+  Future<int> purge(Iterable<int> ids) => transaction(() async {
+    var purged = 0;
+    for (final chunk in chunksOf(ids.toList())) {
+      purged += await (delete(projects)..where((p) => p.id.isIn(chunk))).go();
+    }
+    return purged;
+  });
 }

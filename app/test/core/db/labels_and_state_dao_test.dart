@@ -31,6 +31,25 @@ void main() {
       expect(await db.labelsDao.loadAll(), [later]);
     });
 
+    test('purging keeps more ids than one statement can name and deletes '
+        'only the gone ones', () async {
+      await db.labelsDao.upsertAll([
+        for (var id = 1; id <= 2500; id++) Label(id: id, title: 'L$id'),
+      ]);
+
+      // Over SQLite's 32,766 variables; only the stored labels cost time.
+      expect(
+        await db.labelsDao.purgeNotIn([
+          for (var id = 1; id <= 1203; id++) id,
+          for (var id = 2501; id <= 40000; id++) id,
+        ]),
+        2500 - 1203,
+      );
+      expect((await db.labelsDao.loadAll()).map((label) => label.id).toSet(), {
+        for (var id = 1; id <= 1203; id++) id,
+      });
+    });
+
     test('the stream follows changes', () async {
       final seen = <List<Label>>[];
       final subscription = db.labelsDao.watchAll().listen(seen.add);

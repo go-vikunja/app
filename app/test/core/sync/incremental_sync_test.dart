@@ -5,6 +5,8 @@ import 'package:logging/logging.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_logic/vikunja_logic.dart' show OwnTaskSubscription;
 import 'package:vikunja_mobile/core/db/app_database.dart';
+import 'package:vikunja_mobile/core/repositories/list_preferences.dart';
+import 'package:vikunja_mobile/core/repositories/local/local_list_preferences.dart';
 import 'package:vikunja_mobile/core/settings/current_user_store.dart';
 import 'package:vikunja_mobile/core/settings/user_profile_json.dart';
 import 'package:vikunja_mobile/core/settings/user_settings_json.dart';
@@ -816,6 +818,51 @@ void main() {
       expect(await db.tasksDao.count(), taskCount - 15);
       expect(await db.tasksDao.find(10), isNull);
       expect(requestsFor('project '), isEmpty);
+    });
+
+    test('a removed project or view takes what is kept for its lists '
+        'along', () async {
+      Project work(List<ProjectView> views) => Project(
+        id: 1,
+        title: 'Work',
+        position: 1,
+        updated: base,
+        views: views,
+      );
+      final list = sampleListView(id: 10, projectId: 1);
+      final table = sampleListView(
+        id: 11,
+        projectId: 1,
+        title: 'Table',
+        kind: ProjectViewKind.table,
+      );
+      client.allProjects = [
+        work([list, table]),
+        ...projects().skip(1),
+      ];
+      final sync = await synced();
+      final preferences = LocalListPreferences(db);
+      for (final key in ['view:10', 'view:11', 'project:2']) {
+        await preferences.saveView(key, const ViewPreferences(showDone: true));
+      }
+      await preferences.saveLastView(2, 20);
+      await preferences.saveProjectTree(
+        const ProjectTreePreferences(collapsed: {1, 2}),
+      );
+      client.allProjects = [
+        work([list]),
+        ...projects().skip(1),
+      ];
+      replaceProject(2, remove: true);
+      client.allTasks.removeWhere((t) => t.projectId == 2);
+
+      await sync.refresh();
+
+      expect(
+        await db.select(db.listPreferenceEntries).map((row) => row.key).get(),
+        unorderedEquals(['list:view:10', LocalListPreferences.projectTreeKey]),
+      );
+      expect((await preferences.watchProjectTree().first).collapsed, {1});
     });
 
     test('the downloads of views that are gone go, in an incremental and in '

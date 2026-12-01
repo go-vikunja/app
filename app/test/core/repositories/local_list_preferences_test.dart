@@ -1,9 +1,11 @@
+import 'package:drift/drift.dart' show TableUpdate, TableUpdateQuery;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vikunja_logic/vikunja_logic.dart';
 import 'package:vikunja_mobile/core/db/app_database.dart';
 import 'package:vikunja_mobile/core/repositories/list_preferences.dart';
 import 'package:vikunja_mobile/core/repositories/local/local_list_preferences.dart';
 
+import '../../helpers/sample_data.dart';
 import '../../helpers/test_database.dart';
 
 void main() {
@@ -499,6 +501,74 @@ void main() {
 
       expect(await db.listPreferencesDao.read('last_view:7'), isNull);
       expect(await preferences.watchLastView(8).first, 80);
+    });
+  });
+
+  group('what a sync finds gone', () {
+    test('goes for projects and views no longer stored: their lists, the '
+        "view last left in and the collapsed project; a stored one's and a "
+        "pseudo project's stay", () async {
+      await db.projectsDao.upsertAll([
+        sampleProject(
+          id: 7,
+          title: 'Work',
+          views: [sampleListView(id: 70, projectId: 7)],
+        ),
+      ]);
+      for (final key in [
+        'view:70',
+        'view:80',
+        'project:7',
+        'project:8',
+        'project:-2',
+      ]) {
+        await preferences.saveView(key, const ViewPreferences(showDone: true));
+      }
+      await preferences.saveLastView(7, 70);
+      await preferences.saveLastView(8, 80);
+      await preferences.saveProjectTree(
+        const ProjectTreePreferences(showArchived: true, collapsed: {7, 8, 9}),
+      );
+      await preferences.saveTableColumns({TableColumn.title});
+
+      await preferences.forgetGone();
+
+      expect(
+        await db.select(db.listPreferenceEntries).map((row) => row.key).get(),
+        unorderedEquals([
+          'list:view:70',
+          'list:project:7',
+          'list:project:-2',
+          'last_view:7',
+          LocalListPreferences.projectTreeKey,
+          LocalListPreferences.tableColumnsKey,
+        ]),
+      );
+      expect(
+        await preferences.watchProjectTree().first,
+        const ProjectTreePreferences(showArchived: true, collapsed: {7}),
+      );
+    });
+
+    test('writes nothing when nothing is gone', () async {
+      await preferences.saveView('view:70', const ViewPreferences());
+      final updates = <Set<TableUpdate>>[];
+      final subscription = db
+          .tableUpdates(TableUpdateQuery.onTable(db.listPreferenceEntries))
+          .listen(updates.add);
+      addTearDown(subscription.cancel);
+      await db.projectsDao.upsertAll([
+        sampleProject(
+          id: 7,
+          title: 'Work',
+          views: [sampleListView(id: 70, projectId: 7)],
+        ),
+      ]);
+
+      await preferences.forgetGone();
+      await pumpEventQueue();
+
+      expect(updates, isEmpty);
     });
   });
 

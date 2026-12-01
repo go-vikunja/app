@@ -90,6 +90,49 @@ void main() {
     expect(await db.select(db.projectViews).get(), isEmpty);
   });
 
+  test('more projects and views than one statement can name are stored, '
+      'their kind changes found and purged, chunk by chunk', () async {
+    // Over SQLite's 32,766 variables: four views each, as the server makes.
+    const count = 8200;
+    List<Project> all({int boardFrom = 0}) => [
+      for (var id = 1; id <= count; id++)
+        sampleProject(
+          id: id,
+          title: 'P$id',
+          views: [
+            for (final view in defaultViews(id, firstViewId: id * 10))
+              if (view.id == boardFrom)
+                sampleKanbanView(id: view.id, projectId: id)
+              else
+                view,
+          ],
+        ),
+    ];
+    final now = DateTime.utc(2026, 10, 10, 12);
+    await db.projectsDao.upsertAll(all());
+    await db.listSnapshotsDao.replace('view:10', {}, loadedAt: now);
+    await db.listSnapshotsDao.replace('view:20', {}, loadedAt: now);
+
+    await db.projectsDao.upsertAll(all(boardFrom: 10));
+
+    expect(await db.projectsDao.storedViewIds(), hasLength(4 * count));
+    expect((await db.projectsDao.loadView(10))!.kind, ProjectViewKind.kanban);
+    expect((await db.listSnapshotsDao.load('view:10')).loadedAt, isNull);
+    expect((await db.listSnapshotsDao.load('view:20')).loadedAt, now);
+
+    expect(
+      await db.projectsDao.purgeNotIn([
+        for (var id = 1; id <= 1203; id++) id,
+        for (var id = count + 1; id <= 40000; id++) id,
+      ]),
+      count - 1203,
+    );
+    expect(await db.projectsDao.storedIds(), {
+      for (var id = 1; id <= 1203; id++) id,
+    });
+    expect(await db.projectsDao.storedViewIds(), hasLength(4 * 1203));
+  });
+
   test('a single view loads by id', () async {
     await db.projectsDao.upsertAll([work]);
 

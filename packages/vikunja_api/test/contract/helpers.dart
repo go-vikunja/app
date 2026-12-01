@@ -237,7 +237,10 @@ registerAndLoginAgainLater(Dio dio, ServerConnection connection) async {
 /// right after an assignee change collides with the server's own listener
 /// that bumps the task; a SQLite server without the immediate transactions
 /// of test_servers/docker-compose.yaml answers a lost write race with a
-/// 500. Raw dio calls throw it as a `DioException`, the clients as a
+/// 500. Only against such a server (VIKUNJA_APP_TEST_DATABASE_PATH set) is
+/// a 5xx retried, each retry written to stderr with its status and message;
+/// under immediate transactions a race waits, so the first 5xx fails the
+/// test. Raw dio calls throw it as a `DioException`, the clients as a
 /// `ServerFailure`.
 Future<T> despiteWriteRaces<T>(Future<T> Function() call) async {
   for (var attempt = 1; ; attempt++) {
@@ -249,15 +252,30 @@ Future<T> despiteWriteRaces<T>(Future<T> Function() call) async {
         final DioException exception => normalizeError(exception),
         _ => null,
       };
-      if (failure is! ServerFailure || attempt == 8) rethrow;
+      if (!contractServerLosesWriteRaces ||
+          failure is! ServerFailure ||
+          attempt == 8) {
+        rethrow;
+      }
+      stderr.writeln(
+        'despiteWriteRaces: attempt $attempt answered '
+        '${failure.statusCode} "${failure.message}"; retrying',
+      );
       await Future<void>.delayed(_spread(Duration(seconds: attempt)));
     }
   }
 }
 
-/// Retries every call over the lost write races of [despiteWriteRaces]. A
-/// write a SQLite server refused with "database is locked" changed
-/// nothing, and an update is safe to repeat anyway.
+/// The server's database path replaced, as for 2.3.0 in the workflow
+/// "Contract matrix", which sets it empty for the other releases: without
+/// immediate transactions a write that loses a race answers 500.
+final bool contractServerLosesWriteRaces =
+    (Platform.environment['VIKUNJA_APP_TEST_DATABASE_PATH'] ?? '').isNotEmpty;
+
+/// Retries every call over the lost write races of [despiteWriteRaces],
+/// which only a server without immediate transactions loses. A write a
+/// SQLite server refused with "database is locked" changed nothing, and an
+/// update is safe to repeat anyway.
 final class RetryingTasksWrites implements TasksWritePort {
   new(this._writes);
 

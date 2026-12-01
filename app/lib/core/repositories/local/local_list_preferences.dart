@@ -146,6 +146,39 @@ final class LocalListPreferences implements ListPreferences {
       tree.copyWith(collapsed: tree.collapsed.difference(projectIds)),
     );
   });
+
+  static final _idKey = RegExp(r'^(list:view|list:project|last_view):(-?\d+)$');
+
+  /// [forget] for the projects and views no longer stored, as a sync finds
+  /// them gone; `KanbanDao.removeGoneViews` drops their downloads by the
+  /// same rule. A pseudo project's negative id is never stored and stays.
+  Future<void> forgetGone() => _db.transaction(() async {
+    final projectIds = await _db.projectsDao.storedIds();
+    final viewIds = await _db.projectsDao.storedViewIds();
+    bool goneProject(int id) => id > 0 && !projectIds.contains(id);
+    final goneProjects = <int>{};
+    final goneViews = <int>{};
+    for (final key in await _db.listPreferencesDao.keysUnder(const [
+      'list:view:',
+      'list:project:',
+      'last_view:',
+    ])) {
+      final match = _idKey.firstMatch(key);
+      final id = int.tryParse(match?[2] ?? '');
+      if (match == null || id == null) continue;
+      if (match[1] == 'list:view') {
+        if (!viewIds.contains(id)) goneViews.add(id);
+      } else if (goneProject(id)) {
+        goneProjects.add(id);
+      }
+    }
+    final tree = decodeProjectTreePreferences(
+      await _db.listPreferencesDao.read(projectTreeKey),
+    );
+    goneProjects.addAll(tree.collapsed.where(goneProject));
+    if (goneProjects.isEmpty && goneViews.isEmpty) return;
+    await forget(projectIds: goneProjects, viewIds: goneViews);
+  });
 }
 
 String encodeViewPreferences(ViewPreferences preferences) => jsonEncode({

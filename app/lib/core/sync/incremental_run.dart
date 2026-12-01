@@ -4,6 +4,7 @@ import 'package:vikunja_api/vikunja_api.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/core/db/app_database.dart';
 import 'package:vikunja_mobile/core/db/chunks.dart';
+import 'package:vikunja_mobile/core/repositories/local/local_list_preferences.dart';
 import 'package:vikunja_mobile/core/sync/archived_projects.dart';
 import 'package:vikunja_mobile/core/sync/gone_projects.dart';
 import 'package:vikunja_mobile/core/sync/list_downloads.dart';
@@ -257,6 +258,7 @@ final class IncrementalRun {
         await _db.tasksDao.purgeInProjects(removed);
       }
       await _db.kanbanDao.removeGoneViews();
+      await LocalListPreferences(_db).forgetGone();
       final stored = _parseIds(
         (await _db.syncStateDao.readAll())[SyncStateKeys.pendingWholePull],
       );
