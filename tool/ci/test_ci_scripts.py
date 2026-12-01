@@ -245,9 +245,35 @@ class TestShTest(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertEqual(len(self.recorded()), 1)
 
+    def test_in_parallel_the_same_calls_and_every_part_s_failure(self):
+        result = self.run_test_sh('--parallel')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.recorded()
+        app = [call for call in calls if call[0] == 'app']
+        self.assertEqual([(folder, zone, len(arguments)) for folder, zone, arguments in app[:1]],
+                         [('app', 'America/Los_Angeles', 1)])
+        self.assert_packages(app[1:] + [call for call in calls if call[0] != 'app'])
+        result = self.run_test_sh('--parallel', FAKE_FLUTTER_EXIT='1')
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(sorted(folder for folder, _, _ in self.recorded()), ['app', 'packages/vikunja_domain'])
+        self.assertIn('error: the app part failed', result.stderr)
+        self.assertIn('error: the packages part failed', result.stderr)
+
+    def test_the_concurrency_can_be_set(self):
+        result = self.run_test_sh('packages', VIKUNJA_APP_TEST_CONCURRENCY='11')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual({arguments[0] for _, _, arguments in self.recorded()}, {'--concurrency=11'})
+        for value in ('0', 'x', '-1', '2 3'):
+            with self.subTest(value):
+                result = self.run_test_sh('packages', VIKUNJA_APP_TEST_CONCURRENCY=value)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('VIKUNJA_APP_TEST_CONCURRENCY', result.stderr)
+                self.assertEqual(self.recorded(), [])
+
     def test_wrong_arguments(self):
         for args in (('app',), ('app', '1'), ('app', '0', '4'), ('app', '5', '4'), ('app', '1', 'x'),
-                     ('app', '01', '4'), ('app', '1', '4', '5'), ('packages', 'x'), ('all',), ('--app',)):
+                     ('app', '01', '4'), ('app', '1', '4', '5'), ('packages', 'x'), ('all',), ('--app',),
+                     ('--parallel', 'x'), ('parallel',)):
             with self.subTest(args):
                 result = self.run_test_sh(*args)
                 self.assertEqual(result.returncode, 2, result.stderr)

@@ -194,6 +194,8 @@ tool/ci/checks.sh                   # generated code, format, pure-Dart packages
 tool/ci/test.sh                     # the tests of the app, the packages and the plugins, without the contract tests
 tool/ci/test.sh app 2 4             # only the second of CI's four shards of the app's test files
 tool/ci/test.sh packages            # only the packages, the plugins and the reruns in Europe/Berlin
+tool/ci/test.sh --parallel          # all of them, the app's beside the others', each part into a log it names
+VIKUNJA_APP_TEST_CONCURRENCY=10 tool/ci/test.sh   # more test processes than half the CPUs, on an idle machine
 tool/ci/editor.sh                   # npm audit of the shipped packages, the editor's tests and the committed page
 tool/ci/android.sh                  # the release APK with the debug key, its 64-bit native libraries' 16 KB alignment, the exported components, the Kotlin tests, the API-level lint
 tool/ci/osv.sh                      # the vulnerability scan of the three lockfiles; the editor's test-only packages warn only

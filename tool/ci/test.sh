@@ -5,12 +5,14 @@
 #   tool/ci/test.sh app <shard> <shards>   the app's test files of that shard
 #   tool/ci/test.sh packages               the packages, the plugins and the
 #                                          reruns in Europe/Berlin
+#   tool/ci/test.sh --parallel             all of them, the app's beside the
+#                                          others', each part into a log
 set -euo pipefail
 # shellcheck source=tool/ci/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 usage() {
-  echo "usage: tool/ci/test.sh [app <shard> <shards> | packages]" >&2
+  echo "usage: tool/ci/test.sh [app <shard> <shards> | packages | --parallel]" >&2
   exit 2
 }
 
@@ -23,9 +25,9 @@ case "${1:-}" in
     fi
     part=app shard="$2" shards="$3"
     ;;
-  packages)
+  packages | --parallel)
     [[ $# -eq 1 ]] || usage
-    part=packages
+    part="${1#--}"
     ;;
   *) usage ;;
 esac
@@ -85,5 +87,26 @@ case "$part" in
   packages)
     (cd "${repo_root}/app" && run_again_in_berlin)
     package_tests
+    ;;
+  parallel)
+    logs="$(mktemp -d)"
+    # A script's background jobs ignore Ctrl-C.
+    trap 'trap - INT TERM; kill 0' INT TERM
+    (cd "${repo_root}/app" && flutter test "$concurrency" && run_again_in_berlin) >"${logs}/app.log" 2>&1 &
+    app=$!
+    package_tests >"${logs}/packages.log" 2>&1 &
+    packages=$!
+    echo "The app's tests and the others' run side by side, into ${logs}/app.log and ${logs}/packages.log"
+    failed=()
+    wait "$app" || failed+=(app)
+    wait "$packages" || failed+=(packages)
+    if ((${#failed[@]})); then
+      for log in "${failed[@]}"; do
+        tail -n 40 "${logs}/${log}.log" >&2
+        echo "error: the ${log} part failed; its log: ${logs}/${log}.log" >&2
+      done
+      exit 1
+    fi
+    echo "All passed; the logs: ${logs}"
     ;;
 esac

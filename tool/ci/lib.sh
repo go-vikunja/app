@@ -128,8 +128,17 @@ setup_flutter_with_codegen() {
 
 # flutter test runs half the CPUs by default, which is a single test process
 # on a 2-vCPU runner; the runner does nothing else, a developer's machine does.
+# VIKUNJA_APP_TEST_CONCURRENCY overrides it, for example on an idle machine.
 flutter_test_concurrency() {
   local cpus
+  if [[ -n "${VIKUNJA_APP_TEST_CONCURRENCY:-}" ]]; then
+    if [[ ! "$VIKUNJA_APP_TEST_CONCURRENCY" =~ ^[1-9][0-9]*$ ]]; then
+      echo "error: VIKUNJA_APP_TEST_CONCURRENCY is ${VIKUNJA_APP_TEST_CONCURRENCY}, not a number of test processes" >&2
+      return 1
+    fi
+    echo "$VIKUNJA_APP_TEST_CONCURRENCY"
+    return
+  fi
   cpus="$(getconf _NPROCESSORS_ONLN)"
   if on_ci_runner; then
     echo "$cpus"
