@@ -510,6 +510,15 @@
       }
     }
   },
+  "signOutDialogPendingChangesSignInFirst": "{count, plural, one{{count} Änderung wurde noch nicht an den Server gesendet und geht verloren; Melde dich erneut an und tippe auf „Jetzt senden“, um sie zu behalten.} other{{count} Änderungen wurden noch nicht an den Server gesendet und gehen verloren; Melde dich erneut an und tippe auf „Jetzt senden“, um sie zu behalten.}}",
+  "@signOutDialogPendingChangesSignInFirst": {
+    "description": "Like signOutDialogPendingChanges, for the current account after the server ended its session: it must sign in again before Send now can send; count is how many, for example 3.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "signOutDialogPendingChangesUnknown": "Die App konnte nicht prüfen, ob es ungesendete Änderungen gibt. Ungesendete Änderungen dieses Accounts gehen verloren, wenn du fortfährst.",
   "signOutDialogCancel": "Abbrechen",
   "signOutDialogConfirm": "Abmelden",
@@ -593,6 +602,9 @@
     }
   },
   "accountBadgeSignInAgain": "Erneut anmelden",
+  "@accountBadgeSignInAgain": {
+    "description": "Badge on an account the server signed out, wherever accounts are listed; screen readers also hear it after the Account tab's name, for the dot the tab then carries."
+  },
   "accountBadgeUnsent": "{count} nicht gesendet",
   "@accountBadgeUnsent": {
     "description": "Badge on an account with changes that have not reached the server yet.",
@@ -669,6 +681,10 @@
   "@overviewEmptyBody": {
     "description": "Body of the Overview's empty state when no task is open. New task is the name of the button that adds a task."
   },
+  "overviewEmptyQuietBody": "Momentan keine offenen Aufgaben. Genieße die Ruhe.",
+  "@overviewEmptyQuietBody": {
+    "description": "Body of the Overview's empty state when no task is open and no project takes new tasks, so there is no New task button (for example a guest on a read-only link)."
+  },
   "sectionOverdue": "Überfällig",
   "sectionToday": "Heute",
   "sectionNextSevenDays": "Nächste 7 Tage",
@@ -704,6 +720,9 @@
     "description": "Semantic label of the icon on an archived project in the project tree."
   },
   "projectArchivedNote": "Dieses Projekt ist schreibgeschützt, weil es archiviert ist: keine neuen Aufgaben, keine Änderungen.",
+  "@projectArchivedNote": {
+    "description": "Note above the task list of an archived project (or one below an archived parent), above the fields of the task edit page for a task in it, and the message when saving such a task's description is refused."
+  },
   "savedFiltersHeading": "Gespeicherte Filter",
   "savedFilterUnknownTitle": "Gespeicherter Filter",
   "@savedFilterUnknownTitle": {
@@ -881,9 +900,29 @@
   },
   "projectMoveUnconfirmed": "Das Verschieben ließ sich nicht bestätigen. Prüf deine Verbindung und zieh nach unten, um neu zu laden.",
   "@projectMoveUnconfirmed": {
-    "description": "The server did not answer in time and may have moved the project anyway."
+    "description": "Moving a project timed out or lost its connection before the answer arrived; the server may have moved the project anyway."
   },
   "projectMoveAdminOnly": "Nur Projekt-Admins können ein Projekt unter ein anderes verschieben.",
+  "projectMoveParentReadOnly": "„{project}“ ist schreibgeschützt, sodass nichts in es verschoben werden kann.",
+  "@projectMoveParentReadOnly": {
+    "description": "After a project was dropped into a project the user may only read, which takes no subprojects from them. project is the title of that project, for example Team handbook. Read-only is hyphenated after “is”; “Read only” is the permission's name.",
+    "placeholders": {
+      "project": {
+        "type": "String",
+        "example": "Team handbook"
+      }
+    }
+  },
+  "projectMoveParentAdminOnly": "Nur Administratoren von „{project}“ können ein Projekt in dieses verschieben.",
+  "@projectMoveParentAdminOnly": {
+    "description": "After a project was dropped into a project the user may change but is no admin of: the server lets only admins of the new parent project move a project under it. project is the title of that parent project, for example Team plans.",
+    "placeholders": {
+      "project": {
+        "type": "String",
+        "example": "Team plans"
+      }
+    }
+  },
   "projectMoveForbidden": "Du darfst dieses Projekt nicht verschieben.",
   "projectMoveArchived": "Archivierte Projekte lassen sich nicht verschieben und nehmen keine Projekte auf.",
   "projectMoveNotPossible": "Dorthin lässt sich das Projekt nicht verschieben.",
@@ -931,6 +970,9 @@
     "description": "Tooltip of the refresh button in the app bar, the single-tap alternative to pull-to-refresh."
   },
   "taskDone": "Erledigt",
+  "@taskDone": {
+    "description": "A task's done state: the status under a done task's title, the Done column of the table view, what a screen reader says for a done task in the Add relation search, and the fixed screen reader name of the done checkbox, read with its checked state."
+  },
   "taskDueSemantics": "Fällig {when}",
   "@taskDueSemantics": {
     "description": "Screen reader: a task's due date in a task row, a board card or a widget row; when is the date as spoken, for example in 3 days.",
@@ -1315,6 +1357,16 @@
       }
     }
   },
+  "dataFailureSessionEndedOnAccountTab": "Ihre Sitzung auf {host} ist beendet. Melden Sie sich erneut oben auf diesem Tab an.",
+  "@dataFailureSessionEndedOnAccountTab": {
+    "description": "Like dataFailureSessionEnded, in the Account tab's Sync section, whose banner at the top of the tab has the way to sign in again; host is the server's address, for example vikunja.example.com.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "vikunja.example.com"
+      }
+    }
+  },
   "dataFailureForbidden": "{host} hat die Anfrage abgelehnt. Vielleicht hast du keinen Zugriff mehr darauf.",
   "@dataFailureForbidden": {
     "description": "Error when the server refused to load something, usually because the user no longer has access; host is the server's address, for example vikunja.example.com.",
@@ -1372,6 +1424,14 @@
     "description": "Progress text on the first-sync screen before the download of the account's data starts."
   },
   "firstSyncCancel": "Abbrechen und abmelden",
+  "firstSyncDone": "Deine Aufgaben sind auf diesem Gerät.",
+  "@firstSyncDone": {
+    "description": "First-sync screen after the sync has finished, while the note about the previous app (previousAppNoteTitle) waits for firstSyncContinue; shown only on the first start after the update from the previous app with its session kept."
+  },
+  "firstSyncContinue": "Weiter",
+  "@firstSyncContinue": {
+    "description": "Button on the first-sync screen after the sync, below firstSyncDone: goes on to the notification setup or the Overview, after the user has read the note about the previous app."
+  },
   "syncPhaseAccount": "Account wird geprüft …",
   "syncPhaseProjects": "Projekte werden geladen …",
   "syncPhaseLabels": "Labels werden geladen …",
@@ -1412,6 +1472,18 @@
     "description": "Screen reader: name of the thin progress bar at the top of a screen while the app syncs with the server."
   },
   "offlineNotice": "Offline – gespeicherte Daten werden angezeigt",
+  "sessionEndedNotice": "Sitzung beendet — zeigt gespeicherte Daten",
+  "@sessionEndedNotice": {
+    "description": "Strip above the tab bar on every tab while the server has ended the active account's session: the tasks shown are the ones saved on this device. A tap opens the Account tab, where the user signs in again. Like offlineNotice."
+  },
+  "guestAccessEndedNotice": "Gastzugang beendet — zeigt gespeicherte Daten",
+  "@guestAccessEndedNotice": {
+    "description": "Like sessionEndedNotice, for a link-share guest whose access the server ended; the guest opens the shared link again on the Account tab."
+  },
+  "sessionEndedNoticeAction": "Account-Tab öffnen",
+  "@sessionEndedNoticeAction": {
+    "description": "Screen reader: what a tap on the strip of sessionEndedNotice or guestAccessEndedNotice does."
+  },
   "accountLastSynced": "Zuletzt synchronisiert {when}",
   "@accountLastSynced": {
     "description": "When the account last synced, on the Account tab and in the offline banner; when is a relative time, for example 5 minutes ago.",
@@ -1520,7 +1592,7 @@
   },
   "accountBackgroundTurnOutOfTime": "Zeit des Durchlaufs abgelaufen",
   "@accountBackgroundTurnOutOfTime": {
-    "description": "Outcome in accountBackgroundTurn: the background run reached its own time limit (9 minutes on Android, 25 seconds on iOS) during this account's turn; the system did not stop it."
+    "description": "Outcome in accountBackgroundTurn: the background run reached its own time limit (9 minutes on Android, 20 seconds on iOS) during this account's turn; the system did not stop it."
   },
   "accountBackgroundSyncIdle": "Das System hat die Synchronisierung im Hintergrund seit über einem Tag nicht laufen lassen. Öffne die App ab und zu oder erlaube in den Akkueinstellungen der App die Hintergrundnutzung.",
   "@accountBackgroundSyncIdle": {
@@ -1652,11 +1724,11 @@
   },
   "taskMarkDone": "Als erledigt markieren",
   "@taskMarkDone": {
-    "description": "Tooltip and screen reader label of the done checkbox of an open task, in a task list and in a task's Subtasks section. Done is the task's state."
+    "description": "Tooltip of the done checkbox of an open task, in a task list and in a task's Subtasks section, and the name of the task row's screen reader action. Done is the task's state."
   },
   "taskMarkNotDone": "Als nicht erledigt markieren",
   "@taskMarkNotDone": {
-    "description": "Tooltip and screen reader label of the done checkbox of a done task, in a task list and in a task's Subtasks section: makes the task open again. Done and open are states."
+    "description": "Tooltip of the done checkbox of a done task, in a task list and in a task's Subtasks section, and the name of the task row's screen reader action: makes the task open again. Done and open are states."
   },
   "taskMarkedDone": "Als erledigt markiert",
   "@taskMarkedDone": {
@@ -1670,6 +1742,26 @@
   "taskRemoveFavourite": "Aus Favoriten entfernen",
   "@taskRemoveFavourite": {
     "description": "Tooltip of the star button of a task that is among the favorites; screen readers hear the star as the switch favouriteLabel instead."
+  },
+  "taskShowSubtasks": "Unteraufgaben von {title} anzeigen",
+  "@taskShowSubtasks": {
+    "description": "Tooltip and screen reader name of the button at the end of a task row in a project's List view whose subtasks are hidden below it; a tap shows them again. title is the task's title.",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "example": "Plan the trip"
+      }
+    }
+  },
+  "taskHideSubtasks": "Unteraufgaben von {title} ausblenden",
+  "@taskHideSubtasks": {
+    "description": "Tooltip and screen reader name of the button at the end of a task row in a project's List view whose subtasks show below it; a tap hides them, and the list remembers it on this device. title is the task's title.",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "example": "Plan the trip"
+      }
+    }
   },
   "taskNotYetSynced": "Noch nicht synchronisiert",
   "@taskNotYetSynced": {
@@ -1823,6 +1915,30 @@
   },
   "syncProblemFailedJustNow": "Gerade eben fehlgeschlagen",
   "syncProblemDiscard": "Verwerfen",
+  "syncProblemDiscardTaskTitle": "Aufgabe verwerfen?",
+  "@syncProblemDiscardTaskTitle": {
+    "description": "Title of the question when Discard is tapped on a sync problem of a task created on this device, in the Sync problems section of the Account tab: discarding deletes the task from this device. Its buttons are Cancel and syncProblemDiscard; the body is syncProblemDiscardTaskBody or syncProblemDiscardTaskBodyUnconfirmed."
+  },
+  "syncProblemDiscardTaskBody": "„{title}“ wird von diesem Gerät gelöscht, mit allem, was darin enthalten ist, einschließlich noch nicht hochgeladener Anhänge. Dies kann nicht rückgängig gemacht werden.",
+  "@syncProblemDiscardTaskBody": {
+    "description": "Text of the question syncProblemDiscardTaskTitle when the server refused to create the task: the task, its description, reminders and the attachments still waiting to be uploaded are deleted from this device for good. The server never had it, so nothing goes to the trash. title is the task's title.",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "example": "Pay the bill"
+      }
+    }
+  },
+  "syncProblemDiscardTaskBodyUnconfirmed": "„{title}“ wird von diesem Gerät gelöscht, mit allem, was darin enthalten ist, einschließlich noch nicht hochgeladener Anhänge. Wenn der Server ihn bereits besitzt, bleibt er dort erhalten. Dies kann nicht rückgängig gemacht werden.",
+  "@syncProblemDiscardTaskBodyUnconfirmed": {
+    "description": "Text of the question syncProblemDiscardTaskTitle when the task was sent to the server without an answer, so the server may have created it already: the task, its description, reminders and the attachments still waiting to be uploaded are deleted from this device for good; a task the server made stays on the server. title is the task's title.",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "example": "Pay the bill"
+      }
+    }
+  },
   "syncProblemsRetryAll": "Alle noch einmal versuchen",
   "@syncProblemsRetryAll": {
     "description": "Button beside the Sync problems heading in the Account tab, shown while two or more problems offer Try again: sends every one of them again at once, as each problem's own Try again button does."
@@ -2429,7 +2545,7 @@
   "assigneePickerOffline": "Offline – du siehst Personen aus deinen synchronisierten Aufgaben",
   "assigneePickerFallback": "{reason} – du siehst Personen aus deinen synchronisierten Aufgaben",
   "@assigneePickerFallback": {
-    "description": "After a search that failed for another reason than a missing connection; the reason is the server's message, assigneePickerSearchFailed or assigneePickerNoAccess.",
+    "description": "After a search that failed for another reason than a missing connection; the reason is the server's message, assigneePickerSearchFailed, assigneePickerNoAccess or, when the server ended the session, reauthTitle.",
     "placeholders": {
       "reason": {
         "type": "String",
@@ -3018,6 +3134,20 @@
     }
   },
   "notificationDueBodyNoProject": "Jetzt fällig",
+  "notificationOverdueBody": "Überfällig · {project}",
+  "@notificationOverdueBody": {
+    "description": "Body of a due-date notification that comes back from a snooze after the task's due time; the title is the task's title.",
+    "placeholders": {
+      "project": {
+        "type": "String",
+        "example": "Work"
+      }
+    }
+  },
+  "notificationOverdueBodyNoProject": "Überfällig",
+  "@notificationOverdueBodyNoProject": {
+    "description": "Body of a due-date notification that comes back from a snooze after the task's due time, when the task's project is not on this device; the title is the task's title."
+  },
   "cancel": "Abbrechen",
   "taskDetailSubtasks": "Unteraufgaben",
   "taskDetailSubtasksDone": "{done} von {total} erledigt",
@@ -3064,6 +3194,16 @@
   },
   "taskRelationCopiedFrom": "Kopiert von",
   "taskRelationCopiedTo": "Kopiert nach",
+  "taskRelationRemoveNamed": "Beziehung zu {title} entfernen",
+  "@taskRelationRemoveNamed": {
+    "description": "Tooltip and screen reader name of the button that removes the relation to a related task; the task itself stays. title is that task's title, for example Book flights.",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "example": "Book flights"
+      }
+    }
+  },
   "taskRelationRemoveTitle": "Verknüpfung entfernen?",
   "taskRelationRemoveBody": "Die Verknüpfung mit „{title}“ wird auch auf dem Server entfernt. Die Aufgabe selbst bleibt.",
   "@taskRelationRemoveBody": {
@@ -3720,6 +3860,10 @@
   "@boardColumnMoveRight": {
     "description": "Item of a kanban column's menu and screen reader action on its header: one place to the right on the board."
   },
+  "boardColumnWait": "Eine Spaltenänderung wird noch gespeichert",
+  "@boardColumnWait": {
+    "description": "Announced to screen readers when a kanban column is to be changed, for example moved, while the server has not yet confirmed the previous column change; nothing changes."
+  },
   "boardColumnMovedLeft": "Spalte nach links verschoben",
   "boardColumnMovedRight": "Spalte nach rechts verschoben",
   "boardColumnDelete": "Löschen",
@@ -3777,7 +3921,7 @@
   "@boardDeleteColumnTitle": {
     "description": "Title of the confirmation for deleting a kanban column."
   },
-  "boardDeleteColumnBody": "Bist du sicher, dass du die Spalte „{column}“ löschen möchtest?",
+  "boardDeleteColumnBody": "„{column}“ wird aus diesem Board gelöscht.",
   "@boardDeleteColumnBody": {
     "description": "Body of the confirmation for deleting a kanban column; column is the column's title, for example Doing.",
     "placeholders": {
@@ -3823,7 +3967,7 @@
   "boardColumnNeedsConnection": "Zum Ändern von Spalten brauchst du eine Verbindung zum Server.",
   "boardColumnUnconfirmed": "Die Änderung ließ sich nicht bestätigen. Prüf deine Verbindung und zieh nach unten, um das Board neu zu laden.",
   "@boardColumnUnconfirmed": {
-    "description": "A change to a kanban column timed out; the server may have made it."
+    "description": "A change to a kanban column timed out or lost its connection before the answer arrived; the server may have made it."
   },
   "boardColumnAdminOnly": "Nur Projekt-Admins können die Erledigt- oder Standardspalte festlegen.",
   "@boardColumnAdminOnly": {
@@ -3965,6 +4109,10 @@
     }
   },
   "imageViewerClose": "Bild schließen",
+  "imageViewerLoading": "Bild wird geladen…",
+  "@imageViewerLoading": {
+    "description": "Screen reader: the spinner of the full-screen image viewer while it loads the original image."
+  },
   "taskDetailDetailsOffline": "Anhänge, Kommentare und Reaktionen brauchen eine Verbindung",
   "taskDetailDetailsFailed": "Anhänge, Kommentare und Reaktionen konnten nicht geladen werden",
   "taskDetailDetailsStored": "Anhänge und Reaktionen, Stand: {when}; zum Aktualisieren ist eine Verbindung nötig",
@@ -4119,6 +4267,10 @@
   "attachmentCoverSet": "Das Titelbild wurde geändert.",
   "attachmentCoverRemoved": "Das Titelbild wurde entfernt.",
   "attachmentSaved": "Gespeichert.",
+  "attachmentPreparing": "Dateien werden vorbereitet…",
+  "@attachmentPreparing": {
+    "description": "Shown on Android with a progress bar and a Cancel button below a task's attachments while the files picked under Add attachment › Files are made ready for upload: copied into the app, which takes a while for a large file another app keeps online, and their location removed. Announced to screen readers."
+  },
   "attachmentDownloading": "Wird heruntergeladen …",
   "attachmentDeleting": "Wird gelöscht …",
   "attachmentSaving": "Wird gespeichert …",
@@ -4172,15 +4324,23 @@
   "attachmentFailed": "Das hat nicht geklappt. Versuche es später erneut.",
   "editorImage": "Bild einfügen",
   "editorImageUploading": "Das Bild wird hochgeladen …",
+  "editorImagePreparing": "Bild wird vorbereitet…",
+  "@editorImagePreparing": {
+    "description": "Shown on Android with a progress bar and a Cancel button under the description editor's title bar while an image picked through Insert image › Files is made ready for upload (copied into the app, its location removed). Announced to screen readers."
+  },
   "editorImageInserted": "Bild eingefügt",
   "@editorImageInserted": {
     "description": "Announced to screen readers once an uploaded image is in the description."
   },
   "editorImageNotAdded": "Das Bild wurde nicht hinzugefügt.",
   "@editorImageNotAdded": {
-    "description": "Shown in the description editor when the user chose Save while an image was still uploading and then went back while the save waited for it: the upload stops and the description is saved without the image."
+    "description": "Shown in the description editor when the user chose Save while an image was still uploading and then went back while the save waited for it: the upload stops and the description is saved without the image. Also shown when the user chose Save in the leave dialog while a picked image was still being made ready for upload, and when an image finished uploading after the editor stopped and the user saved the kept changes or left the editor before the reloaded editor was ready (the image stays in the task's attachments)."
   },
   "shareSignedOut": "Melde dich zuerst bei Vikunja an und teile dann erneut.",
+  "shareOwnFilesRefused": "Dateien können nicht von Vikunja in Vikunja geteilt werden. Um eine zu einer anderen Aufgabe hinzuzufügen, verwende Speichern auf dem Gerät, dann füge sie aus Dateien hinzu.",
+  "@shareOwnFilesRefused": {
+    "description": "Android: shown when the user picked Vikunja in the system share sheet that Vikunja's own Share of an attachment opened. Save to device is the attachment menu entry, Files the source in a task's Add attachment menu."
+  },
   "shareKeptEditing": "Speichere oder verwirf zuerst deine Änderungen und teile dann erneut.",
   "@shareKeptEditing": {
     "description": "Shown when something was shared into the app while a page or sheet with unsaved changes was open and stayed, such as an edit page before a switch to another account or the new-task sheet with a title typed: the user chose Keep editing when asked to discard the changes, or it could not be left just then. Nothing was shared, and the app stayed in the current account."
@@ -4653,11 +4813,11 @@
   "projectChangeNeedsConnection": "Zum Verwalten von Projekten brauchst du eine Verbindung zum Server.",
   "projectChangeUnconfirmed": "Die Änderung ließ sich nicht bestätigen. Prüf deine Verbindung und zieh nach unten, um neu zu laden.",
   "@projectChangeUnconfirmed": {
-    "description": "The request timed out; the server may have made the change."
+    "description": "The request timed out or lost its connection before the answer arrived; the server may have made the change."
   },
   "projectFormUnconfirmed": "Die Änderung ließ sich nicht bestätigen. Vielleicht ist sie trotzdem angekommen, also prüf das, bevor du es noch einmal versuchst.",
   "@projectFormUnconfirmed": {
-    "description": "A form's request (new project, duplicate, edit, view) timed out; the server may have made the change, and trying again could make it twice."
+    "description": "A form's request (new project, duplicate, edit, view, saved filter) timed out or lost its connection before the answer arrived; the server may have made the change, and trying again could make it twice."
   },
   "projectChangeForbidden": "Du darfst dieses Projekt nicht ändern.",
   "projectCreateForbidden": "Du darfst dort kein Projekt hinzufügen.",
@@ -4874,7 +5034,10 @@
   "@savedFilterFavouriteHint": {
     "description": "Subtitle of the Favorite switch on the saved filter form."
   },
-  "savedFilterFilterRequired": "Ein gespeicherter Filter braucht einen Filter.",
+  "savedFilterFilterRequired": "Filter angeben.",
+  "@savedFilterFilterRequired": {
+    "description": "Error under the filter field of the saved filter form when it is empty."
+  },
   "savedFilterCreated": "Gespeicherter Filter erstellt",
   "savedFilterSaved": "Gespeicherter Filter gespeichert",
   "savedFilterDeleted": "Gespeicherter Filter gelöscht",
@@ -4964,6 +5127,10 @@
   "projectViewEmptyMatchingBody": "Keine Aufgabe passt zum Filter dieser Ansicht.",
   "clearSearch": "Suche leeren",
   "descriptionEditorTitle": "Beschreibung",
+  "descriptionImagesOnly": "Nur Bilder",
+  "@descriptionImagesOnly": {
+    "description": "Subtitle of the Description row in Edit task and Edit project when the description holds one or more images but no text."
+  },
   "descriptionEditorPlaceholder": "Beschreibung schreiben …",
   "@descriptionEditorPlaceholder": {
     "description": "Shown in the empty editor."
@@ -5067,6 +5234,14 @@
   "projectEditDescription": "Beschreibung",
   "projectEditNoDescription": "Keine Beschreibung",
   "syncProblemDescriptionConflict": "Die Beschreibung wurde auch im Web geändert.",
+  "syncProblemRecurringScheduleKept": "Diese Wiederholungsaufgabe ist auf den nächsten Vorfall verschoben. Einige Änderungen konnten nicht wieder sicher angewendet werden, sodass die Serverversion für sie erhalten wurde.",
+  "@syncProblemRecurringScheduleKept": {
+    "description": "Sync notice of a repeating task whose changes from this device arrived after the server had moved it to its next occurrence. syncProblemRecurringScheduleKeep follows when Keep my version is offered."
+  },
+  "syncProblemRecurringScheduleKeep": "Tippe auf Meine Version behalten, um sie jetzt anzuwenden, außer alles, was sich seitdem geändert hat, oder verwerfen um sie zu löschen.",
+  "@syncProblemRecurringScheduleKeep": {
+    "description": "Follows syncProblemRecurringScheduleKept when the held changes include something besides dates and reminders, so the Keep my version (syncProblemKeepMine) and Discard (syncProblemDiscard) buttons are both shown. “them” are the changes that were not applied."
+  },
   "syncProblemHeldChanges": "Nicht übernommen: {changes}",
   "@syncProblemHeldChanges": {
     "description": "Under a repeating task's sync notice: the comma-separated fields it held back.",
@@ -5131,7 +5306,7 @@
   },
   "onThisDeviceHeading": "Auf diesem Gerät",
   "@onThisDeviceHeading": {
-    "description": "At the end of the headers of the Account tab's sections whose settings stay on the device (home screen, notifications, privacy)."
+    "description": "At the end of the headers of the Account tab's sections whose settings stay on the device (home screen, notifications, privacy, appearance)."
   },
   "accountSettingsTitle": "Account-Einstellungen",
   "accountSettingsIntro": "In deinem Account auf {host} gespeichert und im Web und auf allen deinen Geräten gültig.",
@@ -5223,7 +5398,11 @@
   "accountSettingsQuickAddMagicTodoist": "Todoist",
   "accountSettingsMinimumPriority": "Prioritäten anzeigen ab",
   "@accountSettingsMinimumPriority": {
-    "description": "The lowest priority task rows show, the web's minimum visible task priority."
+    "description": "The lowest priority whose flag task rows show (the web's minimum visible task priority); every task stays listed."
+  },
+  "accountSettingsMinimumPriorityHelp": "Task-Zeilen zeigen die Priorität von diesem Level an. Keine Aufgabe wird ausgeblendet.",
+  "@accountSettingsMinimumPriorityHelp": {
+    "description": "Help line under the Priorities shown from row in Account settings. The setting changes only which task rows show a priority flag, never which tasks are listed."
   },
   "accountSettingsOverviewFilter": "Überblick zeigt",
   "@accountSettingsOverviewFilter": {
@@ -5240,6 +5419,9 @@
   "accountSettingsTimezone": "Zeitzone",
   "accountSettingsTimezoneServerDefault": "Standard des Servers",
   "accountSettingsTimezoneHelp": "Für gespeicherte Filter, E-Mails und Erinnerungen des Servers. Die App zeigt Zeiten in der Zeitzone dieses Geräts.",
+  "@accountSettingsTimezoneHelp": {
+    "description": "Help line under the Time zone row in Account settings. The app places a filter's dates (now/d, bare dates) in this zone, on the device and in what it asks the server for; while the setting is empty (The server's default), in the device's zone. The server uses the setting for its emails and reminders."
+  },
   "accountSettingsTimezoneSearch": "Zeitzonen durchsuchen",
   "accountSettingsTimezoneDevice": "Dieses Gerät",
   "accountSettingsTimezoneSameAsDevice": "Gleiche Zeit wie dieses Gerät",
@@ -5355,6 +5537,33 @@
   "avatarUploaded": "Foto hochgeladen",
   "avatarCropTitle": "Dein neuer Avatar",
   "avatarCropHint": "Ziehe das Foto, um es zu verschieben, und zoome mit zwei Fingern. Das Quadrat wird dein Avatar.",
+  "@avatarCropHint": {
+    "description": "Hint below the photo and its zoom and arrow buttons on the page that crops a new avatar."
+  },
+  "avatarCropZoomOut": "Herauszoomen",
+  "@avatarCropZoomOut": {
+    "description": "Button on the avatar crop page that shows more of the photo in the square."
+  },
+  "avatarCropZoomIn": "Heranzoomen",
+  "@avatarCropZoomIn": {
+    "description": "Button on the avatar crop page that shows less of the photo, larger, in the square."
+  },
+  "avatarCropShowLeft": "Mehr links zeigen",
+  "@avatarCropShowLeft": {
+    "description": "Arrow button on the avatar crop page that shifts the photo so that more of its left side is in the square."
+  },
+  "avatarCropShowAbove": "Mehr oben zeigen",
+  "@avatarCropShowAbove": {
+    "description": "Arrow button on the avatar crop page that shifts the photo so that more of its top is in the square."
+  },
+  "avatarCropShowBelow": "Mehr unten zeigen",
+  "@avatarCropShowBelow": {
+    "description": "Arrow button on the avatar crop page that shifts the photo so that more of its bottom is in the square."
+  },
+  "avatarCropShowRight": "Mehr rechts zeigen",
+  "@avatarCropShowRight": {
+    "description": "Arrow button on the avatar crop page that shifts the photo so that more of its right side is in the square."
+  },
   "avatarCropUpload": "Hochladen",
   "avatarUploading": "Wird hochgeladen …",
   "avatarImageUnusable": "Dieses Bild kann nicht verwendet werden. Wähle ein PNG- oder JPEG-Foto.",
@@ -5967,6 +6176,36 @@
       }
     }
   },
+  "upcomingTodaySemantics": "Heute, {day}, {count, plural, =0{Nichts offen} one{{count} Offen} other{{count} Offen}}",
+  "@upcomingTodaySemantics": {
+    "description": "Screen reader: label of today's day in Upcoming's day strip, which is shown tonal.",
+    "placeholders": {
+      "day": {
+        "type": "String",
+        "example": "Wed, Oct 14"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "2"
+      }
+    }
+  },
+  "upcomingPastDaySemantics": "{day}, {count, plural, =0{Nichts offen} one{{count} Überfällig} other{{count} Überfällig}}",
+  "@upcomingPastDaySemantics": {
+    "description": "Screen reader: label of a day before today in Upcoming's day strip: every open task due that day is overdue, which the strip shows with red dots.",
+    "placeholders": {
+      "day": {
+        "type": "String",
+        "example": "Mon, Oct 12"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "1"
+      }
+    }
+  },
   "upcomingShowDayHint": "Nur diesen Tag anzeigen",
   "@upcomingShowDayHint": {
     "description": "Screen reader: hint of a day in Upcoming's day strip that is not selected."
@@ -6112,6 +6351,18 @@
     "description": "Screen reader text of a comment while its edit or deletion is on the way."
   },
   "commentEditorTitle": "Kommentar bearbeiten",
+  "commentEditorLeaveTitle": "Kommentar speichern?",
+  "@commentEditorLeaveTitle": {
+    "description": "Title of the dialog when the user leaves the editor of one of their comments with changes that are not saved; its buttons are Keep editing, Discard and Save."
+  },
+  "commentEditorLeaveBody": "Deine Änderungen am Kommentar sind noch nicht gespeichert.",
+  "@commentEditorLeaveBody": {
+    "description": "Body of the dialog when the user leaves the editor of one of their comments with changes that are not saved."
+  },
+  "commentEditorRestoreBody": "Du hast diesen Kommentar mit Änderungen hinterlassen, die nicht gespeichert wurden.",
+  "@commentEditorRestoreBody": {
+    "description": "Body of the dialog Restore unsaved changes? in the editor of one of the user's comments: the app kept changes from an earlier edit of this comment that was not saved, for example because the app was ended. Its buttons are Discard and Restore."
+  },
   "commentEmptyRefused": "Ein Kommentar kann nicht leer sein",
   "commentsArchivedNote": "Dieses Projekt ist archiviert, deshalb können seine Kommentare nicht geändert werden.",
   "commentsReadOnlyNote": "Du kannst diese Aufgabe nur lesen.",
@@ -6121,7 +6372,7 @@
   "commentFailedTooLong": "Dieser Kommentar ist zu lang.",
   "commentFailedUnconfirmed": "Der Server hat nicht geantwortet. Schau in die Kommentare, bevor du noch einmal sendest.",
   "@commentFailedUnconfirmed": {
-    "description": "A comment write timed out: it may have arrived."
+    "description": "Sending or saving a comment timed out or lost its connection before the answer arrived: it may have arrived."
   },
   "commentFailedSend": "Der Kommentar konnte nicht gesendet werden. Versuche es später erneut.",
   "commentFailedSave": "Der Kommentar konnte nicht gespeichert werden. Versuche es später erneut.",
@@ -6133,7 +6384,10 @@
     "description": "Hint in the field for any emoji in the add-reaction sheet; the system keyboard offers them."
   },
   "reactionOtherAdd": "Hinzufügen",
-  "reactionTooLong": "Höchstens 20 Zeichen",
+  "reactionTooLong": "Maximal 20 Zeichen eingeben.",
+  "@reactionTooLong": {
+    "description": "Error under the field for any emoji in the add-reaction sheet; a reaction holds at most 20 characters."
+  },
   "reactionAddMine": "deine Reaktion hinzufügen",
   "@reactionAddMine": {
     "description": "Screen reader hint for a tap on a reaction chip the user has not reacted with."
@@ -6289,6 +6543,16 @@
       }
     }
   },
+  "shareRemoveOwnTeamBody": "Die Mitglieder von {name}, Sie eingeschlossen, verlieren den Zugang zu diesem Projekt und seinen Projekten auf einmal, es sei denn, sie haben es auf andere Weise.",
+  "@shareRemoveOwnTeamBody": {
+    "description": "Body of the confirmation for removing the access of a team the user is in to a project; name is the team's name, for example Design.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Design"
+      }
+    }
+  },
   "shareCleanupOthersIntro": "In den Projekten, die sie nicht mehr erreichen, löscht der Server außerdem:",
   "shareCleanupOthersAssignments": "ihre Aufgabenzuweisungen",
   "shareCleanupOthersSubscriptions": "ihre Abonnements von Aufgaben und Projekten",
@@ -6335,6 +6599,16 @@
   "sharePeopleSearchOffline": "Die Suche nach Personen braucht eine Verbindung.",
   "sharePeopleSearchFailed": "Die Suche hat nicht geklappt. Versuch es noch einmal.",
   "shareTeamsFilter": "Teams filtern",
+  "shareTeamsFilterEmpty": "Kein Team passt zu „{query}“.",
+  "@shareTeamsFilterEmpty": {
+    "description": "In the Add team sheet of a project's share page when the filter matches no team; query is what was typed, for example des.",
+    "placeholders": {
+      "query": {
+        "type": "String",
+        "example": "des"
+      }
+    }
+  },
   "shareTeamsLoading": "Teams werden geladen …",
   "shareTeamsNoneToAdd": "Kein weiteres Team zum Hinzufügen. Du kannst die Teams hinzufügen, in denen du Mitglied bist.",
   "shareTeamsNoneToAddPublic": "Kein weiteres Team zum Hinzufügen. Du kannst die Teams hinzufügen, in denen du Mitglied bist, und öffentliche Teams.",
@@ -6410,6 +6684,9 @@
   "linkShareQrHint": "Scanne ihn mit der Kamera eines Smartphones, um das Projekt zu öffnen.",
   "shareFailureOffline": "Dafür braucht es eine Verbindung.",
   "shareFailureUnconfirmed": "Der Server hat nicht rechtzeitig geantwortet. Prüf die Liste, bevor du es noch einmal versuchst.",
+  "@shareFailureUnconfirmed": {
+    "description": "A change to a project's shares (a person, a team or a link) timed out or lost its connection before the answer arrived; the server may have made it, and the list is read again."
+  },
   "shareFailureForbidden": "Nur Projekt-Admins können ändern, wer Zugriff hat.",
   "shareFailureAlreadyShared": "Diese Person hat schon Zugriff oder ihr gehört das Projekt.",
   "shareFailureUnknownUser": "Es gibt niemanden mit diesem Anmeldenamen.",
@@ -6420,9 +6697,12 @@
   "shareFailureInvalid": "Der Server hat das nicht angenommen.",
   "shareFailureGeneric": "Das hat nicht geklappt. Versuch es noch einmal.",
   "shareReadOnlyProjectNote": "Nur lesen: Du kannst dieses Projekt sehen, aber nicht ändern.",
+  "@shareReadOnlyProjectNote": {
+    "description": "Note above the task list of a project the user may only read, above the fields of the task edit page for a task in it, and the message when saving such a task's description is refused."
+  },
   "shareTaskReadOnly": "Nur lesen",
   "@shareTaskReadOnly": {
-    "description": "Spoken for a task's done checkbox in a project the user may only read."
+    "description": "Screen reader hint and tooltip of a task's done checkbox in a project the user may only read."
   },
   "accountOrganiseHeading": "Organisieren",
   "@accountOrganiseHeading": {
@@ -6459,7 +6739,7 @@
   },
   "labelsCreatedBy": "Von {name}",
   "@labelsCreatedBy": {
-    "description": "Who created another person's label.",
+    "description": "Who created a label: on the labels page for another person's label, and as the tooltip of a label suggestion in the filter builder when another label has the same title (also the user's own).",
     "placeholders": {
       "name": {
         "type": "String",
@@ -6537,6 +6817,9 @@
   "labelsColour": "Farbe",
   "labelsCustomColour": "Eigene Farbe",
   "labelsCustomColourHelper": "Sechs Hex-Ziffern, etwa 1973ff",
+  "@labelsCustomColourHelper": {
+    "description": "Helper under the Custom color field of the label form; 1973ff is an example value and stays as it is."
+  },
   "labelsCustomColourInvalid": "Gib drei oder sechs Hex-Ziffern ein.",
   "labelsDescription": "Beschreibung",
   "labelsNoDescription": "Keine Beschreibung",
@@ -6807,6 +7090,14 @@
   "teamForbidden": "Das dürfen nur Team-Admins.",
   "teamAlreadyMember": "Diese Person ist schon Mitglied des Teams.",
   "teamLastMemberRefused": "Das letzte Mitglied kann ein Team nicht verlassen. Lösch stattdessen das Team.",
+  "teamLeaveOnlyAdminRefused": "Du bist jetzt der einzige Administrator dieses Teams. Mach jemanden anderen zum Admin, bevor du gehst.",
+  "@teamLeaveOnlyAdminRefused": {
+    "description": "Snackbar after Leave team when the team, read again just before leaving, shows that the user has become its only admin, for example because another admin left meanwhile."
+  },
+  "teamLeaveLastMemberRefused": "Du bist jetzt das letzte Mitglied dieses Teams und kannst es nicht verlassen.",
+  "@teamLeaveLastMemberRefused": {
+    "description": "Snackbar after Leave team when the team, read again just before leaving, shows that the user, who is not its admin, has become its last member, for example because everyone else left meanwhile. The server never removes the last member, and only an admin can delete the team."
+  },
   "teamExternalRefused": "Aus einem Team, das von der Anmeldung deiner Organisation verwaltet wird, können keine Mitglieder entfernt werden.",
   "teamUnknownUser": "Diese Person gibt es auf diesem Server nicht.",
   "teamNotMember": "Diese Person ist nicht mehr im Team.",
@@ -6867,6 +7158,28 @@
   "@trashProjectsEmptyBody": {
     "description": "Body of the empty Projects tab of the trash page. The server lists a project in the trash only to its admins."
   },
+  "trashTasksCut": "{count, plural, one{Zeige die {count} zuletzt gelöschte Aufgabe. Ältere sind immer noch im Papierkorb.} other{Zeige die {count} zuletzt gelöschte Aufgaben. Ältere Aufgaben befinden sich noch im Papierkorb.}}",
+  "@trashTasksCut": {
+    "description": "Line below the last row of the Tasks tab of the trash page when the trash holds more tasks than the app lists: the app reads at most 200 pages of it, 10,000 tasks at the server's default page size, newest deletion first. count is how many tasks the tab lists, for example 10000. Like savedFilterDoneLimited.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "10000"
+      }
+    }
+  },
+  "trashProjectsCut": "{count, plural, one{Zeige das {count} zuletzt gelöschtes Projekt. Ältere Projekte befinden sich noch im Papierkorb.} other{Zeige die {count} zuletzt gelöschte Projekte. Ältere Projekte befinden sich noch im Papierkorb.}}",
+  "@trashProjectsCut": {
+    "description": "Line below the last row of the Projects tab of the trash page when the trash holds more projects than the app lists, as trashTasksCut. count is how many projects the tab lists, for example 10000.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "10000"
+      }
+    }
+  },
   "trashDeletedBy": "Gelöscht {when} von {name}",
   "@trashDeletedBy": {
     "description": "Line of a task or project on the trash page: when it was deleted, and by whom.",
@@ -6913,7 +7226,7 @@
   },
   "trashDeletedForGoodIn": "{days, plural, =0{Wird heute endgültig gelöscht} one{Wird in {days} Tag endgültig gelöscht} other{Wird in {days} Tagen endgültig gelöscht}}",
   "@trashDeletedForGoodIn": {
-    "description": "Line of a task or project on the trash page: the whole days left until the server deletes it forever.",
+    "description": "Line of a task or project on the trash page: the whole days left until the server deletes it forever. 0: the 30 days are over and the server deletes it at its next hourly cleanup; it can still be restored until then.",
     "placeholders": {
       "days": {
         "type": "int",
@@ -7119,19 +7432,19 @@
   },
   "shareLowerOwnAccessTitle": "Deinen eigenen Zugriff einschränken?",
   "@shareLowerOwnAccessTitle": {
-    "description": "Confirmation title when admins choose a lower permission on their own share row."
+    "description": "Confirmation title when admins choose a lower permission on their own share row, or on the row of a team they are in."
   },
   "shareLowerOwnAccessAdminBody": "Danach kannst du womöglich nicht mehr ändern, wer Zugriff auf dieses Projekt hat, und es auch nicht selbst rückgängig machen.",
   "@shareLowerOwnAccessAdminBody": {
-    "description": "Body of the confirmation when users lower their own share from admin."
+    "description": "Body of the confirmation when users lower their own share, or that of a team they are in, from admin."
   },
   "shareLowerOwnAccessWriteBody": "Danach kannst du dieses Projekt und seine Aufgaben womöglich nicht mehr ändern.",
   "@shareLowerOwnAccessWriteBody": {
-    "description": "Body of the confirmation when users lower their own share from read & write to read only."
+    "description": "Body of the confirmation when users lower their own share, or that of a team they are in, from read & write to read only."
   },
   "shareLowerOwnAccessConfirm": "Zugriff einschränken",
   "@shareLowerOwnAccessConfirm": {
-    "description": "Confirm button of the dialog that lowers the user's own share."
+    "description": "Confirm button of the dialog that lowers the user's own share, or that of a team they are in."
   },
   "shareRemovedSelf": "Du hast dich entfernt",
   "@shareRemovedSelf": {
@@ -7139,7 +7452,7 @@
   },
   "shareNoAccessTitle": "Du hast keinen Zugriff mehr auf dieses Projekt",
   "@shareNoAccessTitle": {
-    "description": "Share page title text once the project is gone from the device after users removed their own share."
+    "description": "Share page title text once the project is gone from the device after users removed their own share, or that of a team they are in."
   },
   "shareNoAccessBody": "Es ist von diesem Gerät verschwunden. Jemand mit Zugriff kann es wieder mit dir teilen.",
   "@shareNoAccessBody": {
@@ -7289,7 +7602,7 @@
   },
   "projectTimelineEmptyBody": "Wähle einen anderen Zeitraum oder zeige Aufgaben ohne Datum an.",
   "@projectTimelineEmptyBody": {
-    "description": "Below the empty timeline's title while tasks without dates are hidden."
+    "description": "Below the empty timeline's title while tasks without dates are hidden. Show undated is the name of the filter chip above the timeline (projectTimelineShowUndated)."
   },
   "projectTimelineEmptyRangeBody": "Wähle einen anderen Zeitraum.",
   "@projectTimelineEmptyRangeBody": {
@@ -7421,7 +7734,7 @@
   },
   "guestOpenLinkAgain": "Link erneut öffnen",
   "@guestOpenLinkAgain": {
-    "description": "Badge of a guest access the server ended, and the action of its banner on the Account tab."
+    "description": "Badge of a guest access the server ended, and the action of its banner on the Account tab; screen readers also hear it after the Account tab's name, for the dot the tab then carries."
   },
   "guestReauthTitle": "Gastzugang beendet",
   "@guestReauthTitle": {
@@ -7477,9 +7790,13 @@
   },
   "guestNoteCanView": "Du kannst die Aufgaben, Kommentare und Anhänge dieses Projekts ansehen.",
   "guestNoteCanChange": "Du kannst die Aufgaben dieses Projekts ansehen und ändern, kommentieren und Anhänge hinzufügen.",
+  "guestNoteArchived": "Das Projekt ist archiviert, sodass du nur seine Aufgaben, Kommentare und Anhänge ansehen können.",
+  "@guestNoteArchived": {
+    "description": "The guest note on the Account tab of a link share when the shared project is archived, in place of guestNoteCanView or guestNoteCanChange, whatever the link allows."
+  },
   "guestNoteNeedsAccount": "Account-Einstellungen, Labels, Teams, Favoriten, Reaktionen und Aktivitäten brauchen einen eigenen Account.",
   "@guestNoteNeedsAccount": {
-    "description": "The guest note on the Account tab of a link share, after guestNoteCanView or guestNoteCanChange: what a guest of a shared link cannot use. Activity is the page the Overview's bell opens (activityTitle)."
+    "description": "The guest note on the Account tab of a link share, after guestNoteCanView, guestNoteCanChange or guestNoteArchived: what a guest of a shared link cannot use. Activity is the page the Overview's bell opens (activityTitle)."
   },
   "guestRemove": "Gastzugang entfernen",
   "@guestRemove": {
@@ -7503,6 +7820,15 @@
   "guestRemoveDialogPendingChangesOpenLinkFirst": "{count, plural, one{{count} Änderung wurde noch nicht an den Server gesendet und geht verloren; wechsle vorher zu diesem Gastzugang, öffne den Link erneut und tippe auf „Jetzt senden“, um sie zu behalten.} other{{count} Änderungen wurden noch nicht an den Server gesendet und gehen verloren; wechsle vorher zu diesem Gastzugang, öffne den Link erneut und tippe auf „Jetzt senden“, um sie zu behalten.}}",
   "@guestRemoveDialogPendingChangesOpenLinkFirst": {
     "description": "In the dialog for removing a link-share guest access the server ended, when its changes have not reached the server yet; count is how many, for example 3.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "guestRemoveActiveDialogPendingChangesOpenLinkFirst": "{count, plural, one{{count} Änderung wurde noch nicht an den Server gesendet und wird verloren gehen; Öffne den Link erneut und tippe auf \"Jetzt senden\", um ihn zu behalten.} other{{count} Änderungen wurden noch nicht an den Server gesendet und werden verloren gehen; öffnen Sie den Link erneut und tippen Sie auf \"Jetzt senden\", um ihn zu behalten.}}",
+  "@guestRemoveActiveDialogPendingChangesOpenLinkFirst": {
+    "description": "Like guestRemoveDialogPendingChangesOpenLinkFirst, for the current guest access after the server ended it, removed from its own Account tab: it must open the shared link again before Send now can send; count is how many, for example 3.",
     "placeholders": {
       "count": {
         "type": "int"
@@ -7809,7 +8135,7 @@
   },
   "guestAccessEndedOnDeviceNotificationBody": "Der Gastzugang zu {host} ist auf diesem Gerät beendet. Die App kann das Projekt erst wieder synchronisieren, wenn du den geteilten Link erneut öffnest.",
   "@guestAccessEndedOnDeviceNotificationBody": {
-    "description": "Body of the OS notification (title guestAccessEndedNotificationTitle) when a link-share guest's access ended on this device, not on the server: its secure storage held the shared link no more or could not read it for a day; host is the server's address, for example tasks.example.com.",
+    "description": "Body of the OS notification (title guestAccessEndedNotificationTitle, or notificationContentGuestAccessEndedTitle while the privacy setting hides task titles) when a link-share guest's access ended on this device, not on the server: its secure storage held the shared link no more or could not read it for a day; host is the server's address, for example tasks.example.com.",
     "placeholders": {
       "host": {
         "type": "String",
@@ -7820,6 +8146,16 @@
   "guestDataFailureAccessEnded": "Dein Gastzugang auf {host} ist beendet. Öffne den Link im Tab „Account“ erneut.",
   "@guestDataFailureAccessEnded": {
     "description": "A load or refresh of a link-share guest failed because the server ended its access.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "tasks.example.com"
+      }
+    }
+  },
+  "guestDataFailureAccessEndedOnAccountTab": "Dein Gastzugang auf {host} ist beendet. Öffnen Sie den Link oben auf diesem Tab erneut.",
+  "@guestDataFailureAccessEndedOnAccountTab": {
+    "description": "Like guestDataFailureAccessEnded, in the Account tab's Sync section, whose banner at the top of the tab has the way to open the shared link again; host is the server's address.",
     "placeholders": {
       "host": {
         "type": "String",
@@ -8037,6 +8373,10 @@
   "@widgetConfigureTitle": {
     "description": "Title of the page that sets up a placed widget (Android)."
   },
+  "widgetConfigureLoading": "Lade Widget…",
+  "@widgetConfigureLoading": {
+    "description": "Shown on the widget setup page while it reads the widget's setup and the accounts."
+  },
   "widgetConfigureAccountHeading": "Account",
   "@widgetConfigureAccountHeading": {
     "description": "Heading of the account choice on the widget setup page."
@@ -8072,6 +8412,10 @@
   "widgetConfigurePreviewNone": "Noch keine Vorschau",
   "@widgetConfigurePreviewNone": {
     "description": "When the widget's preview cannot be built."
+  },
+  "widgetConfigurePreviewLoading": "Vorschau wird geladen…",
+  "@widgetConfigurePreviewLoading": {
+    "description": "Screen reader: the spinner of the widget setup page's preview while the preview is built."
   },
   "widgetConfigureSave": "Speichern",
   "@widgetConfigureSave": {
@@ -8120,6 +8464,10 @@
   "notificationContentActivityTitle": "Neue Aktivität",
   "@notificationContentActivityTitle": {
     "description": "Title of an activity notification (comment, assignment, mention) while the privacy setting hides task titles from notifications."
+  },
+  "notificationContentGuestAccessEndedTitle": "Gastzugang beendet",
+  "@notificationContentGuestAccessEndedTitle": {
+    "description": "Title of the OS notification when a link-share guest's access ended, on the server or on this device, while the privacy setting hides task titles from notifications: it names neither the share nor the shared project (guestAccessEndedNotificationTitle names them otherwise)."
   },
   "privacyTitle": "Privatsphäre",
   "@privacyTitle": {
@@ -9459,7 +9807,7 @@
   },
   "actionFailureSessionEnded": "Deine Sitzung ist beendet. Melde dich im Tab „Account“ erneut an.",
   "@actionFailureSessionEnded": {
-    "description": "Snackbar or inline error after an action failed because the account's session on the server has ended; the Account tab has the way to sign in again. Like dataFailureSessionEnded without the server's name."
+    "description": "Snackbar or inline error after an action failed because the account's session on the server has ended; the Account tab has the way to sign in again. Like dataFailureSessionEnded without the server's name. Also on a line of its own after the task sheet's note on what it could not load, such as taskDetailDetailsFailed."
   },
   "actionFailureRateLimited": "Der Server begrenzt Anfragen gerade. Warte eine Minute und versuche es dann noch einmal.",
   "@actionFailureRateLimited": {
@@ -9467,7 +9815,7 @@
   },
   "actionFailureGuestAccessEnded": "Dein Gastzugang ist beendet. Öffne den Link im Tab „Account“ erneut.",
   "@actionFailureGuestAccessEnded": {
-    "description": "Snackbar or inline error for a guest (someone who opened a shared link) after an action failed because the shared link no longer works. Like guestDataFailureAccessEnded without the server name."
+    "description": "Snackbar or inline error for a guest (someone who opened a shared link) after an action failed because the shared link no longer works. Like guestDataFailureAccessEnded without the server name. Also on a line of its own after the task sheet's note on what it could not load, such as taskDetailDetailsFailed, whenever the server ended the guest's access, for example because the share now asks for a password."
   },
   "actionFailureSignInUnreadable": "Der sichere Speicher deines Geräts konnte deine Anmeldung nicht lesen, deshalb wurde nichts an den Server gesendet.",
   "@actionFailureSignInUnreadable": {
@@ -9479,7 +9827,7 @@
   },
   "actionFailureConnectionSettings": "Die Verbindungseinstellungen dieses Servers haben die Anfrage gestoppt. Prüfe sie im Tab „Account“ unter „Verbindung“.",
   "@actionFailureConnectionSettings": {
-    "description": "Snackbar or inline note after a change or a search failed because the server's stored connection settings stopped the request: a client certificate the server refused or that is missing, unencrypted connections not allowed, or settings not available yet, incomplete or unreadable. Not a missing connection; trying again at once does not help. Connection (connectionTitle) is the Account tab's entry to the settings."
+    "description": "Snackbar or inline note after a change, a search or a read failed because the server's stored connection settings stopped the request: a client certificate the server refused or that is missing, unencrypted connections not allowed, or settings not available yet, incomplete or unreadable. Not a missing connection; trying again at once does not help. After a read (a task's attachments, reactions or comments, an image, the assignee search) it follows on a line of its own the note that says what could not be loaded; on the account settings and avatar pages it stands alone above the settings. Connection (connectionTitle) is the Account tab's entry to the settings."
   },
   "attachmentFileMissing": "Die Datei fehlt auf dem Server.",
   "@attachmentFileMissing": {
@@ -9488,6 +9836,16 @@
   "attachmentDownloadForbidden": "Du hast keinen Zugriff mehr auf diesen Anhang.",
   "@attachmentDownloadForbidden": {
     "description": "Snackbar after downloading an attachment failed because the user no longer has access to its task."
+  },
+  "attachmentDownloadTooLarge": "Die Datei ist zu groß für die App: Sie lädt Dateien bis zu {limit} herunter. Sie können sie im Web herunterladen.",
+  "@attachmentDownloadTooLarge": {
+    "description": "Snackbar after opening, sharing or saving an attachment failed because the file is larger than the most the app downloads; limit is that size, for example 1024 MB. The web is Vikunja's web app.",
+    "placeholders": {
+      "limit": {
+        "type": "String",
+        "example": "1024 MB"
+      }
+    }
   },
   "taskDuplicateForbidden": "Du darfst diesem Projekt keine Aufgaben hinzufügen.",
   "@taskDuplicateForbidden": {
@@ -9820,6 +10178,10 @@
   "selectionMarkNotDone": "Nicht erledigt",
   "@selectionMarkNotDone": {
     "description": "Button of the bar under a list while only done tasks are selected: marks them as not done."
+  },
+  "selectionDueDate": "Fällig am",
+  "@selectionDueDate": {
+    "description": "Button of the bar under a list while tasks are selected: sets the due date of the selected tasks. Under an icon in one of five buttons, about 68 dp wide on a small phone: one short word where the language has one, for example German Fällig. A word wider than the button makes the whole label smaller."
   },
   "selectionMove": "Verschieben",
   "@selectionMove": {
@@ -10298,6 +10660,16 @@
       "time": {
         "type": "String",
         "example": "5pm"
+      }
+    }
+  },
+  "quickAddHintRepeatTooLong": "Der Server nimmt eine Wiederholung von höchstens 10 Jahren an, so dass “{repeat}” im Titel bleibt.",
+  "@quickAddHintRepeatTooLong": {
+    "description": "Hint under the New task sheet's title field when a line of the title has a repeat longer than the server takes, 10 years, so Quick Add Magic leaves it in that task's title and the task gets no repeat. Of several lines, it names the first such repeat. repeat is the repeat as typed, in Quick Add syntax, which stays English, for example every 11 years.",
+    "placeholders": {
+      "repeat": {
+        "type": "String",
+        "example": "every 11 years"
       }
     }
   },
