@@ -140,8 +140,16 @@ class CrowdinExportTest(unittest.TestCase):
         return os.path.join(project, self.arb_dir)
 
     def parity_test(self, project):
-        return run([self.flutter, 'test', '--no-pub', '--reporter', 'expanded',
-                    f'--dart-define=ARB_DIR={self.arb(project)}', 'test/l10n/arb_parity_test.dart'], APP)
+        argv = [self.flutter, 'test', '--no-pub', '--reporter', 'expanded',
+                f'--dart-define=ARB_DIR={self.arb(project)}', 'test/l10n/arb_parity_test.dart']
+        result = run(argv, APP)
+        if result.returncode != 0 and not result.stdout.strip():
+            # The job's first flutter test in app/ also builds the native
+            # assets, which failed on a runner once before any test ran.
+            print(f'flutter test failed before its tests ran; once more. Its stderr:\n{result.stderr}',
+                  file=sys.stderr)
+            result = run(argv, APP)
+        return result
 
     def test_the_export_is_shaped_as_crowdin_writes_it(self):
         self.assertLessEqual({'pt', 'pt_BR', 'zh', 'zh_Hant', 'sr_Latn', 'nb', 'gsw', 'eo'}, set(self.export))
@@ -169,7 +177,8 @@ class CrowdinExportTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         for locale in self.export:
             with self.subTest(locale):
-                self.assertIn(f'{locale} translates only English messages', result.stdout)
+                self.assertIn(f'{locale} translates only English messages', result.stdout,
+                              result.stdout + result.stderr)
 
     def test_l10n_progress_reports_each_share(self):
         result = run([sys.executable, '-I', PROGRESS, '--arb-dir', self.arb(self.project)], ROOT)
@@ -190,8 +199,8 @@ class CrowdinExportTest(unittest.TestCase):
         project = self.make_project('hyphen-name', lambda arb: os.rename(
             os.path.join(arb, 'app_pt_BR.arb'), os.path.join(arb, 'app_pt-BR.arb')))
         result = self.parity_test(project)
-        self.assertNotEqual(result.returncode, 0, result.stdout)
-        self.assertIn('app_pt-BR.arb', result.stdout)
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('app_pt-BR.arb', result.stdout, result.stdout + result.stderr)
 
     def test_a_hyphenated_locale_code_fails_gen_l10n(self):
         # What Crowdin writes when the template has @@locale.
