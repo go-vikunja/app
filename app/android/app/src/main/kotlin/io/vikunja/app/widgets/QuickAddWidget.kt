@@ -19,7 +19,6 @@ import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.appWidgetBackground
-import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.currentState
@@ -81,7 +80,7 @@ private fun QuickAddButton(state: QuickAddState) {
             .fillMaxSize()
             .appWidgetBackground()
             .background(colors.primaryContainer)
-            .cornerRadius(android.R.dimen.system_app_widget_background_radius)
+            .systemCorners()
             .clickable(actionStartActivity(WidgetLinks.intent(context, target)))
             .semantics { contentDescription = label },
         horizontalAlignment = Alignment.CenterHorizontally,

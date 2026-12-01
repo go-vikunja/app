@@ -1,16 +1,14 @@
 package io.vikunja.app
 
-import android.content.res.Resources
-
 // Android 12's splash screen theme, which the system keeps for the starts
 // that follow: the app's own theme rather than the system's dark mode.
 internal object LaunchTheme {
-    // Resources.ID_NULL puts back the manifest's LaunchTheme, which follows
-    // the system.
+    // 0, Resources.ID_NULL of Android 10, puts back the manifest's
+    // LaunchTheme, which follows the system.
     fun styleOf(theme: String?): Int? = when (theme) {
         "light" -> R.style.LightLaunchTheme
         "dark" -> R.style.DarkLaunchTheme
-        "system" -> Resources.ID_NULL
+        "system" -> 0
         else -> null
     }
 

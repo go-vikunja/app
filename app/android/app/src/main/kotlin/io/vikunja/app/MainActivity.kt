@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.activity.OnBackPressedCallback
+import androidx.annotation.RequiresApi
 import io.flutter.embedding.android.FlutterActivityLaunchConfigs.BackgroundMode
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.android.FlutterView
@@ -173,6 +174,7 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    @RequiresApi(Build.VERSION_CODES.O)
     private fun withoutFocusHighlight(view: View) {
         if (view is FlutterView) {
             view.defaultFocusHighlightEnabled = false

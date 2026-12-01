@@ -3,7 +3,9 @@ package io.vikunja.app.widgets
 import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
+import androidx.glance.appwidget.cornerRadius
 import androidx.glance.color.ColorProvider
 import androidx.glance.color.colorProviders
 
@@ -46,3 +48,11 @@ internal fun WidgetTheme(dynamicColor: Boolean, content: @Composable () -> Unit)
     val dynamic = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     GlanceTheme(colors = if (dynamic) GlanceTheme.colors else brandColors, content = content)
 }
+
+// Glance rounds a widget only from Android 12, with the launcher's radius.
+internal fun GlanceModifier.systemCorners(): GlanceModifier =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        cornerRadius(android.R.dimen.system_app_widget_background_radius)
+    } else {
+        this
+    }

@@ -109,7 +109,7 @@ private fun ListWidget(content: ListContent) {
             .fillMaxSize()
             .appWidgetBackground()
             .background(GlanceTheme.colors.widgetBackground)
-            .cornerRadius(android.R.dimen.system_app_widget_background_radius)
+            .systemCorners()
             .padding(8.dp),
     ) {
         when (content) {
