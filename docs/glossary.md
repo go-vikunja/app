@@ -98,7 +98,7 @@ The terms and the style of the app's texts in English and German ([Languages](de
   - boards: Spalte (bucket), Board (kanban view), Karte;
   - Bezeichner for an identifier (not Kennung);
   - Zugriff for access and Berechtigung for permission, not Rechte;
-  - accounts: Account, as in Vikunja's German translation instructions (der Account, die Accounts, Account-Einstellungen, Account-Passwort), never Konto; Anmeldename for the username, never Benutzername (both checked by `app/test/l10n/german_texts_test.dart`); anmelden/Anmeldung, abmelden; signing in again is „erneut anmelden“ („Melde dich erneut an.“), never „neu“, „wieder“ or „noch einmal anmelden“ (released store changelogs stay as published); a session the server ended is "beendet", not "abgelaufen";
+  - accounts: Account, as in Vikunja's German translation instructions (der Account, die Accounts, Account-Einstellungen, Account-Passwort), never Konto; Anmeldename for the username, never Benutzername; anmelden/Anmeldung, abmelden; signing in again is „erneut anmelden“ („Melde dich erneut an.“), never „neu“, „wieder“ or „noch einmal anmelden“ (released store changelogs stay as published); a session the server ended is "beendet", not "abgelaufen";
   - Synchronisierung; „Synchronisierung im Hintergrund“, never „Hintergrundsynchronisierung“; one background run is a „Durchlauf“, which the system „abgebrochen“ or the app „zurückgestellt“ has (never „verschoben“, which stays for moving);
   - „der sichere Speicher deines Geräts“ for the Keychain or Keystore; the stored sign-in is „die Anmeldung“ (bei {host}), which the app „erneuert“ („Erneuerung“);
   - Zeitraum for a date range („Zeitraum wählen“), never Datumsbereich; „Eigener Zeitraum …“ for a custom one, never „Benutzerdefiniert“; Standort for where a photo or video was taken;
@@ -110,11 +110,11 @@ The terms and the style of the app's texts in English and German ([Languages](de
   - Linkfreigabe(n) for a link share and the server's link sharing; „geteilter Link“ for what a guest opens;
   - Voreinstellungen for the account defaults, Vorlagen for the API token presets;
   - Hintergrundnutzung for Android's battery switch, as Android names it („erlaube … die Hintergrundnutzung“), never „Hintergrundaktivität“; iOS's Background App Refresh is „Hintergrundaktualisierung“;
-  - Gerät for the device, also in the connect tagline; Smartphone for another phone (`linkShareQrHint`); never Handy (`german_texts_test.dart`);
+  - Gerät for the device, also in the connect tagline; Smartphone for another phone (`linkShareQrHint`); never Handy;
   - Startbildschirm (Home-Bildschirm only in iOS steps);
   - 12-/24-Stunden-Format;
   - "die Person, die den Server betreut" for whoever runs the server;
-  - the app's pages on the website: Hilfe (the support page, „Hilfe und Fehler melden“), Datenschutzerklärung, Impressum; Fehler also for a bug („einen Fehler melden“, „wenn du einen Fehler meldest“), never „Fehlermeldung“, which reads as a message the app shows (`app/test/l10n/german_texts_test.dart`);
+  - the app's pages on the website: Hilfe (the support page, „Hilfe und Fehler melden“), Datenschutzerklärung, Impressum; Fehler also for a bug („einen Fehler melden“, „wenn du einen Fehler meldest“), never „Fehlermeldung“, which reads as a message the app shows;
   - Lizenz: die MIT-Lizenz; die App „ist Open Source unter der MIT-Lizenz“; Name und Logo „gehören dem Vikunja-Projekt“ und „stehen nicht unter der MIT-Lizenz“.
   - Absturzberichte for the crash reports („Absturzberichte senden“, „erlauben“, „abschalten“), never „Telemetrie“ or „Diagnosedaten“ (for Crowdin).
   - Support-Details, plural, for the support details („die Support-Details“; the row and the page „Support-Details“).
