@@ -130,6 +130,49 @@ void main() {
     expect(find.text(en.homeSignOut), findsOneWidget);
   });
 
+  testWidgets('an account on the host of another over the other scheme is '
+      'named with its scheme, in the header, the list and the dialog', (
+    tester,
+  ) async {
+    await accounts.seed(withCarol: false);
+    await seedUser(
+      accounts.auth,
+      insecureServer(root: 'http://tasks.example.org/vikunja'),
+      userId: 10,
+      username: 'dave',
+      displayName: 'Dave',
+    );
+    await accounts.pump(tester);
+    await openTab(tester, en.tabAccount);
+
+    expect(
+      find.text(en.accountSubtitle('alice', 'https://tasks.example.org')),
+      findsOneWidget,
+    );
+    expect(
+      inSection(
+        find.text(en.accountSubtitle('dave', 'http://tasks.example.org')),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      inSection(find.text(en.accountSubtitle('bob', 'vikunja.example.com'))),
+      findsOneWidget,
+    );
+
+    await openRemoveDialog(tester, 'Dave');
+
+    expect(
+      find.textContaining(
+        en.signOutDialogBody(
+          en.signOutDialogAccount('Dave', 'dave'),
+          'http://tasks.example.org',
+        ),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('removing an account whose session ended says it needs a new '
       'sign-in before its changes can be sent', (tester) async {
     await accounts.seed(withCarol: false, bobNeedsReauth: true);

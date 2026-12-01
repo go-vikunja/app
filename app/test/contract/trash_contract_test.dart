@@ -221,6 +221,7 @@ void main() {
       expect(restored.id, gardenId);
       expect(restored.title, 'Garden');
       expect((await db.projectsDao.loadProject(gardenId))!.title, 'Garden');
+      await engine.refreshAfterWrite();
       expect(
         (await db.projectsDao.loadProject(bedsId))!.parentProjectId,
         gardenId,

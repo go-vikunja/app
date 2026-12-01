@@ -9,6 +9,7 @@ import 'package:vikunja_mobile/core/repositories/label_repository.dart';
 import 'package:vikunja_mobile/core/repositories/task_repository.dart';
 import 'package:vikunja_mobile/core/repositories/user_repository.dart';
 import 'package:vikunja_mobile/core/text/task_title_limit.dart';
+import 'package:vikunja_mobile/features/projects/application/project_tree.dart';
 import 'package:vikunja_mobile/features/quick_add/application/project_references.dart';
 import 'package:vikunja_mobile/features/quick_add/application/quick_add_grammar.dart';
 import 'package:vikunja_mobile/features/quick_add/application/quick_add_lines.dart';
@@ -521,12 +522,12 @@ final class LocalQuickAddService implements QuickAddService {
   // Archived projects and those the user may only read would refuse the
   // task.
   List<Project> get _selectableProjects => [
-    for (final row in selectableProjects(writableProjects(_snapshot.projects)))
-      row.node.project,
+    for (final row in selectableProjects(_snapshot.projects)) row.node.project,
   ];
 
   List<Project> get _unarchivedProjects => [
-    for (final row in selectableProjects(_snapshot.projects)) row.node.project,
+    for (final project in outsideArchivedTrees(_snapshot.projects))
+      if (!project.isPseudo) project,
   ];
 
   Label? _labelTitled(String title) {

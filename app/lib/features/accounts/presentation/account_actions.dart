@@ -100,6 +100,7 @@ Future<bool?> _removeAccount(
       connectionSettings: storedSettings,
       title: title,
       reason: reason,
+      registered: accounts?.accounts ?? const [],
     );
     if (!choice.confirmed || !context.mounted) return choice.confirmed;
     forgetConnectionSettings = choice.forgetConnectionSettings;

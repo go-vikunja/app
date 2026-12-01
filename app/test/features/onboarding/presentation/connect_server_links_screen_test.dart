@@ -419,6 +419,40 @@ void main() {
       expect(find.byType(UpcomingScreen), findsOneWidget);
     });
 
+    testWidgets('on a plain http server keeps the link in the field and '
+        'says it opens it once the user accepted http', (tester) async {
+      connector = FakeServerConnector.succeeding(insecureServer());
+      auth.linkShareGateway.serve(token, password: 'tomato');
+      await pump(tester);
+      final link = shareLink(base: 'http://192.168.1.20:3456/');
+
+      await submit(tester, link);
+      await tester.pumpAndSettle();
+      final answer = auth.linkShareGateway.holdNextAuthentication();
+      await tester.tap(find.text(en.insecureDialogContinue));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text(link), findsOneWidget);
+      expect(
+        find.text(
+          en.guestConnectingTo('http://192.168.1.20:3456/share/xxxx…/auth'),
+        ),
+        findsOneWidget,
+      );
+
+      answer.complete();
+      await tester.pumpAndSettle();
+      Navigator.of(tester.element(find.byType(SharePasswordSheet))).pop();
+      await tester.pumpAndSettle();
+      // Continue opens the link again, not the server's sign-in.
+      expect(find.text(link), findsOneWidget);
+      await tester.tap(_continueButton);
+      await tester.pumpAndSettle();
+      expect(find.byType(SharePasswordSheet), findsOneWidget);
+      expect(find.byType(ServerOverviewScreen), findsNothing);
+    });
+
     testWidgets('that is gone says so', (tester) async {
       auth.linkShareGateway.onAuthenticate = (_, _) async =>
           throw const LinkShareGone(code: 3006);

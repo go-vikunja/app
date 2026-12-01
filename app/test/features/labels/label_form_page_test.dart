@@ -23,6 +23,10 @@ void main() {
 
   Finder titleField() => find.widgetWithText(TextField, en.labelsTitleLabel);
   Finder hexField() => find.widgetWithText(TextField, en.labelsCustomColour);
+
+  String hexText(WidgetTester tester) =>
+      tester.widget<TextField>(hexField()).controller!.text;
+
   Finder action(String label) => find.widgetWithText(TextButton, label);
 
   bool enabled(WidgetTester tester, Finder button) =>
@@ -99,8 +103,26 @@ void main() {
       expect(find.text(en.labelsCustomColourInvalid), findsOneWidget);
       expect(enabled(tester, action(en.labelsCreate)), isFalse);
 
+      await tester.enterText(hexField(), '#3a86ff');
+      await tester.pump();
+      // The field's prefix is the '#', which is not typed twice.
+      expect(hexText(tester), '3a86ff');
+      expect(
+        tester.getSemantics(
+          find.bySemanticsLabel(en.taskEditColourSemantics('#3a86ff')),
+        ),
+        matchesSemantics(
+          label: en.taskEditColourSemantics('#3a86ff'),
+          isButton: true,
+          hasSelectedState: true,
+          isSelected: true,
+          hasTapAction: true,
+        ),
+      );
+
       await tester.enterText(hexField(), '#AbC');
       await tester.pump();
+      expect(hexText(tester), 'AbC');
       expect(find.text(en.labelsCustomColourInvalid), findsNothing);
       // The typed colour is offered as a swatch and chosen.
       expect(

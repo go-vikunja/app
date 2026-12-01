@@ -364,6 +364,7 @@ class _WidgetConfigurePageState extends ConsumerState<WidgetConfigurePage> {
                           for (final account in registry.accountsByRecency)
                             _AccountChoice(
                               entry: account,
+                              registered: registry.accounts,
                               selected: account.id == accountId,
                               onTap: _saving
                                   ? null
@@ -393,9 +394,15 @@ class _WidgetConfigurePageState extends ConsumerState<WidgetConfigurePage> {
 }
 
 class _AccountChoice extends StatelessWidget {
-  const new({required this.entry, required this.selected, this.onTap});
+  const new({
+    required this.entry,
+    required this.registered,
+    required this.selected,
+    this.onTap,
+  });
 
   final RegisteredAccount entry;
+  final List<RegisteredAccount> registered;
   final bool selected;
   final VoidCallback? onTap;
 
@@ -405,7 +412,9 @@ class _AccountChoice extends StatelessWidget {
     onTap: onTap,
     leading: AccountAvatar(entry: entry, radius: 20),
     title: Text(accountTitle(entry.account)),
-    subtitle: Text(accountSubtitleOf(context.l10n, entry)),
+    subtitle: Text(
+      accountSubtitleOf(context.l10n, entry, registered: registered),
+    ),
     trailing: selected ? const Icon(Icons.check) : null,
   );
 }

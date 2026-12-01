@@ -6541,6 +6541,16 @@
   "sharePeopleSearchOffline": "Searching for people needs a connection.",
   "sharePeopleSearchFailed": "Searching did not work. Try again.",
   "shareTeamsFilter": "Filter teams",
+  "shareTeamsFilterEmpty": "No team matches “{query}”.",
+  "@shareTeamsFilterEmpty": {
+    "description": "In the Add team sheet of a project's share page when the filter matches no team; query is what was typed, for example des.",
+    "placeholders": {
+      "query": {
+        "type": "String",
+        "example": "des"
+      }
+    }
+  },
   "shareTeamsLoading": "Loading teams…",
   "shareTeamsNoneToAdd": "No other team to add. You can add the teams you are a member of.",
   "shareTeamsNoneToAddPublic": "No other team to add. You can add the teams you are a member of and public teams.",
@@ -7019,6 +7029,14 @@
   "teamForbidden": "Only team admins can do this.",
   "teamAlreadyMember": "This person is already a member of the team.",
   "teamLastMemberRefused": "The last member can't leave a team. Delete the team instead.",
+  "teamLeaveOnlyAdminRefused": "You are now the only admin of this team. Make someone else admin before you leave.",
+  "@teamLeaveOnlyAdminRefused": {
+    "description": "Snackbar after Leave team when the team, read again just before leaving, shows that the user has become its only admin, for example because another admin left meanwhile."
+  },
+  "teamLeaveLastMemberRefused": "You are now the last member of this team and can't leave it.",
+  "@teamLeaveLastMemberRefused": {
+    "description": "Snackbar after Leave team when the team, read again just before leaving, shows that the user, who is not its admin, has become its last member, for example because everyone else left meanwhile. The server never removes the last member, and only an admin can delete the team."
+  },
   "teamExternalRefused": "Members can't be removed from a team managed by your organization's sign-in.",
   "teamUnknownUser": "There is no such user on this server.",
   "teamNotMember": "This person is no longer in the team.",
@@ -7711,9 +7729,13 @@
   },
   "guestNoteCanView": "You can view this project's tasks, comments and attachments.",
   "guestNoteCanChange": "You can view and change this project's tasks, comment and add attachments.",
+  "guestNoteArchived": "The project is archived, so you can only view its tasks, comments and attachments.",
+  "@guestNoteArchived": {
+    "description": "The guest note on the Account tab of a link share when the shared project is archived, in place of guestNoteCanView or guestNoteCanChange, whatever the link allows."
+  },
   "guestNoteNeedsAccount": "Account settings, labels, teams, favorites, reactions and activity need an account of your own.",
   "@guestNoteNeedsAccount": {
-    "description": "The guest note on the Account tab of a link share, after guestNoteCanView or guestNoteCanChange: what a guest of a shared link cannot use. Activity is the page the Overview's bell opens (activityTitle)."
+    "description": "The guest note on the Account tab of a link share, after guestNoteCanView, guestNoteCanChange or guestNoteArchived: what a guest of a shared link cannot use. Activity is the page the Overview's bell opens (activityTitle)."
   },
   "guestRemove": "Remove guest access",
   "@guestRemove": {

@@ -146,9 +146,10 @@ final class OnlineTeamRepository implements TeamRepository {
   Future<void> leave(int teamId) async {
     final me = _me();
     final team = await _port.read(teamId);
-    final rule = TeamGuards.of(team, currentUserId: me.id).leave;
+    final guards = TeamGuards.of(team, currentUserId: me.id);
+    final rule = guards.leave;
     if (rule != TeamLeaveRule.allowed) {
-      throw ArgumentError.value(teamId, 'teamId', 'cannot be left: $rule');
+      throw TeamLeaveRefused(rule, member: guards.isMember);
     }
     await _port.removeMember(teamId, me.username);
     _settle('Left team $teamId');

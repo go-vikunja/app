@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vikunja_api/vikunja_api.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
+import 'package:vikunja_logic/vikunja_logic.dart';
 import 'package:vikunja_mobile/core/attachments/attachment_downloads.dart';
 import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/core/auth/session_manager.dart';
@@ -13,6 +14,7 @@ import 'package:vikunja_mobile/core/notifications/local_notification_gateway_pro
 import 'package:vikunja_mobile/core/repositories/online/online_project_sharing_repository.dart';
 import 'package:vikunja_mobile/core/repositories/online/online_team_repository.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
+import 'package:vikunja_mobile/core/repositories/team_repository.dart';
 import 'package:vikunja_mobile/core/repositories/team_repository_providers.dart';
 import 'package:vikunja_mobile/core/widgets/widget_providers.dart';
 import 'package:vikunja_mobile/features/session/application/sign_out_providers.dart';
@@ -372,24 +374,54 @@ void main() {
       expect(sync.refreshAfterWriteCalls, 1);
     });
 
-    for (final (name, members, external) in [
+    for (final (name, members, external, rule, member) in [
       (
         'the only admin with others in the team',
         const [TeamMember(user: _me, admin: true), TeamMember(user: _ben)],
         false,
+        TeamLeaveRule.makeSomeoneAdminFirst,
+        true,
       ),
-      ('the last member', const [TeamMember(user: _me, admin: true)], false),
+      (
+        'the last member',
+        const [TeamMember(user: _me, admin: true)],
+        false,
+        TeamLeaveRule.deleteInstead,
+        true,
+      ),
+      (
+        'the last member, not an admin,',
+        const [TeamMember(user: _me)],
+        false,
+        TeamLeaveRule.unavailable,
+        true,
+      ),
       (
         'a member of an external team',
         const [TeamMember(user: _me), TeamMember(user: _cleo, admin: true)],
         true,
+        TeamLeaveRule.unavailable,
+        true,
       ),
-      ('not a member', const [TeamMember(user: _ben, admin: true)], false),
+      (
+        'not a member',
+        const [TeamMember(user: _ben, admin: true)],
+        false,
+        TeamLeaveRule.unavailable,
+        false,
+      ),
     ]) {
       test('$name cannot leave', () async {
         port.team = _team(members: members, external: external);
 
-        await expectLater(repository.leave(5), throwsArgumentError);
+        await expectLater(
+          repository.leave(5),
+          throwsA(
+            isA<TeamLeaveRefused>()
+                .having((e) => e.rule, 'rule', rule)
+                .having((e) => e.member, 'member', member),
+          ),
+        );
 
         expect(port.calls, ['read 5']);
         expect(sync.refreshAfterWriteCalls, 0);

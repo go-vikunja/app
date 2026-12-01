@@ -119,21 +119,7 @@ class ConnectServerController extends _$ConnectServerController {
     _forgetLink();
     _pending = target;
     ref.read(currentServerProvider.notifier).clear();
-    state = switch (target) {
-      _ShareTarget(:final share, serverAddress: null) =>
-        ConnectServerConnecting(
-          share.shortened,
-          target: ConnectTarget.sharedLink,
-        ),
-      _ShareTarget(:final serverAddress?) => ConnectServerConnecting(
-        serverAddress,
-      ),
-      _InviteTarget(:final invite) => ConnectServerConnecting(
-        '${invite.base}',
-        target: ConnectTarget.invite,
-      ),
-      _AddressTarget(:final input) => ConnectServerConnecting(input),
-    };
+    state = _connectingFor(target);
 
     final outcome = switch (target) {
       _ShareTarget(:final share, :final serverAddress, :final question) =>
@@ -150,6 +136,23 @@ class ConnectServerController extends _$ConnectServerController {
     _cancelToken = null;
     _apply(outcome);
   }
+
+  static ConnectServerConnecting _connectingFor(_PendingTarget target) =>
+      switch (target) {
+        _ShareTarget(:final share, serverAddress: null) =>
+          ConnectServerConnecting(
+            share.shortened,
+            target: ConnectTarget.sharedLink,
+          ),
+        _ShareTarget(:final serverAddress?) => ConnectServerConnecting(
+          serverAddress,
+        ),
+        _InviteTarget(:final invite) => ConnectServerConnecting(
+          '${invite.base}',
+          target: ConnectTarget.invite,
+        ),
+        _AddressTarget(:final input) => ConnectServerConnecting(input),
+      };
 
   Future<ConnectServerState> _probe(
     String input,
@@ -459,13 +462,19 @@ class ConnectServerController extends _$ConnectServerController {
   }
 
   /// Records the consent for the server's origin first: the transport
-  /// refuses http to an origin without it.
+  /// refuses http to an origin without it. A shared link or an invite that
+  /// waited for it is still what the screen says it opens.
   Future<void> acceptInsecureConnection() async {
     if (state case ConnectServerAwaitingInsecureConsent(:final connection)) {
       final next = _afterConsent;
       _afterConsent = null;
       final cancelToken = _cancelToken = CancelToken();
-      state = ConnectServerConnecting(connection.rootUri.toString());
+      state = switch (_pending) {
+        final _ShareTarget target when target.serverAddress == null =>
+          _connectingFor(target),
+        final _InviteTarget target => _connectingFor(target),
+        _ => ConnectServerConnecting(connection.rootUri.toString()),
+      };
       try {
         await ref
             .read(networkProfilesProvider)

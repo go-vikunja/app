@@ -2,11 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/core/auth/account_registry.dart';
+import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/features/accounts/application/account_switcher.dart';
 import 'package:vikunja_mobile/features/accounts/presentation/account_identity.dart';
 
 /// One account in the switcher or the Accounts section: avatar, name,
-/// `@username · host` (a guest's link, share name and `Guest · host`), and
+/// `@username · host` (a guest's link, share name and `Guest · host`; the
+/// host with its scheme beside its http or https twin), and
 /// badges for a session that ended and for changes not sent yet. The
 /// [current] account is marked instead of [trailing].
 class AccountTile extends ConsumerWidget {
@@ -32,6 +34,15 @@ class AccountTile extends ConsumerWidget {
     final account = entry.account;
     final unsent =
         ref.watch(accountPendingChangesProvider(entry.id)).value ?? 0;
+    final subtitle = ref.watch(
+      accountsProvider.select(
+        (accounts) => accountSubtitleOf(
+          l10n,
+          entry,
+          registered: accounts.value?.accounts ?? const [],
+        ),
+      ),
+    );
     final badges = [
       if (account.needsReauth)
         _Badge(
@@ -66,7 +77,7 @@ class AccountTile extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(accountSubtitleOf(l10n, entry)),
+          Text(subtitle),
           if (badges.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 6),

@@ -168,6 +168,30 @@ void main() {
       expect(state(), isA<ConnectServerInviteFound>());
     });
 
+    test('on a plain http server, after the consent it still says it '
+        'checks the invite', () async {
+      connector.handler = (_) async => insecureServer();
+      final checking = Completer<void>();
+      invites.onCheck = (_) async {
+        await checking.future;
+        return InvitePreview(name: 'Lab');
+      };
+      await controller().connect(inviteLink(base: 'http://192.168.1.20:3456/'));
+
+      final accepting = controller().acceptInsecureConnection();
+      await pumpEventQueue();
+
+      expect(
+        state(),
+        isA<ConnectServerConnecting>()
+            .having((s) => s.target, 'target', ConnectTarget.invite)
+            .having((s) => s.input, 'input', 'http://192.168.1.20:3456/'),
+      );
+      checking.complete();
+      await accepting;
+      expect(state(), isA<ConnectServerInviteFound>());
+    });
+
     test('on a plain http server the user already accepted is checked at '
         'once', () async {
       final insecure = insecureServer();
@@ -976,6 +1000,49 @@ void main() {
       await controller().acceptInsecureConnection();
 
       expect(auth.linkShareGateway.authentications, hasLength(1));
+      expect(state(), isA<ConnectServerGuestSignedIn>());
+    });
+
+    test('on a plain http server, after the consent it still says it opens '
+        'the shared link, also once its server has answered', () async {
+      connector.handler = (_) async => insecureServer();
+      auth.linkShareGateway.serve(token);
+      await controller().connect(shareLink(base: 'http://192.168.1.20:3456/'));
+      final answer = auth.linkShareGateway.holdNextAuthentication();
+
+      final accepting = controller().acceptInsecureConnection();
+      await pumpEventQueue();
+
+      expect(
+        states.whereType<ConnectServerConnecting>().map(
+          (s) => (s.input, s.target),
+        ),
+        everyElement((
+          'http://192.168.1.20:3456/share/xxxx…/auth',
+          ConnectTarget.sharedLink,
+        )),
+      );
+      expect(state(), isA<ConnectServerConnecting>());
+      answer.complete();
+      await accepting;
+
+      expect(
+        states.whereType<ConnectServerConnecting>().map(
+          (s) => (s.input, s.target, s.cancellable),
+        ),
+        containsAllInOrder([
+          (
+            'http://192.168.1.20:3456/share/xxxx…/auth',
+            ConnectTarget.sharedLink,
+            true,
+          ),
+          (
+            'http://192.168.1.20:3456/share/xxxx…/auth',
+            ConnectTarget.sharedLink,
+            false,
+          ),
+        ]),
+      );
       expect(state(), isA<ConnectServerGuestSignedIn>());
     });
 

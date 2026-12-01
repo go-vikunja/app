@@ -77,13 +77,13 @@ abstract interface class ProjectRepository {
   /// Restores the project from the server's trash (Vikunja 2.8.0 and
   /// later), online like [deleteProject], with every trashed project below
   /// it and their tasks; tasks trashed on their own stay in the trash. Once
-  /// answered a sync run stores them; when that run fails, the project is
-  /// stored from the answer and its tasks come with the next run. What
-  /// [deleteProject] dropped here stays dropped: list preferences, and the
-  /// subtree's queued creates, edits, uploads and task deletes and its
-  /// sync problems, so a task whose delete was still queued comes back
-  /// alive. The default project the server unset on the delete stays
-  /// unset.
+  /// answered, the project is stored from the answer and a quiet sync run
+  /// starts, which brings its tasks and the projects below it; returns
+  /// without waiting for that run, and when it fails the next one brings
+  /// them. What [deleteProject] dropped here stays dropped: list preferences,
+  /// and the subtree's queued creates, edits, uploads and task deletes and
+  /// its sync problems, so a task whose delete was still queued comes back
+  /// alive. The default project the server unset on the delete stays unset.
   ///
   /// Throws `Forbidden` for anyone but an admin, `DomainError` code 3019
   /// while a parent is in the trash and 3016 when the parent is archived,

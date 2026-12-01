@@ -175,6 +175,7 @@ class AccountTab extends ConsumerWidget {
               // again on the server.
               AccountHeader(
                 entry: entry,
+                registered: accounts.accounts,
                 onOpenSettings: busy || guest
                     ? null
                     : () => _openSettings(context),

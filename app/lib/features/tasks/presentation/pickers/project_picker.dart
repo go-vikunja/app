@@ -17,7 +17,7 @@ Future<Project?> pickProject(
   required List<Project> projects,
   required int? selectedId,
 }) {
-  final rows = selectableProjects(writableProjects(projects));
+  final rows = selectableProjects(projects);
   switch (Theme.of(context).platform) {
     case TargetPlatform.iOS || TargetPlatform.macOS:
       return showReadableCupertinoSheet<Project>(

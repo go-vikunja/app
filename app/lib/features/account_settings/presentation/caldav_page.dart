@@ -393,10 +393,15 @@ class _CaldavPageState extends ConsumerState<CaldavPage> with LatestReads {
                 },
                 trailing: _busyTokenId == token.id
                     ? SizedBox.square(
-                        dimension: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          semanticsLabel: l10n.accountSecurityWorking,
+                        dimension: kMinInteractiveDimension,
+                        child: Center(
+                          child: SizedBox.square(
+                            dimension: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              semanticsLabel: l10n.accountSecurityWorking,
+                            ),
+                          ),
                         ),
                       )
                     : IconButton(

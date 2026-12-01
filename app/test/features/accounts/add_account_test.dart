@@ -9,6 +9,7 @@ import 'package:vikunja_mobile/core/auth/oauth_client.dart';
 import 'package:vikunja_mobile/core/auth/web_authenticator.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/sync/sync_status.dart';
+import 'package:vikunja_mobile/features/accounts/presentation/account_switcher_button.dart';
 import 'package:vikunja_mobile/features/accounts/presentation/accounts_section.dart';
 import 'package:vikunja_mobile/features/home/presentation/home_shell.dart';
 import 'package:vikunja_mobile/features/onboarding/presentation/connect/connect_server_screen.dart';
@@ -140,6 +141,57 @@ void main() {
     await openAddAccount(tester);
 
     expect(find.byType(ActionChip), findsNWidgets(2));
+  });
+
+  testWidgets('servers on the same host over http and https show their '
+      'schemes, in the chips and the switcher', (tester) async {
+    await accounts.seed(withCarol: false);
+    await seedUser(
+      accounts.auth,
+      insecureServer(root: 'http://tasks.example.org/vikunja'),
+      userId: 10,
+      username: 'dave',
+      displayName: 'Dave',
+    );
+    await accounts.pump(tester);
+    final semantics = tester.ensureSemantics();
+    expect(
+      tester.getSemantics(find.byType(AccountSwitcherButton)),
+      isSemantics(
+        label: en.accountSwitcherButton(
+          'Alice Example',
+          'https://tasks.example.org',
+        ),
+        isButton: true,
+        hasTapAction: true,
+      ),
+    );
+    semantics.dispose();
+    await openSwitcher(tester);
+
+    expect(
+      inSheet(
+        find.text(en.accountSubtitle('alice', 'https://tasks.example.org')),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      inSheet(
+        find.text(en.accountSubtitle('dave', 'http://tasks.example.org')),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      inSheet(find.text(en.accountSubtitle('bob', 'vikunja.example.com'))),
+      findsOneWidget,
+    );
+
+    await tester.tap(inSheet(find.text(en.accountAdd)));
+    await tester.pumpAndSettle();
+
+    expect(chip('https://tasks.example.org/vikunja'), findsOneWidget);
+    expect(chip('http://tasks.example.org/vikunja'), findsOneWidget);
+    expect(chip('vikunja.example.com'), findsOneWidget);
   });
 
   testWidgets('the onboarding connect screen has no server chips', (

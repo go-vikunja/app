@@ -94,11 +94,16 @@ void main() {
         for (var i = 0; i < 32; i += 4) pairs.skip(i).take(4).join(' '),
       ].join('\n');
       expect(find.text(rows), findsOneWidget);
+      // The caption is read once, with the pairs.
       expect(
         find.bySemanticsLabel(
-          '${en.connectionFingerprintLabel}: ${pairs.join(' ')}',
+          '${en.connectionFingerprintLabel}\n${pairs.join(' ')}',
         ),
         findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(en.connectionFingerprintLabel),
+        findsNothing,
       );
       expect(find.text(selfSigned.subject), findsOneWidget);
       expect(

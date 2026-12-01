@@ -106,7 +106,7 @@ final class ConnectServerControllerProvider
 }
 
 String _$connectServerControllerHash() =>
-    r'f24b8e3d1b594a6819b3085601a2d9e9dd7398c9';
+    r'db724bd4263e5d730c4c377fe42b6fb16f8719b8';
 
 /// A server's address, an admin's registration invite (checked on its
 /// server) or a shared project's link (opened as a guest), from the

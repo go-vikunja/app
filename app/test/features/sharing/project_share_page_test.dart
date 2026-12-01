@@ -108,6 +108,11 @@ void main() {
   Finder sheetText(String text) =>
       find.descendant(of: find.byType(BottomSheet), matching: find.text(text));
 
+  Finder sheetIcon(IconData icon) => find.descendant(
+    of: find.byType(BottomSheet),
+    matching: find.byIcon(icon),
+  );
+
   Finder dialogText(String text) =>
       find.descendant(of: find.byType(Dialog), matching: find.text(text));
 
@@ -1069,6 +1074,8 @@ void main() {
 
     expect(sheetText(en.sharePeopleSearchOffline), findsNothing);
     expect(sheetText(en.sharePeopleSearchFailed), findsOneWidget);
+    expect(sheetIcon(Icons.error_outline), findsOneWidget);
+    expect(sheetIcon(Icons.cloud_off_outlined), findsNothing);
   });
 
   testWidgets('after a read that found no connection, the people search '
@@ -1137,6 +1144,108 @@ void main() {
     expect(sheetText(en.sharePeopleSearchOffline), findsNothing);
   });
 
+  testWidgets('a sync that loses the connection after the read turns the '
+      'share changes off and says so, until one gets through', (tester) async {
+    bool tileEnabled(String title) =>
+        tester.widget<ListTile>(find.widgetWithText(ListTile, title)).enabled;
+    Future<void> closeSheet() async {
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+    }
+
+    await pumpSharePage(tester);
+    expect(find.byType(OfflineNotice), findsNothing);
+
+    data.engine.emit(
+      SyncFailed(
+        failure: const NetworkFailure(NetworkProblem.unreachable),
+        lastSyncedAt: now,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(OfflineNotice), findsOneWidget);
+    await tester.tap(find.text('Ben Brown'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    await tester.tap(find.text('Design'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+
+    // The people search finds out by itself when the connection is back.
+    await tester.tap(find.text(en.shareAddPerson));
+    await tester.pumpAndSettle();
+    expect(sheetText(en.sharePeopleSearchOffline), findsOneWidget);
+    await closeSheet();
+
+    await scrollTo(tester, find.text(en.linkShareCreate));
+    expect(tileEnabled(en.linkShareCreate), isFalse);
+    // Share, Copy and the QR code need no connection.
+    await tester.tap(find.text('Family'));
+    await tester.pumpAndSettle();
+    expect(sheetText(en.linkShareCopy), findsOneWidget);
+    expect(sheetText(en.linkShareDelete), findsNothing);
+    await closeSheet();
+
+    data.engine.emit(SyncIdle(lastSyncedAt: now));
+    await tester.pumpAndSettle();
+
+    expect(tileEnabled(en.linkShareCreate), isTrue);
+    await tester.tap(find.text('Family'));
+    await tester.pumpAndSettle();
+    expect(sheetText(en.linkShareDelete), findsOneWidget);
+    await closeSheet();
+    await tester.scrollUntilVisible(
+      find.text('Ben Brown'),
+      -200,
+      scrollable: find
+          .descendant(
+            of: find.byType(ProjectSharePage),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(OfflineNotice), findsNothing);
+    await tester.tap(find.text('Ben Brown'));
+    await tester.pumpAndSettle();
+    expect(sheetText(en.shareAccessFor('Ben Brown')), findsOneWidget);
+  });
+
+  testWidgets('the Add team filter says when no team matches', (tester) async {
+    data.teams.teams = [
+      for (var id = 40; id < 50; id++)
+        Team(
+          id: id,
+          name: 'Crew $id',
+          members: const [TeamMember(user: me)],
+        ),
+    ];
+    await pumpSharePage(tester);
+    await tester.tap(find.text(en.shareAddTeam));
+    await tester.pumpAndSettle();
+    final filter = find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.byType(TextField),
+    );
+    expect(sheetText(en.shareTeamsFilterEmpty('xyz')), findsNothing);
+
+    await tester.enterText(filter, ' xyz ');
+    await tester.pumpAndSettle();
+
+    final empty = sheetText(en.shareTeamsFilterEmpty('xyz'));
+    expect(empty, findsOneWidget);
+    expect(sheetText('Crew 40'), findsNothing);
+    final semantics = tester.ensureSemantics();
+    expect(tester.getSemantics(empty), isSemantics(isLiveRegion: true));
+    semantics.dispose();
+
+    await tester.enterText(filter, '');
+    await tester.pumpAndSettle();
+    expect(empty, findsNothing);
+    expect(sheetText('Crew 40'), findsOneWidget);
+  });
+
   testWidgets('the people search says when a search found no connection', (
     tester,
   ) async {
@@ -1153,6 +1262,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     expect(sheetText(en.sharePeopleSearchOffline), findsOneWidget);
+    expect(sheetIcon(Icons.cloud_off_outlined), findsOneWidget);
+    expect(sheetIcon(Icons.error_outline), findsNothing);
 
     data.users.searchFailure = null;
     await tester.enterText(field, 'kim k');
@@ -1183,6 +1294,8 @@ void main() {
 
     expect(sheetText(en.actionFailureConnectionSettings), findsOneWidget);
     expect(sheetText(en.sharePeopleSearchOffline), findsNothing);
+    expect(sheetIcon(Icons.error_outline), findsOneWidget);
+    expect(sheetIcon(Icons.cloud_off_outlined), findsNothing);
   });
 
   testWidgets('the project menu opens the share page', (tester) async {

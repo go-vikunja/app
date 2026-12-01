@@ -380,17 +380,21 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('the default project, none included, archived ones left out', (
-      tester,
-    ) async {
+    testWidgets('the default project, none included, archived and read-only '
+        'ones left out', (tester) async {
       data.projects.all = [
         sampleProject(id: 1, title: 'Work'),
         sampleProject(id: 2, title: 'Old', archived: true),
+        sampleProject(
+          id: 3,
+          title: 'Shared',
+        ).copyWith(maxPermission: Permission.read),
       ];
       await pumpPage(tester);
 
       await tapRow(tester, en.accountSettingsDefaultProject);
       expect(find.text('Old'), findsNothing);
+      expect(find.text('Shared'), findsNothing);
       await choose(tester, 'Work');
       expect(
         repository().changes.last,

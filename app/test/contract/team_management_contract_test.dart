@@ -9,6 +9,7 @@ import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_logic/vikunja_logic.dart';
 import 'package:vikunja_mobile/core/repositories/local/local_user_repository.dart';
 import 'package:vikunja_mobile/core/repositories/online/online_team_repository.dart';
+import 'package:vikunja_mobile/core/repositories/team_repository.dart';
 
 import '../helpers/recording_sync_engine.dart';
 import '../helpers/test_database.dart';
@@ -190,7 +191,16 @@ void main() {
             TeamGuards.of(team, currentUserId: alice.id).leave,
             TeamLeaveRule.makeSomeoneAdminFirst,
           );
-          await expectLater(teams.leave(id), throwsArgumentError);
+          await expectLater(
+            teams.leave(id),
+            throwsA(
+              isA<TeamLeaveRefused>().having(
+                (e) => e.rule,
+                'rule',
+                TeamLeaveRule.makeSomeoneAdminFirst,
+              ),
+            ),
+          );
 
           expect(await teams.setAdmin(id, ben.username, admin: true), isTrue);
           await _pace();
@@ -215,7 +225,16 @@ void main() {
             teams.setAdmin(id, ben.username, admin: true),
             throwsA(isA<TeamMemberMissing>()),
           );
-          await expectLater(teams.leave(id), throwsArgumentError);
+          await expectLater(
+            teams.leave(id),
+            throwsA(
+              isA<TeamLeaveRefused>().having(
+                (e) => e.rule,
+                'rule',
+                TeamLeaveRule.deleteInstead,
+              ),
+            ),
+          );
           await expectLater(
             alicePort.removeMember(id, alice.username),
             throwsA(isA<DomainError>().having((f) => f.code, 'code', 6006)),

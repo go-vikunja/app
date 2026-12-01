@@ -7,9 +7,10 @@ import 'package:vikunja_mobile/features/projects/application/project_tree.dart';
 import 'package:vikunja_mobile/features/tasks/application/default_project.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/pickers/picker_sheet.dart';
 
-/// The account's default project: 0 for none, null when dismissed. Archived
-/// projects and those below one are left out, as the server refuses the
-/// archived ones and the app treats those below alike.
+/// The account's default project: 0 for none, null when dismissed. Only
+/// projects new tasks can go to are offered ([selectableProjects]):
+/// archived ones, those below one and those the user may only read would
+/// be passed over as a default, and the server refuses the archived ones.
 Future<int?> pickDefaultProject(
   BuildContext context, {
   required List<Project> projects,

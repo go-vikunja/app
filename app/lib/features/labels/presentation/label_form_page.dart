@@ -127,7 +127,7 @@ class _LabelFormPageState extends ConsumerState<LabelFormPage> {
   });
 
   void _typeColor(String text) => setState(() {
-    if (text.trim().isEmpty || text.trim() == '#') {
+    if (text.trim().isEmpty) {
       _hexColor = '';
       _customHexInvalid = false;
       return;
@@ -448,8 +448,10 @@ class _Form extends ConsumerWidget {
               enableSuggestions: false,
               textInputAction: TextInputAction.done,
               inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp('[#0-9a-fA-F]')),
-                LengthLimitingTextInputFormatter(7),
+                // The prefix shows the '#', so a typed or pasted one is
+                // dropped rather than shown twice.
+                FilteringTextInputFormatter.allow(RegExp('[0-9a-fA-F]')),
+                LengthLimitingTextInputFormatter(6),
               ],
               decoration: InputDecoration(
                 labelText: l10n.labelsCustomColour,

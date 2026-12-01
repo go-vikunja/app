@@ -156,6 +156,24 @@ void main() {
       );
     });
 
+    testWidgets("an archived project's note says the guest can only view "
+        'it, whatever the link allows', (tester) async {
+      data.projects.all = [
+        guestProject(permission: Permission.write).copyWith(isArchived: true),
+      ];
+      await pumpGuestTab(tester, permission: Permission.write);
+
+      expect(
+        find.text(en.guestNotePermission(en.sharePermissionWrite)),
+        findsOneWidget,
+      );
+      expect(
+        find.text('${en.guestNoteArchived} ${en.guestNoteNeedsAccount}'),
+        findsOneWidget,
+      );
+      expect(find.textContaining(en.guestNoteCanChange), findsNothing);
+    });
+
     testWidgets('without a stored permission the note says only what needs '
         'an account', (tester) async {
       await pumpGuestTab(tester, permission: null);

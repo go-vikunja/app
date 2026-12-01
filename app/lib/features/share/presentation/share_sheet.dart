@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/app/layout/readable_sheet.dart';
+import 'package:vikunja_mobile/core/auth/account_registry.dart';
 import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/core/repositories/attachment_repository_providers.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
@@ -370,6 +371,11 @@ class _ShareSheetState extends ConsumerState<ShareSheet> {
     final account = ref.watch(
       accountsProvider.select((accounts) => accounts.value?.activeAccount),
     );
+    final registered = ref.watch(
+      accountsProvider.select(
+        (accounts) => accounts.value?.accounts ?? const <RegisteredAccount>[],
+      ),
+    );
     final projects = ref.watch(projectsProvider).value ?? const <Project>[];
     final readOnly = onlyReadsItsProjects(projects);
     final settings =
@@ -417,7 +423,7 @@ class _ShareSheetState extends ConsumerState<ShareSheet> {
                 children: [
                   if (account != null)
                     Text(
-                      accountSubtitleOf(l10n, account),
+                      accountSubtitleOf(l10n, account, registered: registered),
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: colors.onSurfaceVariant,
                       ),

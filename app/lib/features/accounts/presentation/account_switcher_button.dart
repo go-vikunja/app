@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/core/auth/auth_providers.dart';
-import 'package:vikunja_mobile/core/text/server_address_display.dart';
 import 'package:vikunja_mobile/features/accounts/presentation/account_identity.dart';
 import 'package:vikunja_mobile/features/accounts/presentation/account_switcher_sheet.dart';
 
@@ -22,7 +21,14 @@ class AccountSwitcherButton extends ConsumerWidget {
 
     final l10n = context.l10n;
     final name = accountTitle(entry.account);
-    final host = displayHost(entry.connection.rootUri);
+    final host = ref.watch(
+      accountsProvider.select(
+        (accounts) => accountServerOf(
+          entry,
+          registered: accounts.value?.accounts ?? const [],
+        ),
+      ),
+    );
     void open() => unawaited(showAccountSwitcher(context));
     return Semantics(
       container: true,

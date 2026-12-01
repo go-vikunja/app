@@ -249,12 +249,18 @@ class _TokenRow extends StatelessWidget {
           Text(l10n.apiTokensPermissionCount(token.permissionCount)),
         ],
       ),
+      // In the chevron's place, an icon's size rather than a button's.
       trailing: busy
           ? SizedBox.square(
-              dimension: 20,
-              child: CircularProgressIndicator(
-                strokeWidth: 2.5,
-                semanticsLabel: l10n.accountSecurityWorking,
+              dimension: 24,
+              child: Center(
+                child: SizedBox.square(
+                  dimension: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.5,
+                    semanticsLabel: l10n.accountSecurityWorking,
+                  ),
+                ),
               ),
             )
           : const Icon(Icons.chevron_right),

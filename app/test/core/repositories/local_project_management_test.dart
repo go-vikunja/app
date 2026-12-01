@@ -722,8 +722,9 @@ void main() {
     );
     final beds = sampleProject(id: 6, title: 'Beds', parent: 5);
 
-    test('comes back from the trash once a sync started after the restore '
-        'has stored it with what was below it', () async {
+    test('returns once the server answered, with the project stored and '
+        'marked to be pulled whole, and a sync started after it brings what '
+        'was below it', () async {
       trash.restoredProjects[5] = garden;
       final gate = Completer<void>();
       sync
@@ -736,25 +737,32 @@ void main() {
           ]);
         };
 
-      Project? restored;
-      final restoring = repository
-          .restoreProject(5)
-          .then((project) => restored = project);
-      await pumpEventQueue();
+      final restored = await repository.restoreProject(5);
 
       expect(trash.calls, ['restoreProject 5']);
-      expect(restored, isNull);
-
-      gate.complete();
-      await restoring;
-
       expect(restored, garden);
       expect((await stored(5))!.title, 'Garden');
+      expect(await pendingWholePull(), '5');
+      expect(sync.refreshAfterWriteCalls, 1);
+      expect(await stored(6), isNull);
+
+      gate.complete();
+      await pumpEventQueue();
+
       expect((await stored(6))!.parentProjectId, 5);
       expect((await db.tasksDao.find(61))!.title, 'Dig');
-      expect(sync.refreshAfterWriteCalls, 1);
-      expect(await pendingWholePull(), isNull);
       expect(server.requests, isEmpty);
+    });
+
+    test('a project a sync stored before the answer is kept as stored, '
+        'and still pulled whole', () async {
+      trash.restoredProjects[5] = garden;
+      await db.projectsDao.upsertAll([garden.copyWith(title: 'Garden plot')]);
+
+      await repository.restoreProject(5);
+
+      expect((await stored(5))!.title, 'Garden plot');
+      expect(await pendingWholePull(), '5');
     });
 
     test('when that sync fails, the answer is stored and the next sync pulls '
@@ -835,6 +843,7 @@ void main() {
       };
 
       final restored = await repository.restoreProject(1);
+      await pumpEventQueue();
 
       expect(restored, work);
       expect((await stored(1))!.title, 'Work');

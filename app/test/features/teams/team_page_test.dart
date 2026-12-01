@@ -511,6 +511,35 @@ void main() {
       expect(find.byType(TeamPage), findsNothing);
     });
 
+    testWidgets('a leave that a fresh read refuses says why, and the next '
+        'tap explains it', (tester) async {
+      harness.teams.teams = [
+        design(
+          members: const [
+            TeamMember(user: alice, admin: true),
+            TeamMember(user: kim, admin: true),
+          ],
+        ),
+      ];
+      await openTeam(tester);
+      // Kim steps down elsewhere while the page shows them as admin.
+      harness.teams.teams = [design()];
+
+      await tester.tap(find.text(en.teamLeave));
+      await tester.pumpAndSettle();
+      await tester.tap(dialogText(en.teamLeaveConfirm));
+      await tester.pumpAndSettle();
+
+      expect(harness.teams.calls, contains('leave 5'));
+      expect(find.text(en.teamLeaveOnlyAdminRefused), findsOneWidget);
+      expect(find.text(en.teamFailed), findsNothing);
+      expect(find.byType(TeamPage), findsOneWidget);
+
+      await tester.tap(find.text(en.teamLeave));
+      await tester.pumpAndSettle();
+      expect(dialogText(en.teamOnlyAdminTitle), findsOneWidget);
+    });
+
     testWidgets('a toggle for someone no longer in the team says so', (
       tester,
     ) async {
@@ -585,6 +614,24 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(harness.teams.calls, isNot(contains('leave 5')));
+      expect(find.byType(TeamPage), findsOneWidget);
+    });
+
+    testWidgets('a leave refused because everyone else left meanwhile says '
+        'so, not that the team is gone', (tester) async {
+      await openTeam(tester);
+      harness.teams.teams = [
+        design(members: const [TeamMember(user: alice)]),
+      ];
+
+      await tester.tap(find.text(en.teamLeave));
+      await tester.pumpAndSettle();
+      await tester.tap(dialogText(en.teamLeaveConfirm));
+      await tester.pumpAndSettle();
+
+      expect(harness.teams.calls, contains('leave 5'));
+      expect(find.text(en.teamLeaveLastMemberRefused), findsOneWidget);
+      expect(find.text(en.teamGone), findsNothing);
       expect(find.byType(TeamPage), findsOneWidget);
     });
   });

@@ -20,9 +20,10 @@ String linkShareTitle(AppLocalizations l10n, LinkShare share) =>
     share.name.trim().isEmpty ? l10n.linkShareUnnamed : share.name.trim();
 
 /// What can be done with [share]: the view it opens, Share, Copy link, the
-/// QR code and, unless it was [created] just now, Delete, which closes the
-/// sheet with true for the caller to ask and delete. [onViewChanged] gets
-/// a newly picked view, which the caller keeps for the share's row.
+/// QR code and, when [deletable] and not [created] just now, Delete, which
+/// closes the sheet with true for the caller to ask and delete.
+/// [onViewChanged] gets a newly picked view, which the caller keeps for the
+/// share's row.
 Future<bool?> showLinkShareSheet(
   BuildContext context, {
   required LinkShare share,
@@ -31,6 +32,7 @@ Future<bool?> showLinkShareSheet(
   required int? viewId,
   required ValueChanged<int> onViewChanged,
   bool created = false,
+  bool deletable = true,
 }) => showPickerSheet<bool>(
   context,
   builder: (context, scrollController) => LinkShareSheet(
@@ -40,6 +42,7 @@ Future<bool?> showLinkShareSheet(
     viewId: viewId,
     onViewChanged: onViewChanged,
     created: created,
+    deletable: deletable,
     scrollController: scrollController,
   ),
 );
@@ -52,6 +55,7 @@ class LinkShareSheet extends ConsumerStatefulWidget {
     required this.viewId,
     required this.onViewChanged,
     this.created = false,
+    this.deletable = true,
     this.scrollController,
     super.key,
   });
@@ -62,6 +66,7 @@ class LinkShareSheet extends ConsumerStatefulWidget {
   final int? viewId;
   final ValueChanged<int> onViewChanged;
   final bool created;
+  final bool deletable;
   final ScrollController? scrollController;
 
   @override
@@ -191,7 +196,7 @@ class _LinkShareSheetState extends ConsumerState<LinkShareSheet> {
           onTap: (context, url) =>
               unawaited(showLinkQrSheet(context, url: url)),
         ),
-        if (!widget.created)
+        if (!widget.created && widget.deletable)
           action(
             icon: Icons.delete_outline,
             label: l10n.linkShareDelete,

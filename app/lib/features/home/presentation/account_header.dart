@@ -1,16 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/core/auth/account_registry.dart';
-import 'package:vikunja_mobile/core/text/server_address_display.dart';
 import 'package:vikunja_mobile/features/accounts/presentation/account_identity.dart';
 
 /// The signed-in account: its avatar, name, username and server, and Edit;
 /// the whole row opens the account's settings. A link-share guest has no
-/// settings: its link, name and `Guest · host` only.
+/// settings: its link, name and `Guest · host` only. Among the [registered]
+/// accounts, the host has its scheme beside its http or https twin.
 class AccountHeader extends StatelessWidget {
-  const new({required this.entry, required this.onOpenSettings, super.key});
+  const new({
+    required this.entry,
+    required this.registered,
+    required this.onOpenSettings,
+    super.key,
+  });
 
   final RegisteredAccount entry;
+  final List<RegisteredAccount> registered;
 
   /// Null while the settings cannot be opened, e.g. during sign-out.
   final VoidCallback? onOpenSettings;
@@ -21,7 +27,7 @@ class AccountHeader extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final account = entry.account;
-    final host = displayHost(entry.connection.rootUri);
+    final host = accountServerOf(entry, registered: registered);
     final avatar = AccountAvatar(entry: entry, radius: 28);
 
     final texts = Column(

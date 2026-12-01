@@ -142,9 +142,9 @@ class _PersonSearchSheetState extends ConsumerState<PersonSearchSheet> {
         for (final user in _found)
           if (!widget.excludedUserIds.contains(user.id)) user,
     ];
+    final outage = offline || failedAsOutage(_failure);
     final notice = switch (_failure) {
-      _ when offline || failedAsOutage(_failure) =>
-        l10n.sharePeopleSearchOffline,
+      _ when outage => l10n.sharePeopleSearchOffline,
       null => null,
       final failure =>
         connectionSettingsFailureText(l10n, failure) ??
@@ -200,7 +200,9 @@ class _PersonSearchSheetState extends ConsumerState<PersonSearchSheet> {
                       children: [
                         ExcludeSemantics(
                           child: Icon(
-                            Icons.cloud_off_outlined,
+                            outage
+                                ? Icons.cloud_off_outlined
+                                : Icons.error_outline,
                             size: 20,
                             color: colors.onSurfaceVariant,
                           ),

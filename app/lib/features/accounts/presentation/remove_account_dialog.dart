@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/app/widgets/adaptive_dialog_action.dart';
 import 'package:vikunja_mobile/core/auth/account_registry.dart';
-import 'package:vikunja_mobile/core/text/server_address_display.dart';
 import 'package:vikunja_mobile/features/accounts/presentation/account_identity.dart';
 
 typedef RemoveAccountChoice = ({bool confirmed, bool forgetConnectionSettings});
@@ -18,6 +17,8 @@ typedef RemoveAccountChoice = ({bool confirmed, bool forgetConnectionSettings});
 /// lists what is stored for the server when no other account uses it; the
 /// dialog then offers to forget it too, checked at first. [title] and
 /// [reason], which leads the text, are for a removal the app suggests.
+/// [registered] are the accounts on this device: beside its http or https
+/// twin, the server is named with its scheme.
 Future<RemoveAccountChoice> confirmRemoveAccount(
   BuildContext context, {
   required RegisteredAccount entry,
@@ -27,11 +28,12 @@ Future<RemoveAccountChoice> confirmRemoveAccount(
   String? connectionSettings,
   String? title,
   String? reason,
+  Iterable<RegisteredAccount> registered = const [],
 }) async {
   final l10n = context.l10n;
   final account = entry.account;
   final guest = account.isLinkShare;
-  final host = displayHost(entry.connection.rootUri);
+  final host = accountServerOf(entry, registered: registered);
   final name = account.displayName == account.username
       ? account.username
       : l10n.signOutDialogAccount(account.displayName, account.username);

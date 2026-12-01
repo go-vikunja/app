@@ -4,7 +4,8 @@ import 'package:vikunja_mobile/core/text/server_address_display.dart';
 
 /// Servers one tap each: those of the accounts already on this device, for
 /// adding another account on one of them, or before the first account the
-/// previous app's recent servers.
+/// previous app's recent servers. One whose host another has over the
+/// other scheme shows its scheme.
 class KnownServers extends StatelessWidget {
   const new({
     required this.servers,
@@ -38,7 +39,8 @@ class KnownServers extends StatelessWidget {
               ActionChip(
                 avatar: const Icon(Icons.dns_outlined),
                 label: Text(
-                  '${displayHost(server)}${displaySubPath(server) ?? ''}',
+                  '${displayServer(server, servers)}'
+                  '${displaySubPath(server) ?? ''}',
                 ),
                 onPressed: enabled ? () => onSelected(server) : null,
               ),

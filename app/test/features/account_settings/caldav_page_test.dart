@@ -506,6 +506,36 @@ void main() {
     expect(find.text(en.caldavTokenName(7)), findsNothing);
   });
 
+  testWidgets('while a delete is on its way, its spinner takes the place '
+      'of the delete button', (tester) async {
+    harness.security.caldavTokenList = [
+      CaldavToken(id: 7, created: harness.now),
+    ];
+    await pumpPage(tester);
+    await scrollTo(tester, find.byTooltip(en.caldavDeleteToken(7)));
+    final button = tester.getCenter(find.byTooltip(en.caldavDeleteToken(7)));
+    final title = tester.getRect(find.text(en.caldavTokenName(7)));
+    final held = harness.holdNext('deleteCaldavToken 7');
+
+    await tester.tap(find.byTooltip(en.caldavDeleteToken(7)));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.text(en.caldavDelete),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(tester.getCenter(find.byType(CircularProgressIndicator)), button);
+    expect(tester.getRect(find.text(en.caldavTokenName(7))), title);
+
+    held.complete();
+    await tester.pumpAndSettle();
+    expect(find.text(en.caldavTokenName(7)), findsNothing);
+  });
+
   group('the latest read wins', () {
     testWidgets('a read still on its way when a token is deleted does not '
         'bring it back', (tester) async {

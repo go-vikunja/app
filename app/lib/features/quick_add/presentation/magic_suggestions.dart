@@ -176,8 +176,7 @@ class _MagicSuggestionsState extends ConsumerState<MagicSuggestions> {
     final l10n = context.l10n;
     final projects = ref.watch(projectsProvider).value ?? const <Project>[];
     final candidates = [
-      for (final row in selectableProjects(writableProjects(projects)))
-        row.node.project,
+      for (final row in selectableProjects(projects)) row.node.project,
     ];
     final needle = foldForSearch(query.trim());
     String titleOf(Project project) => project.displayTitle(l10n);

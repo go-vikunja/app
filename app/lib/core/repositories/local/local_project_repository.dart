@@ -346,24 +346,21 @@ final class LocalProjectRepository implements ProjectRepository {
       error is TokenRejected ||
       error is SessionEnded;
 
-  /// Like a duplicate, the project comes with a run that starts after the
-  /// restore, which finds it new and pulls it whole.
+  /// Unlike a duplicate, whose caller opens the copy, nothing waits for
+  /// the run: the project shows from the answer at once, marked so that a
+  /// run started after the restore pulls it whole, and finds the projects
+  /// below it new.
   @override
   Future<Project> restoreProject(int projectId) async {
     final trash = _trash ?? (throw const NotFound());
     final project = await trash.restoreProject(projectId);
-    _log.fine('Restored project $projectId');
-    await refreshQuietly(
-      _sync.refreshAfterWrite,
-      _log,
-      'restoring project $projectId',
-    );
-    if (await _db.projectsDao.loadProject(project.id) == null) {
-      await _db.transaction(() async {
+    await _db.transaction(() async {
+      if (await _db.projectsDao.loadProject(project.id) == null) {
         await _db.projectsDao.upsertAll([project]);
-        await pullWholeOnNextRun(_db, {project.id});
-      });
-    }
+      }
+      await pullWholeOnNextRun(_db, {project.id});
+    });
+    _settle('Restored project $projectId');
     return project;
   }
 

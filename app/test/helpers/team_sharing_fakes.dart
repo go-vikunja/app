@@ -41,7 +41,8 @@ mixin _Calls {
 /// with `includePublic` adds. [people] are the users a member can be added
 /// by, by username. The server's answers and the real repository's checks
 /// apply: a blank or too long name and the user's own row for a removal or
-/// a role change are `ArgumentError`s; [leave] follows `TeamGuards`;
+/// a role change are `ArgumentError`s; [leave] follows `TeamGuards` and is
+/// refused with a `TeamLeaveRefused`;
 /// adding an unknown user is a `NotFound` code 1005, a member a
 /// `DomainError` code 6005; removing from an external team code 6010, the
 /// last member code 6006; a role change for one who is not in the team a
@@ -215,8 +216,11 @@ final class FakeTeamRepository with _Calls implements TeamRepository {
   Future<void> leave(int teamId) async {
     await _call('leave', '$teamId');
     final team = _memberOf(teamId);
-    final rule = TeamGuards.of(team, currentUserId: me.id).leave;
-    if (rule != TeamLeaveRule.allowed) throw ArgumentError.value(rule);
+    final guards = TeamGuards.of(team, currentUserId: me.id);
+    final rule = guards.leave;
+    if (rule != TeamLeaveRule.allowed) {
+      throw TeamLeaveRefused(rule, member: guards.isMember);
+    }
     _remove(team, me.username);
     teams = [
       for (final each in teams)

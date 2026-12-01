@@ -156,6 +156,30 @@ void main() {
       expect(find.text('Home Assistant'), findsNothing);
     });
 
+    testWidgets('while a delete is on its way, its spinner takes the place '
+        'of the chevron', (tester) async {
+      harness.security.apiTokenList = [
+        fakeApiToken(expiresAt: harness.now.add(const Duration(days: 20))),
+      ];
+      await harness.pump(tester, location: AppRoutes.accountApiTokens);
+      final chevron = tester.getCenter(find.byIcon(Icons.chevron_right));
+      final held = harness.holdNext('deleteApiToken 1');
+
+      await tester.tap(find.text('Home Assistant'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(OutlinedButton, en.apiTokensDelete));
+      await tester.pumpAndSettle();
+      await tester.tap(dialogText(en.apiTokensDelete));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(tester.getCenter(find.byType(CircularProgressIndicator)), chevron);
+
+      held.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Home Assistant'), findsNothing);
+    });
+
     testWidgets(
       'a token deleted elsewhere says so and the list is read again',
       (tester) async {

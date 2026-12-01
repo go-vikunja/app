@@ -41,9 +41,10 @@ List<Project> writableProjects(List<Project> projects) => [
 ];
 
 /// The projects a task can be moved to or created in, as the tree shows
-/// them, with their depth for indentation.
+/// them, with their depth for indentation: [writableProjects], so neither
+/// archived trees nor projects the user may only read.
 List<ProjectTreeRow> selectableProjects(List<Project> projects) =>
     flattenProjectTree(
-      buildProjectTree(outsideArchivedTrees(projects)),
+      buildProjectTree(writableProjects(projects)),
       collapsedIds: const {},
     );

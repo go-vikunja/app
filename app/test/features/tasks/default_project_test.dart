@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/features/tasks/application/default_project.dart';
 
 import '../../helpers/sample_data.dart';
@@ -139,5 +140,29 @@ void main() {
     final rows = selectableProjects(projects);
     expect([for (final row in rows) row.node.project.id], [3, 6, 4]);
     expect([for (final row in rows) row.depth], [0, 1, 0]);
+  });
+
+  test('selectable projects leave out those the user may only read', () {
+    final rows = selectableProjects([
+      sampleProject(
+        id: 3,
+        title: 'Read',
+        position: 1,
+      ).copyWith(maxPermission: Permission.read),
+      sampleProject(
+        id: 4,
+        title: 'Write',
+        position: 2,
+      ).copyWith(maxPermission: Permission.write),
+      sampleProject(id: 5, title: 'Unknown', position: 3),
+      sampleProject(
+        id: 6,
+        title: 'Writable child',
+        parent: 3,
+      ).copyWith(maxPermission: Permission.write),
+    ]);
+
+    expect([for (final row in rows) row.node.project.id], [6, 4, 5]);
+    expect([for (final row in rows) row.depth], [0, 0, 0]);
   });
 }

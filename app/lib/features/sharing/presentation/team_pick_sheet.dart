@@ -139,6 +139,17 @@ class _TeamPickSheetState extends ConsumerState<TeamPickSheet>
                         : l10n.shareTeamsNoneToAdd,
                     style: TextStyle(color: colors.onSurfaceVariant),
                   ),
+                )
+              else if (teams != null && shown.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      l10n.shareTeamsFilterEmpty(_filter.text.trim()),
+                      style: TextStyle(color: colors.onSurfaceVariant),
+                    ),
+                  ),
                 ),
               for (final team in shown)
                 ListTile(

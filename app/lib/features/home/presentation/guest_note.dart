@@ -1,11 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/features/projects/application/project_access.dart';
+import 'package:vikunja_mobile/features/projects/application/project_tree.dart';
+import 'package:vikunja_mobile/features/projects/application/projects_provider.dart';
 import 'package:vikunja_mobile/features/sharing/presentation/share_texts.dart';
 
 /// Under a link-share guest's header: the share's permission as the last
-/// sync stored it, what that allows, and what needs an account.
+/// sync stored it, what that allows (view only while the project or one
+/// above it is archived), and what needs an account.
 class GuestNote extends ConsumerWidget {
   const new({required this.projectId, super.key});
 
@@ -19,7 +23,16 @@ class GuestNote extends ConsumerWidget {
     final permission = ref.watch(
       projectAccessProvider(projectId).select((access) => access.permission),
     );
+    final archived = ref.watch(
+      projectsProvider.select(
+        (projects) => isArchivedInTree(projectId, {
+          for (final project in projects.value ?? const <Project>[])
+            project.id: project,
+        }),
+      ),
+    );
     final allowed = switch (permission) {
+      _ when archived => l10n.guestNoteArchived,
       null => null,
       final permission when permission.canWrite => l10n.guestNoteCanChange,
       _ => l10n.guestNoteCanView,

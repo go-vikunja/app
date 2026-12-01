@@ -1,4 +1,5 @@
 import 'package:vikunja_domain/vikunja_domain.dart';
+import 'package:vikunja_logic/vikunja_logic.dart';
 
 /// The account's teams on the server. Online only and never stored: every
 /// call goes to the server and throws its `VikunjaFailure` (offline a
@@ -50,9 +51,22 @@ abstract interface class TeamRepository {
   /// [TeamMemberMissing].
   Future<bool> setAdmin(int teamId, String username, {required bool admin});
 
-  /// Takes the user out of the team, read again first: refused with an
-  /// `ArgumentError` unless `TeamGuards.leave` allows it, so that the only
-  /// admin never leaves others behind with a team nobody can change. The
-  /// user loses what the team gave them, so a quiet sync follows.
+  /// Takes the user out of the team, read again first: refused with a
+  /// [TeamLeaveRefused] unless `TeamGuards.leave` allows it, so that the
+  /// only admin never leaves others behind with a team nobody can change.
+  /// The user loses what the team gave them, so a quiet sync follows.
   Future<void> leave(int teamId);
+}
+
+/// A leave the team, read again just before, no longer allows: [rule] says
+/// why, as `TeamGuards.leave` found it, and [member] whether the user is
+/// still in the team, which `TeamLeaveRule.unavailable` leaves open.
+final class TeamLeaveRefused implements Exception {
+  const new(this.rule, {required this.member});
+
+  final TeamLeaveRule rule;
+  final bool member;
+
+  @override
+  String toString() => 'TeamLeaveRefused(${rule.name}, member: $member)';
 }

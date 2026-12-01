@@ -433,6 +433,7 @@ class _ProjectSharePageState extends ConsumerState<ProjectSharePage>
     Project? project,
     List<ProjectView> views, {
     bool created = false,
+    bool deletable = true,
   }) async {
     final l10n = context.l10n;
     final delete = await showLinkShareSheet(
@@ -445,6 +446,7 @@ class _ProjectSharePageState extends ConsumerState<ProjectSharePage>
         if (mounted) setState(() => _linkViewIds[share.id] = viewId);
       },
       created: created,
+      deletable: deletable,
     );
     if ((delete ?? false) && mounted) await _deleteLink(share);
   }
@@ -474,7 +476,7 @@ class _ProjectSharePageState extends ConsumerState<ProjectSharePage>
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    watchOffline(
+    final offline = watchOffline(
       onBackOnline: () {
         if (_shares.failure is NetworkFailure ||
             _shares.value?.linksFailure is NetworkFailure) {
@@ -548,6 +550,7 @@ class _ProjectSharePageState extends ConsumerState<ProjectSharePage>
     final hasData = users != null && teams != null;
     final busy = _busy;
     final idle = busy == null;
+    final changeable = admin && idle && !offline;
     final showsLinks =
         hasData &&
         _offersLinks(connection, access) &&
@@ -576,7 +579,7 @@ class _ProjectSharePageState extends ConsumerState<ProjectSharePage>
                 MediaQuery.paddingOf(context).copyWith(top: 0) +
                 EdgeInsets.fromLTRB(inset, 0, inset, 32),
             children: [
-              if (failedAsOutage(failure))
+              if (failedAsOutage(failure) || (failure == null && offline))
                 const Padding(
                   padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
                   child: OfflineNotice(),
@@ -610,7 +613,7 @@ class _ProjectSharePageState extends ConsumerState<ProjectSharePage>
                         share: share,
                         isMe: share.user.id == me,
                         busy: busy == 'user:${share.user.id}',
-                        onTap: admin && idle
+                        onTap: changeable
                             ? () => unawaited(
                                 _changePerson(share, isMe: share.user.id == me),
                               )
@@ -636,7 +639,7 @@ class _ProjectSharePageState extends ConsumerState<ProjectSharePage>
                         key: ValueKey('team-${share.teamId}'),
                         share: share,
                         busy: busy == 'team:${share.teamId}',
-                        onTap: admin && idle
+                        onTap: changeable
                             ? () => unawaited(
                                 _changeTeam(
                                   share,
@@ -711,7 +714,12 @@ class _ProjectSharePageState extends ConsumerState<ProjectSharePage>
                             busy: busy == 'link:${share.id}',
                             onTap: idle
                                 ? () => unawaited(
-                                    _openLink(share, project, views),
+                                    _openLink(
+                                      share,
+                                      project,
+                                      views,
+                                      deletable: !offline,
+                                    ),
                                   )
                                 : null,
                           ),
@@ -724,7 +732,7 @@ class _ProjectSharePageState extends ConsumerState<ProjectSharePage>
                           icon: Icons.add_link,
                           label: l10n.linkShareCreate,
                           busy: false,
-                          onTap: idle && linksFailure == null
+                          onTap: idle && linksFailure == null && !offline
                               ? () => unawaited(_createLink(project, views))
                               : null,
                         ),

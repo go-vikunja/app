@@ -59,20 +59,28 @@ class FingerprintView extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          l10n.connectionFingerprintLabel,
-          style: theme.textTheme.labelLarge?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Semantics(
-          container: true,
-          label: '${l10n.connectionFingerprintLabel}: ${pairs.join(' ')}',
-          excludeSemantics: true,
-          child: SelectableText(
-            rows.join('\n'),
-            style: theme.textTheme.titleMedium?.merge(AppTheme.monospace),
+        // Read once, the caption before the pairs, which are read in one
+        // line rather than by row.
+        MergeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.connectionFingerprintLabel,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Semantics(
+                label: pairs.join(' '),
+                excludeSemantics: true,
+                child: SelectableText(
+                  rows.join('\n'),
+                  style: theme.textTheme.titleMedium?.merge(AppTheme.monospace),
+                ),
+              ),
+            ],
           ),
         ),
         if (copyable)
