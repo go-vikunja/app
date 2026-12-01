@@ -362,8 +362,8 @@ void main() {
     });
 
     testWidgets('refused with a haptic and without a request: onto its own '
-        'subproject, into an archived project, and an archived project '
-        'itself', (tester) async {
+        'subproject without a word, into an archived project with the '
+        'reason, and an archived project itself', (tester) async {
       final haptics = recordHaptics(tester);
       data.listPreferences.projectTree = const ProjectTreePreferences(
         showArchived: true,
@@ -372,11 +372,18 @@ void main() {
 
       await dragProject(tester, 'Work', tester.getCenter(rowOf('Q1')));
       await dragProject(tester, 'Work', nearTop(tester, 'Q1'));
+      expect(
+        haptics.where((kind) => kind == 'HapticFeedbackType.heavyImpact'),
+        hasLength(2),
+      );
+      expect(find.byType(SnackBar), findsNothing);
+
       await dragProject(tester, 'Home', tester.getCenter(rowOf('Old')));
       expect(
         haptics.where((kind) => kind == 'HapticFeedbackType.heavyImpact'),
         hasLength(3),
       );
+      expect(find.text(en.projectMoveArchived), findsOne);
 
       haptics.clear();
       final gesture = await tester.startGesture(tester.getCenter(rowOf('Old')));
@@ -441,6 +448,7 @@ void main() {
 
       expect(data.projects.moves, isEmpty);
       expect(haptics, contains('HapticFeedbackType.heavyImpact'));
+      expect(find.text(en.projectMoveParentReadOnly('Work')), findsOne);
       expect(find.text(en.projectMoveAdminOnly), findsNothing);
     });
 

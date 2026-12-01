@@ -27,7 +27,10 @@ Finder _taskRow(String title) => find.widgetWithText(TaskRow, title);
 
 Finder _card(String title) => find.widgetWithText(BoardCard, title);
 
-Finder _timelineRow(String title) => find.widgetWithText(TimelineRow, title);
+/// Also while its title is not drawn, its bar scrolled off the chart.
+Finder _timelineRow(String title) => find.byWidgetPredicate(
+  (widget) => widget is TimelineRow && widget.row.task.title == title,
+);
 
 Finder _inPane(Finder matching) =>
     find.descendant(of: find.byType(TaskDetailPane), matching: matching);
@@ -160,8 +163,11 @@ void main() {
       tester.renderObject(card),
       paints
         ..rect(rect: rect, color: colors.surfaceContainerHighest)
-        ..rect(
-          rect: Rect.fromLTWH(rect.left, rect.top, 4, rect.height),
+        ..rrect(
+          rrect: RRect.fromRectAndRadius(
+            Rect.fromLTWH(rect.left, rect.top + 8, 4, rect.height - 16),
+            const Radius.circular(2),
+          ),
           color: colors.primary,
         ),
     );
@@ -621,14 +627,18 @@ void main() {
       expect(await pump(tester, selected: true), unselected);
     });
 
-    testWidgets("paints a row's bar on its start edge", (tester) async {
+    testWidgets("paints a row's bar on its start edge, rounded and clear "
+        'of its top and bottom', (tester) async {
       final box = await pump(tester, selected: true);
       expect(
         tester.renderObject(find.byType(Material)),
         paints
           ..rect(rect: box, color: colors.surfaceContainerHighest)
-          ..rect(
-            rect: Rect.fromLTWH(box.left, box.top, 4, box.height),
+          ..rrect(
+            rrect: RRect.fromRectAndRadius(
+              Rect.fromLTWH(box.left, box.top + 8, 4, box.height - 16),
+              const Radius.circular(2),
+            ),
             color: colors.primary,
           ),
       );
@@ -637,8 +647,11 @@ void main() {
         tester.renderObject(find.byType(Material)),
         paints
           ..rect(rect: box, color: colors.surfaceContainerHighest)
-          ..rect(
-            rect: Rect.fromLTWH(box.right - 4, box.top, 4, box.height),
+          ..rrect(
+            rrect: RRect.fromRectAndRadius(
+              Rect.fromLTWH(box.right - 4, box.top + 8, 4, box.height - 16),
+              const Radius.circular(2),
+            ),
             color: colors.primary,
           ),
       );

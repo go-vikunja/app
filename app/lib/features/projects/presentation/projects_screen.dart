@@ -465,11 +465,17 @@ class _SectionsState extends ConsumerState<_Sections> {
   void _refuse(ProjectMoveRefused refused) {
     unawaited(HapticFeedback.heavyImpact());
     final l10n = context.l10n;
+    String parentTitle() =>
+        _moves.projectOf(refused.parentId)?.displayTitle(l10n) ??
+        l10n.projectUnknownTitle;
     final text = switch (refused.reason) {
       ProjectMoveRefusal.adminOnly => l10n.projectMoveAdminOnly,
+      ProjectMoveRefusal.parentArchived => l10n.projectMoveArchived,
+      ProjectMoveRefusal.parentReadOnly => l10n.projectMoveParentReadOnly(
+        parentTitle(),
+      ),
       ProjectMoveRefusal.parentAdminOnly => l10n.projectMoveParentAdminOnly(
-        _moves.projectOf(refused.parentId)?.displayTitle(l10n) ??
-            l10n.projectUnknownTitle,
+        parentTitle(),
       ),
       ProjectMoveRefusal.noRoomAtTop => l10n.projectMoveNoRoomAtTop,
       ProjectMoveRefusal.notAllowed => null,

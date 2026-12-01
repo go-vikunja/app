@@ -3,11 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_logic/vikunja_logic.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
-import 'package:vikunja_mobile/app/theme/hex_color.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/text/project_titles.dart';
 import 'package:vikunja_mobile/features/common/presentation/initials_avatar.dart';
 import 'package:vikunja_mobile/features/common/presentation/project_icon.dart';
+import 'package:vikunja_mobile/features/labels/presentation/label_color_dot.dart';
 import 'package:vikunja_mobile/features/quick_add/application/quick_add_plan.dart';
 import 'package:vikunja_mobile/features/quick_add/presentation/magic_spans.dart';
 import 'package:vikunja_mobile/features/quick_add/presentation/magic_text_controller.dart';
@@ -156,7 +156,7 @@ class QuickAddPreview extends ConsumerWidget {
       for (final label in plan.labels)
         _PartChip(
           kind: MagicSpanKind.label,
-          icon: _LabelDot(color: parseHexColor(label.hexColor)),
+          icon: LabelChipAvatar(hexColor: label.hexColor),
           label: label.title,
           semanticsLabel: l10n.labelSemantics(label.title),
           onRemove: () => onRemove(MagicSpanKind.label, items: [label.title]),
@@ -329,29 +329,6 @@ class _PartChip extends StatelessWidget {
         semanticsLabel ?? label,
       ),
       onDeleted: onRemove,
-    );
-  }
-}
-
-class _LabelDot extends StatelessWidget {
-  const new({required this.color});
-
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final fill = color;
-    if (fill == null) return const Icon(Icons.label_outline);
-    return Center(
-      child: Container(
-        width: 12,
-        height: 12,
-        decoration: BoxDecoration(
-          color: fill,
-          shape: BoxShape.circle,
-          border: Border.all(color: Theme.of(context).colorScheme.outline),
-        ),
-      ),
     );
   }
 }

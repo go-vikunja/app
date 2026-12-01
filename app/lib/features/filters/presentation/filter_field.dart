@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_logic/vikunja_logic.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
-import 'package:vikunja_mobile/app/theme/hex_color.dart';
 import 'package:vikunja_mobile/core/filters/search_index.dart';
 import 'package:vikunja_mobile/core/repositories/task_search_providers.dart';
 import 'package:vikunja_mobile/features/common/presentation/initials_avatar.dart';
@@ -16,6 +15,7 @@ import 'package:vikunja_mobile/features/filters/application/filter_check.dart';
 import 'package:vikunja_mobile/features/filters/application/filter_syntax.dart';
 import 'package:vikunja_mobile/features/filters/presentation/filter_error_text.dart';
 import 'package:vikunja_mobile/features/filters/presentation/filter_text_controller.dart';
+import 'package:vikunja_mobile/features/labels/presentation/label_color_dot.dart';
 import 'package:vikunja_mobile/features/projects/application/projects_provider.dart';
 import 'package:vikunja_mobile/features/quick_add/application/known_users_provider.dart';
 import 'package:vikunja_mobile/features/tasks/application/label_providers.dart';
@@ -599,7 +599,7 @@ class _FilterFieldState extends ConsumerState<FilterField>
             for (final label in labels)
               if (fits(label.title))
                 _SuggestionChip(
-                  avatar: _dot(parseHexColor(label.hexColor)),
+                  avatar: LabelChipAvatar(hexColor: label.hexColor),
                   label: label.title,
                   onPressed: () {
                     // A title a value cannot hold, or another label's
@@ -674,17 +674,6 @@ class _FilterFieldState extends ConsumerState<FilterField>
   static bool _titleIsUnique(String title, List<String> titles) {
     final wanted = title.toLowerCase();
     return titles.where((other) => other.toLowerCase() == wanted).length < 2;
-  }
-
-  Widget _dot(Color? color) {
-    if (color == null) return const Icon(Icons.label_outline);
-    return Center(
-      child: Container(
-        width: 12,
-        height: 12,
-        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-      ),
-    );
   }
 }
 

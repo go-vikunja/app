@@ -517,6 +517,42 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets("at twice the text size, every icon of a card's meta line "
+        'grows with it to 28 dp', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      data.tasks.pendingTaskIds = {3};
+      await pumpBoard(tester, size: const Size(1100, 2400));
+
+      for (final (card, icons) in [
+        (
+          'Write report',
+          [
+            Icons.flag,
+            Icons.error_outline,
+            Icons.check_box_outlined,
+            Icons.notes,
+          ],
+        ),
+        ('Plan trip', [Icons.repeat, Icons.cloud_off_outlined]),
+      ]) {
+        for (final icon in icons) {
+          expect(
+            tester
+                .widget<Icon>(
+                  find.descendant(
+                    of: cardOf(card),
+                    matching: find.byIcon(icon),
+                  ),
+                )
+                .size,
+            28,
+            reason: '$card: $icon',
+          );
+        }
+      }
+    });
+
     testWidgets('a card is a button at least 48 dp tall, a one-line card '
         "too, and each column's add button names its column", (tester) async {
       final semantics = tester.ensureSemantics();

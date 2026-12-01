@@ -280,7 +280,7 @@ void main() {
     ) async {
       await pumpOverview(tester);
       await select(tester, ['Call mum']);
-      await act(tester, en.taskDetailDueDate);
+      await act(tester, en.selectionDueDate);
       expect(find.byType(BottomSheet), findsOneWidget);
 
       await tester.binding.handlePopRoute();
@@ -354,7 +354,7 @@ void main() {
       await pumpOverview(tester);
       await select(tester, ['Call mum', 'Write report']);
 
-      await act(tester, en.taskDetailDueDate);
+      await act(tester, en.selectionDueDate);
       expect(find.text(en.selectionDueDateTitle(2)), findsOneWidget);
       await tester.tap(find.text(en.shortcutTomorrow));
       await tester.pumpAndSettle();
@@ -398,7 +398,7 @@ void main() {
       await pumpOverview(tester);
       await select(tester, ['Call mum', 'Write report']);
 
-      await act(tester, en.taskDetailDueDate);
+      await act(tester, en.selectionDueDate);
       await tester.tap(find.text(en.shortcutTomorrow));
       await tester.pumpAndSettle();
 
@@ -409,7 +409,7 @@ void main() {
       expect(find.byType(TaskSelectionActionBar), findsOneWidget);
 
       final reminders = data.tasks.find(3)!.reminders;
-      await act(tester, en.taskDetailDueDate);
+      await act(tester, en.selectionDueDate);
       await tester.tap(find.text(en.shortcutTomorrow));
       await tester.pumpAndSettle();
       await tester.tap(find.text(en.taskDetailDueDateCoincideConfirm));
@@ -428,7 +428,7 @@ void main() {
         'Clear removes it', (tester) async {
       await pumpOverview(tester);
       await select(tester, ['Call mum', 'Write report']);
-      await act(tester, en.taskDetailDueDate);
+      await act(tester, en.selectionDueDate);
       await tester.tap(find.text(en.newTaskPickDate));
       await tester.pumpAndSettle();
       await tester.tap(find.text('20'));
@@ -448,7 +448,7 @@ void main() {
       expect(find.text(en.tasksDueDateChanged(2)), findsOneWidget);
       await select(tester, ['Call mum']);
       expect(find.text(en.tasksDueDateChanged(2)), findsNothing);
-      await act(tester, en.taskDetailDueDate);
+      await act(tester, en.selectionDueDate);
       await tester.tap(find.text(en.taskEditClearDueDate));
       await tester.pumpAndSettle();
       expect(data.tasks.updates.last, (
@@ -463,7 +463,7 @@ void main() {
     ) async {
       await pumpOverview(tester);
       await select(tester, ['Call mum', 'Write report']);
-      await act(tester, en.taskDetailDueDate);
+      await act(tester, en.selectionDueDate);
       await tester.tap(find.text(en.newTaskPickDate));
       await tester.pumpAndSettle();
       await tester.tap(find.text('20'));
@@ -681,7 +681,7 @@ void main() {
       await pumpOverview(tester);
       await select(tester, ['Call mum', 'Write report']);
 
-      await act(tester, en.taskDetailDueDate);
+      await act(tester, en.selectionDueDate);
       removeTask(5);
       await tester.pumpAndSettle();
       await tester.tap(find.text(en.shortcutTomorrow));

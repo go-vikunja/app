@@ -71,7 +71,7 @@ void main() {
     for (final (what, open, shown) in [
       (
         'a sheet of the bar',
-        (WidgetTester tester) => act(tester, en.taskDetailDueDate),
+        (WidgetTester tester) => act(tester, en.selectionDueDate),
         find.byType(BottomSheet),
       ),
       (

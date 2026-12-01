@@ -108,4 +108,55 @@ void main() {
       legibleOn(hex(0x6a1b9a), theme.colorScheme.surfaceContainerLow),
     );
   });
+
+  testWidgets('a colour painted on the Material is the surface behind, but '
+      'not inside another Material, nor once it is no longer painted', (
+    tester,
+  ) async {
+    final theme = AppTheme.light();
+    final colors = theme.colorScheme;
+    late BuildContext painted;
+    late BuildContext inner;
+
+    Future<void> pumpPainted(Color? paint) => tester.pumpWidget(
+      MaterialApp(
+        theme: theme,
+        home: Material(
+          color: colors.surfaceContainerLow,
+          child: Builder(
+            builder: (context) => PaintedSurface(
+              color: paint,
+              material: Material.maybeOf(context),
+              child: Column(
+                children: [
+                  Builder(
+                    builder: (context) {
+                      painted = context;
+                      return const SizedBox.square(dimension: 10);
+                    },
+                  ),
+                  Material(
+                    color: colors.primaryContainer,
+                    child: Builder(
+                      builder: (context) {
+                        inner = context;
+                        return const SizedBox.square(dimension: 10);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await pumpPainted(colors.surfaceContainerHighest);
+    expect(surfaceBehind(painted), colors.surfaceContainerHighest);
+    expect(surfaceBehind(inner), colors.primaryContainer);
+
+    await pumpPainted(null);
+    expect(surfaceBehind(painted), colors.surfaceContainerLow);
+  });
 }

@@ -5,12 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_logic/vikunja_logic.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
-import 'package:vikunja_mobile/app/theme/hex_color.dart';
 import 'package:vikunja_mobile/core/filters/search_index.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/text/project_titles.dart';
 import 'package:vikunja_mobile/features/common/presentation/initials_avatar.dart';
 import 'package:vikunja_mobile/features/common/presentation/project_icon.dart';
+import 'package:vikunja_mobile/features/labels/presentation/label_color_dot.dart';
 import 'package:vikunja_mobile/features/projects/application/projects_provider.dart';
 import 'package:vikunja_mobile/features/quick_add/application/known_users_provider.dart';
 import 'package:vikunja_mobile/features/quick_add/application/project_references.dart';
@@ -160,7 +160,7 @@ class _MagicSuggestionsState extends ConsumerState<MagicSuggestions> {
           if (writtenMagicItem(label.title, MagicTokenKind.label, widget.mode)
               case final written?)
             _SuggestionChip(
-              avatar: _dot(parseHexColor(label.hexColor)),
+              avatar: LabelChipAvatar(hexColor: label.hexColor),
               label: label.title,
               onPressed: () => widget.onSelected(written),
             ),
@@ -238,17 +238,6 @@ class _MagicSuggestionsState extends ConsumerState<MagicSuggestions> {
       typed = typed.substring(1, typed.length - 1);
     }
     return typed.toLowerCase() == item.toLowerCase();
-  }
-
-  Widget _dot(Color? color) {
-    if (color == null) return const Icon(Icons.label_outline);
-    return Center(
-      child: Container(
-        width: 12,
-        height: 12,
-        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-      ),
-    );
   }
 }
 

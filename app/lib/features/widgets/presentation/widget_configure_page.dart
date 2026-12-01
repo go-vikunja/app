@@ -8,7 +8,6 @@ import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/app/layout/readable_app_bar.dart';
 import 'package:vikunja_mobile/app/layout/readable_sheet.dart';
 import 'package:vikunja_mobile/app/layout/readable_width.dart';
-import 'package:vikunja_mobile/app/theme/hex_color.dart';
 import 'package:vikunja_mobile/app/widgets/sheet_title.dart';
 import 'package:vikunja_mobile/core/auth/account_registry.dart';
 import 'package:vikunja_mobile/core/auth/auth_providers.dart';
@@ -27,6 +26,7 @@ import 'package:vikunja_mobile/features/common/presentation/loading_placeholder.
 import 'package:vikunja_mobile/features/common/presentation/project_icon.dart';
 import 'package:vikunja_mobile/features/common/presentation/screen_title.dart';
 import 'package:vikunja_mobile/features/common/presentation/section_card.dart';
+import 'package:vikunja_mobile/features/labels/presentation/label_color_dot.dart';
 import 'package:vikunja_mobile/features/projects/application/project_tree.dart';
 import 'package:vikunja_mobile/features/widgets/application/widget_choices.dart';
 import 'package:vikunja_mobile/features/widgets/presentation/widget_kind_texts.dart';
@@ -219,10 +219,10 @@ class _WidgetConfigurePageState extends ConsumerState<WidgetConfigurePage> {
         _Choice(
           id: label.id,
           title: label.title,
-          leading: switch (parseHexColor(label.hexColor)) {
-            null => null,
-            final color => Icon(Icons.circle, size: 12, color: color),
-          },
+          leading: SizedBox(
+            width: 24,
+            child: Center(child: LabelColorDot(hexColor: label.hexColor)),
+          ),
         ),
     ];
   }

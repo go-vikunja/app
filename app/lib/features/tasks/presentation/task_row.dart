@@ -183,7 +183,7 @@ class TaskRow extends ConsumerWidget {
             ?project,
             for (final label in summary.labels) LabelPill(label: label),
             if (!summary.checklist.isEmpty)
-              _ChecklistCount(statistics: summary.checklist, style: mutedSmall),
+              ChecklistCount(statistics: summary.checklist, style: mutedSmall),
             ?comments,
             if (summary.described) metaIcon(Icons.notes),
             if (summary.repeats) metaIcon(Icons.repeat),
@@ -440,30 +440,6 @@ class _SelectionMark extends StatelessWidget {
       ),
     );
   }
-}
-
-/// The description's checkboxes, "1/3" after a checkbox icon.
-class _ChecklistCount extends StatelessWidget {
-  const new({required this.statistics, required this.style});
-
-  final ChecklistStatistics statistics;
-  final TextStyle? style;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Icon(
-        statistics.allDone ? Icons.check_box : Icons.check_box_outlined,
-        size: metaIconSize(context),
-        color: style?.color,
-      ),
-      const SizedBox(width: 2),
-      Flexible(
-        child: Text('${statistics.checked}/${statistics.total}', style: style),
-      ),
-    ],
-  );
 }
 
 /// The square done checkbox of a task row; an indicator only without

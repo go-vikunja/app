@@ -98,10 +98,14 @@ void main() {
     });
 
     test('an archived project, or one below it, moved or taking one', () {
+      const parentArchived = ProjectMoveRefused(
+        reason: ProjectMoveRefusal.parentArchived,
+      );
+
       expect(moves.plan(6, parentId: 0, index: 0), const ProjectMoveRefused());
       expect(moves.plan(7, parentId: 0, index: 0), const ProjectMoveRefused());
-      expect(moves.plan(2, parentId: 6, index: 1), const ProjectMoveRefused());
-      expect(moves.plan(2, parentId: 7, index: 0), const ProjectMoveRefused());
+      expect(moves.plan(2, parentId: 6, index: 1), parentArchived);
+      expect(moves.plan(2, parentId: 7, index: 0), parentArchived);
     });
 
     test('a project not shown, or under one not shown', () {
@@ -225,7 +229,10 @@ void main() {
 
       expect(
         readOnlyParent.plan(2, parentId: 1, index: 0),
-        const ProjectMoveRefused(),
+        const ProjectMoveRefused(
+          reason: ProjectMoveRefusal.parentReadOnly,
+          parentId: 1,
+        ),
       );
       expect(
         readOnlyParent.plan(4, parentId: 0, index: 0),

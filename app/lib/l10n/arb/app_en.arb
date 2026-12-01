@@ -903,6 +903,16 @@
     "description": "Moving a project timed out or lost its connection before the answer arrived; the server may have moved the project anyway."
   },
   "projectMoveAdminOnly": "Only project admins can move a project under another one.",
+  "projectMoveParentReadOnly": "“{project}” is read-only, so nothing can be moved into it.",
+  "@projectMoveParentReadOnly": {
+    "description": "After a project was dropped into a project the user may only read, which takes no subprojects from them. project is the title of that project, for example Team handbook. Read-only is hyphenated after “is”; “Read only” is the permission's name.",
+    "placeholders": {
+      "project": {
+        "type": "String",
+        "example": "Team handbook"
+      }
+    }
+  },
   "projectMoveParentAdminOnly": "Only admins of “{project}” can move a project into it.",
   "@projectMoveParentAdminOnly": {
     "description": "After a project was dropped into a project the user may change but is no admin of: the server lets only admins of the new parent project move a project under it. project is the title of that parent project, for example Team plans.",
@@ -3841,6 +3851,10 @@
   "boardColumnMoveRight": "Move right",
   "@boardColumnMoveRight": {
     "description": "Item of a kanban column's menu and screen reader action on its header: one place to the right on the board."
+  },
+  "boardColumnWait": "A column change is still being saved",
+  "@boardColumnWait": {
+    "description": "Announced to screen readers when a kanban column is to be changed, for example moved, while the server has not yet confirmed the previous column change; nothing changes."
   },
   "boardColumnMovedLeft": "Column moved left",
   "boardColumnMovedRight": "Column moved right",
@@ -10081,6 +10095,10 @@
   "selectionMarkNotDone": "Not done",
   "@selectionMarkNotDone": {
     "description": "Button of the bar under a list while only done tasks are selected: marks them as not done."
+  },
+  "selectionDueDate": "Due date",
+  "@selectionDueDate": {
+    "description": "Button of the bar under a list while tasks are selected: sets the due date of the selected tasks. Under an icon in one of five buttons, about 68 dp wide on a small phone: one short word where the language has one, for example German Fällig. A word wider than the button makes the whole label smaller."
   },
   "selectionMove": "Move",
   "@selectionMove": {

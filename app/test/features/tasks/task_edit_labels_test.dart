@@ -5,6 +5,7 @@ import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/core/outbox/sync_problem.dart';
 import 'package:vikunja_mobile/core/repositories/local/local_label_repository.dart';
+import 'package:vikunja_mobile/features/labels/presentation/label_color_dot.dart';
 import 'package:vikunja_mobile/features/tasks/application/color_palette.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/edit/task_edit_page.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/pickers/label_picker.dart';
@@ -126,6 +127,12 @@ void main() {
           isChecked: false,
           hasTapAction: true,
         ),
+      );
+      expect(
+        tester
+            .widgetList<LabelColorDot>(inPicker(find.byType(LabelColorDot)))
+            .map((dot) => dot.hexColor),
+        ['ffeb10', '1973ff', '', ''],
       );
     });
 

@@ -1,9 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
+import 'package:vikunja_logic/vikunja_logic.dart' show ChecklistStatistics;
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/app/theme/app_theme.dart';
 import 'package:vikunja_mobile/app/theme/legible_color.dart';
+import 'package:vikunja_mobile/features/tasks/presentation/selected_task_highlight.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_meta.dart';
 
 import '../../helpers/pump_app.dart';
@@ -222,6 +224,37 @@ void main() {
     }
   });
 
+  group('comment count', () {
+    testWidgets("the unread dot's border takes the card's colour, and the "
+        'tint of a selected row on it', (tester) async {
+      Future<Color> borderOn({required bool selected}) async {
+        await pump(
+          tester,
+          Builder(
+            builder: (context) => Material(
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
+              child: SelectedTaskHighlight(
+                selected: selected,
+                child: const CommentCount(count: 2, unread: true),
+              ),
+            ),
+          ),
+        );
+        final dot = tester.widget<Container>(
+          find.byKey(const ValueKey('unread-dot')),
+        );
+        return (dot.decoration! as BoxDecoration).border!.top.color;
+      }
+
+      final colors = (await pump(tester, const SizedBox())).colorScheme;
+      expect(await borderOn(selected: false), colors.surfaceContainerLow);
+      expect(
+        await borderOn(selected: true),
+        SelectedTaskHighlight.fillOf(colors),
+      );
+    });
+  });
+
   group('icon size', () {
     for (final (scale, size) in [(1.0, 14.0), (1.5, 21.0), (2.0, 28.0)]) {
       testWidgets('meta icons grow with the text: ${scale}x gives $size dp', (
@@ -236,6 +269,10 @@ void main() {
               DueBadge(text: 'Overdue', tone: DueTone.overdue),
               PriorityFlag(priority: TaskPriority.high),
               CommentCount(count: 2, unread: true),
+              ChecklistCount(
+                statistics: ChecklistStatistics(total: 3, checked: 1),
+                style: null,
+              ),
             ],
           ),
         );
@@ -243,6 +280,7 @@ void main() {
         expect(iconOf(tester, DueBadge).size, size);
         expect(iconOf(tester, PriorityFlag).size, size);
         expect(iconOf(tester, CommentCount).size, size);
+        expect(iconOf(tester, ChecklistCount).size, size);
       });
     }
 
@@ -251,10 +289,19 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await pump(
         tester,
-        const DueBadge(text: 'Overdue', tone: DueTone.overdue),
+        const Column(
+          children: [
+            DueBadge(text: 'Overdue', tone: DueTone.overdue),
+            ChecklistCount(
+              statistics: ChecklistStatistics(total: 3, checked: 3),
+              style: null,
+            ),
+          ],
+        ),
       );
 
       expect(iconOf(tester, DueBadge).size, 28);
+      expect(iconOf(tester, ChecklistCount).size, 28);
     });
   });
 

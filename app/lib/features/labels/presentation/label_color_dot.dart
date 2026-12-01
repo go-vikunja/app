@@ -28,3 +28,16 @@ class LabelColorDot extends StatelessWidget {
     );
   }
 }
+
+/// A label's colour in a chip, among chips of other kinds that show icons:
+/// the label icon without a colour.
+class LabelChipAvatar extends StatelessWidget {
+  const new({required this.hexColor, super.key});
+
+  final String hexColor;
+
+  @override
+  Widget build(BuildContext context) => parseHexColor(hexColor) == null
+      ? const Icon(Icons.label_outline)
+      : Center(child: LabelColorDot(hexColor: hexColor, size: 12));
+}

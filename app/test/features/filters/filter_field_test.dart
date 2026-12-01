@@ -8,6 +8,7 @@ import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/features/common/presentation/project_icon.dart';
 import 'package:vikunja_mobile/features/filters/presentation/filter_field.dart';
 import 'package:vikunja_mobile/features/filters/presentation/filter_text_controller.dart';
+import 'package:vikunja_mobile/features/labels/presentation/label_color_dot.dart';
 import 'package:vikunja_mobile/features/projects/presentation/manage/view_form_sheet.dart';
 import 'package:vikunja_mobile/features/smart_lists/presentation/saved_filter_form_page.dart';
 
@@ -312,6 +313,12 @@ void main() {
     await choose(tester, 'in');
     expect(filterText(tester), 'labels in ');
     expect(chipLabels(tester), ['Home', 'R&D', 'Work']);
+    expect(
+      tester
+          .widgetList<LabelChipAvatar>(find.byType(LabelChipAvatar))
+          .map((avatar) => avatar.hexColor),
+      ['', '', 'e8445a'],
+    );
     await choose(tester, 'Work');
     expect(filterText(tester), 'labels in Work ');
 

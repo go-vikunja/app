@@ -9,13 +9,36 @@ double contrastRatio(Color a, Color b) {
   return (math.max(first, second) + 0.05) / (math.min(first, second) + 0.05);
 }
 
-/// The opaque colour of the [Material] that [context] is drawn on, else the
-/// theme's surface.
+/// The opaque colour that [context] is drawn on: a [PaintedSurface]'s on
+/// the nearest [Material], else that Material's, else the theme's surface.
 Color surfaceBehind(BuildContext context) {
   // Read every time, so that a change of theme draws the colour again.
   final surface = Theme.of(context).colorScheme.surface;
-  final material = Material.maybeOf(context)?.color;
-  return material != null && material.a == 1 ? material : surface;
+  final material = Material.maybeOf(context);
+  final painted = context.dependOnInheritedWidgetOfExactType<PaintedSurface>();
+  final color = painted != null && identical(painted.material, material)
+      ? painted.color ?? material?.color
+      : material?.color;
+  return color != null && color.a == 1 ? color : surface;
+}
+
+/// [color] painted on [material] below [child], as an [Ink] decoration
+/// paints it, which the Material's own colour does not show; null while
+/// nothing is painted. A Material inside [child] has its own colour.
+class PaintedSurface extends InheritedWidget {
+  const new({
+    required this.color,
+    required this.material,
+    required super.child,
+    super.key,
+  });
+
+  final Color? color;
+  final MaterialInkController? material;
+
+  @override
+  bool updateShouldNotify(PaintedSurface oldWidget) =>
+      color != oldWidget.color || !identical(material, oldWidget.material);
 }
 
 /// [color] as drawn on [surface]: as it is when it stands out from it by

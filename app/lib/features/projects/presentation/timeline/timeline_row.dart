@@ -46,10 +46,12 @@ final class TimelineRowMetrics {
 /// beside it; a parent's chevron left of its bar; behind it the faint
 /// bands of the groups it is in. A title inside its bar and a parent's
 /// chevron move along as [horizontal] scrolls the bar's start off screen,
-/// so a task in progress shows them. One screen reader node with the title,
-/// the dates and the collapse action. Read-only: a tap opens the task.
-/// While the task is open in the pane beside the chart, the row is tinted
-/// and its bar outlined.
+/// so a task in progress shows them; a title wider than the part of the
+/// bar on screen ends in an ellipsis there, so that its start never
+/// scrolls off. One screen reader node with the title, the dates and the
+/// collapse action. Read-only: a tap opens the task. While the task is
+/// open in the pane beside the chart, the row is tinted and its bar
+/// outlined.
 class TimelineRow extends StatelessWidget {
   const new({
     required this.row,
@@ -212,10 +214,9 @@ class TimelineRow extends StatelessWidget {
         insideStart,
         pinned == null ? viewLeft : pinned + chevronWidth,
       );
-      final left = start + gap + titleWidth + gap <= insideEnd
-          ? start + gap
-          : math.max<double>(insideEnd - gap - titleWidth, insideStart + gap);
-      return label(left, insideEnd - gap - left);
+      final left = start + gap;
+      final room = insideEnd - gap - left;
+      return room > 0 ? label(left, room) : const SizedBox.shrink();
     }
 
     Widget chevron(double left) => Positioned(
@@ -330,7 +331,7 @@ class TimelineRow extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if (inside && bar.kind != GanttBarKind.endOnly)
+                      if (inside)
                         following(followingLabel)
                       else if (labelWidth > 0)
                         label(labelLeft, labelWidth),

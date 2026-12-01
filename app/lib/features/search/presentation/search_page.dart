@@ -9,7 +9,6 @@ import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/app/layout/readable_app_bar.dart';
 import 'package:vikunja_mobile/app/layout/readable_width.dart';
 import 'package:vikunja_mobile/app/router/app_router.dart';
-import 'package:vikunja_mobile/app/theme/hex_color.dart';
 import 'package:vikunja_mobile/core/repositories/task_lists.dart';
 import 'package:vikunja_mobile/core/repositories/task_search.dart';
 import 'package:vikunja_mobile/core/text/project_titles.dart';
@@ -19,6 +18,7 @@ import 'package:vikunja_mobile/features/common/presentation/centered_scroll_view
 import 'package:vikunja_mobile/features/common/presentation/empty_state.dart';
 import 'package:vikunja_mobile/features/common/presentation/list_note.dart';
 import 'package:vikunja_mobile/features/common/presentation/section_card.dart';
+import 'package:vikunja_mobile/features/labels/presentation/label_color_dot.dart';
 import 'package:vikunja_mobile/features/projects/application/project_tree.dart';
 import 'package:vikunja_mobile/features/projects/application/projects_provider.dart';
 import 'package:vikunja_mobile/features/projects/presentation/project_row.dart';
@@ -440,21 +440,13 @@ class _LabelResult extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final color = parseHexColor(label.hexColor);
-    return ListTile(
-      onTap: onTap,
-      contentPadding: const EdgeInsetsDirectional.only(start: 16, end: 8),
-      leading: ExcludeSemantics(
-        child: color == null
-            ? Icon(Icons.label_outline, color: colors.onSurfaceVariant)
-            : DecoratedBox(
-                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-                child: const SizedBox.square(dimension: 16),
-              ),
-      ),
-      title: Text(label.title),
-    );
-  }
+  Widget build(BuildContext context) => ListTile(
+    onTap: onTap,
+    contentPadding: const EdgeInsetsDirectional.only(start: 16, end: 8),
+    leading: SizedBox(
+      width: 24,
+      child: Center(child: LabelColorDot(hexColor: label.hexColor)),
+    ),
+    title: Text(label.title),
+  );
 }

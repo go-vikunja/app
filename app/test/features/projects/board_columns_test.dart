@@ -1174,6 +1174,38 @@ void main() {
         isNotNull,
       );
     });
+
+    testWidgets("a screen reader's move of another column is refused with "
+        'a heavy haptic and an announcement, without a request', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final hold = Completer<void>();
+      data.buckets.beforeCall = (_) => hold.future;
+      await pumpBoard(tester);
+      await openMenuOf(tester, 'Doing');
+      await tester.tap(itemOf(ColumnAction.defaultColumn));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      final callsBefore = [...data.buckets.calls];
+      final haptics = recordHaptics(tester);
+
+      performHeaderAction(tester, 'Backlog', en.boardColumnMoveRight);
+      await tester.pump();
+
+      expect(haptics, ['HapticFeedbackType.heavyImpact']);
+      expect(tester.takeAnnouncements(), [
+        isAccessibilityAnnouncement(en.boardColumnWait),
+      ]);
+      expect(data.buckets.calls, callsBefore);
+      expect(columnTitles(tester), ['Backlog', 'Doing', 'Complete']);
+
+      hold.complete();
+      await tester.pumpAndSettle();
+      expect(data.buckets.calls, callsBefore);
+      expect(columnTitles(tester), ['Backlog', 'Doing', 'Complete']);
+      semantics.dispose();
+    });
   });
 
   group('failures', () {

@@ -329,9 +329,7 @@ class CommentCount extends StatelessWidget {
                         color: colors.primary,
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color:
-                              Material.maybeOf(context)?.color ??
-                              colors.surface,
+                          color: surfaceBehind(context),
                           width: 1.5,
                         ),
                       ),
@@ -352,6 +350,30 @@ class CommentCount extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The description's checkboxes, "1/3" after a checkbox icon.
+class ChecklistCount extends StatelessWidget {
+  const new({required this.statistics, required this.style, super.key});
+
+  final ChecklistStatistics statistics;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(
+        statistics.allDone ? Icons.check_box : Icons.check_box_outlined,
+        size: metaIconSize(context),
+        color: style?.color,
+      ),
+      const SizedBox(width: 2),
+      Flexible(
+        child: Text('${statistics.checked}/${statistics.total}', style: style),
+      ),
+    ],
+  );
 }
 
 /// A label as a small pill in its colour from the server, with black or

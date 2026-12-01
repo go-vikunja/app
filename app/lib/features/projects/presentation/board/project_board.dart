@@ -544,8 +544,13 @@ class _ProjectBoardState extends ConsumerState<ProjectBoard> {
     required Future<void> Function(BucketRepository repository) send,
   }) async {
     final repository = ref.read(bucketRepositoryProvider);
-    if (repository == null || _columnChange != null) return false;
+    if (repository == null) return false;
     final l10n = context.l10n;
+    if (_columnChange != null) {
+      unawaited(HapticFeedback.heavyImpact());
+      announce(context, l10n.boardColumnWait);
+      return false;
+    }
     final messenger = ScaffoldMessenger.of(context);
     setState(() {
       _columnChange = (bucketId: bucketId);

@@ -9,6 +9,7 @@ import 'package:vikunja_mobile/app/layout/readable_app_bar.dart';
 import 'package:vikunja_mobile/app/layout/readable_width.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/features/common/presentation/announce.dart';
+import 'package:vikunja_mobile/features/common/presentation/drawn_text_style.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/bulk_task_actions.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_row.dart';
 
@@ -383,7 +384,7 @@ class TaskSelectionActionBar extends ConsumerWidget {
               ),
               button(
                 Icons.calendar_today_outlined,
-                l10n.taskDetailDueDate,
+                l10n.selectionDueDate,
                 (context, ref, tasks) => rescheduleTasks(
                   context,
                   ref,
@@ -443,9 +444,8 @@ class _BarButton extends StatelessWidget {
               children: [
                 Icon(icon, color: color),
                 const SizedBox(height: 4),
-                Text(
+                _WholeWordsLabel(
                   label,
-                  textAlign: TextAlign.center,
                   style: theme.textTheme.labelMedium?.copyWith(color: color),
                 ),
               ],
@@ -453,6 +453,44 @@ class _BarButton extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// [label] centred, its lines broken between words only: where its longest
+/// word is wider than the room, the whole label shrinks until that word
+/// fits (decision log: Accessibility, 1.4.4).
+class _WholeWordsLabel extends StatelessWidget {
+  const new(this.label, {required this.style});
+
+  final String label;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Text(label, textAlign: TextAlign.center, style: style);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final painter = TextPainter(
+          text: TextSpan(
+            text: label,
+            style: drawnTextStyle(
+              context,
+              DefaultTextStyle.of(context).style.merge(style),
+            ),
+          ),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          locale: Localizations.maybeLocaleOf(context),
+        )..layout();
+        final longestWord = painter.minIntrinsicWidth.ceilToDouble();
+        painter.dispose();
+        if (longestWord <= constraints.maxWidth) return text;
+        return FittedBox(
+          fit: BoxFit.scaleDown,
+          child: SizedBox(width: longestWord, child: text),
+        );
+      },
     );
   }
 }

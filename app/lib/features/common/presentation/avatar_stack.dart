@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
+import 'package:vikunja_mobile/app/theme/legible_color.dart';
 import 'package:vikunja_mobile/features/common/presentation/user_avatar.dart';
 
 /// Up to [max] avatars, overlapping, then "+N" for the rest. Only
@@ -21,12 +22,9 @@ class AvatarStack extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    // The ring takes the colour of what lies below: a card's or the
-    // screen's.
-    final ring = switch (Material.maybeOf(context)?.color) {
-      final Color color when color.a > 0 => color,
-      _ => colors.surface,
-    };
+    // The ring takes the colour of what lies below: a card's, a selected
+    // row's or the screen's.
+    final ring = surfaceBehind(context);
     final shown = users.take(max).toList();
     final more = users.length - shown.length;
     final diameter = radius * 2;

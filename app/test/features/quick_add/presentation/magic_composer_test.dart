@@ -8,6 +8,7 @@ import 'package:vikunja_mobile/app/theme/legible_color.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/sync/sync_status.dart';
 import 'package:vikunja_mobile/features/common/presentation/project_icon.dart';
+import 'package:vikunja_mobile/features/labels/presentation/label_color_dot.dart';
 import 'package:vikunja_mobile/features/quick_add/application/quick_add_plan.dart';
 import 'package:vikunja_mobile/features/quick_add/presentation/magic_spans.dart';
 import 'package:vikunja_mobile/features/quick_add/presentation/magic_suggestions.dart';
@@ -283,6 +284,17 @@ void main() {
       ]) {
         expect(chip(label), findsOneWidget, reason: label);
       }
+      expect(
+        tester
+            .widget<LabelChipAvatar>(
+              find.descendant(
+                of: chip('urgent'),
+                matching: find.byType(LabelChipAvatar),
+              ),
+            )
+            .hexColor,
+        'ff006e',
+      );
       // Compact density would shrink the chips to 40 dp.
       for (final chip in find.byType(Chip).evaluate()) {
         final size = tester.getSize(find.byWidget(chip.widget));
@@ -507,6 +519,17 @@ void main() {
       }
 
       expect(suggestion('urgent'), findsNothing);
+      expect(
+        tester
+            .widget<LabelChipAvatar>(
+              find.descendant(
+                of: suggestion('Road trip'),
+                matching: find.byType(LabelChipAvatar),
+              ),
+            )
+            .hexColor,
+        '3a86ff',
+      );
       await tester.tap(suggestion('Road trip'));
       await tester.pump();
 

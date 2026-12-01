@@ -6,6 +6,7 @@ import 'package:vikunja_mobile/app/router/app_router.dart';
 import 'package:vikunja_mobile/core/platform/app_backgrounding.dart';
 import 'package:vikunja_mobile/core/widgets/widget_config.dart';
 import 'package:vikunja_mobile/features/common/presentation/project_icon.dart';
+import 'package:vikunja_mobile/features/labels/presentation/label_color_dot.dart';
 import 'package:vikunja_mobile/features/widgets/presentation/widget_configure_page.dart';
 
 import '../../helpers/auth_fakes.dart';
@@ -181,7 +182,17 @@ void main() {
     await harness.pump(tester, location: AppRoutes.widgetConfigure(3));
 
     await tapInPage(tester, en.widgetKindLabel);
-    expect(find.byIcon(Icons.circle), findsOneWidget);
+    expect(
+      tester
+          .widgetList<LabelColorDot>(
+            find.descendant(
+              of: find.byType(BottomSheet),
+              matching: find.byType(LabelColorDot),
+            ),
+          )
+          .map((dot) => dot.hexColor),
+      ['3a86ff', ''],
+    );
     expect(find.byType(ProjectIcon), findsNothing);
     await pick(tester, 'Errands');
     expect(

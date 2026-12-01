@@ -6,8 +6,8 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
-import 'package:vikunja_mobile/app/theme/hex_color.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
+import 'package:vikunja_mobile/features/labels/presentation/label_color_dot.dart';
 import 'package:vikunja_mobile/features/tasks/application/label_providers.dart';
 import 'package:vikunja_mobile/features/tasks/application/label_search.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/pickers/picker_sheet.dart';
@@ -252,7 +252,7 @@ class _LabelPickerState extends ConsumerState<LabelPicker> {
                 CheckboxListTile.adaptive(
                   value: _isSelected(label),
                   onChanged: (_) => _toggle(label),
-                  secondary: _ColorDot(hexColor: label.hexColor),
+                  secondary: LabelColorDot(hexColor: label.hexColor),
                   title: isLabelToCreate(label)
                       ? Text(
                           l10n.quickAddNewLabel(label.title),
@@ -310,29 +310,6 @@ class _CreateRow extends StatelessWidget {
           : null,
       enabled: !creating && !tooLong,
       onTap: onCreate,
-    );
-  }
-}
-
-class _ColorDot extends StatelessWidget {
-  const new({required this.hexColor});
-
-  final String hexColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final color = parseHexColor(hexColor);
-    return ExcludeSemantics(
-      child: Container(
-        width: 16,
-        height: 16,
-        decoration: BoxDecoration(
-          color: color,
-          shape: BoxShape.circle,
-          border: color == null ? Border.all(color: colors.outline) : null,
-        ),
-      ),
     );
   }
 }

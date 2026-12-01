@@ -15,6 +15,7 @@ import 'package:vikunja_mobile/features/common/presentation/search_pill.dart';
 import 'package:vikunja_mobile/features/common/presentation/section_card.dart';
 import 'package:vikunja_mobile/features/common/presentation/settings_section.dart';
 import 'package:vikunja_mobile/features/onboarding/presentation/overview/motd_card.dart';
+import 'package:vikunja_mobile/features/tasks/presentation/selected_task_highlight.dart';
 import 'package:vikunja_mobile/features/upcoming/presentation/timeline_day.dart';
 
 import '../../helpers/pump_app.dart';
@@ -701,6 +702,41 @@ void main() {
       expect(AvatarStack.widthOf(2), 42);
       expect(AvatarStack.widthOf(5), 78);
       expect(AvatarStack.widthOf(0), 0);
+    });
+
+    testWidgets("the ring takes the card's colour, and the tint of a "
+        'selected row on it', (tester) async {
+      Future<(Color, ColorScheme)> ringOn({required bool selected}) async {
+        final colors = await pump(
+          tester,
+          Builder(
+            builder: (context) => Material(
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
+              child: SelectedTaskHighlight(
+                selected: selected,
+                child: const Center(child: AvatarStack(users: people)),
+              ),
+            ),
+          ),
+        );
+        final rings = {
+          for (final box in tester.widgetList<DecoratedBox>(
+            find.descendant(
+              of: find.byType(AvatarStack),
+              matching: find.byType(DecoratedBox),
+            ),
+          ))
+            if (box.position == DecorationPosition.foreground)
+              (box.decoration as BoxDecoration).border!.top.color,
+        };
+        return (rings.single, colors);
+      }
+
+      final (unselected, colors) = await ringOn(selected: false);
+      expect(unselected, colors.surfaceContainerLow);
+      final (selected, _) = await ringOn(selected: true);
+      expect(selected, SelectedTaskHighlight.fillOf(colors));
+      expect(selected, isNot(colors.surfaceContainerLow));
     });
   });
 }

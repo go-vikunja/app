@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:vikunja_mobile/app/theme/legible_color.dart';
 
 /// Marks the row or card of the task open in the pane beside the list: a
 /// tint, and an indicator in the primary colour, as the tint alone stands
 /// out too little from the cards. Painted on the nearest [Material], under
 /// the ink of [child], and laid out the same either way; always in the
-/// tree, so a change of the selection keeps [child]'s state. It also marks
-/// the rows of the project or list open beside the project tree's column.
+/// tree, so a change of the selection keeps [child]'s state. While
+/// selected, [surfaceBehind] in [child] is the tint. It also marks the rows
+/// of the project or list open beside the project tree's column.
 class SelectedTaskHighlight extends StatelessWidget {
   const new({
     required this.selected,
@@ -18,10 +20,12 @@ class SelectedTaskHighlight extends StatelessWidget {
   final Widget child;
 
   /// A card's corner radius: the indicator then outlines the card. Null
-  /// for a row, which gets a bar along its start edge.
+  /// for a row, which gets a rounded bar along its start edge, short of its
+  /// top and bottom so that it stays clear of a section card's corners.
   final Radius? cardRadius;
 
   static const rowIndicatorWidth = 4.0;
+  static const rowIndicatorInset = 8.0;
   static const outlineWidth = 2.0;
 
   static Color fillOf(ColorScheme colors) => colors.surfaceContainerHighest;
@@ -39,7 +43,11 @@ class SelectedTaskHighlight extends StatelessWidget {
               cardRadius: cardRadius,
             )
           : null,
-      child: child,
+      child: PaintedSurface(
+        color: selected ? fillOf(colors) : null,
+        material: Material.maybeOf(context),
+        child: child,
+      ),
     );
   }
 }
@@ -96,11 +104,23 @@ class _SelectedTaskPainter extends BoxPainter {
       return;
     }
     const width = SelectedTaskHighlight.rowIndicatorWidth;
+    const inset = SelectedTaskHighlight.rowIndicatorInset;
     final start = configuration.textDirection == TextDirection.rtl
         ? rect.right - width
         : rect.left;
     canvas
       ..drawRect(rect, fill)
-      ..drawRect(Rect.fromLTWH(start, rect.top, width, rect.height), indicator);
+      ..drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(
+            start,
+            rect.top + inset,
+            width,
+            rect.height - 2 * inset,
+          ),
+          const Radius.circular(width / 2),
+        ),
+        indicator,
+      );
   }
 }

@@ -362,6 +362,59 @@ void main() {
     );
   });
 
+  testWidgets('a title on a bar scrolled almost off the start keeps its '
+      'start on screen and ends in an ellipsis, on a due-only bar too', (
+    tester,
+  ) async {
+    data.tasks.all = [
+      sampleTask(id: 1, title: 'Prep 1:1', due: DateTime(2026, 11, 10)),
+      sampleTask(
+        id: 2,
+        title: 'Weekly report',
+        start: DateTime(2026, 11, 3, 10),
+        end: DateTime(2026, 11, 10, 10),
+      ),
+    ];
+    await pumpTimeline(tester);
+    final chart = tester.getRect(find.byType(TimelineChart));
+    final horizontal = horizontalOf(tester);
+    final dayWidth = rowOf(tester, 'Weekly report').days.dayWidth;
+    const gap = TimelineRowMetrics.labelGap;
+
+    Future<void> scrollBy(double dx) async {
+      horizontal.jumpTo(horizontal.pixels + dx);
+      await tester.pumpAndSettle();
+    }
+
+    await scrollBy(barOf(tester, 'Weekly report').left - chart.left - 20);
+    expect(
+      tester.getRect(find.text('Prep 1:1')).right,
+      barOf(tester, 'Prep 1:1').right - gap,
+    );
+    expect(
+      tester.getRect(find.text('Weekly report')).left,
+      barOf(tester, 'Weekly report').left + gap,
+    );
+
+    await scrollBy(
+      barOf(tester, 'Weekly report').right - 1.5 * dayWidth - chart.left,
+    );
+    for (final title in ['Prep 1:1', 'Weekly report']) {
+      final bar = barOf(tester, title);
+      expect(bar.right - chart.left, closeTo(1.5 * dayWidth, 0.01));
+      final text = tester.getRect(find.text(title));
+      expect(text.left, chart.left + gap, reason: title);
+      expect(text.right, lessThanOrEqualTo(bar.right - gap), reason: title);
+      expect(
+        tester
+            .renderObject<RenderParagraph>(find.text(title))
+            .didExceedMaxLines,
+        isTrue,
+        reason: title,
+      );
+    }
+  });
+
   testWidgets("a bar cut off by the range's start keeps the fade of the "
       'whole bar: opaque on the days shown', (tester) async {
     // Due on Oct 12 in the afternoon: Oct 5 – 12, opaque from Oct 8.

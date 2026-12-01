@@ -2,7 +2,6 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
-import 'package:vikunja_logic/vikunja_logic.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/features/common/presentation/avatar_stack.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/moment_formatter.dart';
@@ -54,8 +53,9 @@ class BoardCard extends ConsumerWidget {
     final mutedSmall = theme.textTheme.bodySmall?.copyWith(
       color: colors.onSurfaceVariant,
     );
+    final iconSize = metaIconSize(context);
     Widget metaIcon(IconData icon) =>
-        Icon(icon, size: 14, color: colors.onSurfaceVariant);
+        Icon(icon, size: iconSize, color: colors.onSurfaceVariant);
     final taskColor = summary.taskColor;
 
     final meta = [
@@ -64,7 +64,7 @@ class BoardCard extends ConsumerWidget {
       if (summary.dueText case final due?)
         DueBadge(text: due, tone: summary.dueTone),
       if (!summary.checklist.isEmpty)
-        _ChecklistCount(statistics: summary.checklist, style: mutedSmall),
+        ChecklistCount(statistics: summary.checklist, style: mutedSmall),
       if (task.commentCount > 0)
         CommentCount(count: task.commentCount, unread: task.isUnread),
       if (summary.described) metaIcon(Icons.notes),
@@ -174,29 +174,4 @@ class BoardCard extends ConsumerWidget {
       ),
     );
   }
-}
-
-/// The description's checkboxes, "1/3" after a checkbox icon, as in the
-/// task row.
-class _ChecklistCount extends StatelessWidget {
-  const new({required this.statistics, required this.style});
-
-  final ChecklistStatistics statistics;
-  final TextStyle? style;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Icon(
-        statistics.allDone ? Icons.check_box : Icons.check_box_outlined,
-        size: 14,
-        color: style?.color,
-      ),
-      const SizedBox(width: 2),
-      Flexible(
-        child: Text('${statistics.checked}/${statistics.total}', style: style),
-      ),
-    ],
-  );
 }

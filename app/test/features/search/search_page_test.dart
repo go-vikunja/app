@@ -11,6 +11,7 @@ import 'package:vikunja_mobile/core/sync/sync_status.dart';
 import 'package:vikunja_mobile/features/common/presentation/list_section_header.dart';
 import 'package:vikunja_mobile/features/common/presentation/search_pill.dart';
 import 'package:vikunja_mobile/features/common/presentation/section_card.dart';
+import 'package:vikunja_mobile/features/labels/presentation/label_color_dot.dart';
 import 'package:vikunja_mobile/features/projects/presentation/project_row.dart';
 import 'package:vikunja_mobile/features/projects/presentation/project_tasks_screen.dart';
 import 'package:vikunja_mobile/features/search/presentation/search_page.dart';
@@ -160,6 +161,17 @@ void main() {
     );
     expect(find.text('Reports due'), findsOneWidget);
     expect(labelRow(5), findsOneWidget);
+    expect(
+      tester
+          .widget<LabelColorDot>(
+            find.descendant(
+              of: labelRow(5),
+              matching: find.byType(LabelColorDot),
+            ),
+          )
+          .hexColor,
+      '1973ff',
+    );
     expect(find.text('Old report'), findsNothing);
   });
 

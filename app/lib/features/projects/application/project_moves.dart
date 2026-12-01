@@ -72,7 +72,8 @@ final class ProjectMoveRefused extends ProjectMovePlan {
 
   final ProjectMoveRefusal reason;
 
-  /// The new parent, for [ProjectMoveRefusal.parentAdminOnly].
+  /// The new parent, for [ProjectMoveRefusal.parentReadOnly] and
+  /// [ProjectMoveRefusal.parentAdminOnly].
   final int parentId;
 
   @override
@@ -93,6 +94,12 @@ enum ProjectMoveRefusal {
 
   /// Another parent for a project the user is no admin of.
   adminOnly,
+
+  /// An archived new parent, or one below an archived project.
+  parentArchived,
+
+  /// A new parent the user may only read.
+  parentReadOnly,
 
   /// A new parent the user may write but is no admin of.
   parentAdminOnly,
@@ -171,11 +178,15 @@ final class ProjectTreeMoves {
         !ProjectAccess.of(moved).canReorder) {
       return const ProjectMoveRefused();
     }
-    if (parentId != 0 &&
-        (!shows(parentId) ||
-            isWithin(parentId, projectId) ||
-            isArchived(parentId))) {
-      return const ProjectMoveRefused();
+    if (parentId != 0) {
+      if (!shows(parentId) || isWithin(parentId, projectId)) {
+        return const ProjectMoveRefused();
+      }
+      if (isArchived(parentId)) {
+        return const ProjectMoveRefused(
+          reason: ProjectMoveRefusal.parentArchived,
+        );
+      }
     }
     final shown = childrenOf(parentId);
     final current = shown.indexWhere((project) => project.id == projectId);
@@ -188,7 +199,12 @@ final class ProjectTreeMoves {
       }
       if (_all[parentProjectId] case final parent?) {
         final access = ProjectAccess.of(parent);
-        if (!access.canCreateChild) return const ProjectMoveRefused();
+        if (!access.canCreateChild) {
+          return ProjectMoveRefused(
+            reason: ProjectMoveRefusal.parentReadOnly,
+            parentId: parent.id,
+          );
+        }
         if (!access.canTakeMovedProject) {
           return ProjectMoveRefused(
             reason: ProjectMoveRefusal.parentAdminOnly,

@@ -88,6 +88,7 @@ The terms and the style of the app's texts in English and German ([Languages](de
 - **Dates:**
   - Fälligkeitsdatum is the field (edit page, new task, sort, table column, reminders);
   - "fällig am {date}" in sentences ("fällig am {date}, offener Beginn") and "Fällig am" as the detail sheet's row label;
+  - "Fällig" as the selection bar's button (`selectionDueDate`), which has room for one short word;
   - the spoken due texts leave out "am": "Fällig {when}" and "Überfällig, war fällig {when}", whose {when} may be relative ("heute", "vor 2 Tagen") or a date, and the Quick Add preview's "Fällig {date}, {relative}" (`taskDueSemantics`, `taskOverdueSemantics`, `quickAddDueSemantics`);
   - Fälligkeit(en) is the generic noun ("Ohne Fälligkeit");
   - Startdatum, Enddatum.
