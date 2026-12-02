@@ -46,10 +46,9 @@ DateTime _addDays(DateTime day, int days) =>
 
 int _lastDayOfMonth(int year, int month) => DateTime(year, month + 1, 0).day;
 
-/// The web's rules: `thisWeekend` is hidden on Sunday; `inAMonth` is
-/// clamped to the month's last day; of two shortcuts on the same day the
-/// later one is dropped. The web also hides `today` from 21:00, when its
-/// default time has passed; here `today` then takes 23:59, so it stays (QA-8).
+/// The web's rules: `today` is hidden from 21:00 and `thisWeekend` on
+/// Sunday; `inAMonth` is clamped to the month's last day; of two shortcuts
+/// on the same day the later one is dropped.
 List<DateShortcutOption> buildDateShortcuts(DateTime now) {
   final today = _startOfDay(now);
   final weekday = now.weekday % 7;
@@ -59,6 +58,7 @@ List<DateShortcutOption> buildDateShortcuts(DateTime now) {
       _addDays(today, calculateDayInterval(interval, now));
   for (final shortcut in DateShortcut.values) {
     if (shortcut == DateShortcut.thisWeekend && weekday == 0) continue;
+    if (shortcut == DateShortcut.today && now.hour >= 21) continue;
     final day = switch (shortcut) {
       DateShortcut.endOfMonth => DateTime(
         today.year,
@@ -84,15 +84,19 @@ List<DateShortcutOption> buildDateShortcuts(DateTime now) {
 }
 
 /// The day [option]'s shortcut stands for at [now], else (dropped at
-/// [now], as This weekend on a Sunday) its own: shortcuts shown a while
-/// ago can be from before midnight.
-DateTime shortcutDayAt(DateShortcutOption option, DateTime now) =>
-    buildDateShortcuts(now)
-        .firstWhere(
-          (current) => current.shortcut == option.shortcut,
-          orElse: () => option,
-        )
-        .day;
+/// [now], as This weekend on a Sunday or Today from 21:00) its own, but
+/// never a day before [now]'s: shortcuts shown a while ago can be from
+/// before midnight.
+DateTime shortcutDayAt(DateShortcutOption option, DateTime now) {
+  final day = buildDateShortcuts(now)
+      .firstWhere(
+        (current) => current.shortcut == option.shortcut,
+        orElse: () => option,
+      )
+      .day;
+  final today = _startOfDay(now);
+  return day.isBefore(today) ? today : day;
+}
 
 /// [day] at a time of day: the one [current] already has, else the user's
 /// [defaultTime], else the breakpoint for [now]; on today never one that

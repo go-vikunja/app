@@ -403,7 +403,8 @@ then `new Date()`. In Dart, parse `YYYY-MM-DD HH:mm` explicitly.
 
 - Clicking a calendar day keeps the current time if a date is already set. Otherwise it uses `default_due_time`, or
   **12:00** if none is configured.
-- Shortcuts use `getDateWithTime(day)` (the nearest-hour logic) unless a time is already set.
+- Shortcuts use `getDateWithTime(day)` unless a time is already set; `day` is the start of the shortcut's day, so the
+  nearest-hour logic always gives 9 there (or `default_due_time`).
 - `minDate` clamps the value.
 
 Shortcuts come from `frontend/src/helpers/time/dateShortcuts.ts` `buildDateShortcuts(now)` [V][T]:

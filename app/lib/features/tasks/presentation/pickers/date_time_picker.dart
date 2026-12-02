@@ -22,6 +22,23 @@ Future<DateTime?> pickDateTime(
   required DateTime? current,
   required DateTime Function() clock,
   required DisplaySettings display,
+}) async => (await pickMoment(
+  context,
+  current: current,
+  clock: clock,
+  display: display,
+))?.moment;
+
+/// A local instant and whether the user confirmed its time, which a
+/// date-only pick did not.
+typedef PickedMoment = ({DateTime moment, bool timePicked});
+
+/// [pickDateTime] that also tells whether the time was picked.
+Future<PickedMoment?> pickMoment(
+  BuildContext context, {
+  required DateTime? current,
+  required DateTime Function() clock,
+  required DisplaySettings display,
 }) {
   final now = clock();
   // The default time even when it has passed today: the user picks the
@@ -63,7 +80,7 @@ Future<DateTime?> pickDateTime(
 
 /// The day on its own wheels shows the year and moves a month or a year
 /// at a time, which one wheel of days with their times cannot.
-Future<DateTime?> _pickWithCupertinoWheels(
+Future<PickedMoment?> _pickWithCupertinoWheels(
   BuildContext context, {
   required DateTime? current,
   required DateTime initial,
@@ -96,7 +113,7 @@ Future<DateTime?> _pickWithCupertinoWheels(
   );
 }
 
-Future<DateTime?> _pickWithMaterialDialogs(
+Future<PickedMoment?> _pickWithMaterialDialogs(
   BuildContext context, {
   required DateTime? current,
   required DateTime initial,
@@ -133,7 +150,7 @@ Future<DateTime?> _pickWithMaterialDialogs(
   );
 }
 
-DateTime _withTime(
+PickedMoment _withTime(
   DateTime day,
   TimeOfDay? time, {
   required DateTime? current,
@@ -141,13 +158,19 @@ DateTime _withTime(
   required DateTime Function() clock,
   required DisplaySettings display,
 }) => time == null
-    ? notPassedToday(
-        dayWithTime(
-          day,
-          current: current,
-          now: now,
-          defaultTime: display.defaultDueTime,
+    ? (
+        moment: notPassedToday(
+          dayWithTime(
+            day,
+            current: current,
+            now: now,
+            defaultTime: display.defaultDueTime,
+          ),
+          now: clock(),
         ),
-        now: clock(),
+        timePicked: false,
       )
-    : DateTime(day.year, day.month, day.day, time.hour, time.minute);
+    : (
+        moment: DateTime(day.year, day.month, day.day, time.hour, time.minute),
+        timePicked: true,
+      );
