@@ -180,6 +180,55 @@ void main() {
     });
   });
 
+  group('shortcutDayWithTime', () {
+    final now = DateTime(2026, 9, 15, 13, 30);
+    DateTime at(
+      DateTime day, {
+      DateTime? at,
+      DateTime? current,
+      ClockTime? time,
+    }) => shortcutDayWithTime(
+      day,
+      current: current,
+      now: at ?? now,
+      defaultTime: time,
+    );
+
+    test('today takes the breakpoint, another day 9:00 as on the web', () {
+      expect(at(DateTime(2026, 9, 15)), DateTime(2026, 9, 15, 15));
+      expect(at(DateTime(2026, 9, 16)), DateTime(2026, 9, 16, 9));
+      expect(at(DateTime(2026, 9, 22)), DateTime(2026, 9, 22, 9));
+    });
+
+    test("the user's default due time on every day", () {
+      const time = ClockTime(17, 45);
+      expect(
+        at(DateTime(2026, 9, 15), time: time),
+        DateTime(2026, 9, 15, 17, 45),
+      );
+      expect(
+        at(DateTime(2026, 9, 16), time: time),
+        DateTime(2026, 9, 16, 17, 45),
+      );
+    });
+
+    test('a time to keep stays on any day', () {
+      expect(
+        at(DateTime(2026, 9, 16), current: DateTime(2026, 9, 20, 18, 30)),
+        DateTime(2026, 9, 16, 18, 30),
+      );
+    });
+
+    test('today after its default time passed is 23:59 (QA-8)', () {
+      final late = DateTime(2026, 9, 15, 21, 30);
+      expect(
+        at(DateTime(2026, 9, 15), at: late),
+        DateTime(2026, 9, 15, 23, 59),
+      );
+      expect(at(DateTime(2026, 9, 16), at: late), DateTime(2026, 9, 16, 9));
+    });
+  });
+
   group('nearestBreakpointHour', () {
     test('matches the web examples', () {
       expect(nearestBreakpointHour(DateTime(2026, 1, 1, 5, 30)), 9);

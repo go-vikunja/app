@@ -1070,7 +1070,7 @@ void main() {
         (
           text: 'Buy milk\nCall Sam friday',
           fallbackProjectId: 2,
-          fallbackDueDate: DateTime(2026, 10, 11, 12).toUtc(),
+          fallbackDueDate: DateTime(2026, 10, 11, 9).toUtc(),
           fallbackPriority: null,
           extras: const QuickAddExtras(),
         ),

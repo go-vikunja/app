@@ -98,6 +98,28 @@ DateTime shortcutDayAt(DateShortcutOption option, DateTime now) {
   return day.isBefore(today) ? today : day;
 }
 
+/// [day] at the time a shortcut gives it: as [dayWithTime] on today or
+/// with a [current] time to keep; on another day the user's [defaultTime],
+/// else 9:00, as the web dates a shortcut's day from its start (QA-7).
+DateTime shortcutDayWithTime(
+  DateTime day, {
+  required DateTime? current,
+  required DateTime now,
+  required ClockTime? defaultTime,
+}) {
+  final today =
+      day.year == now.year && day.month == now.month && day.day == now.day;
+  if (current != null || today) {
+    return dayWithTime(
+      day,
+      current: current,
+      now: now,
+      defaultTime: defaultTime,
+    );
+  }
+  return withDefaultTime(day, now: _startOfDay(day), defaultTime: defaultTime);
+}
+
 /// [day] at a time of day: the one [current] already has, else the user's
 /// [defaultTime], else the breakpoint for [now]; on today never one that
 /// has passed, which becomes 23:59 (`notPassedToday`, QA-8; local time,

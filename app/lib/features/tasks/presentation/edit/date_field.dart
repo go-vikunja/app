@@ -22,9 +22,9 @@ const _chipIconBox = BoxConstraints.tightFor(width: 20, height: 20);
 /// last two named with the field for screen readers, as the shortcuts are. A
 /// shortcut jumps to its day and keeps the time the task came with or the
 /// user picked (else the user's default due time, else the breakpoint
-/// time); tapping the chosen one again clears. Both are dated at the tap, as
-/// the [shortcuts] can be a minute old, from before midnight or before a
-/// default time passed.
+/// time on today and 9:00 on another day); tapping the chosen one again
+/// clears. Both are dated at the tap, as the [shortcuts] can be a minute
+/// old, from before midnight or before a default time passed.
 class DateField extends ConsumerStatefulWidget {
   const new({
     required this.label,
@@ -67,14 +67,21 @@ class _DateFieldState extends ConsumerState<DateField> {
   Future<void> _pick() async {
     final clock = ref.read(clockProvider);
     final display = ref.read(displaySettingsProvider);
+    final now = clock();
     final value = widget.value;
     final picked = await pickMoment(
       context,
-      current: value == null || _timeIsUsers
+      // Today at a time not the user's can be 23:59 (QA-8), which a day
+      // picked without a time would take on: the clock starts at the
+      // default time instead.
+      current:
+          value == null ||
+              _timeIsUsers ||
+              !DateUtils.isSameDay(value.toLocal(), now)
           ? value
           : withDefaultTime(
               value.toLocal(),
-              now: clock(),
+              now: now,
               defaultTime: display.defaultDueTime,
             ),
       clock: clock,
@@ -117,7 +124,7 @@ class _DateFieldState extends ConsumerState<DateField> {
             }
             final now = ref.read(clockProvider)();
             final keepTime = _timeIsUsers;
-            final dated = dayWithTime(
+            final dated = shortcutDayWithTime(
               shortcutDayAt(option, now),
               current: keepTime ? value : null,
               now: now,

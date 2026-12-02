@@ -502,15 +502,21 @@ class _NewTaskSheetState extends ConsumerState<NewTaskSheet> {
   Future<void> _pickDue() async {
     final clock = ref.read(clockProvider);
     final display = ref.read(displaySettingsProvider);
+    final now = clock();
     final due = _due;
     final picked = await pickMoment(
       context,
-      // On the due day, at the default time unless the user picked its time.
-      current: due == null || _dueTimePicked
+      // Today at a time not the user's can be 23:59 (QA-8), which a day
+      // picked without a time would take on: the clock starts at the
+      // default time instead.
+      current:
+          due == null ||
+              _dueTimePicked ||
+              !DateUtils.isSameDay(due.toLocal(), now)
           ? due
           : withDefaultTime(
               due.toLocal(),
-              now: clock(),
+              now: now,
               defaultTime: display.defaultDueTime,
             ),
       clock: clock,
@@ -533,7 +539,7 @@ class _NewTaskSheetState extends ConsumerState<NewTaskSheet> {
     final day = widget.dueDay;
     if (day == null || !_presetKept) return;
     if (_due != null && !DateUtils.isSameDay(day, now)) return;
-    _due = dayWithTime(
+    _due = shortcutDayWithTime(
       day,
       current: null,
       now: now,
@@ -545,7 +551,7 @@ class _NewTaskSheetState extends ConsumerState<NewTaskSheet> {
   /// a minute old, from before midnight or before a default time passed.
   DateTime _shortcutDue(DateShortcutOption option, ClockTime? defaultTime) {
     final now = ref.read(clockProvider)();
-    return dayWithTime(
+    return shortcutDayWithTime(
       shortcutDayAt(option, now),
       current: _dueTimePicked ? _due : null,
       now: now,

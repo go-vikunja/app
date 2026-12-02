@@ -619,12 +619,12 @@ void main() {
       expect(chipText(), en.shortcutOnDay(en.shortcutTomorrow, 'Sun, Oct 11'));
       expect(
         chipText(),
-        isNot(contains(en.shortcutAtTime(en.shortcutTomorrow, '12:00 PM'))),
+        isNot(contains(en.shortcutAtTime(en.shortcutTomorrow, '9:00 AM'))),
       );
       await tapVisible(tester, tomorrow);
 
       expect(
-        find.text(en.shortcutAtTime(en.shortcutTomorrow, '12:00 PM')),
+        find.text(en.shortcutAtTime(en.shortcutTomorrow, '9:00 AM')),
         findsOneWidget,
       );
       expect(
@@ -635,8 +635,8 @@ void main() {
       expect(find.text(' · Sat, Oct 17'), findsNWidgets(3));
     });
 
-    testWidgets('a shortcut on a task without a time uses the breakpoint '
-        'time and reads out its day', (tester) async {
+    testWidgets('a shortcut on a task without a time uses 9:00 on another '
+        'day, as on the web, and reads out its day', (tester) async {
       await openEditPage(tester, 2);
 
       final tomorrow = find.text(en.shortcutTomorrow).first;
@@ -651,7 +651,7 @@ void main() {
       await tapVisible(tester, tomorrow);
 
       final chosen = find.text(
-        en.shortcutAtTime(en.shortcutTomorrow, '12:00 PM'),
+        en.shortcutAtTime(en.shortcutTomorrow, '9:00 AM'),
       );
       expect(selected(tester, chosen), isTrue);
       expect(selected(tester, find.text(en.shortcutToday).first), isFalse);
@@ -659,7 +659,7 @@ void main() {
         tester.getSemantics(chosen).label,
         en.shortcutFieldSemantics(
           en.taskDetailDueDate,
-          en.shortcutAtTime(en.shortcutTomorrow, '12:00 PM'),
+          en.shortcutAtTime(en.shortcutTomorrow, '9:00 AM'),
           'Sun, Oct 11',
         ),
       );
@@ -667,9 +667,7 @@ void main() {
       await save(tester);
       expect(
         data.tasks.updates.single.$2,
-        TaskChanges(
-          dueDate: DateChange.set(DateTime(2026, 10, 11, 12).toUtc()),
-        ),
+        TaskChanges(dueDate: DateChange.set(DateTime(2026, 10, 11, 9).toUtc())),
       );
     });
 

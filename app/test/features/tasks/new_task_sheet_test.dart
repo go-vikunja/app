@@ -206,7 +206,7 @@ void main() {
       (
         text: ' Buy milk ',
         fallbackProjectId: 1,
-        fallbackDueDate: DateTime(2026, 10, 11, 12).toUtc(),
+        fallbackDueDate: DateTime(2026, 10, 11, 9).toUtc(),
         fallbackPriority: null,
         extras: const QuickAddExtras(),
       ),
@@ -348,7 +348,7 @@ void main() {
 
     await tapInSheet(tester, en.shortcutTomorrow);
     expect(
-      chipText(en.shortcutAtTime(en.shortcutTomorrow, '12:00 PM')),
+      chipText(en.shortcutAtTime(en.shortcutTomorrow, '9:00 AM')),
       findsOneWidget,
     );
     expect(chipText(en.shortcutToday), findsOneWidget);
@@ -357,7 +357,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       harness.service.submits.single.fallbackDueDate,
-      DateTime(2026, 10, 11, 12).toUtc(),
+      DateTime(2026, 10, 11, 9).toUtc(),
     );
   });
 
@@ -586,6 +586,39 @@ void main() {
     expect(
       harness.service.submits.single.fallbackDueDate,
       DateTime(2026, 10, 10, 23, 59).toUtc(),
+    );
+  });
+
+  testWidgets('a due day the sheet opens with on another day is at 9:00, as '
+      'a day chip', (tester) async {
+    await harness.pumpApp(tester);
+    unawaited(
+      showNewTaskSheet(
+        tester.element(find.byType(FloatingActionButton)),
+        dueDay: DateTime(2026, 10, 14),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.widgetWithText(InputChip, 'Oct 14, 2026 9:00 AM'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets("Pick date with the day kept and no time keeps a day chip's "
+      '9:00', (tester) async {
+    await harness.open(tester);
+    await tapInSheet(tester, en.shortcutTomorrow);
+    await tapInSheet(tester, en.newTaskPickDate);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(
+      chipText(en.shortcutAtTime(en.shortcutTomorrow, '9:00 AM')),
+      findsOneWidget,
     );
   });
 
@@ -1060,7 +1093,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final submit = harness.service.submits.single;
-    expect(submit.fallbackDueDate, DateTime(2026, 10, 11, 12).toUtc());
+    expect(submit.fallbackDueDate, DateTime(2026, 10, 11, 9).toUtc());
     expect(
       submit.extras,
       QuickAddExtras(
@@ -1558,7 +1591,7 @@ void main() {
           (
             text: text,
             fallbackProjectId: 3,
-            fallbackDueDate: DateTime(2026, 10, 11, 12).toUtc(),
+            fallbackDueDate: DateTime(2026, 10, 11, 9).toUtc(),
             fallbackPriority: TaskPriority.high.value,
             extras: const QuickAddExtras(),
           ),

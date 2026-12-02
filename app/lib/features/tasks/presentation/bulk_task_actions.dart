@@ -107,7 +107,8 @@ final class _ClearDue extends _DueChoice {
 
 /// Sets the due date of [tasks] from Today, Tomorrow and Next week, each
 /// task keeping its time of day (else the user's default due time, else
-/// the next breakpoint; on today never a time that has passed), from the
+/// the next breakpoint on today and 9:00 on another day; on today never a
+/// time that has passed), from the
 /// date and time picker, the same moment for all, or clears it. A
 /// shortcut is dated when it is chosen, as the sheet can have been open
 /// past midnight or a default time. Asks once when some of them would get
@@ -147,7 +148,7 @@ Future<bool> rescheduleTasks(
     case _DueOn(:final option):
       final now = clock();
       final day = shortcutDayAt(option, now);
-      dueOf = (task) => dayWithTime(
+      dueOf = (task) => shortcutDayWithTime(
         day,
         current: task.dueDate,
         now: now,
