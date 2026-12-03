@@ -57,6 +57,8 @@ CATEGORIES = {
 }
 
 APP_NAME = 'Vikunja'
+# App Store Connect refuses "Vikunja" as taken (decision log: Releases).
+APP_STORE_NAMES = {'en': 'Vikunja: Tasks & Projects', 'de': 'Vikunja: Aufgaben & Projekte'}
 UNOFFICIAL = re.compile(r'(?i)\bunofficial\b|not affiliated with|inoffiziell|gehört nicht zum Vikunja-Projekt')
 # docs/glossary.md: US spelling, and tasks are checked off, never ticked off.
 # The review notes are English too.
@@ -227,8 +229,10 @@ class Checker:
             self.error(path, 'calls the app unofficial (decision log: Identity and scope)')
         if (lang == 'en' or name in ENGLISH_SHARED) and BRITISH.search(value):
             self.error(path, f"not the US spelling or the glossary's term: {BRITISH.search(value).group(0)}")
-        if name in ('title.txt', 'name.txt') and value != APP_NAME:
+        if name == 'title.txt' and value != APP_NAME:
             self.error(path, f'must be "{APP_NAME}"')
+        if name == 'name.txt' and value != APP_STORE_NAMES[lang]:
+            self.error(path, f'must be "{APP_STORE_NAMES[lang]}"')
         if name == 'keywords.txt':
             self.check_keywords(path, value)
         if name in URLS:

@@ -47,14 +47,14 @@ class Tree:
 
     def __init__(self):
         self.root = tempfile.mkdtemp()
-        for locale in check_store_metadata.LOCALES:
+        for locale, lang in check_store_metadata.LOCALES.items():
             android = f'fastlane/metadata/android/{locale}'
             self.write(f'{android}/title.txt', 'Vikunja\n')
             self.write(f'{android}/short_description.txt', 'Tasks offline, with reminders\n')
             self.write(f'{android}/full_description.txt', 'Vikunja is a task manager. This is its app.\n')
             self.write(f'{android}/changelogs/.gitkeep', '')
             ios = f'fastlane/metadata/{locale}'
-            self.write(f'{ios}/name.txt', 'Vikunja\n')
+            self.write(f'{ios}/name.txt', check_store_metadata.APP_STORE_NAMES[lang] + '\n')
             self.write(f'{ios}/subtitle.txt', 'Tasks on your own server\n')
             self.write(f'{ios}/description.txt', 'The app for your Vikunja server.\n')
             self.write(f'{ios}/keywords.txt', 'kanban,offline,reminders\n')
@@ -151,14 +151,28 @@ class CheckerTest(unittest.TestCase):
                            else 'tasks,todoist\n')
                 self.assertIn('names another product or company: ', ' '.join(tree.check()))
 
-    def test_the_title_and_the_name_are_vikunja(self):
-        for name in ('android/en-US/title.txt', 'android/de-DE/title.txt', 'en-US/name.txt', 'de-DE/name.txt'):
-            for value in ('Tasks', 'vikunja', 'Vikunja Tasks'):
+    def test_the_title_and_the_name_are_fixed(self):
+        names = {
+            'android/en-US/title.txt': 'Vikunja',
+            'android/de-DE/title.txt': 'Vikunja',
+            'en-US/name.txt': 'Vikunja: Tasks & Projects',
+            'de-DE/name.txt': 'Vikunja: Aufgaben & Projekte',
+        }
+        for name, expected in names.items():
+            for value in ('Tasks', 'vikunja', 'Vikunja Tasks', 'Vikunja: Tasks'):
                 with self.subTest(name=name, value=value):
                     tree = Tree()
                     self.addCleanup(tree.remove)
                     tree.write(f'fastlane/metadata/{name}', value + '\n')
-                    self.assertEqual(tree.check(), [f'fastlane/metadata/{name}: must be "Vikunja"'])
+                    self.assertEqual(tree.check(), [f'fastlane/metadata/{name}: must be "{expected}"'])
+
+    def test_the_app_store_name_is_not_the_bare_name(self):
+        for locale in check_store_metadata.LOCALES:
+            with self.subTest(locale=locale):
+                tree = Tree()
+                self.addCleanup(tree.remove)
+                tree.write(f'fastlane/metadata/{locale}/name.txt', 'Vikunja\n')
+                self.assertEqual(len(tree.check()), 1)
 
     def test_vikunja_is_indexed_as_the_name_and_fine_in_the_subtitle(self):
         self.tree.write('fastlane/metadata/en-US/keywords.txt', 'tasks,Vikunja tasks\n')

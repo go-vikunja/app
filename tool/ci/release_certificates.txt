@@ -7,4 +7,4 @@
 # only in a reviewed commit.
 upload=fe249e50d77b6932bce33f994ac7592ca61e3d3a9aa0a9fd41780f6aa16bba5d
 apk=
-ios=
+ios=911ce67f827f4f5c7b2a6d3fe7ac62c707cfe86848637e386aff814030af0362
