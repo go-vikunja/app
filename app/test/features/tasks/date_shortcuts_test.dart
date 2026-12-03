@@ -85,24 +85,32 @@ void main() {
       ]);
     });
 
-    test('from 21:00 today stays, unlike on the web (QA-8); a later '
-        'shortcut landing on today is dropped for it', () {
-      expect(keysAt(DateTime(2026, 9, 15, 21)), contains(DateShortcut.today));
+    test('from 21:00 today is hidden, as on the web, which still keeps a '
+        'later shortcut that lands on today', () {
+      expect(
+        keysAt(DateTime(2026, 9, 15, 20, 59)),
+        contains(DateShortcut.today),
+      );
+      expect(
+        keysAt(DateTime(2026, 9, 15, 21)),
+        isNot(contains(DateShortcut.today)),
+      );
       // Friday 21:30: later this week is today.
-      final friday = DateTime(2026, 9, 11, 21, 30);
-      expect(keysAt(friday), [
-        DateShortcut.today,
+      final friday = daysAt(DateTime(2026, 9, 11, 21, 30));
+      expect(friday.keys, [
         DateShortcut.tomorrow,
         DateShortcut.nextMonday,
+        DateShortcut.laterThisWeek,
         DateShortcut.nextWeek,
         DateShortcut.nextWeekend,
         DateShortcut.endOfMonth,
         DateShortcut.inAMonth,
       ]);
+      expect(friday[DateShortcut.laterThisWeek], DateTime(2026, 9, 11));
       // Monday 21:00: next Monday is today.
       expect(
-        keysAt(DateTime(2026, 9, 14, 21)),
-        isNot(contains(DateShortcut.nextMonday)),
+        daysAt(DateTime(2026, 9, 14, 21))[DateShortcut.nextMonday],
+        DateTime(2026, 9, 14),
       );
     });
 
@@ -137,8 +145,28 @@ void main() {
         for (final option in shown) option.shortcut: shortcutDayAt(option, now),
       };
 
-      expect(dayAt(later)[DateShortcut.today], DateTime(2026, 9, 12));
       expect(dayAt(later)[DateShortcut.tomorrow], DateTime(2026, 9, 13));
+    });
+
+    test('dates a today shown before 21:00 by the day of the tap, never '
+        'an earlier one', () {
+      final today = buildDateShortcuts(DateTime(2026, 9, 15, 20, 59))
+          .firstWhere((option) => option.shortcut == DateShortcut.today);
+
+      expect(
+        shortcutDayAt(today, DateTime(2026, 9, 16, 21, 30)),
+        DateTime(2026, 9, 16),
+      );
+    });
+
+    test('keeps today for a today shown before 21:00', () {
+      final today = buildDateShortcuts(DateTime(2026, 9, 15, 20, 59))
+          .firstWhere((option) => option.shortcut == DateShortcut.today);
+
+      expect(
+        shortcutDayAt(today, DateTime(2026, 9, 15, 21, 0, 5)),
+        DateTime(2026, 9, 15),
+      );
     });
 
     test('keeps the day of a shortcut the new moment drops', () {
@@ -149,6 +177,55 @@ void main() {
       expect(keysAt(friday), isNot(contains(DateShortcut.thisWeekend)));
 
       expect(shortcutDayAt(weekend, friday), weekend.day);
+    });
+  });
+
+  group('shortcutDayWithTime', () {
+    final now = DateTime(2026, 9, 15, 13, 30);
+    DateTime at(
+      DateTime day, {
+      DateTime? at,
+      DateTime? current,
+      ClockTime? time,
+    }) => shortcutDayWithTime(
+      day,
+      current: current,
+      now: at ?? now,
+      defaultTime: time,
+    );
+
+    test('today takes the breakpoint, another day 9:00 as on the web', () {
+      expect(at(DateTime(2026, 9, 15)), DateTime(2026, 9, 15, 15));
+      expect(at(DateTime(2026, 9, 16)), DateTime(2026, 9, 16, 9));
+      expect(at(DateTime(2026, 9, 22)), DateTime(2026, 9, 22, 9));
+    });
+
+    test("the user's default due time on every day", () {
+      const time = ClockTime(17, 45);
+      expect(
+        at(DateTime(2026, 9, 15), time: time),
+        DateTime(2026, 9, 15, 17, 45),
+      );
+      expect(
+        at(DateTime(2026, 9, 16), time: time),
+        DateTime(2026, 9, 16, 17, 45),
+      );
+    });
+
+    test('a time to keep stays on any day', () {
+      expect(
+        at(DateTime(2026, 9, 16), current: DateTime(2026, 9, 20, 18, 30)),
+        DateTime(2026, 9, 16, 18, 30),
+      );
+    });
+
+    test('today after its default time passed is 23:59 (QA-8)', () {
+      final late = DateTime(2026, 9, 15, 21, 30);
+      expect(
+        at(DateTime(2026, 9, 15), at: late),
+        DateTime(2026, 9, 15, 23, 59),
+      );
+      expect(at(DateTime(2026, 9, 16), at: late), DateTime(2026, 9, 16, 9));
     });
   });
 

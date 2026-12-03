@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vikunja_logic/vikunja_logic.dart' show withDefaultTime;
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/core/time/clock_provider.dart';
 import 'package:vikunja_mobile/features/tasks/application/date_shortcuts.dart';
@@ -19,11 +20,12 @@ const _chipIconBox = BoxConstraints.tightFor(width: 20, height: 20);
 /// due date: a heading, then one row of the [shortcuts], a chip for a date
 /// on none of them, whose delete button clears it, and "Pick date…", the
 /// last two named with the field for screen readers, as the shortcuts are. A
-/// shortcut jumps to its day and keeps the time already set (else the
-/// user's default due time, else the breakpoint time); tapping the chosen
-/// one again clears. Both are dated at the tap, as the [shortcuts] can be a
-/// minute old, from before midnight or before a default time passed.
-class DateField extends ConsumerWidget {
+/// shortcut jumps to its day and keeps the time the task came with or the
+/// user picked (else the user's default due time, else the breakpoint
+/// time on today and 9:00 on another day); tapping the chosen one again
+/// clears. Both are dated at the tap, as the [shortcuts] can be a minute
+/// old, from before midnight or before a default time passed.
+class DateField extends ConsumerStatefulWidget {
   const new({
     required this.label,
     required this.clearLabel,
@@ -44,25 +46,63 @@ class DateField extends ConsumerWidget {
   final List<DateShortcutOption> shortcuts;
   final ValueChanged<DateTime?> onChanged;
 
-  Future<void> _pick(BuildContext context, WidgetRef ref) async {
-    final picked = await pickDateTime(
+  @override
+  ConsumerState<DateField> createState() => _DateFieldState();
+}
+
+class _DateFieldState extends ConsumerState<DateField> {
+  /// The value this field set at a time that is not the user's: by a
+  /// shortcut or a date-only pick. A shortcut does not pass such a time on,
+  /// as 23:59 of a today whose default time had passed would become
+  /// tomorrow's (QA-8).
+  DateTime? _setAtDefault;
+
+  bool get _timeIsUsers {
+    final value = widget.value;
+    final setAtDefault = _setAtDefault;
+    return value != null &&
+        (setAtDefault == null || !value.isAtSameMomentAs(setAtDefault));
+  }
+
+  Future<void> _pick() async {
+    final clock = ref.read(clockProvider);
+    final display = ref.read(displaySettingsProvider);
+    final now = clock();
+    final value = widget.value;
+    final picked = await pickMoment(
       context,
-      current: value,
-      clock: ref.read(clockProvider),
-      display: ref.read(displaySettingsProvider),
+      // Today at a time not the user's can be 23:59 (QA-8), which a day
+      // picked without a time would take on: the clock starts at the
+      // default time instead.
+      current:
+          value == null ||
+              _timeIsUsers ||
+              !DateUtils.isSameDay(value.toLocal(), now)
+          ? value
+          : withDefaultTime(
+              value.toLocal(),
+              now: now,
+              defaultTime: display.defaultDueTime,
+            ),
+      clock: clock,
+      display: display,
     );
-    if (picked != null) onChanged(picked);
+    if (picked == null || !mounted) return;
+    _setAtDefault = picked.timePicked ? null : picked.moment;
+    widget.onChanged(picked.moment);
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    final label = widget.label;
+    final shortcuts = widget.shortcuts;
     final l10n = context.l10n;
     final colors = Theme.of(context).colorScheme;
     final formatter = MomentFormatter.watch(context, ref);
     final defaultTime = ref.watch(
       displaySettingsProvider.select((display) => display.defaultDueTime),
     );
-    final value = this.value;
+    final value = widget.value;
     final local = value?.toLocal();
     final selectedDay = local == null
         ? null
@@ -71,7 +111,7 @@ class DateField extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TaskFormHeading(icon: icon, text: label, top: 10, bottom: 0),
+        TaskFormHeading(icon: widget.icon, text: label, top: 10, bottom: 0),
         DateShortcutChips(
           options: shortcuts,
           selectedDay: selectedDay,
@@ -79,18 +119,19 @@ class DateField extends ConsumerWidget {
           fieldLabel: label,
           onSelected: (option) {
             if (option == null) {
-              onChanged(null);
+              widget.onChanged(null);
               return;
             }
             final now = ref.read(clockProvider)();
-            onChanged(
-              dayWithTime(
-                shortcutDayAt(option, now),
-                current: value,
-                now: now,
-                defaultTime: defaultTime,
-              ),
+            final keepTime = _timeIsUsers;
+            final dated = shortcutDayWithTime(
+              shortcutDayAt(option, now),
+              current: keepTime ? value : null,
+              now: now,
+              defaultTime: defaultTime,
             );
+            _setAtDefault = keepTime ? null : dated;
+            widget.onChanged(dated);
           },
           trailing: [
             if (value != null && !onShortcut)
@@ -106,8 +147,8 @@ class DateField extends ConsumerWidget {
                   ),
                 ),
                 selected: true,
-                onDeleted: () => onChanged(null),
-                deleteButtonTooltipMessage: clearLabel,
+                onDeleted: () => widget.onChanged(null),
+                deleteButtonTooltipMessage: widget.clearLabel,
               ),
             ActionChip(
               avatar: Icon(
@@ -121,7 +162,7 @@ class DateField extends ConsumerWidget {
                   l10n.newTaskPickDate,
                 ),
               ),
-              onPressed: () => unawaited(_pick(context, ref)),
+              onPressed: () => unawaited(_pick()),
             ),
           ],
         ),

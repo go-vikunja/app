@@ -211,6 +211,13 @@ class _NewTaskSheetState extends ConsumerState<NewTaskSheet> {
   /// Whether [_due] is still [NewTaskSheet.dueDay]'s, untouched by the
   /// user: a picked moment equal to it is the user's and stays.
   late bool _presetKept = widget.dueDay != null;
+
+  /// Whether [_due]'s time was confirmed on the date picker's clock. A
+  /// shortcut keeps only such a time, from one shortcut to the next; one a
+  /// shortcut, a date-only pick or the preset day took is not passed on:
+  /// 23:59 of a today whose default time had passed would become
+  /// tomorrow's (QA-8).
+  bool _dueTimePicked = false;
   int? _priority;
   bool _moreOptions = false;
   List<Label> _labels = const [];
@@ -493,16 +500,33 @@ class _NewTaskSheetState extends ConsumerState<NewTaskSheet> {
   }
 
   Future<void> _pickDue() async {
-    final picked = await pickDateTime(
+    final clock = ref.read(clockProvider);
+    final display = ref.read(displaySettingsProvider);
+    final now = clock();
+    final due = _due;
+    final picked = await pickMoment(
       context,
-      current: _due,
-      clock: ref.read(clockProvider),
-      display: ref.read(displaySettingsProvider),
+      // Today at a time not the user's can be 23:59 (QA-8), which a day
+      // picked without a time would take on: the clock starts at the
+      // default time instead.
+      current:
+          due == null ||
+              _dueTimePicked ||
+              !DateUtils.isSameDay(due.toLocal(), now)
+          ? due
+          : withDefaultTime(
+              due.toLocal(),
+              now: now,
+              defaultTime: display.defaultDueTime,
+            ),
+      clock: clock,
+      display: display,
     );
     if (picked != null && mounted) {
       setState(() {
         _presetKept = false;
-        _due = picked.toUtc();
+        _due = picked.moment.toUtc();
+        _dueTimePicked = picked.timePicked;
       });
     }
   }
@@ -515,7 +539,7 @@ class _NewTaskSheetState extends ConsumerState<NewTaskSheet> {
     final day = widget.dueDay;
     if (day == null || !_presetKept) return;
     if (_due != null && !DateUtils.isSameDay(day, now)) return;
-    _due = dayWithTime(
+    _due = shortcutDayWithTime(
       day,
       current: null,
       now: now,
@@ -527,9 +551,9 @@ class _NewTaskSheetState extends ConsumerState<NewTaskSheet> {
   /// a minute old, from before midnight or before a default time passed.
   DateTime _shortcutDue(DateShortcutOption option, ClockTime? defaultTime) {
     final now = ref.read(clockProvider)();
-    return dayWithTime(
+    return shortcutDayWithTime(
       shortcutDayAt(option, now),
-      current: _due,
+      current: _dueTimePicked ? _due : null,
       now: now,
       defaultTime: defaultTime,
     ).toUtc();
@@ -1156,6 +1180,7 @@ class _NewTaskSheetState extends ConsumerState<NewTaskSheet> {
           onSelected: (option) => setState(() {
             _presetKept = false;
             _due = option == null ? null : _shortcutDue(option, defaultDueTime);
+            if (option == null) _dueTimePicked = false;
           }),
           trailing: [
             if (shownDue case final due? when !dueOnShortcut)
@@ -1173,6 +1198,7 @@ class _NewTaskSheetState extends ConsumerState<NewTaskSheet> {
                     : () => setState(() {
                         _presetKept = false;
                         _due = null;
+                        _dueTimePicked = false;
                       }),
                 deleteButtonTooltipMessage: l10n.taskEditClearDueDate,
               ),

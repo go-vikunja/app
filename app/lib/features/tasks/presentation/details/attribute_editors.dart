@@ -119,7 +119,8 @@ bool dueChangeMergesReminders(Task task, DateTime? due) =>
 
 /// Sets [task]'s due date from Today, Tomorrow and Next week, each at the
 /// time it already has (else the user's default due time, else the next
-/// breakpoint), from the date picker, or clears it, with "Due … · Undo".
+/// breakpoint on today and 9:00 on another day), from the date picker, or
+/// clears it, with "Due … · Undo".
 /// The [clock] dates a shortcut again when it is chosen, as the sheet can
 /// have been open past midnight or a default time. A due date that would
 /// put two reminders on one moment is asked about first; with the screen
@@ -139,7 +140,7 @@ Future<void> editDueDate(
   final formatter = MomentFormatter.of(context, display);
   final due = task.dueDate?.toLocal();
   final dueDay = due == null ? null : DateTime(due.year, due.month, due.day);
-  DateTime dated(DateTime day, DateTime now) => dayWithTime(
+  DateTime dated(DateTime day, DateTime now) => shortcutDayWithTime(
     day,
     current: task.dueDate,
     now: now,

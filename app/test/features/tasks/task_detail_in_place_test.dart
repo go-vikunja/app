@@ -306,21 +306,23 @@ void main() {
       ));
     });
 
-    for (final (name, opened, tapped, expected) in [
+    for (final (name, chip, opened, tapped, expected) in [
       (
-        'past midnight it sets the new day',
+        "past midnight Tomorrow sets the new day's tomorrow",
+        en.shortcutTomorrow,
         DateTime(2026, 10, 10, 23, 59, 30),
         DateTime(2026, 10, 11, 0, 0, 10),
-        DateTime(2026, 10, 11, 9),
+        DateTime(2026, 10, 12, 9),
       ),
       (
-        'past the default time it sets 23:59 (QA-8)',
+        'past the default time Today sets 23:59 (QA-8)',
+        en.shortcutToday,
         DateTime(2026, 10, 10, 20, 55),
         DateTime(2026, 10, 10, 21, 1),
         DateTime(2026, 10, 10, 23, 59),
       ),
     ]) {
-      testWidgets('Today is dated when it is tapped: $name', (tester) async {
+      testWidgets('a chip is dated when it is tapped: $name', (tester) async {
         var clock = opened;
         usePhoneSurface(tester, logicalSize: const Size(400, 1600));
         await pumpSignedInApp(
@@ -332,7 +334,7 @@ void main() {
         await tap(tester, addButton(en.taskDetailDueDate));
 
         clock = tapped;
-        await tap(tester, over(find.text(en.shortcutToday)));
+        await tap(tester, over(find.text(chip)));
 
         expect(data.tasks.updates.single, (
           2,

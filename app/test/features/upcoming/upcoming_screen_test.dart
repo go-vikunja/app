@@ -770,8 +770,8 @@ void main() {
     expect(sectionTitles(tester), isNot(contains(en.sectionOverdue)));
   });
 
-  testWidgets("Reschedule's Today chosen past midnight sets the new day, each "
-      'task at its own time', (tester) async {
+  testWidgets("Reschedule's Tomorrow chosen past midnight sets the new day's "
+      'tomorrow, each task at its own time', (tester) async {
     var clock = DateTime(2026, 10, 13, 23, 59, 30);
     usePhoneSurface(tester, logicalSize: const Size(360, 2000));
     await pumpSignedInApp(
@@ -788,17 +788,17 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(BottomSheet),
-        matching: find.text(en.shortcutToday),
+        matching: find.text(en.shortcutTomorrow),
       ),
     );
     await tester.pumpAndSettle();
 
-    DateChange on14th(int hour) =>
-        DateChange.set(DateTime(2026, 10, 14, hour).toUtc());
+    DateChange on15th(int hour) =>
+        DateChange.set(DateTime(2026, 10, 15, hour).toUtc());
     expect(data.tasks.updates, [
-      (1, TaskChanges(dueDate: on14th(10))),
-      (2, TaskChanges(dueDate: on14th(9))),
-      (3, TaskChanges(dueDate: on14th(18))),
+      (1, TaskChanges(dueDate: on15th(10))),
+      (2, TaskChanges(dueDate: on15th(9))),
+      (3, TaskChanges(dueDate: on15th(18))),
     ]);
   });
 

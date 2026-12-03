@@ -185,10 +185,9 @@ void main() {
       en.taskDueDateChanged(written(date, time)),
     );
 
-    testWidgets('offers Today, Tomorrow and Next week at the breakpoint time '
-        'with their moments, then Pick date; no Clear without a due date', (
-      tester,
-    ) async {
+    testWidgets('offers Today at the breakpoint time, Tomorrow and Next week '
+        'at 9:00 as on the web, with their moments, then Pick date; no '
+        'Clear without a due date', (tester) async {
       await pumpApp(tester);
       await open(tester, 1);
 
@@ -202,14 +201,14 @@ void main() {
         ),
         (
           label: en.shortcutTomorrow,
-          shown: '11/10/2026 12:00',
-          spoken: written('Sunday, October 11, 2026', '12:00'),
+          shown: '11/10/2026 09:00',
+          spoken: written('Sunday, October 11, 2026', '09:00'),
           selected: false,
         ),
         (
           label: en.shortcutNextWeek,
-          shown: '17/10/2026 12:00',
-          spoken: written('Saturday, October 17, 2026', '12:00'),
+          shown: '17/10/2026 09:00',
+          spoken: written('Saturday, October 17, 2026', '09:00'),
           selected: false,
         ),
         (label: en.newTaskPickDate, shown: null, spoken: null, selected: false),

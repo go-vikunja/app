@@ -17,7 +17,7 @@ SERVER_CAPABILITIES = os.path.join(ROOT, 'packages', 'vikunja_domain', 'lib', 's
                                    'server_capabilities.dart')
 
 WORKFLOW_FILES = {'ci.yaml', 'release.yaml', 'upstream.yaml', 'website.yaml', 'server-release.yaml',
-                  'contract-matrix.yaml', 'crowdin.yaml'}
+                  'contract-matrix.yaml', 'crowdin.yaml', 'store-listing.yaml'}
 ALLOWED_ACTIONS = {'actions/checkout', 'actions/cache', 'actions/setup-node', 'actions/upload-artifact',
                    'actions/download-artifact'}
 RUNNERS = {'ubuntu-24.04', 'xcode-27'}
@@ -59,12 +59,18 @@ OUTSIDE_RELEASE_ENVIRONMENT = '${{ ' + ' || '.join(f"secrets.{name} != ''" for n
 JOB_PERMISSIONS = {'release.yaml: publish': {'contents': 'write'},
                    'crowdin.yaml: pull-request': {'contents': 'write', 'pull-requests': 'write'}}
 ENVIRONMENTS = {'release.yaml: publish': 'release', 'release.yaml: publish-ios': 'release',
-                'crowdin.yaml: translations': 'crowdin'}
+                'crowdin.yaml: translations': 'crowdin', 'store-listing.yaml: listing': 'store-listing'}
 CROWDIN_TOKEN = {'CROWDIN_PERSONAL_TOKEN': '${{ secrets.CROWDIN_PERSONAL_TOKEN }}'}
 # The Crowdin job outside the environment sees only a repository or
 # organisation copy of the token.
 OUTSIDE_CROWDIN_ENVIRONMENT = {'OUTSIDE_CROWDIN_ENVIRONMENT': "${{ secrets.CROWDIN_PERSONAL_TOKEN != '' }}"}
 CROWDIN_ARTIFACT = 'crowdin-translations'
+LISTING_SECRET = 'VIKUNJA_APP_PLAY_LISTING_SERVICE_ACCOUNT_JSON'
+LISTING_UPLOAD = 'tool/ci/play_listing.sh upload'
+OUTSIDE_STORE_LISTING_ENVIRONMENT = {'OUTSIDE_STORE_LISTING_ENVIRONMENT': f"${{{{ secrets.{LISTING_SECRET} != '' }}}}"}
+# The secrets each workflow names; the others name none.
+WORKFLOW_SECRETS = {'release.yaml': set(SECRETS + IOS_SECRETS), 'crowdin.yaml': {'CROWDIN_PERSONAL_TOKEN'},
+                    'store-listing.yaml': {LISTING_SECRET}}
 BANNED = ('pull_request_target', 'workflow_run', 'self-hosted', 'fetch-depth', 'ACTIONS_STEP_DEBUG',
           'ACTIONS_RUNNER_DEBUG', 'secrets: inherit')
 
@@ -234,6 +240,7 @@ class GitHubWorkflowsTest(unittest.TestCase):
         cls.server = cls.workflows['server-release.yaml']
         cls.matrix = cls.workflows['contract-matrix.yaml']
         cls.crowdin = cls.workflows['crowdin.yaml']
+        cls.listing = cls.workflows['store-listing.yaml']
 
     def all_jobs(self):
         for file, workflow in self.workflows.items():
@@ -272,6 +279,7 @@ class GitHubWorkflowsTest(unittest.TestCase):
         self.assertEqual(set(crowdin), {'schedule', 'workflow_dispatch'})
         self.assertEqual(len(crowdin['schedule']), 1)
         self.assertIsNone(crowdin['workflow_dispatch'])
+        self.assertEqual(triggers(self.listing), {'workflow_dispatch': None})
         for file, workflow in self.workflows.items():
             with self.subTest(file):
                 self.assertNotIn('pull_request_target', triggers(workflow))
@@ -321,7 +329,9 @@ class GitHubWorkflowsTest(unittest.TestCase):
         for label, step in self.all_steps():
             if action(step) == 'actions/checkout':
                 with self.subTest(label):
-                    self.assertIs(step.get('with', {}).get('persist-credentials'), False)
+                    # Nothing else: a repository or ref of the checkout's own choosing would run code the job's
+                    # secrets meet.
+                    self.assertEqual(step.get('with'), {'persist-credentials': False})
 
     def test_no_expressions_in_run(self):
         for label, step in self.all_steps():
@@ -355,6 +365,11 @@ class GitHubWorkflowsTest(unittest.TestCase):
         self.assertEqual(self.release['jobs']['publish-ios']['concurrency'],
                          {'group': 'release-publish-ios', 'cancel-in-progress': False, 'queue': 'max'})
         self.assertEqual(self.crowdin['concurrency'], {'group': 'crowdin', 'cancel-in-progress': False})
+        # A commit of the listing or of a release invalidates the other's open
+        # edit on Google Play.
+        self.assertNotIn('concurrency', self.listing)
+        self.assertNotIn('concurrency', self.listing['jobs']['secret-scope'])
+        self.assertEqual(self.listing['jobs']['listing']['concurrency'], self.release['jobs']['publish']['concurrency'])
 
     def test_the_schedule_runs_osv_only(self):
         for name, job in self.ci['jobs'].items():
@@ -513,7 +528,7 @@ class GitHubWorkflowsTest(unittest.TestCase):
                     self.assertTrue(path.startswith('.cache/'), path)
                     self.assertNotIn('..', path)
         for label, job in [*((name, self.release['jobs'][name]) for name in RELEASE_JOBS),
-                           *self.crowdin['jobs'].items()]:
+                           *self.crowdin['jobs'].items(), *self.listing['jobs'].items()]:
             with self.subTest(label):
                 self.assertEqual(steps_using(job, 'actions/cache'), [])
                 for step in steps(job):
@@ -697,6 +712,15 @@ class GitHubWorkflowsTest(unittest.TestCase):
         self.assertNotIn('secrets[', json.dumps(publish_ios))
         self.assertEqual(set(re.findall(r'secrets\.(\w+)', json.dumps(publish_ios))), set(IOS_SECRETS))
 
+    def test_which_workflows_name_which_secrets(self):
+        for file, text in self.texts.items():
+            with self.subTest(file):
+                self.assertNotIn('secrets[', text)
+                self.assertEqual(set(re.findall(r'secrets\.(\w+)', text)), WORKFLOW_SECRETS.get(file, set()))
+                for expression in re.findall(r'\$\{\{(.*?)\}\}', text, re.DOTALL):
+                    # toJSON(secrets) would hand over every secret without naming one.
+                    self.assertNotRegex(expression, r'\bsecrets\b(?!\.\w)')
+
     def ios_publish_code(self):
         with open(os.path.join(ROOT, 'tool/ci/ios_publish.sh'), encoding='utf-8') as f:
             return [line.strip() for line in f.read().splitlines() if not line.lstrip().startswith('#')]
@@ -800,6 +824,45 @@ class GitHubWorkflowsTest(unittest.TestCase):
                          {'GH_TOKEN': '${{ github.token }}'})
         self.assertEqual(self.texts['crowdin.yaml'].count('github.token'), 1)
 
+    def test_the_store_listing_jobs(self):
+        self.assertEqual(self.listing['name'], 'Store listing')
+        jobs = self.listing['jobs']
+        self.assertEqual(list(jobs), ['secret-scope', 'listing'])
+
+        scope = jobs['secret-scope']
+        self.assertEqual(scope['if'], OFFICIAL_MAIN)
+        self.assertNotIn('needs', scope)
+        self.assertNotIn('environment', scope)
+        self.assertEqual(kinds(scope), ['actions/checkout', 'run'])
+        self.assertEqual(runs(scope), ['tool/ci/play_listing.sh scope'])
+
+        listing = jobs['listing']
+        self.assertEqual(listing['if'], OFFICIAL_MAIN)
+        self.assertEqual(listing['needs'], 'secret-scope')
+        self.assertEqual(listing['environment'], 'store-listing')
+        self.assertEqual(kinds(listing), ['actions/checkout', 'run'])
+        self.assertEqual(runs(listing), [LISTING_UPLOAD])
+
+    def test_the_listing_key_only_where_the_listing_is_uploaded(self):
+        self.assertNotIn('env', self.listing)
+        for label, job in self.listing['jobs'].items():
+            with self.subTest(label):
+                self.assertNotIn('env', job)
+        listing = self.listing['jobs']['listing']
+        self.assertEqual(step_running(listing, LISTING_UPLOAD)['env'],
+                         {LISTING_SECRET: f'${{{{ secrets.{LISTING_SECRET} }}}}',
+                          'VIKUNJA_APP_PLAY_CHANGES_NOT_SENT_FOR_REVIEW':
+                              '${{ vars.VIKUNJA_APP_PLAY_CHANGES_NOT_SENT_FOR_REVIEW }}'})
+        for step in steps(listing):
+            if 'uses' in step:
+                self.assertNotRegex(json.dumps(step), SECRETS_REFERENCE)
+        self.assertNotIn('github.token', self.texts['store-listing.yaml'])
+        scope = self.listing['jobs']['secret-scope']
+        check = step_running(scope, 'tool/ci/play_listing.sh scope')
+        self.assertEqual(check['env'], OUTSIDE_STORE_LISTING_ENVIRONMENT)
+        without = dict(scope, steps=[dict(step, env={}) if step is check else step for step in steps(scope)])
+        self.assertNotRegex(json.dumps(without), SECRETS_REFERENCE)
+
     def test_bans(self):
         for file, text in self.texts.items():
             for banned in BANNED:
@@ -809,6 +872,10 @@ class GitHubWorkflowsTest(unittest.TestCase):
         for label, job in self.all_jobs():
             with self.subTest(label):
                 self.assertNotIn('continue-on-error', job)
+                # A container or a service runs an image's code beside the job's secrets; secrets: inherit hands
+                # all of them to a called workflow.
+                for key in ('container', 'services', 'secrets'):
+                    self.assertNotIn(key, job)
             for step in steps(job):
                 if 'continue-on-error' in step:
                     allowed.append((label, step))

@@ -619,12 +619,12 @@ void main() {
       expect(chipText(), en.shortcutOnDay(en.shortcutTomorrow, 'Sun, Oct 11'));
       expect(
         chipText(),
-        isNot(contains(en.shortcutAtTime(en.shortcutTomorrow, '12:00 PM'))),
+        isNot(contains(en.shortcutAtTime(en.shortcutTomorrow, '9:00 AM'))),
       );
       await tapVisible(tester, tomorrow);
 
       expect(
-        find.text(en.shortcutAtTime(en.shortcutTomorrow, '12:00 PM')),
+        find.text(en.shortcutAtTime(en.shortcutTomorrow, '9:00 AM')),
         findsOneWidget,
       );
       expect(
@@ -635,8 +635,8 @@ void main() {
       expect(find.text(' · Sat, Oct 17'), findsNWidgets(3));
     });
 
-    testWidgets('a shortcut on a task without a time uses the breakpoint '
-        'time and reads out its day', (tester) async {
+    testWidgets('a shortcut on a task without a time uses 9:00 on another '
+        'day, as on the web, and reads out its day', (tester) async {
       await openEditPage(tester, 2);
 
       final tomorrow = find.text(en.shortcutTomorrow).first;
@@ -651,7 +651,7 @@ void main() {
       await tapVisible(tester, tomorrow);
 
       final chosen = find.text(
-        en.shortcutAtTime(en.shortcutTomorrow, '12:00 PM'),
+        en.shortcutAtTime(en.shortcutTomorrow, '9:00 AM'),
       );
       expect(selected(tester, chosen), isTrue);
       expect(selected(tester, find.text(en.shortcutToday).first), isFalse);
@@ -659,7 +659,7 @@ void main() {
         tester.getSemantics(chosen).label,
         en.shortcutFieldSemantics(
           en.taskDetailDueDate,
-          en.shortcutAtTime(en.shortcutTomorrow, '12:00 PM'),
+          en.shortcutAtTime(en.shortcutTomorrow, '9:00 AM'),
           'Sun, Oct 11',
         ),
       );
@@ -667,9 +667,7 @@ void main() {
       await save(tester);
       expect(
         data.tasks.updates.single.$2,
-        TaskChanges(
-          dueDate: DateChange.set(DateTime(2026, 10, 11, 12).toUtc()),
-        ),
+        TaskChanges(dueDate: DateChange.set(DateTime(2026, 10, 11, 9).toUtc())),
       );
     });
 
@@ -769,6 +767,45 @@ void main() {
       );
     });
 
+    testWidgets('a chip does not pass on the 23:59 Today took for a passed '
+        'default time (QA-8)', (tester) async {
+      data.shared.settings = const UserSettings(
+        defaultDueTime: ClockTime(9, 0),
+      );
+      final clock = DateTime(2026, 10, 10, 15);
+      usePhoneSurface(tester, logicalSize: const Size(360, 2200));
+      await pumpSignedInApp(
+        tester,
+        sync: data,
+        overrides: [clockProvider.overrideWithValue(() => clock)],
+      );
+      popped = routerOf(tester).push<bool>(AppRoutes.taskEdit(2));
+      await tester.pumpAndSettle();
+
+      await tapVisible(tester, find.text(en.shortcutToday).first);
+      expect(
+        selected(
+          tester,
+          find.text(en.shortcutAtTime(en.shortcutToday, '11:59 PM')),
+        ),
+        isTrue,
+      );
+      await tapVisible(tester, find.text(en.shortcutTomorrow).first);
+      expect(
+        selected(
+          tester,
+          find.text(en.shortcutAtTime(en.shortcutTomorrow, '9:00 AM')),
+        ),
+        isTrue,
+      );
+      await save(tester);
+
+      expect(
+        data.tasks.updates.single.$2,
+        TaskChanges(dueDate: DateChange.set(DateTime(2026, 10, 11, 9).toUtc())),
+      );
+    });
+
     testWidgets("each date's chips name their date, so that the same "
         'shortcut under the three dates differs', (tester) async {
       final semantics = tester.ensureSemantics();
@@ -835,8 +872,8 @@ void main() {
       );
     });
 
-    testWidgets('a chip is dated at the tap: past midnight Today sets the new '
-        'day before the chips have turned over', (tester) async {
+    testWidgets('a chip is dated at the tap: past midnight Tomorrow sets the '
+        "new day's tomorrow before the chips have turned over", (tester) async {
       var clock = DateTime(2026, 10, 10, 23, 59, 30);
       usePhoneSurface(tester, logicalSize: const Size(360, 2200));
       await pumpSignedInApp(
@@ -848,11 +885,11 @@ void main() {
       await tester.pumpAndSettle();
 
       clock = DateTime(2026, 10, 11, 0, 0, 10);
-      await tapVisible(tester, find.text(en.shortcutToday).first);
+      await tapVisible(tester, find.text(en.shortcutTomorrow).first);
       expect(
         selected(
           tester,
-          find.text(en.shortcutAtTime(en.shortcutToday, '9:00 AM')),
+          find.text(en.shortcutAtTime(en.shortcutTomorrow, '9:00 AM')),
         ),
         isTrue,
       );
@@ -860,7 +897,7 @@ void main() {
 
       expect(
         data.tasks.updates.single.$2,
-        TaskChanges(dueDate: DateChange.set(DateTime(2026, 10, 11, 9).toUtc())),
+        TaskChanges(dueDate: DateChange.set(DateTime(2026, 10, 12, 9).toUtc())),
       );
     });
   });
