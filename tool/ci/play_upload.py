@@ -67,10 +67,11 @@ SENT_AUTOMATICALLY_HINT = (
 
 
 class PlayError(Exception):
-    def __init__(self, message, status=None, detail=''):
+    def __init__(self, message, status=None, detail='', reasons=()):
         super().__init__(message)
         self.status = status
         self.detail = detail
+        self.reasons = reasons
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -259,24 +260,29 @@ def signed_jwt(client_email, private_key, token_uri, now):
     return f'{header}.{claims}.{b64url(result.stdout)}'
 
 
-def api_message(error):
+def api_error(error):
+    """(message, reasons) of Google's error answer: reasons are its status and its details' reasons."""
     try:
         payload = json.loads(error.read())
     except (OSError, ValueError):
-        return ''
+        return '', ()
     finally:
         error.close()
     if not isinstance(payload, dict):
-        return ''
+        return '', ()
     detail = payload.get('error')
+    reasons = ()
     if isinstance(detail, dict):
         message = detail.get('message')
+        entries = detail.get('details') if isinstance(detail.get('details'), list) else []
+        found = [detail.get('status')] + [entry.get('reason') for entry in entries if isinstance(entry, dict)]
+        reasons = tuple(reason for reason in found if isinstance(reason, str) and reason)
     elif isinstance(detail, str):
         description = payload.get('error_description')
         message = f'{detail}: {description}' if isinstance(description, str) else detail
     else:
         message = None
-    return ' '.join(message.split())[:500] if isinstance(message, str) else ''
+    return (' '.join(message.split())[:500] if isinstance(message, str) else ''), reasons
 
 
 def send(method, url, what, *, token=None, body=None, data=None, content_type=None, timeout=TIMEOUT,
@@ -297,9 +303,9 @@ def send(method, url, what, *, token=None, body=None, data=None, content_type=No
         if missing_ok and error.code == 404:
             error.close()
             return None
-        message = api_message(error)
+        message, reasons = api_error(error)
         raise PlayError(f'{what} answered HTTP {error.code}' + (f': {message}' if message else ''),
-                        status=error.code, detail=message) from None
+                        status=error.code, detail=message, reasons=reasons) from None
     except OSError as error:
         raise PlayError(f'{what} failed: {getattr(error, "reason", None) or error}') from None
     if not raw.strip():

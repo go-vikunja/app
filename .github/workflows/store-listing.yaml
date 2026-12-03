@@ -1,0 +1,59 @@
+name: Store listing
+
+# The Play store listing of fastlane/metadata/android and branding/png up to
+# Google Play, by hand after a change to it is merged, from main of
+# go-vikunja/app only: the listing on main is the reviewed one (decision log:
+# Releases). Only what differs from Play is sent, and a commit never cancels
+# changes in review. The App Store listing stays by hand.
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # Outside an environment a job sees only repository and organisation
+  # secrets: a listing key there is readable by any workflow on any branch.
+  secret-scope:
+    if: github.repository == 'go-vikunja/app' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check that the listing key is not readable outside the environment store-listing
+        env:
+          OUTSIDE_STORE_LISTING_ENVIRONMENT: ${{ secrets.VIKUNJA_APP_PLAY_LISTING_SERVICE_ACCOUNT_JSON != '' }}
+        run: tool/ci/play_listing.sh scope
+
+  listing:
+    needs: secret-scope
+    if: github.repository == 'go-vikunja/app' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # Its key, of a service account that may only manage the store presence,
+    # is a secret of the environment, limited to main (docs/releasing.md).
+    environment: store-listing
+    permissions:
+      contents: read
+    # The release's publish job's group: a commit by either invalidates the
+    # other's open edit on Google Play.
+    concurrency:
+      group: release-publish
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Upload the listing to Google Play
+        env:
+          VIKUNJA_APP_PLAY_LISTING_SERVICE_ACCOUNT_JSON: ${{ secrets.VIKUNJA_APP_PLAY_LISTING_SERVICE_ACCOUNT_JSON }}
+          VIKUNJA_APP_PLAY_CHANGES_NOT_SENT_FOR_REVIEW: ${{ vars.VIKUNJA_APP_PLAY_CHANGES_NOT_SENT_FOR_REVIEW }}
+        run: tool/ci/play_listing.sh upload

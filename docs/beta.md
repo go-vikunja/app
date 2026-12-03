@@ -6,7 +6,7 @@ The app is Vikunja's official app ([Identity and scope]): it is called Vikunja, 
 
 ## Who does what on GitHub
 
-go-vikunja/app is a new, empty repository: kolaente creates it and is its admin; the maintainer gets the role Maintain there and no admin rights. kolaente makes the settings that only an admin may change, and the maintainer does the rest. A secret's value can be neither read back nor moved, so the release keys and the Crowdin token are entered straight into the environments `release` and `crowdin` of the repository, and every release, beta.1 included, waits for a reviewer.
+go-vikunja/app is a new, empty repository: kolaente creates it and is its admin; the maintainer gets the role Maintain there and no admin rights. kolaente makes the settings that only an admin may change, and the maintainer does the rest. A secret's value can be neither read back nor moved, so the release keys, the Crowdin token and the Play listing's key are entered straight into the environments `release`, `crowdin` and `store-listing` of the repository, and every release, beta.1 included, waits for a reviewer.
 
 ### What the maintainer does
 
@@ -19,10 +19,11 @@ GitHub's [role table][gh-roles] (read on 2026-11-22) gives the role Maintain wha
 5. **Commit the certificates** (the maintainer, before beta.1's tag, once kolaente has sent the upload certificate's SHA-256, [step 21](#3-outside-github)): [releasing.md](releasing.md#after-the-push) step 10. **Why:** a real release fails while `tool/ci/release_certificates.txt` names no upload certificate.
 6. **Set the crash reports' DSN** (the maintainer, before the first tag whose builds should send reports): [Before beta.1, part 1](#1-the-repository-and-ci), step 2. **Why:** a build without it has no crash reports.
 7. **Push the release tags** (the maintainer, for each release): [cutting a release](releasing.md#cutting-a-release). **Why:** only a `v*` tag starts a release; its publishing then waits for a reviewer of the environment `release`.
+8. **Run the workflow "Store listing"** (the maintainer, once kolaente's [steps 25 and 26](#5-the-play-listings-upload) are done, and after each merged change of the Play listing): Actions > Store listing > Run workflow, on `main` ([releasing.md](releasing.md#the-workflow-store-listing)). **Why:** the Play listing's texts and graphics come from `main` only through it, and a run that finds nothing changed sends nothing for review.
 
 ### What kolaente does
 
-A list for the maintainer to forward: the GitHub settings that only an admin may change, in one sitting of about fifteen minutes before the maintainer's push and one of about five minutes after it, then the answers and accounts outside GitHub, and one question. Everything else the maintainer does with their own access ([what the maintainer does](#what-the-maintainer-does)).
+A list for the maintainer to forward: the GitHub settings that only an admin may change, in one sitting of about fifteen minutes before the maintainer's push and one of about five minutes after it, then the answers and accounts outside GitHub, one question, and the settings of the Play listing's upload. Everything else the maintainer does with their own access ([what the maintainer does](#what-the-maintainer-does)).
 
 #### 1. GitHub, before the push
 
@@ -79,6 +80,13 @@ Before kolaente's second sitting, as "main protect" takes the answer: "main prot
 - the same bypass with the checks kept: the required approval in a ruleset of its own for `main`, with that bypass, and "main protect" keeping the pull request and the six checks, without an approval and without a bypass;
 - or the six required checks without a required approval.
 
+#### 5. The Play listing's upload
+
+Once the listing's service account exists, which whoever may create service accounts in the Google Cloud project of the release's service account creates there with its JSON key, or kolaente if nobody else may ([releasing.md](releasing.md#after-the-push) step 13). Its creator hands the key to kolaente privately, never in an issue, a pull request or a shared chat, and deletes every copy, the downloaded file and the message included, once kolaente has entered it in step 26:
+
+25. **Its Play Console permission** (Vikunja's Play Console > Users and permissions > Invite new users): the service account's email (it ends in `iam.gserviceaccount.com`), under App permissions > Add app > `io.vikunja.app` only "Manage store presence"; Invite user. **Why:** the workflow "Store listing" uploads the listing through it, and only an admin can invite; "Manage store presence" covers the listing, which Play reviews, and other store settings, but no release, so its key cannot publish a build ([threat model](threat-model.md) R51).
+26. **The environment `store-listing`** (Settings > Environments > New environment): under "Deployment branches and tags", "Selected branches and tags" > Add deployment branch or tag rule > Ref type Branch, `main`; under Environment secrets, `VIKUNJA_APP_PLAY_LISTING_SERVICE_ACCOUNT_JSON`, the service account's JSON key as it is; and, as in step 6, no organization or repository secret of that name. **Why:** the key reaches only the workflow "Store listing" on `main`, whose job `secret-scope` fails every upload while a copy outside the environment exists, and the release's service account stays in `release` ([threat model](threat-model.md) R51).
+
 ## The first push
 
 The maintainer pushes `main` with its whole history from the working repository into the new, empty go-vikunja/app, so every commit hash the docs cite stays valid. The last commit of the previous app, `cdbc6e39ac9b52c58443cb353c324342dd7ce6c7` (`cdbc6e3`), is the one the update test builds it from ([developer guide](development.md#update-and-smoke-tests-on-an-emulator)).
@@ -100,7 +108,7 @@ The maintainer, in the working repository:
    gh api repos/go-vikunja/app --jq '.id, .size'   # the repository's id; size 0
    ```
 
-   The id replaces `OFFICIAL_REPOSITORY_ID` in `tool/ci/release_lib.sh` and `GITHUB_REPOSITORY_ID` in `tool/ci/test_release_publish.py` and `tool/ci/test_crowdin_sync.py`, in one reviewed commit with its tests green. **Why:** a real release and the workflow "Crowdin" run only in the repository with that numeric id, so that a repository renamed to go-vikunja/app later does not pass.
+   The id replaces `OFFICIAL_REPOSITORY_ID` in `tool/ci/release_lib.sh` and `GITHUB_REPOSITORY_ID` in `tool/ci/test_release_publish.py`, `tool/ci/test_crowdin_sync.py` and `tool/ci/test_play_listing.py`, in one reviewed commit with its tests green. **Why:** a real release and the workflows "Crowdin" and "Store listing" run only in the repository with that numeric id, so that a repository renamed to go-vikunja/app later does not pass.
 2. **The checks before pushing:** each line must print `ok`, or show what its comment says:
 
    ```sh
@@ -199,9 +207,9 @@ Vikunja's account, in which `io.vikunja.app` is in production ([Identity and sco
 
 ### 4. The Play app
 
-The app is the one in Vikunja's Play account, `io.vikunja.app` ([Identity and scope]); the release workflow uploads through Vikunja's service account.
+The app is the one in Vikunja's Play account, `io.vikunja.app` ([Identity and scope]); the release workflow uploads through Vikunja's service account, and the workflow "Store listing" the listing through its own ([what kolaente does](#5-the-play-listings-upload)).
 
-1. **Every form** (the maintainer with part 3's permissions, or kolaente; before the first beta upload) as [store-listing.md](store-listing.md#google-play-console) answers it: store settings and contact details, the listing in both languages with the graphics of `branding/png/`, the privacy policy, App access with the public demo, Ads, Content rating, Target audience, News, Data safety (the union of the old app's declaration and the new app's, with the old app's opt-in Sentry crash reports as crash logs, diagnostics and other app performance data; encryption in transit "No"), Government, Financial features, Health, Advertising ID. **Why:** Play counts the open track like production and reviews the listing and the declarations with the first upload ([testing tracks][play-tracks]).
+1. **Every form** (the maintainer with part 3's permissions, or kolaente; before the first beta upload) as [store-listing.md](store-listing.md#google-play-console) answers it: store settings and contact details, the listing in both languages, its texts and graphics through the workflow "Store listing" once it is set up ([what the maintainer does](#what-the-maintainer-does) step 8), by hand from `fastlane/metadata/android/` and `branding/png/` otherwise, the privacy policy, App access with the public demo, Ads, Content rating, Target audience, News, Data safety (the union of the old app's declaration and the new app's, with the old app's opt-in Sentry crash reports as crash logs, diagnostics and other app performance data; encryption in transit "No"), Government, Financial features, Health, Advertising ID. **Why:** Play counts the open track like production and reviews the listing and the declarations with the first upload ([testing tracks][play-tracks]).
 2. **App content after the first upload**: it asks for no exact-alarm or foreground-service declaration. **Why:** the app needs neither permission; a request means that a dependency brought one in, which then has to be declared or removed.
 3. **The screenshots**: the Play screenshots, phone and tablet in en-US and de-DE ([store-listing.md](store-listing.md#screenshots)), go out with the first beta, taken once more before it with the phone motifs 07 (dark) and 08 (the widget) added and `python3 -I tool/check_store_metadata.py --strict` passing for Play; if a screen they show changes before then, its screenshots are taken again, in a session on emulators made for it, with the demo data and the maintainer's sign-in once per device. The App Store's sets wait for a session on the simulators before the 1.0.0 submission ([before 1.0.0](#before-100)); TestFlight needs none. **Why:** the listing goes out with the first beta, screenshots included, and shows what testers get.
 
@@ -238,10 +246,10 @@ The trial of 2026-11-16 in the maintainer's test repository ([Releases]) passed 
    - the workflow "Contract matrix", whose nightly run starts with the push and which pulls six server images from Docker Hub per run ([Servers](decisions.md#servers));
    - the release build taking the repository variable `VIKUNJA_APP_SENTRY_DSN`, whose log shows the OK line of `check_sentry_dsn` or its notice, and the DSN itself in the step's environment, as GitHub masks no variable ([releasing.md](releasing.md#crash-reports));
    - the workflow "Crowdin" ([releasing.md](releasing.md#the-workflow-crowdin)): the download of the pinned CLI and its checksum, the source upload into `/app/app_en.arb`, the two downloads and what they write, and the pull request from the workflow's token with its runs waiting for approval;
-   - the environments' first deployments: `crowdin`'s from the workflow "Crowdin" on `main`, `release`'s from beta.1's tag, waiting for a reviewer;
+   - the environments' first deployments: `crowdin`'s from the workflow "Crowdin" on `main`, `release`'s from beta.1's tag, waiting for a reviewer, and `store-listing`'s from the first run of the workflow "Store listing" on `main`, which also shows whether "Manage store presence" covers the upload ([releasing.md](releasing.md#the-workflow-store-listing));
    - beta.1's `publish-ios` on `xcode-27`: the keychain, the profiles, the export of the ad hoc archive with its App Group and the upload, which no test reaches ([releasing.md](releasing.md#each-testflight-build)).
 
-   Each fix is a commit on `main`; the tag waits for a green run. So far the workflows ran only in a test repository with throwaway keys, and the Play upload only against a fake server. The real signing, the publishing and the environment's reviewers first run on go-vikunja/app's first tag. **Why:** none of these has run on GitHub yet, and a release tag cannot be moved, so a failure is better found on `main` than on the tag.
+   Each fix is a commit on `main`; the tag waits for a green run. So far the workflows ran only in a test repository with throwaway keys, and the Play uploads, the bundle's and the listing's, only against a fake server. The real signing, the publishing and the environment's reviewers first run on go-vikunja/app's first tag. **Why:** none of these has run on GitHub yet, and a release tag cannot be moved, so a failure is better found on `main` than on the tag.
 
 ### 8. The threat model
 

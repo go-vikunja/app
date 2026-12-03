@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # Shared by the release scripts: release.sh, release_build.sh, release_sign.sh,
-# release_publish.sh, ios_release.sh and ios_publish.sh source it after lib.sh,
-# the weekly website_pages.sh alone (decision log: Releases).
+# release_publish.sh, ios_release.sh, ios_publish.sh and play_listing.sh source
+# it after lib.sh, the weekly website_pages.sh alone (decision log: Releases).
 # shellcheck disable=SC2034
 
 OFFICIAL_REPOSITORY=go-vikunja/app

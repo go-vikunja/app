@@ -24,7 +24,7 @@ Step 40a, in review ([Releases](decisions.md#releases)): the descriptions say wh
 
 ## The files
 
-The listings live in `fastlane/` in the layout of fastlane's [supply][fastlane-supply] (Play) and [deliver][fastlane-deliver] (App Store), so that an upload can be automated later. fastlane itself is not installed or run; today everything is copied into the consoles by hand. English (`en-US`) is the default listing on both stores, German (`de-DE`) the second. Only these two are in the repository: Play may translate the listing into other languages by machine, and the store texts are not on Crowdin, so a pull request that changes an English store text changes the German one too.
+The listings live in `fastlane/` in the layout of fastlane's [supply][fastlane-supply] (Play) and [deliver][fastlane-deliver] (App Store). fastlane itself is not installed or run: the Play listing's texts and graphics go up through the workflow "Store listing" and `tool/ci/play_listing.py` ([releasing.md](releasing.md#the-workflow-store-listing)), and the App Store's are copied into App Store Connect by hand. English (`en-US`) is the default listing on both stores, German (`de-DE`) the second. Only these two are in the repository: Play may translate the listing into other languages by machine, and the store texts are not on Crowdin, so a pull request that changes an English store text changes the German one too.
 
 | Files | What | Limit |
 |---|---|---|
@@ -32,7 +32,8 @@ The listings live in `fastlane/` in the layout of fastlane's [supply][fastlane-s
 | `…/short_description.txt` | Play short description | 80 characters |
 | `…/full_description.txt` | Play full description | 4000 characters |
 | `…/changelogs/<version code>.txt` | Play "What's new" of a release, which `tool/ci/play_upload.py` sends with it (step 40a); required in en-US for production, in both languages or neither; 1000001 (1.0.0-beta.1) and 1000099 (1.0.0) exist | 500 characters |
-| `…/images/phoneScreenshots/`, `tenInchScreenshots/` | Play screenshots, from `tool/store_screenshots.sh` | 8 per type |
+| `…/images/phoneScreenshots/`, `tenInchScreenshots/` | Play screenshots, from `tool/store_screenshots.sh`, uploaded in file-name order | 8 per type |
+| `…/images/icon.png`, `…/images/featureGraphic.png` | a language's own Play icon and feature graphic, which the upload takes in place of `branding/png/play-icon-512.png` and `branding/png/feature-graphic-1024x500.png`, the ones of every language otherwise ([Graphics](#graphics)); neither exists | 512 × 512, 1024 × 500 |
 | `fastlane/metadata/<locale>/name.txt` | App Store name | 30 characters |
 | `…/subtitle.txt` | App Store subtitle | 30 characters |
 | `…/promotional_text.txt` | App Store promotional text, changeable without a new version | 170 characters |
@@ -133,13 +134,13 @@ The About page's links are in `app/lib/app/legal.dart` (`WebsitePage`, one `addr
 
 ## Google Play Console
 
-The app is `io.vikunja.app` in Vikunja's developer account (developer name "Vikunja"), where it is in production ([Identity and scope](decisions.md#identity-and-scope)). Play shows that account's identity under "About the developer" ([developer identity][play-identity]); the identity, the contact details and the trader status are the account's, not this repository's. The maintainer works in the Console with the permissions kolaente grants the maintainer for this app ([beta.md](beta.md#what-kolaente-does)); until then kolaente enters the answers below.
+The app is `io.vikunja.app` in Vikunja's developer account (developer name "Vikunja"), where it is in production ([Identity and scope](decisions.md#identity-and-scope)). Play shows that account's identity under "About the developer" ([developer identity][play-identity]); the identity, the contact details and the trader status are the account's, not this repository's. The maintainer works in the Console with the permissions kolaente grants the maintainer for this app ([beta.md](beta.md#what-kolaente-does)); until then kolaente enters the answers below. The main store listing's texts and graphics come from the repository through the workflow "Store listing", with a service account of its own that holds only "Manage store presence" for this app ([releasing.md](releasing.md#the-workflow-store-listing)); everything else is entered by hand.
 
 ### Store presence
 
 | Form | Answer | Why |
 |---|---|---|
-| Main store listing | the files above: en-US default (check that the listing's default language is en-US), de-DE added as a translation, and any other translation the old listing has removed or replaced; icon, feature graphic, phone and tablet screenshots, which replace the old two | [Listing][play-listing], [assets][play-assets] |
+| Main store listing | the files above, which the workflow "Store listing" uploads: en-US default (check that the listing's default language is en-US; the workflow warns otherwise), de-DE added as a translation; icon, feature graphic, phone and tablet screenshots, which replace the old two. Any other translation the old listing has, and old screenshots of a type the repository has no files of, are removed or replaced here: the workflow leaves them, naming such screenshots in a warning | [Listing][play-listing], [assets][play-assets] |
 | Store settings › App category | App, Productivity | a task manager |
 | Store settings › Contact details | email: `hello@vikunja.io` (as today); website: `https://vikunja.io/help/mobile` (today `https://vikunja.io/`); no phone | the email is required and shown; the website is recommended ([listing][play-listing]) |
 | Privacy policy | `https://vikunja.io/privacy/` (as today), with the section "Mobile app" | public, not a PDF, names the app; also linked on the app's About page ([User Data policy][play-user-data]) |
@@ -285,7 +286,7 @@ In this order; [beta.md](beta.md) puts them among the rest of step 37d, and its 
 2. **The contacts:** kolaente sets up the address for App Review and the testers; then it goes into `email_address.txt`, `FIXED` in `tool/check_store_metadata.py`, the table above, TestFlight's test information, the open test's feedback channel and the tester texts.
 3. **Play Console access:** kolaente grants the maintainer the permissions for `io.vikunja.app` that [beta.md](beta.md#what-kolaente-does) lists, or enters the forms in person.
 4. **Screenshots session,** done in step 38f: the 20 Play screenshots of [Screenshots](#screenshots) were retaken on 2026-11-17 on emulators made for it, with the maintainer's sign-in once per device, and `python3 -I tool/check_store_metadata.py --strict` passed for Play; it asks for the phone motifs 07 and 08 since they were added.
-5. **Play Console forms:** everything under [Google Play Console](#google-play-console): the main store listing in both languages with the graphics and the new screenshots, the contact website, the privacy policy, App access, Ads, Content rating, Target audience, News, Data safety with the union and the deletion URL, Government, Financial features, Health, Advertising ID, and a check that App content asks for no foreground-service or exact-alarm declaration. Before the first beta upload.
+5. **Play Console forms:** everything under [Google Play Console](#google-play-console): the main store listing in both languages with the graphics and the new screenshots, through the workflow "Store listing" once it is set up ([releasing.md](releasing.md#the-workflow-store-listing)), the contact website, the privacy policy, App access, Ads, Content rating, Target audience, News, Data safety with the union and the deletion URL, Government, Financial features, Health, Advertising ID, and a check that App content asks for no foreground-service or exact-alarm declaration. Before the first beta upload.
 6. **App Store Connect forms,** once the Apple account is decided: everything under [App Store Connect](#app-store-connect), the privacy label among them, and the iOS screenshots on the simulators before the 1.0.0 submission.
 
 ## Sources
