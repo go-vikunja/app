@@ -42,7 +42,7 @@ internal object PreviousApp {
 
     // The language tags of shippedLocales in app/lib/app/l10n/shipped_locales.dart;
     // app/test/l10n/shipped_locales_test.dart keeps them equal.
-    val LANGUAGES = setOf("en", "de")
+    val LANGUAGES = setOf("en", "de", "uk")
 
     private const val TAG = "Vikunja"
     private const val WORK_WAIT_SECONDS = 2L
