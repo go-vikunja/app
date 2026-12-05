@@ -11,12 +11,12 @@ const _listings = <String, _Listing>{
   'en-US': (
     label: 'Languages',
     and: 'and',
-    names: {'en': 'English', 'de': 'German'},
+    names: {'en': 'English', 'de': 'German', 'uk': 'Ukrainian'},
   ),
   'de-DE': (
     label: 'Sprachen',
     and: 'und',
-    names: {'en': 'Englisch', 'de': 'Deutsch'},
+    names: {'en': 'Englisch', 'de': 'Deutsch', 'uk': 'Ukrainisch'},
   ),
 };
 

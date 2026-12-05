@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 /// selects it. Android's locales_config.xml, iOS's CFBundleLocalizations,
 /// `PreviousApp.kt` and the store descriptions' language line list the same
 /// languages; tests keep them equal.
-const List<Locale> shippedLocales = [Locale('en'), Locale('de')];
+const List<Locale> shippedLocales = [Locale('en'), Locale('de'), Locale('uk')];
 
 /// The shipped locale MaterialApp's default resolution picks for a device
 /// that reports [locales], resolved over the whole list, else English.

@@ -5,6 +5,7 @@ import 'package:vikunja_mobile/app/l10n/shipped_locales.dart';
 import 'package:vikunja_mobile/l10n/generated/app_localizations.dart';
 import 'package:vikunja_mobile/l10n/generated/app_localizations_de.dart';
 import 'package:vikunja_mobile/l10n/generated/app_localizations_en.dart';
+import 'package:vikunja_mobile/l10n/generated/app_localizations_uk.dart';
 
 export 'package:vikunja_mobile/l10n/generated/app_localizations.dart';
 
@@ -33,6 +34,7 @@ AppLocalizations appLocalizationsFor(Locale locale) =>
     switch (lookupAppLocalizations(locale)) {
       AppLocalizationsEn() => AppLocalizationsEn(locale.toString()),
       AppLocalizationsDe() => AppLocalizationsDe(locale.toString()),
+      AppLocalizationsUk() => AppLocalizationsUk(locale.toString()),
       final other => other,
     };
 
