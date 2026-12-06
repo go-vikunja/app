@@ -1598,9 +1598,9 @@
   "@accountBackgroundSyncIdle": {
     "description": "In the Account tab's Sync section on Android, when no background run came for over a day (or none since the account was added)."
   },
-  "accountLastSessionEnd": "Session last ended {when}.",
+  "accountLastSessionEnd": "Working again after the session ended {when}.",
   "@accountLastSessionEnd": {
-    "description": "In the Account tab's Sync section for two weeks after the account's session ended, whatever ended it; its cause (a sessionEndCause… text) and what became of it (a sessionEndResolved… text) follow.",
+    "description": "In the Account tab's Sync section for two weeks after the account's session ended, whatever ended it, but only once the account works again (signed in again, or the stored sign-in was accepted again), so it tells of a problem that is over; its cause (a sessionEndCause… text) and what became of it (a sessionEndResolved… text) follow.",
     "placeholders": {
       "when": {
         "type": "String",
@@ -1608,7 +1608,7 @@
       }
     }
   },
-  "accountLastSessionEndJustNow": "Session last ended just now.",
+  "accountLastSessionEndJustNow": "Working again after the session ended just now.",
   "@accountLastSessionEndJustNow": {
     "description": "accountLastSessionEnd for an end less than 45 seconds ago."
   },
