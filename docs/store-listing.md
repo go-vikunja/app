@@ -12,7 +12,7 @@ The decisions behind it:
 
 The decisions ([Releases](decisions.md#releases); the rest are defaults nobody objected to):
 
-- **The app's pages are on vikunja.io** ([The website](#the-website)): a section "Mobile app" in Vikunja's privacy policy, the help page `/help/mobile`, which also says how to delete an account, and Vikunja's imprint. Their texts are drafts in [upstream-drafts.md](upstream-drafts.md#the-pages-on-vikunjaio), which kolaente puts into the website.
+- **The app's pages are on vikunja.io** ([The website](#the-website)): a section "Mobile app" in Vikunja's privacy policy, the help page `/help/mobile`, which also says how to delete an account, and Vikunja's imprint. They are published; [upstream-drafts.md](upstream-drafts.md#the-pages-on-vikunjaio) lists what they still lack.
 - **US English** (`en-US`) replaces British English in both stores, with the glossary's terms, and the descriptions say that the app has no server of its own, not that the developer runs none ([Texts](#texts)).
 - **Play's short description** stays the old listing's, kolaente's "Plan your projects with the elegance of a sloth on a sunny day.", in German too.
 - **Data safety:** the union of the old app's declaration and the new app's, and encryption in transit "No" ([Data safety](#app-content)). The union also declares the old app's opt-in crash reports to Sentry, which its declaration left out (found in the step's review), and the new app's own opt-in crash reports ([Diagnostics](decisions.md#diagnostics)). **Apple's privacy label** is open until the Apple account is decided.
@@ -57,7 +57,7 @@ It checks that both languages have every file and nothing else, the limits (the 
 
 ### The website
 
-The app's pages are part of vikunja.io, which Vikunja's repository [go-vikunja/website](https://github.com/go-vikunja/website) builds and its maintainers publish ([Releases](decisions.md#releases)). This repository only links them, and keeps the drafts of their texts in [upstream-drafts.md](upstream-drafts.md#the-pages-on-vikunjaio), which kolaente puts into the website. Until they are published, the privacy policy has no section on the app, `/help/mobile` does not exist and the imprint does not name the app; that is a limit, and no build is distributed before then. The release scripts refuse until then ([Releases](decisions.md#releases)). vikunja.io is English only, so every language of the app and both listings use the same addresses:
+The app's pages are part of vikunja.io, which Vikunja's repository [go-vikunja/website](https://github.com/go-vikunja/website) builds and its maintainers publish ([Releases](decisions.md#releases)). This repository only links them; [upstream-drafts.md](upstream-drafts.md#the-pages-on-vikunjaio) lists what the published texts still lack. The release scripts refuse a release while one of them does not answer ([Releases](decisions.md#releases)). vikunja.io is English only, so every language of the app and both listings use the same addresses:
 
 | What | URL | Used by |
 |---|---|---|
@@ -267,7 +267,7 @@ Both stores review with Vikunja's public demo: "Try the public demo", then `demo
 - [uncertain] **Exact alarms and foreground services:** no Google page says "no declaration" outright; check App content after the first upload.
 - [uncertain] **Self-hosted servers:** neither store's help pages cover Data safety, account deletion or 5.1.1(v) for clients of servers that users run; the answers above follow the general rules.
 - [uncertain] **Console labels:** the IARC questions and the Data safety account-creation options are worded from the research, not from the Console.
-- **The pages on vikunja.io** are drafts until kolaente publishes them ([upstream-drafts.md](upstream-drafts.md#the-pages-on-vikunjaio)); the privacy section waits for Vikunja Cloud's terms URL.
+- **The pages on vikunja.io** are published; what the privacy page and the help page still lack is in [upstream-drafts.md](upstream-drafts.md#the-pages-on-vikunjaio).
 - **The Apple account:** Vikunja's. The app record, the trader status, the App Review contact and the privacy label are still to be settled in it.
 - **Name and icon** are the official app's, agreed with the Vikunja maintainers ([Identity and scope](decisions.md#identity-and-scope)). App Store Connect refuses the name "Vikunja" as taken, probably by the old app's TestFlight record in a former contributor's team, so the App Store name is "Vikunja: Tasks & Projects", in German "Vikunja: Aufgaben & Projekte" ([Releases](decisions.md#releases)); the bundle id `io.vikunja.app` was free. If Apple asks under Guideline 4.1(c), the maintainers' written agreement goes into App Review Information ([complete review][apple-complete-review]).
 - **Apple's iPhone size requirement** contradicts itself on its page; hence both 6.9" and 6.3". From April 2027, builds with the iOS 27.1 SDK also need "iPhone Duo" screenshots ([screenshot specifications][apple-screenshots]).
@@ -276,7 +276,7 @@ Both stores review with Vikunja's public demo: "Try the public demo", then `demo
 
 In this order; [beta.md](beta.md) puts them among the rest of the beta and 1.0.0 runbook, and its list [what kolaente does](beta.md#what-kolaente-does) has kolaente's part:
 
-1. **vikunja.io:** kolaente publishes the privacy section, the help page and the imprint's scope sentence from [upstream-drafts.md](upstream-drafts.md#the-pages-on-vikunjaio). Then open every address of [The website](#the-website) signed out, each with its anchor. Before the first beta; the release scripts refuse until then.
+1. **vikunja.io:** open every address of [The website](#the-website) signed out, each with its anchor, and let kolaente add what the published pages still lack ([upstream-drafts.md](upstream-drafts.md#the-pages-on-vikunjaio)). Before the first beta.
 2. **The contacts:** the address for App Review and the testers is `hello@vikunja.io`; it is in `email_address.txt`, `FIXED` in `tool/check_store_metadata.py`, the table above, TestFlight's test information, the open test's feedback channel and the tester texts.
 3. **Play Console access:** kolaente grants the maintainer the permissions for `io.vikunja.app` that [beta.md](beta.md#what-kolaente-does) lists, or enters the forms in person.
 4. **Screenshots session:** the Play screenshots of [Screenshots](#screenshots) are retaken on emulators made for it before the first beta, with the maintainer's sign-in once per device, and `python3 -I tool/check_store_metadata.py --strict` must pass for Play.

@@ -234,7 +234,7 @@ fetch_website_pages() {
     if [[ "$status" == 200 ]]; then
       echo "OK: ${page} opens signed out."
     else
-      failed_messages+=("${page} answered ${status:-nothing}: the app or a store listing links it, so it must open for everyone signed out (docs/upstream-drafts.md)")
+      failed_messages+=("${page} answered ${status:-nothing}: the app or a store listing links it, so it must open for everyone signed out (docs/store-listing.md)")
       failed_reasons+=("${page} answered ${status:-nothing}")
     fi
   done
