@@ -171,10 +171,11 @@ void main() {
           await teams.addMember(id, found.single.username);
           await _pace();
           var team = await teams.read(id);
-          expect(team.members.map((member) => (member.user.id, member.admin)), [
-            (alice.id, true),
-            (ben.id, false),
-          ]);
+          // In no fixed order: 2.3.0 lists them either way round.
+          expect(
+            team.members.map((member) => (member.user.id, member.admin)),
+            unorderedEquals([(alice.id, true), (ben.id, false)]),
+          );
           await expectLater(
             teams.addMember(id, ben.username),
             throwsA(isA<DomainError>().having((f) => f.code, 'code', 6005)),

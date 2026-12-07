@@ -185,6 +185,7 @@ void main() {
       now = now.add(const Duration(minutes: 5));
       final next = log(seed: 2)..add(_record('after the start'));
       final all = await next.readAll();
+      await next.idle;
 
       expect(all.map((e) => e.message), [
         'before the crash',

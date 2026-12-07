@@ -208,7 +208,11 @@ void main() {
     });
     expect(made.existsSync(), isFalse);
     held.complete({'path': arriving.path, 'size': 1});
-    await pumpEventQueue();
+    // The late copy is deleted by file I/O, which pumpEventQueue does not
+    // wait for.
+    for (var i = 0; i < 400 && arriving.existsSync(); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
     expect(arriving.existsSync(), isFalse);
   });
 
