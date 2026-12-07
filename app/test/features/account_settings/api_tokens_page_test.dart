@@ -9,6 +9,7 @@ import 'package:vikunja_mobile/features/account_settings/presentation/account_se
 import 'package:vikunja_mobile/features/account_settings/presentation/api_token_form_page.dart';
 import 'package:vikunja_mobile/features/account_settings/presentation/api_tokens_page.dart';
 import 'package:vikunja_mobile/features/account_settings/presentation/one_time_secret_view.dart';
+import 'package:vikunja_mobile/features/common/presentation/section_card.dart';
 
 import '../../helpers/account_security_fakes.dart';
 import '../../helpers/pump_app.dart';
@@ -64,6 +65,9 @@ void main() {
   Finder dialogText(String label) =>
       find.descendant(of: find.byType(Dialog), matching: find.text(label));
 
+  Finder newTokenButton() =>
+      find.widgetWithText(FloatingActionButton, en.apiTokensNew);
+
   group('the list', () {
     testWidgets('shows each token with its expiry and permissions', (
       tester,
@@ -99,14 +103,76 @@ void main() {
       expect(find.text(en.apiTokensPermissionCount(3)), findsOneWidget);
     });
 
-    testWidgets('empty, it offers a new token', (tester) async {
+    testWidgets('empty, it says so, and the floating button alone offers a '
+        'new token', (tester) async {
       await harness.pump(tester, location: AppRoutes.accountApiTokens);
 
       expect(find.text(en.apiTokensEmptyTitle), findsOneWidget);
-      await tester.tap(find.widgetWithText(FilledButton, en.apiTokensNew));
+      expect(find.widgetWithText(FilledButton, en.apiTokensNew), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byIcon(Icons.add),
+        ),
+        findsNothing,
+      );
+      await tester.tap(newTokenButton());
       await tester.pumpAndSettle();
 
       expect(find.byType(ApiTokenFormPage), findsOneWidget);
+    });
+
+    testWidgets('the tokens sit in a card that ends clear of the floating '
+        'button', (tester) async {
+      harness.security.apiTokenList = [
+        for (var id = 1; id <= 12; id++)
+          fakeApiToken(
+            id: id,
+            title: 'Token $id',
+            expiresAt: harness.now.add(const Duration(days: 20)),
+          ),
+      ];
+      await harness.pump(tester, location: AppRoutes.accountApiTokens);
+      final position = tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position;
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+
+      final lastRow = find.widgetWithText(ListTile, 'Token 12');
+      expect(
+        find.ancestor(of: lastRow, matching: find.byType(SectionCard)),
+        findsOneWidget,
+      );
+      expect(
+        tester.getBottomLeft(lastRow).dy,
+        lessThanOrEqualTo(tester.getTopLeft(newTokenButton()).dy),
+      );
+    });
+
+    testWidgets('offline the new token button is dimmed and says why', (
+      tester,
+    ) async {
+      harness.security.failures['apiTokens'] = const NetworkFailure(
+        NetworkProblem.unreachable,
+      );
+      await harness.pump(tester, location: AppRoutes.accountApiTokens);
+
+      final button = tester.widget<FloatingActionButton>(
+        find.byType(FloatingActionButton),
+      );
+      expect(button.onPressed, isNull);
+      expect(button.tooltip, en.accountSecurityNeedsConnection);
+
+      harness.security.failures.clear();
+      await tester.tap(find.byTooltip(en.refresh));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<FloatingActionButton>(find.byType(FloatingActionButton))
+            .onPressed,
+        isNotNull,
+      );
     });
 
     testWidgets('the refresh button reads the list again without a pull', (
@@ -149,7 +215,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(en.apiTokensDeleteTitle('Home Assistant')), findsOne);
       expect(find.text(en.apiTokensDeleteBody), findsOneWidget);
-      await tester.tap(dialogText(en.apiTokensDelete));
+      await tester.tap(dialogText(en.apiTokensDeleteConfirm));
       await tester.pumpAndSettle();
 
       expect(harness.security.calls, contains('deleteApiToken 1'));
@@ -169,7 +235,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(OutlinedButton, en.apiTokensDelete));
       await tester.pumpAndSettle();
-      await tester.tap(dialogText(en.apiTokensDelete));
+      await tester.tap(dialogText(en.apiTokensDeleteConfirm));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
@@ -197,7 +263,7 @@ void main() {
           find.widgetWithText(OutlinedButton, en.apiTokensDelete),
         );
         await tester.pumpAndSettle();
-        await tester.tap(dialogText(en.apiTokensDelete));
+        await tester.tap(dialogText(en.apiTokensDeleteConfirm));
         await tester.pumpAndSettle();
 
         expect(
@@ -219,6 +285,9 @@ void main() {
       expect(find.text(en.dataFailureLoadTitle), findsOneWidget);
 
       harness.security.failures.clear();
+      // Above the floating button, which covers the screen's bottom.
+      await tester.ensureVisible(find.text(en.retry));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(en.retry));
       await tester.pumpAndSettle();
 
@@ -233,7 +302,7 @@ void main() {
 
       await tester.tap(find.byTooltip(en.refresh));
       await tester.pump();
-      await tester.tap(find.byTooltip(en.apiTokensNew));
+      await tester.tap(newTokenButton());
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Home Assistant');
       await tester.tap(find.text(en.apiTokenPresetTasks));
@@ -270,7 +339,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(OutlinedButton, en.apiTokensDelete));
       await tester.pumpAndSettle();
-      await tester.tap(dialogText(en.apiTokensDelete));
+      await tester.tap(dialogText(en.apiTokensDeleteConfirm));
       await tester.pumpAndSettle();
       expect(find.text('Home Assistant'), findsNothing);
 
@@ -295,7 +364,7 @@ void main() {
         location: AppRoutes.accountApiTokens,
         observers: observers,
       );
-      await tester.tap(find.byTooltip(en.apiTokensNew));
+      await tester.tap(newTokenButton());
       await tester.pumpAndSettle();
     }
 
@@ -624,7 +693,7 @@ void main() {
       );
       await tester.tap(find.text(en.accountSettingsApiTokens));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip(en.apiTokensNew));
+      await tester.tap(newTokenButton());
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Home Assistant');
       await tester.tap(find.text(en.apiTokenPresetReadOnly));

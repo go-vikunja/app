@@ -215,7 +215,7 @@ void main() {
       final harness = OrganiseHarness();
       await harness.pump(tester, location: AppRoutes.teams, size: smallPhone);
 
-      await scrollToEnd(tester, find.byType(ListView).last);
+      await scrollToEnd(tester, find.byType(CustomScrollView).last);
       expect(tester.takeException(), isNull);
     });
 

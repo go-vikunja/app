@@ -26,6 +26,8 @@ import 'package:vikunja_mobile/features/privacy/presentation/lock_after_texts.da
 
 final _log = Logger('PrivacyPage');
 
+enum _Setting { lockAfter, screenshots, widgetTitles }
+
 /// The device's app lock and how long the app may be out of sight before it
 /// locks, screenshots (Android), what notifications show, whether widgets
 /// list task titles (where the device can show widgets) and, in a build
@@ -42,14 +44,17 @@ class PrivacyPage extends ConsumerStatefulWidget {
 class _PrivacyPageState extends ConsumerState<PrivacyPage> {
   var _changingLock = false;
   String? _lockError;
-  var _saveFailed = false;
+
+  /// The control whose change could not be stored, which says so below
+  /// it: a [_Setting], or the [NotificationContent] picked.
+  Object? _saveFailed;
 
   Future<void> _setAppLock({required bool enabled}) async {
     final l10n = context.l10n;
     setState(() {
       _changingLock = true;
       _lockError = null;
-      _saveFailed = false;
+      _saveFailed = null;
     });
     DeviceAuthResult? result;
     try {
@@ -107,13 +112,17 @@ class _PrivacyPageState extends ConsumerState<PrivacyPage> {
       ],
     );
     if (picked == null || picked == current || !mounted) return;
-    await _change((settings) => settings.copyWith(lockAfter: picked));
+    await _change(
+      _Setting.lockAfter,
+      (settings) => settings.copyWith(lockAfter: picked),
+    );
   }
 
   Future<void> _change(
+    Object control,
     PrivacySettings Function(PrivacySettings settings) edit,
   ) async {
-    setState(() => _saveFailed = false);
+    setState(() => _saveFailed = null);
     try {
       await ref.read(privacySettingsControllerProvider.notifier).change(edit);
     } on Object catch (error) {
@@ -121,7 +130,7 @@ class _PrivacyPageState extends ConsumerState<PrivacyPage> {
         'Could not store the privacy settings: ${error.runtimeType}',
       );
       if (!mounted) return;
-      setState(() => _saveFailed = true);
+      setState(() => _saveFailed = control);
       announce(context, context.l10n.privacySaveFailed);
     }
   }
@@ -162,6 +171,8 @@ class _PrivacyPageState extends ConsumerState<PrivacyPage> {
         (settings.appLock || (supported ?? false));
     // The resume check enables the switch once a screen lock is set up.
     final needsScreenLock = supported == false && !settings.appLock;
+    String? saveFailed(Object control) =>
+        _saveFailed == control ? l10n.privacySaveFailed : null;
 
     return Scaffold(
       appBar: ReadableAppBar(
@@ -179,11 +190,6 @@ class _PrivacyPageState extends ConsumerState<PrivacyPage> {
                 _PageNote(
                   icon: Icons.error_outline,
                   text: l10n.privacySettingsUnreadable,
-                ),
-              if (_saveFailed)
-                _PageNote(
-                  icon: Icons.error_outline,
-                  text: l10n.privacySaveFailed,
                 ),
               SectionCard(
                 title: l10n.privacyAppLockHeading,
@@ -221,7 +227,7 @@ class _PrivacyPageState extends ConsumerState<PrivacyPage> {
                       title: l10n.privacyLockAfter,
                       value: lockAfterLabel(l10n, settings.lockAfter),
                       help: l10n.privacyLockAfterRestart,
-                      trailing: const Icon(Icons.chevron_right),
+                      error: saveFailed(_Setting.lockAfter),
                       onTap: () =>
                           unawaited(_chooseLockAfter(settings.lockAfter)),
                     ),
@@ -242,15 +248,17 @@ class _PrivacyPageState extends ConsumerState<PrivacyPage> {
                 SectionCard(
                   title: l10n.privacyScreenshotsHeading,
                   children: [
-                    SwitchListTile.adaptive(
-                      secondary: const Icon(Icons.screenshot_outlined),
-                      title: Text(l10n.privacyBlockScreenshots),
-                      subtitle: Text(l10n.privacyBlockScreenshotsSubtitle),
+                    SettingSwitch(
+                      icon: Icons.screenshot_outlined,
+                      title: l10n.privacyBlockScreenshots,
+                      subtitle: l10n.privacyBlockScreenshotsSubtitle,
                       value: settings.blockScreenshots,
+                      error: saveFailed(_Setting.screenshots),
                       onChanged: stored == null
                           ? null
                           : (value) => unawaited(
                               _change(
+                                _Setting.screenshots,
                                 (current) =>
                                     current.copyWith(blockScreenshots: value),
                               ),
@@ -264,6 +272,7 @@ class _PrivacyPageState extends ConsumerState<PrivacyPage> {
                   if (value == null) return;
                   unawaited(
                     _change(
+                      value,
                       (current) => current.copyWith(notificationContent: value),
                     ),
                   );
@@ -275,6 +284,7 @@ class _PrivacyPageState extends ConsumerState<PrivacyPage> {
                       value: NotificationContent.all,
                       title: l10n.privacyNotificationContentAll,
                       subtitle: l10n.privacyNotificationContentAllSubtitle,
+                      error: saveFailed(NotificationContent.all),
                       enabled: stored != null,
                     ),
                     _ContentChoice(
@@ -285,6 +295,7 @@ class _PrivacyPageState extends ConsumerState<PrivacyPage> {
                       subtitle: platform == TargetPlatform.android
                           ? l10n.privacyNotificationContentHiddenSubtitleAndroid
                           : l10n.privacyNotificationContentHiddenSubtitle,
+                      error: saveFailed(NotificationContent.hiddenOnLockScreen),
                       enabled: stored != null,
                     ),
                     // iOS leaves the lock screen previews to its own
@@ -305,6 +316,7 @@ class _PrivacyPageState extends ConsumerState<PrivacyPage> {
                       value: NotificationContent.noTitles,
                       title: l10n.privacyNotificationContentNoTitles,
                       subtitle: l10n.privacyNotificationContentNoTitlesSubtitle,
+                      error: saveFailed(NotificationContent.noTitles),
                       enabled: stored != null,
                     ),
                   ],
@@ -314,15 +326,17 @@ class _PrivacyPageState extends ConsumerState<PrivacyPage> {
                 SectionCard(
                   title: l10n.privacyWidgetsHeading,
                   children: [
-                    SwitchListTile.adaptive(
-                      secondary: const Icon(Icons.widgets_outlined),
-                      title: Text(l10n.privacyWidgetTitles),
-                      subtitle: Text(l10n.privacyWidgetTitlesSubtitle),
+                    SettingSwitch(
+                      icon: Icons.widgets_outlined,
+                      title: l10n.privacyWidgetTitles,
+                      subtitle: l10n.privacyWidgetTitlesSubtitle,
                       value: settings.widgetTitles,
+                      error: saveFailed(_Setting.widgetTitles),
                       onChanged: stored == null
                           ? null
                           : (value) => unawaited(
                               _change(
+                                _Setting.widgetTitles,
                                 (current) =>
                                     current.copyWith(widgetTitles: value),
                               ),
@@ -353,22 +367,29 @@ class _ContentChoice extends StatelessWidget {
     required this.value,
     required this.title,
     required this.subtitle,
+    required this.error,
     required this.enabled,
   });
 
   final NotificationContent value;
   final String title;
   final String subtitle;
+  final String? error;
   final bool enabled;
 
   @override
-  Widget build(BuildContext context) =>
-      RadioListTile<NotificationContent>.adaptive(
-        value: value,
-        title: Text(title),
-        subtitle: Text(subtitle),
-        enabled: enabled,
-      );
+  Widget build(BuildContext context) {
+    final error = this.error;
+    return RadioListTile<NotificationContent>.adaptive(
+      value: value,
+      title: Text(title),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [Text(subtitle), if (error != null) SettingErrorText(error)],
+      ),
+      enabled: enabled,
+    );
+  }
 }
 
 class _PageNote extends StatelessWidget {

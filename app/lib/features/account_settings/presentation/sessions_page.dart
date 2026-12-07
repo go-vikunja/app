@@ -17,9 +17,11 @@ import 'package:vikunja_mobile/features/account_settings/presentation/account_se
 import 'package:vikunja_mobile/features/account_settings/presentation/security_list_body.dart';
 import 'package:vikunja_mobile/features/account_settings/presentation/session_labels.dart';
 import 'package:vikunja_mobile/features/common/presentation/announce.dart';
+import 'package:vikunja_mobile/features/common/presentation/empty_state.dart';
 import 'package:vikunja_mobile/features/common/presentation/latest_read.dart';
 import 'package:vikunja_mobile/features/common/presentation/refreshable_list.dart';
 import 'package:vikunja_mobile/features/common/presentation/screen_title.dart';
+import 'package:vikunja_mobile/features/common/presentation/section_card.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/confirm_dialog.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/moment_formatter.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/pickers/picker_sheet.dart';
@@ -79,7 +81,7 @@ class _SessionsPageState extends ConsumerState<SessionsPage> with LatestReads {
       context,
       title: l10n.sessionsEndTitle,
       body: l10n.sessionsEndBody(device),
-      confirmLabel: l10n.sessionsEnd,
+      confirmLabel: l10n.sessionsEndConfirm,
       destructive: true,
     );
     if (!confirmed || !mounted) return;
@@ -118,7 +120,7 @@ class _SessionsPageState extends ConsumerState<SessionsPage> with LatestReads {
       context,
       title: l10n.sessionsEndOthersTitle,
       body: l10n.sessionsEndOthersBody(count),
-      confirmLabel: l10n.sessionsEndOthers,
+      confirmLabel: l10n.sessionsEndConfirm,
       destructive: true,
     );
     if (!confirmed || !mounted) return;
@@ -209,10 +211,11 @@ class _SessionsPageState extends ConsumerState<SessionsPage> with LatestReads {
         ),
         footer: switch ((sessions, others)) {
           (null, _) => null,
-          (_, []) => SecurityEmptyNote(
+          (_, []) => EmptyState(
             icon: Icons.devices_outlined,
             title: l10n.sessionsNoOthers,
             body: l10n.sessionsNoOthersBody,
+            compact: true,
           ),
           (_, final others) => Padding(
             padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
@@ -240,22 +243,27 @@ class _SessionsPageState extends ConsumerState<SessionsPage> with LatestReads {
           ),
         },
         children: [
-          for (final session in sessions ?? const <UserSession>[])
-            _SessionRow(
-              key: ValueKey(session.id),
-              session: session,
-              device: describeUserAgent(session.deviceInfo),
-              current: session.id == currentId,
-              lastActive: switch (session.lastActive ?? session.created) {
-                final moment? => l10n.sessionsLastActive(
-                  formatter.past(moment, now: now),
-                ),
-                null => null,
-              },
-              busy: _busy == session.id,
-              enabled: !busy,
-              onTap: _showDetails,
-              onEnd: _end,
+          if (sessions != null && sessions.isNotEmpty)
+            SectionCard(
+              children: [
+                for (final session in sessions)
+                  _SessionRow(
+                    key: ValueKey(session.id),
+                    session: session,
+                    device: describeUserAgent(session.deviceInfo),
+                    current: session.id == currentId,
+                    lastActive: switch (session.lastActive ?? session.created) {
+                      final moment? => l10n.sessionsLastActive(
+                        formatter.past(moment, now: now),
+                      ),
+                      null => null,
+                    },
+                    busy: _busy == session.id,
+                    enabled: !busy,
+                    onTap: _showDetails,
+                    onEnd: _end,
+                  ),
+              ],
             ),
         ],
       ),
@@ -355,7 +363,7 @@ class _SessionRow extends StatelessWidget {
         _ => PopupMenuButton<_SessionAction>(
           tooltip: l10n.sessionsOptionsFor(line),
           enabled: enabled,
-          icon: const Icon(Icons.more_vert),
+          icon: Icon(Icons.adaptive.more),
           onSelected: (_) => onEnd(session, line),
           itemBuilder: (context) => [
             PopupMenuItem(

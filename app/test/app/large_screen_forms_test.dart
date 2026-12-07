@@ -254,6 +254,7 @@ void main() {
         tester,
         find.descendant(of: page, matching: find.byType(ListTile)).first,
         320,
+        margin: 16,
       );
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
   });

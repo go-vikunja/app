@@ -235,11 +235,13 @@ void main() {
     expect(currentLocation(tester), AppRoutes.labelEdit(1));
   });
 
-  testWidgets('without labels it says so and offers a new one', (tester) async {
+  testWidgets('without labels it says so, and the floating button alone '
+      'offers a new one', (tester) async {
     await harness.pump(tester, location: AppRoutes.labels);
 
     expect(find.text(en.labelsEmptyTitle), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, en.labelsNew));
+    expect(find.widgetWithText(FilledButton, en.labelsNew), findsNothing);
+    await tester.tap(find.widgetWithText(FloatingActionButton, en.labelsNew));
     await tester.pumpAndSettle();
 
     expect(find.byType(LabelFormPage), findsOneWidget);
@@ -255,6 +257,39 @@ void main() {
 
     expect(find.byType(LabelFormPage), findsOneWidget);
   });
+
+  testWidgets('from 1.5 times the text the new label button is its icon, '
+      'its label the tooltip', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    harness.labels = FakeLabelRepository(labels: [ownLabel(1, 'Urgent')]);
+    await harness.pump(tester, location: AppRoutes.labels);
+
+    expect(find.text(en.labelsNew), findsNothing);
+    expect(
+      tester.getSize(find.byType(FloatingActionButton)),
+      const Size.square(56),
+    );
+    await tester.tap(find.byTooltip(en.labelsNew));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LabelFormPage), findsOneWidget);
+  });
+
+  testWidgets("on iOS a label's options are the horizontal ellipsis", (
+    tester,
+  ) async {
+    harness.labels = FakeLabelRepository(labels: [ownLabel(1, 'Urgent')]);
+    await harness.pump(tester, location: AppRoutes.labels);
+
+    expect(
+      find.descendant(
+        of: find.byTooltip(en.labelsOptionsFor('Urgent')),
+        matching: find.byIcon(Icons.more_horiz),
+      ),
+      findsOneWidget,
+    );
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('offline the new label button works and the saved labels show '
       'under a notice', (tester) async {
@@ -277,7 +312,7 @@ void main() {
     harness.goOffline();
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(FilledButton, en.labelsNew));
+    await tester.tap(find.widgetWithText(FloatingActionButton, en.labelsNew));
     await tester.pumpAndSettle();
 
     expect(find.byType(LabelFormPage), findsOneWidget);

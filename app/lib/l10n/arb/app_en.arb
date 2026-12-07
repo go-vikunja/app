@@ -5743,6 +5743,9 @@
     "description": "Closes the dialog under accountDeletionNotAllowedTitle."
   },
   "accountSecurityNeedsConnection": "This needs a connection to the server.",
+  "@accountSecurityNeedsConnection": {
+    "description": "Error when ending a session or creating or deleting a token failed without a connection to the server, and tooltip of the dimmed New token and New CalDAV token buttons while offline."
+  },
   "accountSecurityUnconfirmed": "The server's answer did not arrive. Refresh to see whether it worked.",
   "accountSecuritySignInAgain": "Sign in again first.",
   "accountSecurityNotOffered": "This server does not offer this.",
@@ -5825,6 +5828,10 @@
         "example": "Firefox on Linux"
       }
     }
+  },
+  "sessionsEndConfirm": "End",
+  "@sessionsEndConfirm": {
+    "description": "Confirm button of the dialogs that end a session or all other sessions."
   },
   "sessionsEnded": "Session ended. It can take up to 10 minutes to take effect.",
   "sessionsEndOthers": "End all other sessions",
@@ -5925,6 +5932,10 @@
     }
   },
   "apiTokensDeleteBody": "Apps and scripts using it stop working. This cannot be undone.",
+  "apiTokensDeleteConfirm": "Delete",
+  "@apiTokensDeleteConfirm": {
+    "description": "Confirm button of the dialog that deletes an API token."
+  },
   "apiTokensDeleted": "Token deleted",
   "apiTokenFormTitle": "New API token",
   "apiTokenFormCreate": "Create",
@@ -6058,7 +6069,14 @@
   "caldavDocs": "More about CalDAV in Vikunja",
   "caldavTokens": "CalDAV tokens",
   "caldavTokensLoading": "Loading CalDAV tokens…",
-  "caldavTokensEmpty": "No CalDAV tokens yet.",
+  "caldavTokensEmptyTitle": "No CalDAV tokens",
+  "@caldavTokensEmptyTitle": {
+    "description": "Title of the empty state under CalDAV tokens on the CalDAV page."
+  },
+  "caldavTokensEmptyBody": "Create one to use as the password in a calendar or task app.",
+  "@caldavTokensEmptyBody": {
+    "description": "Body of the empty state under CalDAV tokens on the CalDAV page (caldavTokensEmptyTitle); the page's floating button New CalDAV token creates one."
+  },
   "caldavTokenName": "Token {id}",
   "@caldavTokenName": {
     "description": "Name of a CalDAV token on the CalDAV page; id is its number, for example 3.",
@@ -7082,8 +7100,14 @@
   "teamLeft": "You left the team",
   "teamOnlyAdminTitle": "Make someone else admin first",
   "teamOnlyAdminBody": "Nobody but you is an admin of this team. Without an admin, nobody could change it anymore.",
-  "teamLastMemberTitle": "You are the last member",
-  "teamLastMemberBody": "The last member can't leave a team. Delete the team instead?",
+  "teamLastMemberTitle": "Delete the team instead?",
+  "@teamLastMemberTitle": {
+    "description": "Title of the dialog after Leave team when the user is the team's last member, who can't leave; its button (teamDeleteConfirm) leads to the confirmation for deleting the team."
+  },
+  "teamLastMemberBody": "You are the last member of this team, and the last member can't leave.",
+  "@teamLastMemberBody": {
+    "description": "Body of the dialog after Leave team when the user is the team's last member (teamLastMemberTitle)."
+  },
   "teamDelete": "Delete team",
   "teamDeleteTitle": "Delete “{team}”?",
   "@teamDeleteTitle": {
@@ -7096,6 +7120,10 @@
     }
   },
   "teamDeleteBody": "All members lose access to every project shared with this team. This can't be undone.",
+  "teamDeleteConfirm": "Delete",
+  "@teamDeleteConfirm": {
+    "description": "Confirm button of the dialog that deletes a team, and of the dialog that offers its last member to delete it instead of leaving (teamLastMemberTitle)."
+  },
   "teamDeleted": "Team deleted",
   "teamAddMemberOffline": "Adding members needs a connection to the server.",
   "@teamAddMemberOffline": {
@@ -8698,7 +8726,7 @@
   },
   "privacySaveFailed": "The setting couldn't be saved. Try again.",
   "@privacySaveFailed": {
-    "description": "Note on the privacy page when a changed setting could not be stored on the device."
+    "description": "Error under a setting of the privacy page, crash reports included, when its change could not be stored on the device."
   },
   "appLockTitle": "Vikunja is locked",
   "@appLockTitle": {

@@ -59,7 +59,7 @@ Future<bool> confirmDeleteTeam(
       self: false,
       listsCleanup: cleansUp,
     ),
-    confirmLabel: l10n.teamDelete,
+    confirmLabel: l10n.teamDeleteConfirm,
     destructive: true,
   );
 }
@@ -94,7 +94,7 @@ Future<bool> offerDeleteInstead(BuildContext context) {
     context,
     title: l10n.teamLastMemberTitle,
     body: l10n.teamLastMemberBody,
-    confirmLabel: l10n.teamDelete,
+    confirmLabel: l10n.teamDeleteConfirm,
     destructive: true,
   );
 }

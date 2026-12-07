@@ -853,7 +853,7 @@ How the code carries this out: [architecture 3](architecture.md#3-inside-the-app
 ### The guards
 
 - **The route sweep** (`app/test/a11y/`, run in CI) is the guard: every route needs a scenario, and every dialog, sheet, menu, picker and page route an overlay scenario or an exemption with its reason. No check is relaxed without a reason in the test and an entry among the deviations above.
-- **What a scroll edge or a pinned header cuts** the sweep checks at the next scroll stop, which shows it whole (why: the checks measure the whole box, and the cut part shows something else). It is no deviation, as nothing goes unchecked.
+- **What a scroll edge or a pinned header cuts, or a floating button covers,** the sweep checks at the next scroll stop, which shows it whole; text a floating button still covers at the end of its list is checked there (why: the checks measure the whole box, and the covered part shows something else). It is no deviation, as nothing goes unchecked.
 - **An emulator scan of the release build replaces the Accessibility Scanner,** on a device too (why: the Scanner needs a Google sign-in).
 - **The manual TalkBack, Switch Access and VoiceOver pass** ([accessibility checklist](accessibility-checklist.md)) needs a person on a device (why: TalkBack ignores the input an agent sends over adb).
 

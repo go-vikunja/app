@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/app/theme/app_theme.dart';
+import 'package:vikunja_mobile/features/common/presentation/centered_scroll_view.dart';
 import 'package:vikunja_mobile/features/common/presentation/data_failure_card.dart';
 
 import '../../helpers/auth_fakes.dart';
@@ -106,4 +107,33 @@ void main() {
       },
     );
   }
+
+  testWidgets('a failed load on a centred page keeps the card to its texts, '
+      'centred, rather than filling the page', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: AuthFakes().overrides,
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: appSupportedLocales,
+          home: Scaffold(
+            body: CenteredScrollView(
+              child: DataFailureCard(
+                error: const SessionEnded(SessionEndReason.expired),
+                stale: false,
+                onRetry: () {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final page = tester.getRect(find.byType(Scaffold));
+    final card = tester.getRect(find.byType(Card));
+    expect(card.height, lessThan(page.height / 2));
+    expect(card.center.dy, moreOrLessEquals(page.center.dy, epsilon: 1));
+  });
 }

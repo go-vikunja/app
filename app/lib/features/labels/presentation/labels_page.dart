@@ -8,6 +8,7 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
+import 'package:vikunja_mobile/app/layout/main_action.dart';
 import 'package:vikunja_mobile/app/layout/readable_app_bar.dart';
 import 'package:vikunja_mobile/app/layout/readable_width.dart';
 import 'package:vikunja_mobile/app/router/app_router.dart';
@@ -120,12 +121,12 @@ class _LabelsPageState extends ConsumerState<LabelsPage>
         title: ScreenTitle(l10n.labelsTitle),
         actions: [RefreshButton(onPressed: refreshing ? null : refresh)],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        // Every tab's top route stays below this page with its own button.
-        heroTag: null,
-        onPressed: () => unawaited(_create()),
-        icon: const Icon(Icons.add),
-        label: Text(l10n.labelsNew),
+      floatingActionButton: MainActionButton(
+        action: MainAction(
+          icon: Icons.add,
+          label: l10n.labelsNew,
+          onPressed: () => unawaited(_create()),
+        ),
       ),
       body: buildRefreshable(
         labels,
@@ -142,11 +143,6 @@ class _LabelsPageState extends ConsumerState<LabelsPage>
                       icon: Icons.label_outline,
                       title: l10n.labelsEmptyTitle,
                       body: l10n.labelsEmptyBody,
-                    ),
-                    FilledButton.tonalIcon(
-                      onPressed: () => unawaited(_create()),
-                      icon: const Icon(Icons.add),
-                      label: Text(l10n.labelsNew),
                     ),
                     // Clear of the floating button.
                     const SizedBox(height: 88),
@@ -336,7 +332,7 @@ class _LabelRow extends StatelessWidget {
           : PopupMenuButton<_LabelAction>(
               tooltip: l10n.labelsOptionsFor(title),
               enabled: enabled,
-              icon: const Icon(Icons.more_vert),
+              icon: Icon(Icons.adaptive.more),
               onSelected: onAction,
               itemBuilder: (context) => [
                 PopupMenuItem(

@@ -124,6 +124,86 @@ void main() {
     expect((await _evaluate(tester, actionLabelGuideline)).passed, isTrue);
   });
 
+  testWidgets('text that a floating button covers in part is checked once '
+      'its list cannot scroll it clear', (tester) async {
+    final dark = ThemeData(brightness: Brightness.dark);
+    final button = FloatingActionButton.extended(
+      onPressed: () {},
+      label: const Text('New'),
+    );
+    Widget atButton(String text, {required double top}) => Padding(
+      padding: EdgeInsets.only(top: top, right: 16),
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: Text(text, style: TextStyle(color: dark.colorScheme.primary)),
+      ),
+    );
+
+    Future<Evaluation> evaluateList({required bool scrollsOn}) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: dark,
+          home: Scaffold(
+            floatingActionButton: button,
+            body: ListView(
+              children: [
+                atButton('Docs', top: 575),
+                if (scrollsOn) const SizedBox(height: 600),
+              ],
+            ),
+          ),
+        ),
+      );
+      final text = tester.getRect(find.text('Docs'));
+      final fab = tester.getRect(find.byType(FloatingActionButton));
+      expect(text.overlaps(fab), isTrue);
+      expect(fab.contains(text.center), isFalse);
+      return await _evaluate(tester, sweepTextContrastGuideline);
+    }
+
+    expect((await evaluateList(scrollsOn: false)).passed, isFalse);
+    expect((await evaluateList(scrollsOn: true)).passed, isTrue);
+
+    // Text drawn above the button is checked wherever it is.
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: dark,
+        home: Stack(
+          children: [
+            Scaffold(floatingActionButton: button),
+            Positioned.fill(
+              child: ListView(
+                children: const [
+                  Padding(
+                    padding: EdgeInsets.only(top: 540, right: 16),
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        'Above',
+                        style: TextStyle(color: Color(0xFF555555)),
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: 600),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(
+      tester
+          .getRect(find.text('Above'))
+          .overlaps(tester.getRect(find.byType(FloatingActionButton))),
+      isTrue,
+    );
+    expect(
+      (await _evaluate(tester, sweepTextContrastGuideline)).passed,
+      isFalse,
+    );
+  });
+
   testWidgets('two controls of one name need different labelled ancestors '
       'or headings', (tester) async {
     Widget delete() => IconButton(

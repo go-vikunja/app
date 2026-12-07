@@ -3457,7 +3457,7 @@ void main() {
         find.text(l10n.sessionsEndOthers),
       );
       expect(tester.takeException(), isNull);
-      await tester.tap(dialogAction(l10n.sessionsEndOthers));
+      await tester.tap(dialogAction(l10n.sessionsEndConfirm));
       await tester.pumpAndSettle();
       expect(find.byType(SnackBar), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -3586,11 +3586,9 @@ void main() {
       await tester.tap(dialogAction(l10n.cancel));
       await tester.pumpAndSettle();
 
-      await tapInView(
-        tester,
-        find.byType(CaldavPage),
-        find.text(l10n.caldavNewToken),
-      );
+      // From 1.5 times the text size the floating button shows its icon.
+      await tester.tap(find.byTooltip(l10n.caldavNewToken));
+      await tester.pumpAndSettle();
       expect(find.byType(OneTimeSecretPage), findsOneWidget);
       await scrollToEnd(tester, find.byType(OneTimeSecretPage));
       expect(tester.takeException(), isNull);

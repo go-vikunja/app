@@ -418,6 +418,77 @@ void main() {
     expect(authenticator.prompts, 0);
   });
 
+  testWidgets('Lock after opens a sheet, so it has no chevron', (tester) async {
+    await storePrivacySettings(
+      auth.preferences,
+      const PrivacySettings(appLock: true),
+    );
+    await pumpPage(tester);
+
+    expect(
+      find.descendant(
+        of: find.widgetWithText(ListTile, en.privacyLockAfter),
+        matching: find.byIcon(Icons.chevron_right),
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('a change that cannot be stored says so under its control, '
+      'not at the top', (tester) async {
+    await storePrivacySettings(
+      auth.preferences,
+      const PrivacySettings(appLock: true),
+    );
+    await pumpPage(tester);
+    auth.preferences.failWrites.add(PrivacySettingsStore.key);
+    Finder errorUnder(Finder control) => find.descendant(
+      of: control,
+      matching: find.widgetWithText(SettingErrorText, en.privacySaveFailed),
+    );
+    final lockAfter = find.widgetWithText(ListTile, en.privacyLockAfter);
+    final screenshots = find.widgetWithText(
+      SwitchListTile,
+      en.privacyBlockScreenshots,
+    );
+    final noTitles = find.ancestor(
+      of: find.text(en.privacyNotificationContentNoTitles),
+      matching: find.byType(ListTile),
+    );
+    final widgetTitles = find.widgetWithText(
+      SwitchListTile,
+      en.privacyWidgetTitles,
+    );
+
+    await tester.tap(find.text(en.privacyLockAfter));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text(en.privacyLockAfterMinutes(15)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(errorUnder(lockAfter), findsOneWidget);
+    expect(find.text(en.privacySaveFailed), findsOneWidget);
+    expect(find.text(en.privacyLockAfterMinutes(1)), findsOneWidget);
+
+    await tapAndSettle(tester, screenshots);
+    expect(errorUnder(screenshots), findsOneWidget);
+    expect(errorUnder(lockAfter), findsNothing);
+    expect(switchTile(tester, en.privacyBlockScreenshots).value, isFalse);
+
+    await tapAndSettle(tester, noTitles);
+    expect(errorUnder(noTitles), findsOneWidget);
+    expect(errorUnder(screenshots), findsNothing);
+
+    await tapAndSettle(tester, widgetTitles);
+    expect(errorUnder(widgetTitles), findsOneWidget);
+    expect(errorUnder(noTitles), findsNothing);
+    expect(find.text(en.privacySaveFailed), findsOneWidget);
+    expect(stored(), const PrivacySettings(appLock: true));
+  });
+
   testWidgets('screenshots, notification content and widget titles change '
       'without a prompt', (tester) async {
     await pumpPage(tester);

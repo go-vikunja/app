@@ -6039,7 +6039,6 @@
   "caldavDocs": "Mehr über CalDAV in Vikunja",
   "caldavTokens": "CalDAV-Tokens",
   "caldavTokensLoading": "CalDAV-Tokens werden geladen …",
-  "caldavTokensEmpty": "Noch keine CalDAV-Tokens.",
   "caldavTokenName": "Token {id}",
   "@caldavTokenName": {
     "description": "Name of a CalDAV token on the CalDAV page; id is its number, for example 3.",

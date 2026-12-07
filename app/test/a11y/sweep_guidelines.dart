@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show MaterialLocalizations;
+import 'package:material_ui/material_ui.dart'
+    show FloatingActionButton, MaterialLocalizations;
 import 'package:vikunja_mobile/features/home/presentation/account_header.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/details/detail_title.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_detail_sheet.dart';
@@ -161,12 +162,19 @@ List<Rect> _drawnRects(Finder finder) => [
 bool _encloses(Rect outer, Rect inner) =>
     outer.contains(inner.topLeft) && outer.contains(inner.bottomRight);
 
-/// Text contrast as Flutter checks it, with two differences.
+/// Text contrast as Flutter checks it, with three differences.
 ///
 /// Text that a scroll view cuts is skipped, as the tap target checks skip
 /// a target at a scroll edge: the check samples the colours of the whole
 /// text box, and the part the viewport hides shows something else. The
 /// next scroll stop sees it whole.
+///
+/// Text that a floating button covers in part is skipped while its list
+/// can still scroll, as Flutter already skips text whose centre a button
+/// covers: the samples would mix in the button's colours. A list under a
+/// floating button ends with room for it, so a later scroll stop sees the
+/// text clear of it; text the button still covers at the end of its list
+/// is checked.
 ///
 /// The actions of an iOS alert are skipped: they keep Apple's system blue
 /// and red on the alert's translucent material (3.0–4.4:1 measured), as
@@ -182,10 +190,13 @@ final class _TextContrastGuideline extends MinimumTextContrastGuideline {
   @override
   Future<Evaluation> evaluate(WidgetTester tester) {
     final pixelRatio = tester.view.devicePixelRatio;
+    final buttons = find.byType(FloatingActionButton).evaluate().toList();
     _skippedTexts = {
       for (final node in reachableNodes(tester))
         for (final text in _texts(node.getSemanticsData()))
-          if (_clipped(node, text, pixelRatio)) text,
+          if (_clipped(node, text, pixelRatio) ||
+              _underFloatingButton(tester, text, buttons))
+            text,
       for (final element
           in find
               .descendant(
@@ -218,6 +229,42 @@ final class _TextContrastGuideline extends MinimumTextContrastGuideline {
           return true;
         }
       }
+    }
+    return false;
+  }
+
+  /// Whether one of [buttons] is drawn over part of the text's box while
+  /// the list around the text can still scroll it clear.
+  static bool _underFloatingButton(
+    WidgetTester tester,
+    String text,
+    List<Element> buttons,
+  ) {
+    if (buttons.isEmpty) return false;
+    for (final element in find.text(text).evaluate()) {
+      final list = Scrollable.maybeOf(element, axis: Axis.vertical);
+      if (list == null || list.position.extentAfter <= 0) continue;
+      if (element.renderObject case final RenderBox box when box.hasSize) {
+        final drawn = box.localToGlobal(Offset.zero) & box.size;
+        for (final button in buttons) {
+          if (_drawnOver(tester, button, drawn)) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /// Whether [button] is on top where it overlaps [drawn], rather than
+  /// below a sheet or a dialog.
+  static bool _drawnOver(WidgetTester tester, Element button, Rect drawn) {
+    if (button.renderObject case final RenderBox box when box.hasSize) {
+      final overlap = (box.localToGlobal(Offset.zero) & box.size).intersect(
+        drawn,
+      );
+      if (overlap.width <= 0 || overlap.height <= 0) return false;
+      final result = HitTestResult();
+      tester.binding.hitTestInView(result, overlap.center, tester.view.viewId);
+      return result.path.any((entry) => entry.target == box);
     }
     return false;
   }

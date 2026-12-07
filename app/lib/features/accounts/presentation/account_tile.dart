@@ -10,11 +10,13 @@ import 'package:vikunja_mobile/features/accounts/presentation/account_identity.d
 /// `@username · host` (a guest's link, share name and `Guest · host`; the
 /// host with its scheme beside its http or https twin), and
 /// badges for a session that ended and for changes not sent yet. The
-/// [current] account is marked instead of [trailing].
+/// [current] account is marked instead of [trailing]; not [enabled], the
+/// row greys out.
 class AccountTile extends ConsumerWidget {
   const new({
     required this.entry,
     this.current = false,
+    this.enabled = true,
     this.onTap,
     this.trailing,
     this.contentPadding,
@@ -23,6 +25,7 @@ class AccountTile extends ConsumerWidget {
 
   final RegisteredAccount entry;
   final bool current;
+  final bool enabled;
   final VoidCallback? onTap;
   final Widget? trailing;
   final EdgeInsetsGeometry? contentPadding;
@@ -69,6 +72,7 @@ class AccountTile extends ConsumerWidget {
 
     final tile = ListTile(
       selected: current,
+      enabled: enabled,
       onTap: onTap,
       contentPadding: contentPadding,
       leading: AccountAvatar(entry: entry, radius: 20),

@@ -4,6 +4,8 @@ import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_logic/vikunja_logic.dart';
 import 'package:vikunja_mobile/app/router/app_router.dart';
 import 'package:vikunja_mobile/features/account_settings/presentation/session_labels.dart';
+import 'package:vikunja_mobile/features/common/presentation/empty_state.dart';
+import 'package:vikunja_mobile/features/common/presentation/section_card.dart';
 
 import '../../helpers/account_security_fakes.dart';
 import '../../helpers/announcer_region.dart';
@@ -64,7 +66,33 @@ void main() {
     expect(find.byTooltip(en.sessionsOptionsFor(firefox)), findsOneWidget);
     expect(find.text('198.51.100.23'), findsOneWidget);
     expect(find.textContaining('Last active'), findsNWidgets(3));
+    final card = find.byType(SectionCard);
+    expect(card, findsOneWidget);
+    for (final device in devices) {
+      expect(find.descendant(of: card, matching: rowOf(device)), findsOne);
+    }
+    expect(
+      find.descendant(
+        of: find.byTooltip(en.sessionsOptionsFor(firefox)),
+        matching: find.byIcon(Icons.more_vert),
+      ),
+      findsOneWidget,
+    );
   });
+
+  testWidgets("on iOS a session's options are the horizontal ellipsis", (
+    tester,
+  ) async {
+    await pumpPage(tester);
+
+    expect(
+      find.descendant(
+        of: find.byTooltip(en.sessionsOptionsFor(firefox)),
+        matching: find.byIcon(Icons.more_horiz),
+      ),
+      findsOneWidget,
+    );
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('ends another session after asking', (tester) async {
     await pumpPage(tester);
@@ -75,7 +103,7 @@ void main() {
     expect(harness.security.revoked, isEmpty);
 
     await endFromMenu(tester, firefox);
-    await confirm(tester, en.sessionsEnd);
+    await confirm(tester, en.sessionsEndConfirm);
 
     expect(harness.security.revoked, [fakeWebSessionId]);
     expect(rowOf(firefox), findsNothing);
@@ -92,7 +120,7 @@ void main() {
     expect(find.textContaining('Firefox/140.0'), findsOneWidget);
     await tester.tap(find.widgetWithText(OutlinedButton, en.sessionsEnd));
     await tester.pumpAndSettle();
-    await confirm(tester, en.sessionsEnd);
+    await confirm(tester, en.sessionsEndConfirm);
     expect(harness.security.revoked, [fakeWebSessionId]);
 
     await tester.tap(find.text(android));
@@ -109,12 +137,15 @@ void main() {
     await tester.tap(find.text(en.sessionsEndOthers));
     await tester.pumpAndSettle();
     expect(find.text(en.sessionsEndOthersBody(2)), findsOneWidget);
-    await confirm(tester, en.sessionsEndOthers);
+    await confirm(tester, en.sessionsEndConfirm);
 
     expect(harness.security.revoked, [fakeWebSessionId, fakeScriptSessionId]);
     expect(rowOf(android), findsOneWidget);
     expect(rowOf(firefox), findsNothing);
-    expect(find.text(en.sessionsNoOthers), findsOneWidget);
+    expect(
+      find.widgetWithText(EmptyState, en.sessionsNoOthers),
+      findsOneWidget,
+    );
     expect(find.text(en.sessionsEndOthers), findsNothing);
   });
 
@@ -127,7 +158,7 @@ void main() {
 
     await tester.tap(find.text(en.sessionsEndOthers));
     await tester.pumpAndSettle();
-    await confirm(tester, en.sessionsEndOthers);
+    await confirm(tester, en.sessionsEndConfirm);
 
     expect(find.byType(Dialog), findsNothing);
     expect(tester.takeAnnouncements(), isEmpty);
@@ -142,7 +173,7 @@ void main() {
 
     await tester.tap(find.text(en.sessionsEndOthers));
     await tester.pumpAndSettle();
-    await confirm(tester, en.sessionsEndOthers);
+    await confirm(tester, en.sessionsEndConfirm);
 
     expect(
       find.text(
@@ -161,7 +192,7 @@ void main() {
     await pumpPage(tester);
 
     await endFromMenu(tester, firefox);
-    await confirm(tester, en.sessionsEnd);
+    await confirm(tester, en.sessionsEndConfirm);
 
     expect(find.text(en.accountSecurityUnconfirmed), findsOneWidget);
     expect(rowOf(firefox), findsOneWidget);
@@ -220,7 +251,7 @@ void main() {
       await tester.pump();
       await tester.tap(find.text(en.sessionsEndOthers));
       await tester.pumpAndSettle();
-      await confirm(tester, en.sessionsEndOthers);
+      await confirm(tester, en.sessionsEndConfirm);
       expect(rowOf(firefox), findsNothing);
       expect(find.text(en.sessionsNoOthers), findsOneWidget);
 
@@ -242,7 +273,7 @@ void main() {
       await tester.tap(find.byTooltip(en.refresh));
       await tester.pump();
       await endFromMenu(tester, firefox);
-      await confirm(tester, en.sessionsEnd);
+      await confirm(tester, en.sessionsEndConfirm);
       expect(rowOf(firefox), findsNothing);
 
       // The held read answers as the server did before the end.

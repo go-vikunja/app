@@ -6,6 +6,7 @@ class EmptyState extends StatelessWidget {
     required this.title,
     required this.body,
     this.isScreenTitle = false,
+    this.compact = false,
     this.action,
     super.key,
   });
@@ -19,6 +20,10 @@ class EmptyState extends StatelessWidget {
   /// does. Otherwise a level-2 heading.
   final bool isScreenTitle;
 
+  /// Smaller, for a list that is empty below the rest of its page rather
+  /// than in the page's place.
+  final bool compact;
+
   /// Below [body], e.g. a button that fills what is empty.
   final Widget? action;
 
@@ -27,12 +32,16 @@ class EmptyState extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return Padding(
-      padding: const EdgeInsets.all(32),
+      padding: compact
+          ? const EdgeInsets.fromLTRB(16, 24, 16, 8)
+          : const EdgeInsets.all(32),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          ExcludeSemantics(child: Icon(icon, size: 56, color: colors.primary)),
-          const SizedBox(height: 16),
+          ExcludeSemantics(
+            child: Icon(icon, size: compact ? 40 : 56, color: colors.primary),
+          ),
+          SizedBox(height: compact ? 12 : 16),
           Semantics(
             header: true,
             headingLevel: isScreenTitle ? 1 : 2,
@@ -44,11 +53,13 @@ class EmptyState extends StatelessWidget {
                 : null,
             child: Text(
               title,
-              style: theme.textTheme.titleLarge,
+              style: compact
+                  ? theme.textTheme.titleMedium
+                  : theme.textTheme.titleLarge,
               textAlign: TextAlign.center,
             ),
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: compact ? 4 : 8),
           Text(
             body,
             style: theme.textTheme.bodyMedium?.copyWith(
@@ -57,7 +68,7 @@ class EmptyState extends StatelessWidget {
             textAlign: TextAlign.center,
           ),
           if (action case final action?) ...[
-            const SizedBox(height: 24),
+            SizedBox(height: compact ? 12 : 24),
             action,
           ],
         ],

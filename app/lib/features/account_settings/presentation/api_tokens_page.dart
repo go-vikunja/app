@@ -17,13 +17,16 @@ import 'package:vikunja_mobile/core/time/clock_provider.dart';
 import 'package:vikunja_mobile/features/account_settings/application/api_token_permissions.dart';
 import 'package:vikunja_mobile/features/account_settings/application/integration_addresses.dart';
 import 'package:vikunja_mobile/features/account_settings/presentation/account_security_failure.dart';
-import 'package:vikunja_mobile/features/account_settings/presentation/account_settings_rows.dart';
 import 'package:vikunja_mobile/features/account_settings/presentation/security_list_body.dart';
 import 'package:vikunja_mobile/features/common/presentation/announce.dart';
+import 'package:vikunja_mobile/features/common/presentation/empty_state.dart';
 import 'package:vikunja_mobile/features/common/presentation/external_link.dart';
 import 'package:vikunja_mobile/features/common/presentation/latest_read.dart';
+import 'package:vikunja_mobile/features/common/presentation/online_only_fab.dart';
 import 'package:vikunja_mobile/features/common/presentation/refreshable_list.dart';
 import 'package:vikunja_mobile/features/common/presentation/screen_title.dart';
+import 'package:vikunja_mobile/features/common/presentation/section_card.dart';
+import 'package:vikunja_mobile/features/sync/application/page_reachability.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/confirm_dialog.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/moment_formatter.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/pickers/picker_sheet.dart';
@@ -32,7 +35,7 @@ final _log = Logger('ApiTokens');
 
 /// The account's API tokens, read from the server each time: title, expiry
 /// (an expired one in the error colour) and how many permissions; a token
-/// opens its details with Delete, and "New token" opens the form.
+/// opens its details with Delete, and "New token" opens the form, online.
 class ApiTokensPage extends ConsumerStatefulWidget {
   const new({super.key});
 
@@ -41,7 +44,7 @@ class ApiTokensPage extends ConsumerStatefulWidget {
 }
 
 class _ApiTokensPageState extends ConsumerState<ApiTokensPage>
-    with LatestReads {
+    with PageReachability, LatestReads {
   final _tokens = LatestRead<List<ApiToken>>();
   int? _busyTokenId;
 
@@ -59,6 +62,8 @@ class _ApiTokensPageState extends ConsumerState<ApiTokensPage>
       repository.apiTokens,
       log: _log,
       what: 'the API tokens',
+      onValue: (_) => noteReached(),
+      onFailure: noteFailure,
     );
   }
 
@@ -90,7 +95,7 @@ class _ApiTokensPageState extends ConsumerState<ApiTokensPage>
       context,
       title: l10n.apiTokensDeleteTitle(token.title),
       body: l10n.apiTokensDeleteBody,
-      confirmLabel: l10n.apiTokensDelete,
+      confirmLabel: l10n.apiTokensDeleteConfirm,
       destructive: true,
     );
     if (!confirmed || !mounted) return;
@@ -132,6 +137,7 @@ class _ApiTokensPageState extends ConsumerState<ApiTokensPage>
     final formatter = MomentFormatter.watch(context, ref);
     final now = ref.watch(clockProvider)();
     final tokens = _tokens.value;
+    final offline = watchOffline();
     final intro = Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: Column(
@@ -159,12 +165,14 @@ class _ApiTokensPageState extends ConsumerState<ApiTokensPage>
           RefreshButton(
             onPressed: _tokens.loading ? null : () => unawaited(_load()),
           ),
-          IconButton(
-            onPressed: () => unawaited(_create()),
-            tooltip: l10n.apiTokensNew,
-            icon: const Icon(Icons.add),
-          ),
         ],
+      ),
+      floatingActionButton: OnlineOnlyFab(
+        icon: Icons.add,
+        label: l10n.apiTokensNew,
+        offline: offline,
+        offlineReason: l10n.accountSecurityNeedsConnection,
+        onPressed: () => unawaited(_create()),
       ),
       body: SecurityListBody(
         loading: _tokens.loading && tokens == null,
@@ -173,33 +181,39 @@ class _ApiTokensPageState extends ConsumerState<ApiTokensPage>
         hasData: tokens != null,
         onRefresh: _load,
         header: intro,
+        belowFloatingButton: true,
         empty: tokens != null && tokens.isEmpty
-            ? SecurityEmptyNote(
+            ? EmptyState(
                 icon: Icons.key_off_outlined,
                 title: l10n.apiTokensEmptyTitle,
                 body: l10n.apiTokensEmptyBody,
-                action: FilledButton.tonalIcon(
-                  onPressed: () => unawaited(_create()),
-                  style: inlineFilledButtonStyle(context),
-                  icon: const Icon(Icons.add),
-                  label: Text(l10n.apiTokensNew),
-                ),
+                compact: true,
               )
             : null,
         children: [
-          for (final token in tokens ?? const <ApiToken>[])
-            _TokenRow(
-              key: ValueKey(token.id),
-              token: token,
-              expiry: token.isExpiredAt(now)
-                  ? l10n.apiTokensExpired(
-                      formatter.relative(token.expiresAt, now: now),
-                    )
-                  : l10n.apiTokensExpires(formatter.absolute(token.expiresAt)),
-              expired: token.isExpiredAt(now),
-              busy: _busyTokenId == token.id,
-              enabled: _busyTokenId == null,
-              onTap: () => unawaited(_showDetails(token)),
+          if (tokens != null && tokens.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: SectionCard(
+                children: [
+                  for (final token in tokens)
+                    _TokenRow(
+                      key: ValueKey(token.id),
+                      token: token,
+                      expiry: token.isExpiredAt(now)
+                          ? l10n.apiTokensExpired(
+                              formatter.relative(token.expiresAt, now: now),
+                            )
+                          : l10n.apiTokensExpires(
+                              formatter.absolute(token.expiresAt),
+                            ),
+                      expired: token.isExpiredAt(now),
+                      busy: _busyTokenId == token.id,
+                      enabled: _busyTokenId == null,
+                      onTap: () => unawaited(_showDetails(token)),
+                    ),
+                ],
+              ),
             ),
         ],
       ),

@@ -8,7 +8,8 @@ import 'package:vikunja_mobile/features/common/presentation/loading_placeholder.
 /// A list the page reads from the server each time it opens, with pull to
 /// refresh: [header] first, then the failure of the last read with a
 /// retry (above the older list when there is one), the loading state, the
-/// [empty] note and the [children].
+/// [empty] state and the [children], whose end scrolls clear of a
+/// floating button with [belowFloatingButton].
 class SecurityListBody extends StatelessWidget {
   const new({
     required this.loading,
@@ -20,6 +21,7 @@ class SecurityListBody extends StatelessWidget {
     this.header,
     this.empty,
     this.footer,
+    this.belowFloatingButton = false,
     super.key,
   });
 
@@ -32,6 +34,7 @@ class SecurityListBody extends StatelessWidget {
   final Widget? header;
   final Widget? empty;
   final Widget? footer;
+  final bool belowFloatingButton;
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +48,12 @@ class SecurityListBody extends StatelessWidget {
           // An explicit padding replaces the system bars' and cutouts'.
           padding:
               MediaQuery.paddingOf(context) +
-              EdgeInsets.fromLTRB(inset, 0, inset, 32),
+              EdgeInsets.fromLTRB(
+                inset,
+                0,
+                inset,
+                belowFloatingButton ? 96 : 32,
+              ),
           children: [
             ?header,
             if (failure != null)
@@ -63,58 +71,6 @@ class SecurityListBody extends StatelessWidget {
             ?footer,
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// What an empty list says, with an optional way to fill it.
-class SecurityEmptyNote extends StatelessWidget {
-  const new({
-    required this.icon,
-    required this.title,
-    required this.body,
-    this.action,
-    super.key,
-  });
-
-  final IconData icon;
-  final String title;
-  final String body;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-      child: Column(
-        children: [
-          ExcludeSemantics(child: Icon(icon, size: 40, color: colors.primary)),
-          const SizedBox(height: 12),
-          Semantics(
-            header: true,
-            headingLevel: 2,
-            child: Text(
-              title,
-              style: theme.textTheme.titleMedium,
-              textAlign: TextAlign.center,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            body,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: colors.onSurfaceVariant,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          if (action case final action?) ...[
-            const SizedBox(height: 12),
-            action,
-          ],
-        ],
       ),
     );
   }

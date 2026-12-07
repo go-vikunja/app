@@ -467,7 +467,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(dialogText(en.teamDeleteTitle('Design')), findsOneWidget);
       expect(dialogTextContaining(en.shareCleanupOthersIntro), findsOneWidget);
-      await tester.tap(dialogText(en.teamDelete));
+      await tester.tap(dialogText(en.teamDeleteConfirm));
       await tester.pumpAndSettle();
 
       expect(harness.teams.calls, contains('delete 5'));
@@ -501,10 +501,11 @@ void main() {
       await tester.tap(find.text(en.teamLeave));
       await tester.pumpAndSettle();
       expect(dialogText(en.teamLastMemberTitle), findsOneWidget);
-      await tester.tap(dialogText(en.teamDelete));
+      expect(en.teamLastMemberTitle, endsWith('?'));
+      await tester.tap(dialogText(en.teamDeleteConfirm));
       await tester.pumpAndSettle();
       expect(dialogText(en.teamDeleteTitle('Design')), findsOneWidget);
-      await tester.tap(dialogText(en.teamDelete));
+      await tester.tap(dialogText(en.teamDeleteConfirm));
       await tester.pumpAndSettle();
 
       expect(harness.teams.calls, contains('delete 5'));
@@ -777,5 +778,29 @@ void main() {
       tester.widget<ListTile>(memberRow(en.teamAddMember)).enabled,
       isFalse,
     );
+    // Greyed like its title, not in the primary colour.
+    final addIcon = tester.widget<RichText>(
+      find.descendant(
+        of: find.byIcon(Icons.person_add_outlined),
+        matching: find.byType(RichText),
+      ),
+    );
+    final colors = Theme.of(tester.element(find.byType(TeamPage))).colorScheme;
+    expect(addIcon.text.style?.color, isNot(colors.primary));
   });
+
+  testWidgets("on iOS a member's options are the horizontal ellipsis", (
+    tester,
+  ) async {
+    harness.teams.teams = [design()];
+    await openTeam(tester);
+
+    expect(
+      find.descendant(
+        of: find.byTooltip(en.teamMemberOptionsFor('Kim Lee')),
+        matching: find.byIcon(Icons.more_horiz),
+      ),
+      findsOneWidget,
+    );
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 }

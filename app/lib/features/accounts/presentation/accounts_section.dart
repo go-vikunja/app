@@ -21,12 +21,17 @@ class AccountsSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+    final colors = Theme.of(context).colorScheme;
     final state = ref.watch(accountsProvider).value;
     final others = [
       for (final entry
           in state?.accountsByRecency ?? const <RegisteredAccount>[])
         if (entry.id != state?.activeAccountId) entry,
     ];
+    final addIcon = Icon(
+      Icons.person_add_alt_1_outlined,
+      color: busy ? null : colors.primary,
+    );
 
     return SettingsSection(
       title: l10n.accountsHeading,
@@ -35,21 +40,23 @@ class AccountsSection extends ConsumerWidget {
           AccountTile(
             key: ValueKey(entry.id),
             entry: entry,
+            enabled: !busy,
             onTap: busy
                 ? null
                 : () => unawaited(switchToAccount(context, ref, entry)),
             trailing: _AccountMenu(entry: entry, enabled: !busy),
           ),
         ListTile(
+          enabled: !busy,
           // As wide as the accounts' avatars above it, so the titles line
           // up; alone it lines up with the other sections' icons.
           leading: others.isEmpty
-              ? const Icon(Icons.person_add_alt_1_outlined)
-              : const SizedBox.square(
-                  dimension: 40,
-                  child: Icon(Icons.person_add_alt_1_outlined),
-                ),
-          title: Text(l10n.accountAdd),
+              ? addIcon
+              : SizedBox.square(dimension: 40, child: addIcon),
+          title: Text(
+            l10n.accountAdd,
+            style: TextStyle(color: busy ? null : colors.primary),
+          ),
           onTap: busy ? null : () => addAccount(context),
         ),
       ],

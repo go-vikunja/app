@@ -16,16 +16,19 @@ import 'package:vikunja_mobile/core/repositories/account_settings_repository_pro
 import 'package:vikunja_mobile/features/account_settings/application/integration_addresses.dart';
 import 'package:vikunja_mobile/features/account_settings/application/totp_status_reading.dart';
 import 'package:vikunja_mobile/features/account_settings/presentation/account_security_failure.dart';
-import 'package:vikunja_mobile/features/account_settings/presentation/account_settings_rows.dart';
 import 'package:vikunja_mobile/features/account_settings/presentation/one_time_secret_view.dart';
 import 'package:vikunja_mobile/features/account_settings/presentation/security_list_body.dart';
 import 'package:vikunja_mobile/features/account_settings/presentation/sign_in_provider_name.dart';
 import 'package:vikunja_mobile/features/common/presentation/announce.dart';
+import 'package:vikunja_mobile/features/common/presentation/empty_state.dart';
 import 'package:vikunja_mobile/features/common/presentation/external_link.dart';
 import 'package:vikunja_mobile/features/common/presentation/latest_read.dart';
 import 'package:vikunja_mobile/features/common/presentation/list_section_header.dart';
+import 'package:vikunja_mobile/features/common/presentation/online_only_fab.dart';
 import 'package:vikunja_mobile/features/common/presentation/refreshable_list.dart';
 import 'package:vikunja_mobile/features/common/presentation/screen_title.dart';
+import 'package:vikunja_mobile/features/common/presentation/section_card.dart';
+import 'package:vikunja_mobile/features/sync/application/page_reachability.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/confirm_dialog.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/moment_formatter.dart';
 
@@ -33,7 +36,8 @@ final _log = Logger('Caldav');
 
 /// What a CalDAV app needs: the address and the username to copy, which
 /// password works for this account, and the account's CalDAV tokens, read
-/// from the server each time, with a new one shown once and Delete.
+/// from the server each time, with a new one (online) shown once and
+/// Delete.
 class CaldavPage extends ConsumerStatefulWidget {
   const new({this.knownTotp, super.key});
 
@@ -45,7 +49,8 @@ class CaldavPage extends ConsumerStatefulWidget {
   ConsumerState<CaldavPage> createState() => _CaldavPageState();
 }
 
-class _CaldavPageState extends ConsumerState<CaldavPage> with LatestReads {
+class _CaldavPageState extends ConsumerState<CaldavPage>
+    with PageReachability, LatestReads {
   final _tokens = LatestRead<List<CaldavToken>>();
   TotpStatus? _totp;
   bool _creating = false;
@@ -80,6 +85,8 @@ class _CaldavPageState extends ConsumerState<CaldavPage> with LatestReads {
       repository.caldavTokens,
       log: _log,
       what: 'the CalDAV tokens',
+      onValue: (_) => noteReached(),
+      onFailure: noteFailure,
     );
   }
 
@@ -242,6 +249,7 @@ class _CaldavPageState extends ConsumerState<CaldavPage> with LatestReads {
     );
     final profile = ref.watch(accountSettingsProvider).value?.profile;
     final formatter = MomentFormatter.watch(context, ref);
+    final offline = watchOffline();
     if (entry == null) return const Scaffold();
     final username = entry.account.username;
     final address = caldavPrincipalUri(entry.connection, username).toString();
@@ -284,33 +292,47 @@ class _CaldavPageState extends ConsumerState<CaldavPage> with LatestReads {
             ),
           ],
         ),
+        floatingActionButton: OnlineOnlyFab(
+          icon: Icons.add,
+          label: l10n.caldavNewToken,
+          offline: offline,
+          offlineReason: l10n.accountSecurityNeedsConnection,
+          busy: _creating,
+          busyLabel: l10n.accountSecurityWorking,
+          onPressed: () => unawaited(_create(username)),
+        ),
         body: SecurityListBody(
           loading: _tokens.loading && tokens == null,
           loadingLabel: l10n.caldavTokensLoading,
           failure: _tokens.failure,
           hasData: tokens != null,
           onRefresh: _load,
+          belowFloatingButton: true,
           header: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                 child: Text(l10n.caldavIntro, style: mutedStyle),
               ),
-              copyRow(
-                Icons.link,
-                l10n.caldavAddress,
-                address,
-                l10n.caldavCopyAddress,
-              ),
-              copyRow(
-                Icons.person_outline,
-                l10n.caldavUsername,
-                username,
-                l10n.caldavCopyUsername,
+              SectionCard(
+                children: [
+                  copyRow(
+                    Icons.link,
+                    l10n.caldavAddress,
+                    address,
+                    l10n.caldavCopyAddress,
+                  ),
+                  copyRow(
+                    Icons.person_outline,
+                    l10n.caldavUsername,
+                    username,
+                    l10n.caldavCopyUsername,
+                  ),
+                ],
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                 child: Text(password, style: theme.textTheme.bodyMedium),
               ),
               Padding(
@@ -339,78 +361,66 @@ class _CaldavPageState extends ConsumerState<CaldavPage> with LatestReads {
                   ],
                 ),
               ),
-              const SizedBox(height: 8),
-              const Divider(height: 1),
               ListSectionHeader(
                 title: l10n.caldavTokens,
-                padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 0),
+                padding: SectionCard.headerPadding,
               ),
             ],
           ),
           empty: tokens != null && tokens.isEmpty
-              ? Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Text(l10n.caldavTokensEmpty, style: mutedStyle),
+              ? EmptyState(
+                  icon: Icons.key_off_outlined,
+                  title: l10n.caldavTokensEmptyTitle,
+                  body: l10n.caldavTokensEmptyBody,
+                  compact: true,
                 )
               : null,
-          footer: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: FilledButton.tonalIcon(
-                onPressed: _creating
-                    ? null
-                    : () => unawaited(_create(username)),
-                style: inlineFilledButtonStyle(context),
-                icon: _creating
-                    ? SizedBox.square(
-                        dimension: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          semanticsLabel: l10n.accountSecurityWorking,
-                        ),
-                      )
-                    : const Icon(Icons.add),
-                label: Text(l10n.caldavNewToken),
-              ),
-            ),
-          ),
           children: [
-            for (final token in tokens ?? const <CaldavToken>[])
-              ListTile(
-                key: ValueKey(token.id),
-                enabled: _busyTokenId == null,
-                leading: Icon(
-                  Icons.key_outlined,
-                  color: colors.onSurfaceVariant,
-                ),
-                title: Text(l10n.caldavTokenName(token.id)),
-                subtitle: switch (token.created) {
-                  final created? => Text(
-                    l10n.accountSecurityCreated(formatter.absolute(created)),
-                  ),
-                  null => null,
-                },
-                trailing: _busyTokenId == token.id
-                    ? SizedBox.square(
-                        dimension: kMinInteractiveDimension,
-                        child: Center(
-                          child: SizedBox.square(
-                            dimension: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.5,
-                              semanticsLabel: l10n.accountSecurityWorking,
-                            ),
+            if (tokens != null && tokens.isNotEmpty)
+              SectionCard(
+                children: [
+                  for (final token in tokens)
+                    ListTile(
+                      key: ValueKey(token.id),
+                      enabled: _busyTokenId == null,
+                      leading: Icon(
+                        Icons.key_outlined,
+                        color: colors.onSurfaceVariant,
+                      ),
+                      title: Text(l10n.caldavTokenName(token.id)),
+                      subtitle: switch (token.created) {
+                        final created? => Text(
+                          l10n.accountSecurityCreated(
+                            formatter.absolute(created),
                           ),
                         ),
-                      )
-                    : IconButton(
-                        onPressed: _busyTokenId == null
-                            ? () => unawaited(_delete(token))
-                            : null,
-                        tooltip: l10n.caldavDeleteToken(token.id),
-                        icon: Icon(Icons.delete_outline, color: colors.error),
-                      ),
+                        null => null,
+                      },
+                      trailing: _busyTokenId == token.id
+                          ? SizedBox.square(
+                              dimension: kMinInteractiveDimension,
+                              child: Center(
+                                child: SizedBox.square(
+                                  dimension: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.5,
+                                    semanticsLabel: l10n.accountSecurityWorking,
+                                  ),
+                                ),
+                              ),
+                            )
+                          // The button's colour rather than the icon's, so
+                          // that it greys out while another token is deleted.
+                          : IconButton(
+                              onPressed: _busyTokenId == null
+                                  ? () => unawaited(_delete(token))
+                                  : null,
+                              tooltip: l10n.caldavDeleteToken(token.id),
+                              color: colors.error,
+                              icon: const Icon(Icons.delete_outline),
+                            ),
+                    ),
+                ],
               ),
           ],
         ),

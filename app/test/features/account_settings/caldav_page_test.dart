@@ -11,6 +11,8 @@ import 'package:vikunja_mobile/features/account_settings/presentation/account_se
 import 'package:vikunja_mobile/features/account_settings/presentation/api_tokens_page.dart';
 import 'package:vikunja_mobile/features/account_settings/presentation/caldav_page.dart';
 import 'package:vikunja_mobile/features/account_settings/presentation/one_time_secret_view.dart';
+import 'package:vikunja_mobile/features/common/presentation/empty_state.dart';
+import 'package:vikunja_mobile/features/common/presentation/section_card.dart';
 
 import '../../helpers/account_security_fakes.dart';
 import '../../helpers/account_settings_fakes.dart';
@@ -110,9 +112,8 @@ void main() {
     expect(find.byIcon(Icons.check), findsNothing);
   });
 
-  testWidgets('the end of a long list stays clear of the navigation bar', (
-    tester,
-  ) async {
+  testWidgets('the end of a long list in its card stays clear of the '
+      'navigation bar and the floating button', (tester) async {
     harness.security.caldavTokenList = [
       for (var id = 1; id <= 12; id++)
         CaldavToken(id: id, created: harness.now),
@@ -128,14 +129,88 @@ void main() {
     position.jumpTo(position.maxScrollExtent);
     await tester.pumpAndSettle();
 
-    final button = find.ancestor(
-      of: find.text(en.caldavNewToken),
-      matching: find.byWidgetPredicate((widget) => widget is ButtonStyleButton),
+    final lastRow = find.widgetWithText(ListTile, en.caldavTokenName(12));
+    final button = find.widgetWithText(FloatingActionButton, en.caldavNewToken);
+    expect(
+      find.ancestor(of: lastRow, matching: find.byType(SectionCard)),
+      findsOneWidget,
     );
     expect(
       tester.getBottomLeft(button).dy,
       lessThanOrEqualTo(phoneSize.height - 48),
     );
+    expect(
+      tester.getBottomLeft(lastRow).dy,
+      lessThanOrEqualTo(tester.getTopLeft(button).dy),
+    );
+  });
+
+  testWidgets('without tokens it says so, and only the floating button '
+      'offers a new one', (tester) async {
+    await pumpPage(tester);
+    await scrollTo(tester, find.text(en.caldavTokensEmptyTitle));
+
+    expect(find.text(en.caldavTokensEmptyBody), findsOneWidget);
+    expect(find.byType(EmptyState), findsOneWidget);
+    expect(find.text(en.caldavNewToken), findsOneWidget);
+    expect(
+      find.widgetWithText(FloatingActionButton, en.caldavNewToken),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('offline the new token button is dimmed and says why', (
+    tester,
+  ) async {
+    harness.security.failure = const NetworkFailure(NetworkProblem.unreachable);
+    await pumpPage(tester);
+
+    final button = tester.widget<FloatingActionButton>(
+      find.byType(FloatingActionButton),
+    );
+    expect(button.onPressed, isNull);
+    expect(button.tooltip, en.accountSecurityNeedsConnection);
+  });
+
+  testWidgets('while another token is deleted, a delete button greys out', (
+    tester,
+  ) async {
+    harness.security.caldavTokenList = [
+      CaldavToken(id: 7, created: harness.now),
+      CaldavToken(id: 8, created: harness.now),
+    ];
+    await pumpPage(tester);
+    await scrollTo(tester, find.byTooltip(en.caldavDeleteToken(8)));
+    Color? iconColor() => tester
+        .widget<RichText>(
+          find.descendant(
+            of: find.byTooltip(en.caldavDeleteToken(8)),
+            matching: find.byType(RichText),
+          ),
+        )
+        .text
+        .style
+        ?.color;
+    final colors = Theme.of(tester.element(find.byType(CaldavPage)))
+        .colorScheme;
+    expect(iconColor(), colors.error);
+    final held = harness.holdNext('deleteCaldavToken 7');
+
+    await tester.tap(find.byTooltip(en.caldavDeleteToken(7)));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.text(en.caldavDelete),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(iconColor(), isNot(colors.error));
+    held.complete();
+    await tester.pumpAndSettle();
+    expect(iconColor(), colors.error);
   });
 
   testWidgets('the refresh button reads the tokens again without a pull', (
@@ -271,6 +346,7 @@ void main() {
   testWidgets("links to Vikunja's CalDAV documentation", (tester) async {
     await pumpPage(tester);
 
+    await scrollTo(tester, find.text(en.caldavDocs));
     await tester.tap(find.text(en.caldavDocs));
     await tester.pumpAndSettle();
 
@@ -283,8 +359,8 @@ void main() {
     tester,
   ) async {
     await pumpPage(tester);
-    await scrollTo(tester, find.text(en.caldavTokensEmpty));
-    expect(find.text(en.caldavTokensEmpty), findsOneWidget);
+    await scrollTo(tester, find.text(en.caldavTokensEmptyBody));
+    expect(find.text(en.caldavTokensEmptyBody), findsOneWidget);
 
     await scrollTo(tester, find.text(en.caldavNewToken));
     await tester.tap(find.text(en.caldavNewToken));
@@ -593,9 +669,9 @@ void main() {
       held.complete();
       await tester.pumpAndSettle();
 
-      await scrollTo(tester, find.text(en.caldavNewToken));
+      await scrollTo(tester, find.text(en.caldavTokenName(1)));
       expect(find.text(en.caldavTokenName(1)), findsOneWidget);
-      expect(find.text(en.caldavTokensEmpty), findsNothing);
+      expect(find.text(en.caldavTokensEmptyBody), findsNothing);
       expect(harness.callsOf('caldavTokens'), 3);
     });
   });

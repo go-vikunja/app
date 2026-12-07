@@ -7,6 +7,8 @@ import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/router/app_router.dart';
 import 'package:vikunja_mobile/core/auth/token_store.dart';
 import 'package:vikunja_mobile/features/common/presentation/data_failure_card.dart';
+import 'package:vikunja_mobile/features/common/presentation/empty_state.dart';
+import 'package:vikunja_mobile/features/common/presentation/loading_placeholder.dart';
 import 'package:vikunja_mobile/features/common/presentation/section_card.dart';
 import 'package:vikunja_mobile/features/sync/presentation/offline_notice.dart';
 import 'package:vikunja_mobile/features/teams/presentation/new_team_sheet.dart';
@@ -139,14 +141,49 @@ void main() {
     });
   });
 
-  testWidgets('without teams it says so and offers a new one', (tester) async {
+  /// The vertical middle of the page's body, between the app bar and the
+  /// screen's bottom.
+  double bodyMiddle(WidgetTester tester) =>
+      (tester.getBottomLeft(find.byType(AppBar)).dy + phoneSize.height) / 2;
+
+  testWidgets('without teams it says so in the middle of the page, and the '
+      'floating button alone offers a new one', (tester) async {
     await harness.pump(tester, location: AppRoutes.teams);
 
     expect(find.text(en.teamsEmptyTitle), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, en.teamsNew));
+    expect(find.widgetWithText(FilledButton, en.teamsNew), findsNothing);
+    // Centred above the room the floating button takes.
+    expect(
+      tester.getCenter(find.byType(EmptyState)).dy,
+      closeTo(bodyMiddle(tester) - 44, 1),
+    );
+    await tester.tap(find.widgetWithText(FloatingActionButton, en.teamsNew));
     await tester.pumpAndSettle();
 
     expect(find.byType(NewTeamSheet), findsOneWidget);
+  });
+
+  testWidgets('the first read shows its progress in the middle of the page', (
+    tester,
+  ) async {
+    final answer = Completer<void>();
+    harness.teams.beforeCall = (call) async {
+      if (call == 'list') await answer.future;
+    };
+    await harness.pump(tester);
+    unawaited(
+      containerOf(tester).read(appRouterProvider).push(AppRoutes.teams),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(
+      tester.getCenter(find.byType(LoadingPlaceholder)).dy,
+      closeTo(bodyMiddle(tester), 1),
+    );
+    answer.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(LoadingPlaceholder), findsNothing);
   });
 
   group('a new team', () {

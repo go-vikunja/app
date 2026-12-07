@@ -11,6 +11,7 @@ import 'package:vikunja_mobile/app/layout/readable_width.dart';
 import 'package:vikunja_mobile/app/router/app_router.dart';
 import 'package:vikunja_mobile/app/router/pushed_pages.dart';
 import 'package:vikunja_mobile/core/repositories/team_repository_providers.dart';
+import 'package:vikunja_mobile/features/common/presentation/centered_scroll_view.dart';
 import 'package:vikunja_mobile/features/common/presentation/data_failure_card.dart';
 import 'package:vikunja_mobile/features/common/presentation/empty_state.dart';
 import 'package:vikunja_mobile/features/common/presentation/latest_read.dart';
@@ -126,48 +127,52 @@ class _TeamsPageState extends ConsumerState<TeamsPage>
       ),
       body: RefreshIndicator.adaptive(
         onRefresh: _load,
-        child: ReadableWidth.builder(
-          maxWidth: ReadableWidth.form,
-          builder: (_, _, inset) => ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            // The page's context still carries the status bar, which the app
-            // bar already takes.
-            padding:
-                MediaQuery.paddingOf(context).copyWith(top: 0) +
-                EdgeInsets.fromLTRB(inset, 8, inset, 96),
-            children: [
-              if (notice != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: notice,
-                ),
-              if (teams == null && failure != null && notice == null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: DataFailureCard(
-                    error: failure,
-                    stale: false,
-                    onRetry: () => unawaited(_load()),
+        child: switch (teams) {
+          null || [] => CenteredScrollView(
+            maxWidth: ReadableWidth.form,
+            header: notice,
+            child: switch (teams) {
+              [] => Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  EmptyState(
+                    icon: Icons.groups_outlined,
+                    title: l10n.teamsEmptyTitle,
+                    body: l10n.teamsEmptyBody,
                   ),
-                )
-              else if (teams == null && _teams.loading)
-                LoadingPlaceholder(label: l10n.teamsLoading)
-              else if (teams != null && teams.isEmpty)
-                Column(
-                  children: [
-                    EmptyState(
-                      icon: Icons.groups_outlined,
-                      title: l10n.teamsEmptyTitle,
-                      body: l10n.teamsEmptyBody,
-                    ),
-                    FilledButton.tonalIcon(
-                      onPressed: offline ? null : () => unawaited(_create()),
-                      icon: const Icon(Icons.group_add_outlined),
-                      label: Text(l10n.teamsNew),
-                    ),
-                  ],
-                )
-              else if (teams != null)
+                  // Clear of the floating button.
+                  const SizedBox(height: 88),
+                ],
+              ),
+              _ when failure != null && notice == null => Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: DataFailureCard(
+                  error: failure,
+                  stale: false,
+                  onRetry: () => unawaited(_load()),
+                ),
+              ),
+              _ when _teams.loading => LoadingPlaceholder(
+                label: l10n.teamsLoading,
+              ),
+              _ => const SizedBox.shrink(),
+            },
+          ),
+          final teams => ReadableWidth.builder(
+            maxWidth: ReadableWidth.form,
+            builder: (_, _, inset) => ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              // The page's context still carries the status bar, which the
+              // app bar already takes.
+              padding:
+                  MediaQuery.paddingOf(context).copyWith(top: 0) +
+                  EdgeInsets.fromLTRB(inset, 8, inset, 96),
+              children: [
+                if (notice != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: notice,
+                  ),
                 SectionCard(
                   children: [
                     for (final team in teams)
@@ -189,9 +194,10 @@ class _TeamsPageState extends ConsumerState<TeamsPage>
                       ),
                   ],
                 ),
-            ],
+              ],
+            ),
           ),
-        ),
+        },
       ),
     );
   }

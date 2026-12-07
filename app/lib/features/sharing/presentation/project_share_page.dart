@@ -774,7 +774,7 @@ class _MoreIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
     child: Icon(
-      Icons.more_vert,
+      Icons.adaptive.more,
       color: Theme.of(context).colorScheme.onSurfaceVariant,
     ),
   );

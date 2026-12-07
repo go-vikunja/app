@@ -265,6 +265,58 @@ void main() {
     expect(accounts.data.files.deleted, isEmpty);
   });
 
+  testWidgets('Add account is an add row in the primary colour, and while '
+      'a sign-out runs it and the other accounts grey out', (tester) async {
+    await accounts.seed();
+    await accounts.pump(tester);
+    await openTab(tester, en.tabAccount);
+    final logout = Completer<void>();
+    accounts.auth.accountGateway.onLogout = (_) => logout.future;
+    final colors = Theme.of(tester.element(find.byType(AccountsSection)))
+        .colorScheme;
+    ListTile row(String title) => tester.widget<ListTile>(
+      inSection(find.widgetWithText(ListTile, title)),
+    );
+    Color? addIconColor() => tester
+        .widget<RichText>(
+          inSection(
+            find.descendant(
+              of: find.byIcon(Icons.person_add_alt_1_outlined),
+              matching: find.byType(RichText),
+            ),
+          ),
+        )
+        .text
+        .style
+        ?.color;
+    expect(addIconColor(), colors.primary);
+    expect(row('Carol').enabled, isTrue);
+
+    await scrollTo(tester, find.text(en.homeSignOutOfThisAccount));
+    await tester.tap(find.text(en.homeSignOutOfThisAccount));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, en.signOutDialogConfirm));
+    await tester.pump();
+    await tester.scrollUntilVisible(
+      inSection(find.text(en.accountAdd)),
+      -100,
+      scrollable: find
+          .descendant(
+            of: find.byType(AccountTab),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+
+    expect(row('Carol').enabled, isFalse);
+    expect(row('Bob').enabled, isFalse);
+    expect(row(en.accountAdd).enabled, isFalse);
+    expect(addIconColor(), isNot(colors.primary));
+
+    logout.complete();
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('work queued while the sign-out dialog is open is confirmed '
       'again before anything is deleted', (tester) async {
     await accounts.seed(withCarol: false);

@@ -461,7 +461,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(Dialog),
-          matching: find.text(en.apiTokensDelete),
+          matching: find.text(en.apiTokensDeleteConfirm),
         ),
       );
       await tester.pumpAndSettle();

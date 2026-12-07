@@ -578,7 +578,7 @@ class _TeamView extends ConsumerWidget {
                   enabled: enabled,
                   leading: Icon(
                     Icons.person_add_outlined,
-                    color: colors.primary,
+                    color: enabled ? colors.primary : null,
                   ),
                   title: Text(
                     l10n.teamAddMember,
@@ -668,7 +668,7 @@ class _MemberRow extends StatelessWidget {
           ? PopupMenuButton<_MemberAction>(
               tooltip: l10n.teamMemberOptionsFor(name),
               enabled: enabled,
-              icon: const Icon(Icons.more_vert),
+              icon: Icon(Icons.adaptive.more),
               onSelected: onAction,
               itemBuilder: (context) => [
                 if (canToggleAdmin)
