@@ -6,6 +6,7 @@ import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/app/layout/readable_width.dart';
 import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/features/common/presentation/centered_scroll_view.dart';
+import 'package:vikunja_mobile/features/common/presentation/loading_placeholder.dart';
 import 'package:vikunja_mobile/features/onboarding/application/previous_app.dart';
 
 /// Shown for the moment it takes to read the account registry at start and,
@@ -50,31 +51,25 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
       body: reading || deciding
           ? CenteredScrollView(
               maxWidth: ReadableWidth.form,
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        slow
-                            ? l10n.startupAccountsSlow
-                            : l10n.startupAccountsLoading,
-                        textAlign: TextAlign.center,
-                      ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  LoadingPlaceholder(
+                    label: slow
+                        ? l10n.startupAccountsSlow
+                        : l10n.startupAccountsLoading,
+                    liveRegion: true,
+                  ),
+                  if (slow)
+                    TextButton(
+                      onPressed: () {
+                        setState(() => _slow = false);
+                        _wait();
+                        ref.invalidate(accountsProvider);
+                      },
+                      child: Text(l10n.retry),
                     ),
-                    if (slow)
-                      TextButton(
-                        onPressed: () {
-                          setState(() => _slow = false);
-                          _wait();
-                          ref.invalidate(accountsProvider);
-                        },
-                        child: Text(l10n.retry),
-                      ),
-                  ],
-                ),
+                ],
               ),
             )
           : null,

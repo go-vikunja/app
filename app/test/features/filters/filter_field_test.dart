@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/router/app_router.dart';
+import 'package:vikunja_mobile/app/theme/app_theme.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/features/common/presentation/project_icon.dart';
 import 'package:vikunja_mobile/features/filters/presentation/filter_field.dart';
@@ -902,6 +903,32 @@ void main() {
       });
     }
   });
+
+  for (final highContrast in [false, true]) {
+    testWidgets('the help under the field takes the muted text colour of '
+        "the theme's scheme${highContrast ? ', the high-contrast one' : ''}", (
+      tester,
+    ) async {
+      if (highContrast) {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(highContrast: true);
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+      }
+      await openNewSavedFilter(tester);
+
+      final help = find.text(en.filterHelp);
+      final colors = Theme.of(tester.element(help)).colorScheme;
+      expect(
+        colors.onSurfaceVariant,
+        highContrast
+            ? AppTheme.highContrastLight().colorScheme.onSurfaceVariant
+            : AppTheme.light().colorScheme.onSurfaceVariant,
+      );
+      expect(tester.widget<Text>(help).style?.color, colors.onSurfaceVariant);
+    });
+  }
 
   testWidgets('no suggestions while the field does not have the focus', (
     tester,

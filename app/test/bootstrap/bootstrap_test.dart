@@ -17,6 +17,7 @@ import 'package:vikunja_mobile/core/previous_app/previous_app_record.dart';
 import 'package:vikunja_mobile/core/settings/appearance_settings.dart';
 import 'package:vikunja_mobile/core/settings/user_settings_providers.dart';
 import 'package:vikunja_mobile/core/sync/sync_status.dart';
+import 'package:vikunja_mobile/features/common/presentation/loading_placeholder.dart';
 import 'package:vikunja_mobile/features/onboarding/application/previous_app.dart';
 import 'package:vikunja_mobile/features/onboarding/presentation/connect/connect_server_screen.dart';
 import 'package:vikunja_mobile/features/sync/presentation/first_sync_screen.dart';
@@ -170,9 +171,10 @@ void main() {
     container.dispose();
   });
 
-  testWidgets('a stalled account read does not hold the first frame', (
-    tester,
-  ) async {
+  testWidgets('a stalled account read does not hold the first frame; the '
+      'splash shows a spinner with its line, which screen readers hear when '
+      'it changes, and Retry once slow', (tester) async {
+    final semantics = tester.ensureSemantics();
     final release = Completer<void>();
     final auth = AuthFakes();
     auth.preferences.values[installMarkerKey] = '1';
@@ -201,8 +203,21 @@ void main() {
         child: const VikunjaApp(),
       ),
     );
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(
+      tester.getSemantics(find.byType(LoadingPlaceholder)),
+      isSemantics(label: en.startupAccountsLoading, isLiveRegion: true),
+    );
+    expect(find.text(en.retry), findsNothing);
+
     await tester.pump(const Duration(seconds: 5));
     expect(find.text(en.startupAccountsSlow), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(
+      tester.getSemantics(find.byType(LoadingPlaceholder)),
+      isSemantics(label: en.startupAccountsSlow, isLiveRegion: true),
+    );
+    expect(find.text(en.retry), findsOneWidget);
     expect(find.byType(ConnectServerScreen), findsNothing);
 
     release.complete();
@@ -210,6 +225,7 @@ void main() {
     expect(find.byType(ConnectServerScreen), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     container.dispose();
+    semantics.dispose();
   });
 
   testWidgets('after a slow account read the settings stay kept, and an '

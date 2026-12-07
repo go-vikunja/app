@@ -488,7 +488,9 @@ class _FilterFieldState extends ConsumerState<FilterField>
                 )
               : Text(
                   l10n.filterHelp,
-                  style: subtextStyle?.copyWith(color: theme.hintColor),
+                  style: subtextStyle?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                   maxLines: 6,
                   overflow: TextOverflow.ellipsis,
                 ),

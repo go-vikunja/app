@@ -19,6 +19,7 @@ import 'package:vikunja_mobile/features/tasks/presentation/selected_task_highlig
 import 'package:vikunja_mobile/features/upcoming/presentation/timeline_day.dart';
 
 import '../../helpers/pump_app.dart';
+import '../../helpers/text_lines.dart';
 
 void main() {
   Future<ColorScheme> pump(WidgetTester tester, Widget body) async {
@@ -543,9 +544,8 @@ void main() {
   });
 
   testWidgets('a section header takes another title colour, and a long '
-      'trailing text wraps in large text instead of crowding the title', (
-    tester,
-  ) async {
+      'trailing text goes below the title in large text instead of crowding '
+      'it', (tester) async {
     usePhoneSurface(tester, logicalSize: const Size(320, 640));
     useAccessibilityExtremes(tester);
     final colors = await pump(
@@ -573,10 +573,17 @@ void main() {
       tester.widget<Text>(find.text('Notifications')).style?.color,
       colors.primary,
     );
+    const mark = 'Only on this device, not your account';
     expect(
-      tester.getSize(find.text('Only on this device, not your account')).width,
-      lessThanOrEqualTo(320 * 0.4),
+      tester.getTopLeft(find.text(mark)).dy,
+      greaterThanOrEqualTo(tester.getBottomLeft(find.text('Notifications')).dy),
     );
+    final lines = lineStarts(tester, find.text(mark));
+    expect(lines, hasLength(greaterThan(1)));
+    final titleStart = lineStarts(tester, find.text('Notifications')).first;
+    for (final start in lines) {
+      expect(start, closeTo(titleStart, 0.5));
+    }
     expect(tester.takeException(), isNull);
   });
 

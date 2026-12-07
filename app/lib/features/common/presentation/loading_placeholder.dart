@@ -1,9 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 class LoadingPlaceholder extends StatelessWidget {
-  const new({required this.label, super.key});
+  const new({required this.label, this.liveRegion = false, super.key});
 
   final String label;
+  final bool liveRegion;
 
   @override
   Widget build(BuildContext context) {
@@ -12,6 +13,7 @@ class LoadingPlaceholder extends StatelessWidget {
     // semantics label and has no semantics at all.
     return Semantics(
       container: true,
+      liveRegion: liveRegion,
       label: label,
       child: ExcludeSemantics(
         child: Padding(

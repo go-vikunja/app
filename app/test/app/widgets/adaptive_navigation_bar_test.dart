@@ -135,6 +135,120 @@ void main() {
     });
   }
 
+  group('the rail', () {
+    Future<List<int>> pumpRail(
+      WidgetTester tester, {
+      required TextScaler textScaler,
+    }) async {
+      final selected = <int>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(platform: TargetPlatform.android),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: Row(
+              children: [
+                AdaptiveNavigationRail(
+                  destinations: destinations,
+                  selectedIndex: 0,
+                  onDestinationSelected: selected.add,
+                  leading: FloatingActionButton(
+                    tooltip: 'New task',
+                    onPressed: () {},
+                    child: const Icon(Icons.add),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      return selected;
+    }
+
+    Future<TestGesture> longPress(WidgetTester tester, Offset at) async {
+      final gesture = await tester.startGesture(at);
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+      return gesture;
+    }
+
+    testWidgets('past its 130 %, a long press shows the label at the full '
+        'size by where the finger is down the rail, and lifting opens it', (
+      tester,
+    ) async {
+      final selected = await pumpRail(
+        tester,
+        textScaler: const TextScaler.linear(2),
+      );
+      expect(scaleOf(tester, find.text('Upcoming')), 1.3);
+
+      final gesture = await longPress(
+        tester,
+        tester.getCenter(find.byIcon(Icons.home)),
+      );
+      expect(find.text('Overview'), findsNWidgets(2));
+      expect(scaleOf(tester, find.text('Overview').last), 2);
+
+      // Just below its label is still the first destination.
+      await gesture.moveTo(
+        tester.getBottomLeft(find.text('Overview').first) + const Offset(4, 4),
+      );
+      await tester.pump();
+      expect(find.text('Overview'), findsNWidgets(2));
+
+      await gesture.moveTo(
+        tester.getCenter(find.byIcon(Icons.calendar_today_outlined)),
+      );
+      await tester.pump();
+      expect(find.text('Overview'), findsOneWidget);
+      expect(find.text('Upcoming'), findsNWidgets(2));
+      expect(scaleOf(tester, find.text('Upcoming').last), 2);
+
+      await gesture.up();
+      await tester.pump();
+      expect(find.text('Upcoming'), findsOneWidget);
+      expect(selected, [1]);
+    });
+
+    testWidgets('a long press on the leading button shows its tooltip and '
+        'no label, and opens nothing', (tester) async {
+      final selected = await pumpRail(
+        tester,
+        textScaler: const TextScaler.linear(2),
+      );
+
+      final gesture = await longPress(
+        tester,
+        tester.getCenter(find.byType(FloatingActionButton)),
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('New task'), findsOneWidget);
+      expect(find.text('Overview'), findsOneWidget);
+      expect(find.text('Upcoming'), findsOneWidget);
+
+      await gesture.up();
+      await tester.pump();
+      expect(selected, isEmpty);
+      await tester.pumpAndSettle(const Duration(seconds: 2));
+    });
+
+    testWidgets('at a size it follows, a long press shows nothing', (
+      tester,
+    ) async {
+      await pumpRail(tester, textScaler: const TextScaler.linear(1.2));
+
+      final gesture = await longPress(
+        tester,
+        tester.getCenter(find.text('Upcoming')),
+      );
+      expect(find.text('Upcoming'), findsOneWidget);
+      await gesture.up();
+    });
+  });
+
   group('a dot on a destination', () {
     const dotted = [
       AdaptiveDestination(
@@ -207,6 +321,69 @@ void main() {
         expect(tester.getSemantics(find.text('Upcoming')).hint, isEmpty);
         semantics.dispose();
       });
+    }
+
+    for (final rail in [false, true]) {
+      testWidgets(
+        'the large label shows the icon as ${rail ? 'the rail' : 'the bar'} '
+        'does: filled when selected, with the dot',
+        (tester) async {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: ThemeData(platform: TargetPlatform.android),
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: const TextScaler.linear(2)),
+                child: child!,
+              ),
+              home: Scaffold(
+                body: rail
+                    ? Row(
+                        children: [
+                          AdaptiveNavigationRail(
+                            destinations: dotted,
+                            selectedIndex: 1,
+                            onDestinationSelected: (_) {},
+                          ),
+                        ],
+                      )
+                    : null,
+                bottomNavigationBar: rail
+                    ? null
+                    : AdaptiveNavigationBar(
+                        destinations: dotted,
+                        selectedIndex: 1,
+                        onDestinationSelected: (_) {},
+                      ),
+              ),
+            ),
+          );
+          final large = find.byWidgetPredicate(
+            (widget) => widget is Icon && widget.size == 48,
+          );
+
+          final gesture = await tester.startGesture(
+            tester.getCenter(find.byIcon(Icons.calendar_today)),
+          );
+          await tester.pump(
+            kLongPressTimeout + const Duration(milliseconds: 50),
+          );
+          expect(tester.widget<Icon>(large).icon, Icons.calendar_today);
+          expect(find.ancestor(of: large, matching: dots()), findsNothing);
+
+          await gesture.moveTo(
+            tester.getCenter(find.byIcon(Icons.home_outlined).first),
+          );
+          await tester.pump();
+          expect(tester.widget<Icon>(large).icon, Icons.home_outlined);
+          final dot = tester.widget<Badge>(
+            find.ancestor(of: large, matching: dots()),
+          );
+          expect(dot.smallSize, 12);
+          await gesture.cancel();
+          await tester.pump();
+        },
+      );
     }
 
     testWidgets("the iOS tab bar: VoiceOver reads it as the tab's value, "

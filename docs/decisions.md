@@ -834,7 +834,7 @@ How the code carries this out: [architecture 3](architecture.md#3-inside-the-app
 
 ### Deviations from WCAG 2.2 AA
 
-- **1.4.4 Resize Text:** below 200 % for the navigation labels, the inbox badge, the offline banner, the session strip and Upcoming's date column (1.3×), Upcoming's day strip and the Gantt header (1.5×), and Flutter's app bar title (1.34×). Avatar initials, reaction emoji and inline pills do not scale. The task sheet's project chip keeps one line and fades out a name that does not fit. The selection bar's labels shrink only as far as their longest word needs to fit its button, so that no word breaks inside.
+- **1.4.4 Resize Text:** below 200 % for the navigation labels, the inbox badge, the offline banner, the session strip and Upcoming's date column (1.3×), Upcoming's day strip and the Gantt header (1.5×), and Flutter's app bar title (1.34×). Avatar initials, reaction emoji and inline pills do not scale. The task sheet's project chip keeps one line and fades out a name that does not fit. The selection bar's labels and the section headers' titles shrink only as far as their longest word needs to fit their button or line, so that no word breaks inside.
 - **2.5.7 Dragging Movements:** moving a card within its column, a task in a manually sorted list or a project among its siblings takes a drag or a screen reader's actions.
 - **1.4.11 Non-text Contrast:** the light brand scheme's amber highlight is about 1.82:1; it only supplements the star's outline and the priority's name.
 - **1.4.3 on iOS alerts:** Apple's system colors measure 2.86 to 4.40:1; under Increase Contrast the insecure-connection alert's "Continue anyway" stays at 4.23:1.

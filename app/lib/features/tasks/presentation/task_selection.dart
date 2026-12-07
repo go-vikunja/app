@@ -467,30 +467,13 @@ class _WholeWordsLabel extends StatelessWidget {
   final TextStyle? style;
 
   @override
-  Widget build(BuildContext context) {
-    final text = Text(label, textAlign: TextAlign.center, style: style);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final painter = TextPainter(
-          text: TextSpan(
-            text: label,
-            style: drawnTextStyle(
-              context,
-              DefaultTextStyle.of(context).style.merge(style),
-            ),
-          ),
-          textDirection: Directionality.of(context),
-          textScaler: MediaQuery.textScalerOf(context),
-          locale: Localizations.maybeLocaleOf(context),
-        )..layout();
-        final longestWord = painter.minIntrinsicWidth.ceilToDouble();
-        painter.dispose();
-        if (longestWord <= constraints.maxWidth) return text;
-        return FittedBox(
-          fit: BoxFit.scaleDown,
-          child: SizedBox(width: longestWord, child: text),
-        );
-      },
-    );
-  }
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => wholeWordsText(
+      context,
+      label,
+      maxWidth: constraints.maxWidth,
+      style: style,
+      textAlign: TextAlign.center,
+    ),
+  );
 }

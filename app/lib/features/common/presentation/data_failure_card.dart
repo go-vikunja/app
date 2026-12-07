@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/app/widgets/status_card.dart';
 import 'package:vikunja_mobile/core/auth/auth_providers.dart';
+import 'package:vikunja_mobile/core/auth/failed_without_token.dart';
 import 'package:vikunja_mobile/features/common/presentation/data_failure_message.dart';
 import 'package:vikunja_mobile/features/connection/presentation/connection_settings_action.dart';
 
@@ -46,7 +47,9 @@ class DataFailureCard extends ConsumerWidget {
       guest: guest,
     );
     return StatusCard(
-      icon: stale ? Icons.cloud_off_outlined : Icons.error_outline,
+      icon: failedAsOutage(error)
+          ? Icons.cloud_off_outlined
+          : Icons.error_outline,
       title: message.title,
       body: message.explanation,
       footnote: message.suggestion.isEmpty ? null : message.suggestion,

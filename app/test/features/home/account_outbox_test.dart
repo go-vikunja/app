@@ -9,6 +9,7 @@ import 'package:vikunja_mobile/core/attachments/attachment_downloads.dart';
 import 'package:vikunja_mobile/core/attachments/upload_policy.dart';
 import 'package:vikunja_mobile/core/outbox/sync_problem.dart';
 import 'package:vikunja_mobile/core/time/clock_provider.dart';
+import 'package:vikunja_mobile/features/common/presentation/list_section_header.dart';
 import 'package:vikunja_mobile/features/home/presentation/account_tab.dart';
 import 'package:vikunja_mobile/features/home/presentation/sync_problem_message.dart';
 
@@ -130,8 +131,11 @@ void main() {
     // The first of the device's own sections.
     final deviceOnly = top(en.widgetsHeading);
     expect(
-      tester.getCenter(find.text(en.onThisDeviceHeading).first).dy,
-      closeTo(tester.getCenter(find.text(en.widgetsHeading)).dy, 1),
+      find.descendant(
+        of: find.widgetWithText(ListSectionHeader, en.widgetsHeading),
+        matching: find.text(en.onThisDeviceHeading),
+      ),
+      findsOneWidget,
     );
     for (final text in [en.accountPendingChanges(2), en.accountSyncProblems]) {
       expect(top(text), allOf(greaterThan(sync), lessThan(deviceOnly)));
