@@ -1,21 +1,12 @@
 # Research snapshot
 
-The files in this directory are the research snapshot of **2026-10-08**. They were written against Vikunja `main` @ `e7d7f17` (2026-10-06), whose latest release is **v2.7.0**. They are kept as written and are not updated. Later findings are recorded below. Two files of the snapshot were removed before the move, `auth.md` (sign-in, sessions and tokens) and `flutter-stack.md` (packages, native configuration, build experiments); the corrections below and the other files still cite their sections, and their last versions are in git: `git show c57bfe1c:docs/research/auth.md` and `git show c57bfe1c:docs/research/flutter-stack.md`.
+The research of **2026-10-08** was written against Vikunja `main` @ `e7d7f17` (2026-10-06), whose latest release is **v2.7.0**. Only `client-logic.md` of that snapshot is kept, as the reference for the ported client logic. The other files (`api-v1.md`, `api-v2.md`, `sync.md`, `features.md`, `critique.md`, `synthesis.md`, `auth.md`, `flutter-stack.md`) are superseded by [../architecture.md](../architecture.md), [../decisions.md](../decisions.md), the fixtures in `packages/vikunja_api/test/fixtures/` and the contract tests; their last versions are in git, for example `git show c57bfe1c:docs/research/synthesis.md`. The corrections below and `client-logic.md` still cite their sections.
 
-**Precedence:**
-1. Where the files disagree, **[critique.md](critique.md) wins** over the other research files.
-2. [synthesis.md](synthesis.md) already applies the critique's corrections. It is the basis for [../architecture.md](../architecture.md), [../roadmap.md](../roadmap.md) and [../decisions.md](../decisions.md).
-3. The corrections below win over all research files.
+**Precedence:** the corrections below win over the research files.
 
 | File | Contents |
 |---|---|
-| [api-v1.md](api-v1.md) | `/api/v1` (Echo): endpoints, conventions, errors, paging |
-| [api-v2.md](api-v2.md) | `/api/v2` (Huma, ≥ 2.4.0): endpoints, AutoPatch, ETag, problem+json, `/info` |
-| [sync.md](sync.md) | Delta sync, deletes, outbox, conflicts, server limits |
-| [features.md](features.md) | Feature inventory of the web frontend |
 | [client-logic.md](client-logic.md) | Client-side logic to port: quick-add, filters, dates, positions, colours |
-| [critique.md](critique.md) | Completeness review: corrections, gaps, unverified claims |
-| [synthesis.md](synthesis.md) | Architecture, roadmap, open questions and risks derived from all of the above |
 
 ## Later research
 
@@ -28,7 +19,7 @@ Written after the snapshot, against the release named in each file:
 
 ## Corrections found since
 
-Items 1 and 2 were verified against the Docker test servers in [`test_servers/`](../../test_servers/docker-compose.yaml) (images `vikunja/vikunja:1.0.0`, `2.0.0`, `2.3.0`, `2.4.0`, `2.7.0`) and against `try.vikunja.io`. The responses are recorded in `packages/vikunja_api/test/fixtures/`.
+Items 1 and 2 were verified against Docker test servers (`vikunja/vikunja:1.0.0`, `2.0.0`, `2.3.0`, `2.4.0`, `2.7.0`; today the compose file in [`test_servers/`](../../test_servers/docker-compose.yaml) pins 2.8.0 and the [contract matrix](../../.github/workflows/contract-matrix.yaml) runs the older ones) and against `try.vikunja.io`. The responses are recorded in `packages/vikunja_api/test/fixtures/`.
 
 1. **`concurrent_writes` has existed since 2.4.0.**
    - It is present in `/api/v1/info` and `/api/v2/info` of the 2.4.0 image, and `false` on SQLite.
