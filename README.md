@@ -71,7 +71,7 @@ Report a security problem privately, never in a public issue: [SECURITY.md](SECU
 
 ## Building from source
 
-You need Flutter 3.50.1, the version that CI uses (`tool/ci/pins.sh`), and the Android SDK or, on a Mac, Xcode.
+You need the Flutter version that CI uses (`tool/ci/pins.sh`; the [developer guide](docs/development.md#prerequisites) names it) and the Android SDK or, on a Mac, Xcode.
 
 ```sh
 flutter pub get        # at the repository root
