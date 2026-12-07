@@ -1,10 +1,10 @@
 # Accessibility checklist
 
-This is the manual accessibility pass of the Vikunja app, the Android and iOS client for self-hosted Vikunja. It goes with the automated checks of step 36a ([Accessibility]): the route sweep, the 3.12× text check and the static rules in `app/test/a11y/`. The sweep covers what a widget test can see; this pass covers what only a screen reader, a switch and real fonts on a device show. The yardstick is WCAG 2.2 AA with the deviations listed in [Accessibility].
+This is the manual accessibility pass of the Vikunja app, the Android and iOS client for self-hosted Vikunja. It goes with the automated checks ([Accessibility]): the route sweep, the 3.12× text check and the static rules in `app/test/a11y/`. The sweep covers what a widget test can see; this pass covers what only a screen reader, a switch and real fonts on a device show. The yardstick is WCAG 2.2 AA with the deviations listed in [Accessibility].
 
-A sign-off goes through section 1 on the tree being signed off, section 2 on Android (TalkBack, Switch Access) for every area the change touched (all of it before a release), and section 3 once in the final iOS phase (VoiceOver). The results and the date go into the step's decision: per flow, what TalkBack (German and English) and Switch Access showed, and each finding with its screen and severity, fixed or a follow-up.
+A sign-off goes through section 1 on the tree being signed off, section 2 on Android (TalkBack, Switch Access) for every area the change touched (all of it before a release), and section 3 once in the final iOS phase (VoiceOver). The results go into the decision: per flow, what TalkBack (German and English) and Switch Access showed, and each finding with its screen and severity, fixed or a follow-up.
 
-**Status:** sections 2 and 3 not yet run. On 2026-10-28 the pass could not be performed on the emulator ([Accessibility]); since step 40w TalkBack and Switch Access run in the device phase together with VoiceOver, and the Accessibility Scanner is not used, on the emulator or on a device: in its place step 40w scanned the release build's screens on an emulator from `uiautomator` dumps and fixed what it found ([Accessibility]). `tool/e2e/accessibility_scan.sh` runs that scan, at 100 % and at the largest font and on the Kanban board too ([development.md](development.md#accessibility-scan-on-an-emulator)); its first run comes before 1.0.0 ([beta.md](beta.md#before-100)). *Note 2026-11-02, step 37d ([Releases]): both passes come before 1.0.0 ([beta.md](beta.md#before-100)); App Store Connect's Accessibility Nutrition Labels stay blank until they confirm a feature ([store-listing.md](store-listing.md#app-store-connect)).*
+**Status:** sections 2 and 3 are not yet run. TalkBack and Switch Access run in the device phase together with VoiceOver. The Accessibility Scanner is not used, on the emulator or on a device: in its place `tool/e2e/accessibility_scan.sh` scans the release build's screens on an emulator from `uiautomator` dumps, at 100 % and at the largest font and on the Kanban board too ([Accessibility], [development.md](development.md#accessibility-scan-on-an-emulator)); its first run, like both passes, comes before 1.0.0 ([beta.md](beta.md#before-100)). App Store Connect's Accessibility Nutrition Labels stay blank until they confirm a feature ([store-listing.md](store-listing.md#app-store-connect)).
 
 ## 1. Automated
 
@@ -16,9 +16,9 @@ A sign-off goes through section 1 on the tree being signed off, section 2 on And
 - Every route, page pushed with the Navigator and dialog, sheet, picker or menu call has a scenario or an exemption with a written reason; a new one without either fails ([CONTRIBUTING.md](../CONTRIBUTING.md#rules-for-the-code)).
 - Each scenario runs on Android and iOS, light and dark, English and German, with Flutter's tap-target, labelled-target and contrast guidelines and the project's checks for heading levels, headings that are no buttons, image labels and control names, on every scroll stop.
 - The six core screens have no overflow and no faded-out tab label at 3.12× on iOS, at 375 × 667 and 320 × 568 points.
-- Since step 36b ([Look and layout]) each scenario also runs on its platform's tablet in both orientations (Android 1280 × 800 and 800 × 1280, iPad 1194 × 834 and 834 × 1194), in dark mode, English and German: with the guidelines above and the readable-width checks, and once more at 200 % text, where it has to show without an exception at every scroll stop.
-- Since step 36c ([Look and layout]) nine scenarios with a task open in the pane beside the list run on the tablet in landscape only (Android 1280 × 800, iPad 1194 × 834), in light and dark, English and German with the guidelines and the readable-width checks of the list beside the pane, and dark at 200 % text; two of them also on an unfolded foldable (841 × 701, Android) at 200 %. Their scroll stops go through the pane's list, then the list's.
-- Since step 36g ([Look and layout]) the tablet passes in landscape (Android 1280 × 800, iPad 1194 × 834) run every scenario of the Projects tab of an account that is no link-share guest with the project tree's column beside it, 320 dp wide from the rail's edge, the bands of a project's or a list's screen measured from the divider of the tree's column; the guest's scenario and every other pass have no column. No scenario is new.
+- [Look and layout]: each scenario also runs on its platform's tablet in both orientations (Android 1280 × 800 and 800 × 1280, iPad 1194 × 834 and 834 × 1194), in dark mode, English and German: with the guidelines above and the readable-width checks, and once more at 200 % text, where it has to show without an exception at every scroll stop.
+- [Look and layout]: nine scenarios with a task open in the pane beside the list run on the tablet in landscape only (Android 1280 × 800, iPad 1194 × 834), in light and dark, English and German with the guidelines and the readable-width checks of the list beside the pane, and dark at 200 % text; two of them also on an unfolded foldable (841 × 701, Android) at 200 %. Their scroll stops go through the pane's list, then the list's.
+- [Look and layout]: the tablet passes in landscape (Android 1280 × 800, iPad 1194 × 834) run every scenario of the Projects tab of an account that is no link-share guest with the project tree's column beside it, 320 dp wide from the rail's edge, the bands of a project's or a list's screen measured from the divider of the tree's column; the guest's scenario and every other pass have no column. No scenario is new.
 - Every `header: true` has a heading level, and every announcement goes through the announcer.
 
 ## 2. Manual, on Android
@@ -28,9 +28,9 @@ A sign-off goes through section 1 on the tree being signed off, section 2 on And
 - **Device:** the `Vikunja_Tablet` emulator (a Pixel Tablet, Android 16, Google Play image; [creating it](development.md#update-and-smoke-tests-on-an-emulator)), or `Vikunja_Screens` for a phone. TalkBack 16 came preinstalled; Switch Access is part of the same Android Accessibility Suite. A phone with TalkBack works as well.
 - **A person at the controls.** TalkBack ignores touch and key events that `adb` injects (its focus does not move, and its Alt+arrow shortcuts sent that way do nothing), and logging its node tree needs a four-finger gesture. On the emulator, use the host keyboard with TalkBack's keyboard shortcuts; check the keymap first (TalkBack settings › Advanced › Keyboard shortcuts) and note it in the results.
 - **Build:** the release APK, installed with `adb install -r`; the project's emulator rules apply (start lean, one emulator, stop it afterwards).
-- **Server and data:** the local test server, seeded with `tool/seed_demo_data.py` (German by default, `--reset --lang en` for the English flows; since step 37c it also sets up the Kanban view with a done column); make sure it has: an overdue task and a task due later today; a description with headings, a link and a checklist; a Kanban view with a done column; a Gantt view with one *blocking* and one *precedes* relation between tasks in range; two accounts; an API token, a CalDAV token and a second session (signed in on the web).
+- **Server and data:** the local test server, seeded with `tool/seed_demo_data.py` (German by default, `--reset --lang en` for the English flows; it also sets up the Kanban view with a done column); make sure it has: an overdue task and a task due later today; a description with headings, a link and a checklist; a Kanban view with a done column; a Gantt view with one *blocking* and one *precedes* relation between tasks in range; two accounts; an API token, a CalDAV token and a second session (signed in on the web).
 - **Settings during the pass:** font size and display size at their maximum for flows 2, 5, 6 and 11 (once also at the default); dark theme for half of the flows; colour correction for deuteranomaly for flows 2 and 8; every flow in German, flows 2, 3, 5 and 8 also in English.
-- **Known until 2026-10-28:** changing the system Contrast, or the wallpaper while system colours are on, made Android relaunch the activity, and the app came back at the Overview ([Accessibility]); since then the activity keeps its engine and the app keeps its screen.
+- **Appearance changes:** changing the system Contrast, or the wallpaper while system colours are on, keeps the screen: the activity keeps its engine ([Accessibility]).
 
 ### 2.2 In every flow
 
@@ -43,7 +43,7 @@ A sign-off goes through section 1 on the tree being signed off, section 2 on And
 - **No time limits:** a snackbar with Undo stays while TalkBack is on.
 - **Switch Access** (auto-scan, two host keys as Select and Next): every action of the flow can be reached.
 
-### 2.3 Checks of step 36a
+### 2.3 Headings, announcements and gestures
 
 - [ ] **Headings:** for the Overview, a project's list, the task sheet, a settings page (Account › Settings) and a description with h1–h3, list the headings TalkBack's Headings control reaches: the screen title, then the section headers; in the description, its own levels.
 - [ ] **A heading is no button:** on the Account tab ("Accounts" above "Account hinzufügen"), a project's share page ("Personen" above "Person hinzufügen"), a day with one task in Upcoming and the task sheet ("Unteraufgaben" above "Unteraufgabe hinzufügen"), Headings lands on the heading alone, a double tap there does nothing, and the row follows as an item of its own. By design, the account header on the Account tab and the task sheet's title are headings that are also buttons.
@@ -58,9 +58,9 @@ A sign-off goes through section 1 on the tree being signed off, section 2 on And
 - [ ] **Gantt:** one text above the rows reads "Heute, *Datum*; Zeitraum: *von* bis *bis*" and is no button; the blocking row ends with "blockiert *Titel*", its target with "blockiert durch *Titel*"; the precedes pair with "geht *Titel* voraus" and "folgt auf *Titel*".
 - [ ] **Contrast:** Settings › Accessibility › Colour and motion › Contrast at medium and at high, each with "Systemfarben verwenden" (Account tab › Darstellung) on and off: the app uses the high-contrast scheme (stronger outlines and text), with system colours in the wallpaper's hue. Back at standard, the normal scheme returns.
 - [ ] **Remove animations** on: the board jumps to the column after a drop or a move instead of gliding; focusing the comment or the "Unteraufgabe hinzufügen" field jumps the task sheet to full height; "Zu heute springen" in Gantt jumps. Record any other motion that remains.
-- [ ] **Dragging without TalkBack** (WCAG 2.5.7; 2.5.1 for pinching): as a pointer user, confirm that reordering cards within a column, list rows and sibling projects has no single-pointer way, and that a card's column (Mehr › "In Spalte verschieben …" in its task detail, since step 37k), a column's place (its menu), a project's parent (project edit › parent), a task's project (task edit › project) and the avatar's crop (Account settings › Avatar › "Dein Foto": the zoom and arrow buttons under the photo, each off where it would change nothing) do. [Accessibility] records exactly this.
+- [ ] **Dragging without TalkBack** (WCAG 2.5.7; 2.5.1 for pinching): as a pointer user, confirm that reordering cards within a column, list rows and sibling projects has no single-pointer way, and that a card's column (Mehr › "In Spalte verschieben …" in its task detail), a column's place (its menu), a project's parent (project edit › parent), a task's project (task edit › project) and the avatar's crop (Account settings › Avatar › "Dein Foto": the zoom and arrow buttons under the photo, each off where it would change nothing) do. [Accessibility] records exactly this.
 
-### 2.4 Checks of step 36c
+### 2.4 The task pane on a wide window
 
 On the tablet emulator in landscape (1280 × 800), with TalkBack and Switch Access ([Look and layout]):
 
@@ -70,7 +70,7 @@ On the tablet emulator in landscape (1280 × 800), with TalkBack and Switch Acce
 - [ ] **Close:** activate "Details schließen". The pane closes and focus returns to the row that opened the task; record where it lands when that row has scrolled away.
 - [ ] **Switch Access** reaches the rows, the pane's back arrow, its close button and its menu.
 
-### 2.5 Checks of step 36g
+### 2.5 The tablet's regions and marked rows
 
 On the tablet emulator in landscape (1280 × 800), with TalkBack and Switch Access, signed in to an account with a favourite project and a saved filter ([Look and layout]):
 
@@ -82,7 +82,7 @@ On the tablet emulator in landscape (1280 × 800), with TalkBack and Switch Acce
 - [ ] **Switch Access** reaches the rows of the tree's column, their expand buttons and its app bar (search, "Neues Projekt", the menu, the account switcher), then the project's controls.
 - [ ] **A guest:** signed in through a link share, the tree gets no column; the shared project takes the room and has its back arrow.
 
-### 2.6 Checks of step 37k
+### 2.6 Task rows, labels, reminders and moving
 
 On a phone in German, with TalkBack and Switch Access, signed in to an account with a project you may change and a board whose columns include two of the same title ([Tasks]); the pane once more on the tablet emulator in landscape:
 
@@ -96,18 +96,18 @@ On a phone in German, with TalkBack and Switch Access, signed in to an account w
 - [ ] **Keyboard and focus:** with the comment field focused, open an editor and close it; the keyboard stays down. Switch Access reaches every row, the add row's buttons, "Labels ändern" and the menu's items.
 - [ ] **The pane:** on the tablet in landscape, open a card into the pane. The lists and the reminders sheet open over the shell with the pane under them; after a pick, focus returns to the row in the pane; "In Spalte verschieben …" is in the pane's menu.
 
-### 2.7 Checks of step 37l
+### 2.7 Sharing, quick add and guests
 
 On a phone in German, with TalkBack and Switch Access, signed in to a user account and a guest ([Identity and scope], [Quick add]):
 
 - [ ] **The row:** Account › the version › "Über die App". After "Hilfe und Fehler melden" comes "Support-Details" with "Was du beilegen kannst, wenn du einen Fehler meldest; du siehst es, bevor du es teilst", one button. Signed out, the row is there too (the button under the Connect screen's form).
 - [ ] **The page:** it opens full screen with "Support-Details" as its level-1 heading and a close button; while the details are collected the spinner and its line read "Support-Details" as one item, and "Teilen" is not available until the text is there. The note, the switch "Serveradressen anzeigen" with "Sonst erscheinen sie als <server-1>, <server-2> und so weiter" (TalkBack reads it as a switch with its state), then the text. Turning the switch on changes the text in place; leaving and opening the page again finds it off. Record how TalkBack reads the monospaced text block (by line, or as one long text) and whether swiping through it is usable.
 - [ ] **Share:** "Teilen" opens the system's share sheet; with the app lock on, the app is not locked on return. Switch Access reaches the close button, "Teilen" and the switch; at the largest font the text wraps inside its card.
-- [ ] **Quick add offline:** airplane mode on until the offline banner shows, then "Neue Aufgabe" and type `Einkaufen *neuesLabel`. The new label's chip reads "neuesLabel · neu", and TalkBack "Neues Label neuesLabel, wird beim Hinzufügen erstellt". After "Hinzufügen" the task carries the label at once; since step 40m it is created on the device and sent when the connection is back ([Outbox]).
+- [ ] **Quick add offline:** airplane mode on until the offline banner shows, then "Neue Aufgabe" and type `Einkaufen *neuesLabel`. The new label's chip reads "neuesLabel · neu", and TalkBack "Neues Label neuesLabel, wird beim Hinzufügen erstellt". After "Hinzufügen" the task carries the label at once; it is created on the device and sent when the connection is back ([Outbox]).
 - [ ] **Quick add as a guest:** switch to the guest; the same text gives the chip "neuesLabel · bleibt im Titel" and TalkBack "Das Label neuesLabel gibt es nicht; es bleibt im Titel". The help (`?`) says under Labels that as a guest you can't create new ones.
 - [ ] **Signing straight back in:** mark a task done from a reminder notification while the server cannot be reached, then at once sign that account out and sign in to it again from the Connect screen; the wait shows only while the notification's Done still holds the account's data, so record whether it was seen. The button reads "Abmeldung wird abgeschlossen …" while it waits (TalkBack reads it once it has focus), and back leaves the screen. If the wait gives up after 30 s, the error card reads "Die Abmeldung läuft noch" with its explanation and suggestion and is read when it appears.
 
-### 2.8 Checks of step 40o
+### 2.8 Row actions and selecting
 
 On a phone in German, with TalkBack and Switch Access ([Tasks]):
 
@@ -116,7 +116,7 @@ On a phone in German, with TalkBack and Switch Access ([Tasks]):
 - [ ] **Reschedule:** the heading "Überfällig" reads as a heading, then "Neu planen" as a button; at the largest font it sits on its own line below the heading, nothing cut off. The sheet takes focus with its title.
 - [ ] **Swipes without a screen reader:** a slow drag shows the strip and its name, crossing the threshold ticks, letting go before it does nothing; on a board and in a timeline nothing swipes.
 
-### 2.9 Checks of step 40m
+### 2.9 The task sheet offline
 
 On a phone in German, with TalkBack, offline after the task was opened once online ([Descriptions, comments, attachments]):
 
@@ -125,7 +125,7 @@ On a phone in German, with TalkBack, offline after the task was opened once onli
 - [ ] **Images:** an image in the description and an avatar seen online show offline after the app was closed.
 - [ ] **A label created offline:** in the label picker "Label „x“ erstellen" works offline; on the Labels page the label reads "Noch nicht synchronisiert" until it is sent; a refused one is a sync problem named "Das Label konnte nicht erstellt werden." with its title.
 
-### 2.10 Checks of step 41
+### 2.10 Crash reports
 
 On a phone in German with TalkBack and Switch Access, in a build with crash reports (`--dart-define=VIKUNJA_APP_SENTRY_DSN=…`, [Diagnostics]):
 
