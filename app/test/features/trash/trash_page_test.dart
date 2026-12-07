@@ -12,6 +12,7 @@ import 'package:vikunja_mobile/core/sync/sync_status.dart';
 import 'package:vikunja_mobile/features/common/presentation/data_failure_card.dart';
 import 'package:vikunja_mobile/features/common/presentation/empty_state.dart';
 import 'package:vikunja_mobile/features/common/presentation/loading_placeholder.dart';
+import 'package:vikunja_mobile/features/common/presentation/project_icon.dart';
 import 'package:vikunja_mobile/features/sync/presentation/offline_notice.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/relative_time.dart';
 import 'package:vikunja_mobile/features/trash/presentation/trash_failure_text.dart';
@@ -146,6 +147,15 @@ void main() {
   int reads(String call) =>
       harness.data.trash.calls.where((made) => made == call).length;
 
+  /// In the middle of the tab, as Labels and Upcoming show their states.
+  void expectCentred(WidgetTester tester, Finder finder) => expect(
+    tester.getCenter(finder).dy,
+    moreOrLessEquals(
+      tester.getCenter(find.byType(TabBarView)).dy,
+      epsilon: 0.5,
+    ),
+  );
+
   group('the task rows', () {
     testWidgets('show the title, the project this device has, who deleted '
         'it when and the days left', (tester) async {
@@ -194,6 +204,34 @@ void main() {
       expect(en.trashDeletedForGoodIn(0), 'Deleted forever soon');
       expect(en.trashDeletedForGoodIn(1), 'Deleted forever in 1 day');
       expect(en.trashDeletedForGoodIn(27), 'Deleted forever in 27 days');
+    });
+
+    testWidgets('show the project with its colored folder, as task rows do', (
+      tester,
+    ) async {
+      harness.data.projects.all = [
+        sampleProject(id: 1, title: 'Work', hexColor: '1973ff'),
+        sampleProject(id: 2, title: 'Garden'),
+      ];
+      await pumpPage(tester);
+
+      ProjectIcon iconOf(String title) => tester.widget<ProjectIcon>(
+        find.descendant(of: rowOf(title), matching: find.byType(ProjectIcon)),
+      );
+      expect(iconOf('Call the plumber').hexColor, '1973ff');
+      expect(iconOf('Buy seeds').hexColor, '');
+      expect(
+        find.descendant(of: rowOf('–'), matching: find.byType(ProjectIcon)),
+        findsNothing,
+      );
+      final icon = find.descendant(
+        of: rowOf('Call the plumber'),
+        matching: find.byType(ProjectIcon),
+      );
+      expect(
+        tester.getCenter(icon).dx,
+        lessThan(tester.getTopLeft(inRow('Call the plumber', 'Work')).dx),
+      );
     });
 
     testWidgets('screen readers hear the date of the deletion', (tester) async {
@@ -873,6 +911,7 @@ void main() {
         find.widgetWithText(LoadingPlaceholder, en.trashLoading),
         findsOneWidget,
       );
+      expectCentred(tester, find.byType(LoadingPlaceholder));
       expect(
         tester
             .widget<IconButton>(
@@ -899,6 +938,7 @@ void main() {
         tester.widget<DataFailureCard>(find.byType(DataFailureCard)).stale,
         isFalse,
       );
+      expectCentred(tester, find.byType(DataFailureCard));
       harness.data.trash.failures.remove('tasks');
       await tester.tap(find.text(en.retry));
       await tester.pumpAndSettle();
@@ -1017,10 +1057,15 @@ void main() {
       );
       expect(find.text(en.trashTasksEmptyBody), findsOneWidget);
       expect(emptyBin(), findsNothing);
+      expectCentred(tester, find.byType(EmptyState));
       await openProjects(tester);
       expect(
         find.widgetWithText(EmptyState, en.trashProjectsEmptyTitle),
         findsOneWidget,
+      );
+      expectCentred(
+        tester,
+        find.widgetWithText(EmptyState, en.trashProjectsEmptyTitle),
       );
       expect(find.text(en.trashProjectsEmptyBody), findsOneWidget);
       expect(emptyBin(), findsNothing);

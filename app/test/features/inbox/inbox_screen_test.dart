@@ -10,6 +10,7 @@ import 'package:vikunja_mobile/app/router/app_router.dart';
 import 'package:vikunja_mobile/core/auth/session_manager.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/features/accounts/application/account_switcher.dart';
+import 'package:vikunja_mobile/features/common/presentation/announce.dart';
 import 'package:vikunja_mobile/features/common/presentation/data_failure_card.dart';
 import 'package:vikunja_mobile/features/inbox/presentation/inbox_button.dart';
 import 'package:vikunja_mobile/features/inbox/presentation/inbox_row.dart';
@@ -19,6 +20,7 @@ import 'package:vikunja_mobile/features/sync/presentation/offline_notice.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_detail_sheet.dart';
 import 'package:vikunja_mobile/features/teams/presentation/team_page.dart';
 
+import '../../helpers/announcer_region.dart';
 import '../../helpers/label_user_fakes.dart';
 import '../../helpers/large_screens.dart';
 import '../../helpers/pump_app.dart';
@@ -116,6 +118,13 @@ void main() {
       containerOf(tester).read(appRouterProvider).state.matchedLocation;
 
   final commentText = en.inboxCommented('Anna Example', 'Water the plants');
+
+  IconButton markAll(WidgetTester tester) => tester.widget<IconButton>(
+    find.ancestor(
+      of: inInbox(find.byTooltip(en.inboxMarkAllRead)),
+      matching: find.byType(IconButton),
+    ),
+  );
 
   group('the bell', () {
     testWidgets('shows the unread count and names it', (tester) async {
@@ -395,8 +404,8 @@ void main() {
 
       expect(data.activity.markedRead, isEmpty);
       expect(data.resolver.resolved, isEmpty);
-      expect(find.text(en.inboxTaskWasDeleted), findsOneWidget);
-      expect(find.text(en.inboxTaskNotLocal), findsNothing);
+      expect(find.text(en.taskOpenNotFound), findsOneWidget);
+      expect(find.text(en.taskEditGoneBody), findsNothing);
     });
 
     group('on a deleted task on a server with the bin', () {
@@ -441,7 +450,7 @@ void main() {
         expect(data.resolver.serverReads, [99]);
         expect(data.resolver.resolved, isEmpty);
         expect(inSheet('Old chore'), findsOneWidget);
-        expect(find.text(en.inboxTaskWasDeleted), findsNothing);
+        expect(find.text(en.taskOpenNotFound), findsNothing);
       });
 
       testWidgets('says the task is in the bin and offers Restore, which '
@@ -457,7 +466,7 @@ void main() {
         expect(data.resolver.serverReads, [99]);
         expect(find.byType(TaskDetailSheet), findsNothing);
         expect(find.text(en.taskOpenInTrash), findsOneWidget);
-        expect(find.text(en.inboxTaskWasDeleted), findsNothing);
+        expect(find.text(en.taskOpenNotFound), findsNothing);
 
         await tester.tap(find.text(en.trashRestore));
         await tester.pumpAndSettle();
@@ -505,8 +514,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(data.resolver.resolved, isEmpty);
-        expect(find.text(en.inboxTaskWasDeleted), findsOneWidget);
-        expect(find.text(en.inboxTaskNotLocal), findsNothing);
+        expect(find.text(en.taskOpenNotFound), findsOneWidget);
+        expect(find.text(en.taskEditGoneBody), findsNothing);
       });
 
       for (final failure in [
@@ -521,7 +530,7 @@ void main() {
           await tapDeleted(tester);
 
           expect(data.resolver.serverReads, [99]);
-          expect(find.text(en.inboxTaskWasDeleted), findsOneWidget);
+          expect(find.text(en.taskOpenNotFound), findsOneWidget);
           expect(find.text(en.taskOpening), findsNothing);
           expect(find.byType(TaskDetailSheet), findsNothing);
         });
@@ -671,39 +680,60 @@ void main() {
       inInbox(find.text(en.inboxReminder('Water the plants'))),
       findsOneWidget,
     );
-    await tester.tap(find.byTooltip(en.moreActions));
-    await tester.pumpAndSettle();
-    final entry = tester.widget<PopupMenuItem<Object?>>(
-      find.ancestor(
-        of: find.text(en.inboxMarkAllRead),
-        matching: find.byWidgetPredicate((widget) => widget is PopupMenuItem),
-      ),
-    );
-    expect(entry.enabled, isTrue);
+    expect(markAll(tester).onPressed, isNotNull);
     semantics.dispose();
   });
 
-  testWidgets('mark all as read, then the menu entry rests', (tester) async {
+  testWidgets("Mark all as read is the app bar's button, not a menu; it "
+      'says what it did to screen readers and then rests', (tester) async {
+    useLiveRegionAnnouncements(tester);
+    final semantics = tester.ensureSemantics();
     await openInbox(tester);
+    expect(inInbox(find.byTooltip(en.moreActions)), findsNothing);
+    expect(
+      find.descendant(
+        of: inInbox(find.byType(AppBar)),
+        matching: find.byIcon(Icons.done_all),
+      ),
+      findsOneWidget,
+    );
 
-    await tester.tap(find.byTooltip(en.moreActions));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(en.inboxMarkAllRead));
+    final spoken = SpokenCount(tester, en.inboxMarkedAllRead);
+    await tester.tap(inInbox(find.byTooltip(en.inboxMarkAllRead)));
+    await spoken.frames();
     await tester.pumpAndSettle();
 
+    expect(spoken.byAnnouncerRegion, 1);
     expect(data.activity.markAllReadCalls, 1);
     expect(data.activity.unreadCount, 0);
     expect(inInbox(find.byType(InboxButton)), findsNothing);
+    expect(markAll(tester).onPressed, isNull);
+    await tester.pump(AnnouncerHost.clearAfter);
+    semantics.dispose();
+  });
 
-    await tester.tap(find.byTooltip(en.moreActions));
-    await tester.pumpAndSettle();
-    final entry = tester.widget<PopupMenuItem<Object?>>(
-      find.ancestor(
-        of: find.text(en.inboxMarkAllRead),
-        matching: find.byWidgetPredicate((widget) => widget is PopupMenuItem),
+  testWidgets('Mark all as read that cannot be stored says so in a snackbar '
+      'and announces nothing', (tester) async {
+    useLiveRegionAnnouncements(tester);
+    final semantics = tester.ensureSemantics();
+    data.activity.markAllReadFailure = Exception('disk full');
+    await openInbox(tester);
+
+    final done = SpokenCount(tester, en.inboxMarkedAllRead);
+    await tester.tap(inInbox(find.byTooltip(en.inboxMarkAllRead)));
+    await done.frames();
+
+    expect(
+      find.descendant(
+        of: find.byType(SnackBar),
+        matching: find.text(en.localChangeFailed),
       ),
+      findsOneWidget,
     );
-    expect(entry.enabled, isFalse);
+    expect(done.times, 0);
+    expect(data.activity.unreadCount, greaterThan(0));
+    expect(markAll(tester).onPressed, isNotNull);
+    semantics.dispose();
   });
 
   group('pull-to-refresh', () {
@@ -833,7 +863,7 @@ void main() {
       tester
           .getRect(
             find.ancestor(
-              of: inInbox(find.byTooltip(en.moreActions)),
+              of: inInbox(find.byTooltip(en.inboxMarkAllRead)),
               matching: find.byType(IconButton),
             ),
           )

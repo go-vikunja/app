@@ -175,6 +175,66 @@ void main() {
     expect(harness.host.placed[3]?.kind, const ProjectTasksKind(3));
   });
 
+  testWidgets("the pickers take the shared pickers' insets: 16 dp, and "
+      '20 dp more for each level of subprojects', (tester) async {
+    // A phone, whose sheets take the whole width.
+    usePhoneSurface(tester);
+    await harness.pump(tester, location: AppRoutes.widgetConfigure(3));
+
+    await tapInPage(tester, en.widgetKindProject);
+    final sheet = find.byType(BottomSheet);
+    double inset(Finder finder) =>
+        tester.getTopLeft(finder).dx - tester.getTopLeft(sheet).dx;
+    Finder folderOf(String title) => find.descendant(
+      of: find.ancestor(of: find.text(title), matching: find.byType(ListTile)),
+      matching: find.byType(ProjectIcon),
+    );
+    expect(
+      inset(
+        find.descendant(of: sheet, matching: find.text(en.widgetKindProject)),
+      ),
+      16,
+    );
+    expect(inset(folderOf('Work')), 16);
+    expect(inset(folderOf('Garage Sale')), 36);
+  });
+
+  testWidgets('the preview marks an overdue due label with the error icon, '
+      'as the widget does, not by colour alone', (tester) async {
+    await harness.pump(tester);
+    final today = WidgetConfig(
+      accountId: harness.activeAccountId(tester),
+      kind: const TodayKind(),
+    );
+    harness.refresher.previews[today] = samplePreview(today, title: 'Today');
+    unawaited(harness.routerOf(tester).push(AppRoutes.widgetConfigure(12)));
+    await tester.pumpAndSettle();
+    await scrollTo(tester, find.text('Today, 17:00'));
+
+    Finder dueLine(String due) =>
+        find.ancestor(of: find.text(due), matching: find.byType(Row)).first;
+    final mark = find.descendant(
+      of: dueLine('Yesterday'),
+      matching: find.byIcon(Icons.error_outline),
+    );
+    expect(mark, findsOneWidget);
+    expect(
+      tester.widget<Icon>(mark).color,
+      Theme.of(tester.element(page)).colorScheme.error,
+    );
+    expect(
+      tester.getTopRight(mark).dx,
+      lessThan(tester.getTopLeft(find.text('Yesterday')).dx),
+    );
+    expect(
+      find.descendant(
+        of: dueLine('Today, 17:00'),
+        matching: find.byIcon(Icons.error_outline),
+      ),
+      findsNothing,
+    );
+  });
+
   testWidgets('a label and a saved filter are picked the same way', (
     tester,
   ) async {

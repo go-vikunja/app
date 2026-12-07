@@ -284,7 +284,7 @@ final class TaskDetailActions extends ChangeNotifier {
     // Gone while the dialog was up: a sync removed it, or its delete was
     // queued already. Nothing was deleted, so nothing is said to be.
     if (deletion == TaskDeletion.none) {
-      _showMessage(l10n.taskDeleteGone);
+      _showMessage(l10n.taskEditGoneBody);
       return;
     }
     final place = _place();

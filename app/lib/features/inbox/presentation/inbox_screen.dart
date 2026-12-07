@@ -17,8 +17,10 @@ import 'package:vikunja_mobile/core/repositories/activity_repository_providers.d
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/repositories/trash_repository_providers.dart';
 import 'package:vikunja_mobile/core/time/clock_tick_provider.dart';
+import 'package:vikunja_mobile/features/common/presentation/announce.dart';
 import 'package:vikunja_mobile/features/common/presentation/centered_scroll_view.dart';
 import 'package:vikunja_mobile/features/common/presentation/empty_state.dart';
+import 'package:vikunja_mobile/features/common/presentation/local_change.dart';
 import 'package:vikunja_mobile/features/common/presentation/refreshable_list.dart';
 import 'package:vikunja_mobile/features/common/presentation/screen_title.dart';
 import 'package:vikunja_mobile/features/common/presentation/section_card.dart';
@@ -28,8 +30,6 @@ import 'package:vikunja_mobile/features/inbox/presentation/inbox_row.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/open/task_opener.dart';
 
 final _log = Logger('Inbox');
-
-enum _Action { markAllRead }
 
 /// The server's notifications for the active account as this device holds
 /// them, newest first by day; a tap marks one read and opens its task
@@ -54,11 +54,16 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
       ref.read(activityRepositoryProvider)?.refresh(wholeWindow: true);
 
   Future<void> _markAllRead() async {
-    try {
-      await ref.read(activityRepositoryProvider)?.markAllRead();
-    } on Object catch (error) {
-      _log.warning('Could not mark all as read: ${error.runtimeType}');
-    }
+    final repository = ref.read(activityRepositoryProvider);
+    if (repository == null) return;
+    final said = context.l10n.inboxMarkedAllRead;
+    final announcer = Announcer.of(context);
+    final saved = await saveLocalChange(
+      context,
+      repository.markAllRead,
+      action: 'Marking all activity read',
+    );
+    if (saved) announcer.say(said);
   }
 
   Future<void> _open(ActivityItem item) async {
@@ -75,10 +80,10 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
             .read(taskOpenerProvider)
             .openDeletedInActiveAccount(
               item.taskId!,
-              gone: (l10n) => l10n.inboxTaskWasDeleted,
+              gone: (l10n) => l10n.taskOpenNotFound,
             );
       case ActivityKind.taskDeleted:
-        _showSnackBar(context.l10n.inboxTaskWasDeleted);
+        _showSnackBar(context.l10n.taskOpenNotFound);
       case ActivityKind.teamMemberAdded:
         if (item.teamId case final teamId?) {
           unawaited(GoRouter.of(context).push(AppRoutes.team(teamId)));
@@ -102,7 +107,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
   /// at the comment.
   Future<void> _openTask(int? taskId, {int? commentId}) async {
     if (taskId == null) {
-      _showSnackBar(context.l10n.inboxTaskNotLocal);
+      _showSnackBar(context.l10n.taskOpenFailed);
       return;
     }
     await ref
@@ -144,18 +149,10 @@ class _InboxScreenState extends ConsumerState<InboxScreen>
         title: ScreenTitle(l10n.activityTitle),
         actions: [
           RefreshButton(onPressed: refreshing ? null : refresh),
-          PopupMenuButton<_Action>(
-            tooltip: l10n.moreActions,
-            onSelected: (action) => switch (action) {
-              _Action.markAllRead => unawaited(_markAllRead()),
-            },
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                value: _Action.markAllRead,
-                enabled: anyUnread,
-                child: Text(l10n.inboxMarkAllRead),
-              ),
-            ],
+          IconButton(
+            onPressed: anyUnread ? () => unawaited(_markAllRead()) : null,
+            tooltip: l10n.inboxMarkAllRead,
+            icon: const Icon(Icons.done_all),
           ),
         ],
       ),

@@ -183,7 +183,7 @@ class _NotificationTapListenerState
     );
     if (!mounted || !_opener.isActive(payload.accountId)) return;
     if (found == null) {
-      await _opener.showMessage((l10n) => l10n.notificationTaskGone);
+      await _opener.showMessage((l10n) => l10n.taskEditGoneBody);
       return;
     }
     await _opener.showTask(found, commentId: commentId);

@@ -432,6 +432,11 @@ void main() {
       find.descendant(of: candidate, matching: find.text('Work')),
       findsOneWidget,
     );
+    // With its folder, as task rows show a project.
+    expect(
+      find.descendant(of: candidate, matching: find.byType(ProjectIcon)),
+      findsOneWidget,
+    );
     expect(
       find.descendant(of: candidate, matching: find.textContaining('#')),
       findsNothing,

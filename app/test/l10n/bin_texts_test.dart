@@ -20,6 +20,22 @@ void main() {
     expect(forGood, isEmpty);
   });
 
+  test('outside the trash a task that cannot be opened no longer exists or '
+      'is no longer on this device, in full sentences', () {
+    expect(en.taskOpenNotFound, 'This task no longer exists.');
+    expect(en.taskEditGoneBody, 'This task is no longer on this device.');
+    expect(en.inboxProjectNotLocal, 'This project is not on this device.');
+    for (final text in [
+      en.taskOpenInTrash,
+      en.taskOpenProjectInTrash,
+      en.taskOpenForbidden,
+      en.taskOpenOffline,
+      en.taskOpenFailed,
+    ]) {
+      expect(text, endsWith('.'));
+    }
+  });
+
   test('the restore paragraph of a project delete names the project, since '
       'it can follow the default-project paragraph', () {
     expect(en.projectTrashRestorable, startsWith('The project '));

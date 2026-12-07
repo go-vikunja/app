@@ -462,7 +462,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(TaskDetailSheet), findsOneWidget);
-    expect(inSheet(find.text(en.taskDeleteGone)), findsOneWidget);
+    expect(inSheet(find.text(en.taskEditGoneBody)), findsOneWidget);
     expect(find.text(en.taskDeleted), findsNothing);
     expect(find.text(en.undo), findsNothing);
   });

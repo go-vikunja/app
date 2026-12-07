@@ -8,6 +8,7 @@ import 'package:vikunja_mobile/core/time/clock_tick_provider.dart';
 import 'package:vikunja_mobile/features/common/presentation/project_icon.dart';
 import 'package:vikunja_mobile/features/tasks/application/account_context_providers.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/moment_formatter.dart';
+import 'package:vikunja_mobile/features/tasks/presentation/task_meta.dart';
 
 /// A task in the bin: its title, its project when this device has it, who
 /// moved it there when, and how long the server keeps it. Not tappable: a
@@ -44,7 +45,11 @@ class TrashTaskRow extends StatelessWidget {
     return _TrashRow(
       title: title,
       lines: [
-        if (project != null) Text(project.displayTitle(l10n)),
+        if (project != null)
+          ProjectMeta(
+            title: project.displayTitle(l10n),
+            hexColor: project.hexColor,
+          ),
         TrashDeletedLines(deletedAt: item.deletedAt, deletedBy: item.deletedBy),
       ],
       actions: _RowActions(

@@ -16,6 +16,7 @@ import 'package:vikunja_mobile/core/repositories/trash_repository.dart';
 import 'package:vikunja_mobile/core/repositories/trash_repository_providers.dart';
 import 'package:vikunja_mobile/core/text/project_titles.dart';
 import 'package:vikunja_mobile/features/common/presentation/announce.dart';
+import 'package:vikunja_mobile/features/common/presentation/centered_scroll_view.dart';
 import 'package:vikunja_mobile/features/common/presentation/data_failure_card.dart';
 import 'package:vikunja_mobile/features/common/presentation/empty_state.dart';
 import 'package:vikunja_mobile/features/common/presentation/latest_read.dart';
@@ -529,6 +530,36 @@ class _TrashTab extends StatelessWidget {
           _FailureCard(error: failure, stale: true, onRetry: onRetry),
     );
 
+    if (items == null || items.isEmpty) {
+      return RefreshIndicator.adaptive(
+        onRefresh: onRefresh,
+        child: CenteredScrollView(
+          key: storageKey,
+          maxWidth: ReadableWidth.list,
+          header: notice,
+          child: switch (items) {
+            null when failure != null && notice == null => Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: _FailureCard(
+                error: failure,
+                stale: false,
+                onRetry: onRetry,
+              ),
+            ),
+            null when listing.loading => LoadingPlaceholder(
+              label: l10n.trashLoading,
+            ),
+            null => const SizedBox.shrink(),
+            _ => EmptyState(
+              icon: Icons.delete_outline,
+              title: emptyTitle,
+              body: emptyBody,
+            ),
+          },
+        ),
+      );
+    }
+
     return RefreshIndicator.adaptive(
       onRefresh: onRefresh,
       child: ReadableWidth.builder(
@@ -550,45 +581,18 @@ class _TrashTab extends StatelessWidget {
                         child: notice,
                       ),
                     ),
-                  if (items == null && failure != null && notice == null)
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: _FailureCard(
-                          error: failure,
-                          stale: false,
-                          onRetry: onRetry,
-                        ),
-                      ),
-                    )
-                  else if (items == null && listing.loading)
-                    SliverToBoxAdapter(
-                      child: LoadingPlaceholder(label: l10n.trashLoading),
-                    )
-                  else if (items != null && items.isEmpty)
-                    SliverToBoxAdapter(
-                      child: EmptyState(
-                        icon: Icons.delete_outline,
-                        title: emptyTitle,
-                        body: emptyBody,
-                      ),
-                    )
-                  else if (items != null) ...[
-                    SliverToBoxAdapter(
-                      child: _EmptyBinHeader(
-                        emptying: emptying,
-                        onEmpty: onEmpty,
-                      ),
+                  SliverToBoxAdapter(
+                    child: _EmptyBinHeader(
+                      emptying: emptying,
+                      onEmpty: onEmpty,
                     ),
-                    SliverSectionCard(
-                      itemCount: items.length,
-                      itemBuilder: itemBuilder,
-                    ),
-                    if (listed?.cut ?? false)
-                      SliverToBoxAdapter(
-                        child: _CutNote(cutNote(items.length)),
-                      ),
-                  ],
+                  ),
+                  SliverSectionCard(
+                    itemCount: items.length,
+                    itemBuilder: itemBuilder,
+                  ),
+                  if (listed?.cut ?? false)
+                    SliverToBoxAdapter(child: _CutNote(cutNote(items.length))),
                 ],
               ),
             ),

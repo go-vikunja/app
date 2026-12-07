@@ -161,7 +161,7 @@ class _WidgetLinkListenerState extends ConsumerState<WidgetLinkListener> {
     );
     if (!mounted || !_opener.isActive(accountId)) return;
     if (task == null) {
-      await _opener.showMessage((l10n) => l10n.notificationTaskGone);
+      await _opener.showMessage((l10n) => l10n.taskEditGoneBody);
       return;
     }
     await _opener.showTask(task);

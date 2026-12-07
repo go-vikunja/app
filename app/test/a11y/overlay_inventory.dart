@@ -189,10 +189,6 @@ const overlayInventory = <String, OverlayCoverage>{
     'opened at 200 % in '
     'test/app/accessibility_smoke_test.dart',
   ),
-  'features/inbox/presentation/inbox_screen.dart '
-      '_InboxScreenState.build PopupMenuButton': Exempt(
-    _menuOfTextItems,
-  ),
   'features/labels/presentation/labels_page.dart '
       '_LabelRow.build PopupMenuButton': Exempt(
     '$_menuOfTextItems; opened at 200 % in '

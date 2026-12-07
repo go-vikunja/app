@@ -1821,10 +1821,6 @@
   },
   "taskDeleteDialogCancel": "Abbrechen",
   "taskDeleteDialogConfirm": "Löschen",
-  "taskDeleteGone": "Diese Aufgabe ist nicht mehr auf diesem Gerät.",
-  "@taskDeleteGone": {
-    "description": "Snackbar in the task sheet when Delete task was confirmed but the task had gone meanwhile: a sync removed it (deleted elsewhere) or its delete was already queued. Nothing was deleted."
-  },
   "taskDeleted": "Aufgabe gelöscht",
   "@taskDeleted": {
     "description": "Snackbar after a task was deleted: on servers that don't support the trash, and on servers that support it for a task whose create never reached the server or was refused. There it comes with Undo while the delete is still queued."
@@ -2608,7 +2604,6 @@
   "@inboxUnread": {
     "description": "Screen reader label of the dot on an unread notification."
   },
-  "inboxTaskNotLocal": "Diese Aufgabe ist nicht auf diesem Gerät",
   "inboxProjectNotLocal": "Dieses Projekt ist nicht auf diesem Gerät",
   "inboxSomeone": "Jemand",
   "@inboxSomeone": {
@@ -2784,10 +2779,6 @@
       }
     }
   },
-  "inboxTaskWasDeleted": "Diese Aufgabe wurde gelöscht",
-  "@inboxTaskWasDeleted": {
-    "description": "Snackbar after tapping an inbox row that says someone deleted a task."
-  },
   "inboxReminder": "Erinnerung an {task}",
   "@inboxReminder": {
     "description": "The server's own reminder notification.",
@@ -2861,7 +2852,6 @@
   "@notificationTestBody": {
     "description": "Body of the test notification sent by Send a test notification in the Notifications section of the Account tab."
   },
-  "notificationTaskGone": "Diese Aufgabe gibt es nicht mehr",
   "notificationTestReceived": "Benachrichtigungen funktionieren",
   "@notificationTestReceived": {
     "description": "Snackbar after tapping the test notification while the Account tab, which sent it, is already open."

@@ -288,7 +288,7 @@ class _UpcomingScreenState extends ConsumerState<UpcomingScreen>
                         CheckedMenuItem(
                           value: _Action.toggleWithoutDueDate,
                           checked: preferences.showWithoutDueDate,
-                          label: l10n.upcomingShowWithoutDate,
+                          label: l10n.upcomingShowWithoutDueDate,
                         ),
                       ],
                     ),
@@ -549,22 +549,34 @@ class _UpcomingSections extends StatelessWidget {
     );
     final header = [
       SliverPadding(
-        padding: onShowAllDays == null
-            ? const EdgeInsets.fromLTRB(16, 4, 16, 8)
-            : const EdgeInsets.fromLTRB(16, 0, 8, 0),
+        padding: EdgeInsetsDirectional.only(
+          start: 16,
+          end: onShowAllDays == null ? 16 : 8,
+        ),
         sliver: SliverToBoxAdapter(
-          child: switch (onShowAllDays) {
-            null => subtitleText,
-            final showAll => Row(
+          // At least as tall as All days, so that picking a day moves
+          // nothing.
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: kMinInteractiveDimension,
+            ),
+            child: Row(
               children: [
-                Expanded(child: subtitleText),
-                TextButton(
-                  onPressed: showAll,
-                  child: Text(l10n.upcomingAllDays),
+                Expanded(
+                  child: Padding(
+                    // A two-line subtitle still fits the 48 dp.
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: subtitleText,
+                  ),
                 ),
+                if (onShowAllDays case final showAll?)
+                  TextButton(
+                    onPressed: showAll,
+                    child: Text(l10n.upcomingAllDays),
+                  ),
               ],
             ),
-          },
+          ),
         ),
       ),
       if (strip case final strip?) SliverToBoxAdapter(child: strip),

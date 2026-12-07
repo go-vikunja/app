@@ -1322,7 +1322,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(sheet, findsNothing);
-    expect(find.text(en.notificationTaskGone), findsOneWidget);
+    expect(find.text(en.taskEditGoneBody), findsOneWidget);
   });
 
   testWidgets('a test notification closes an open sheet and opens the '
@@ -1578,7 +1578,7 @@ void main() {
       final shown = tester.widget<TaskDetailSheet>(sheet);
       expect(shown.task.title, 'Old chore');
       expect(shown.commentId, 12);
-      expect(find.text(en.inboxTaskNotLocal), findsNothing);
+      expect(find.text(en.taskEditGoneBody), findsNothing);
     });
 
     testWidgets('a tap for a task the server no longer has says so', (

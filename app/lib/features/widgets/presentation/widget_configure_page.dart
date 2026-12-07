@@ -611,13 +611,13 @@ class _ChoiceList extends StatelessWidget {
       itemBuilder: (context, index) {
         if (index == 0) {
           return Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: SheetTitle(title),
           );
         }
         if (choices.isEmpty) {
           return Padding(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             child: Text(empty, style: theme.textTheme.bodyMedium),
           );
         }
@@ -626,8 +626,8 @@ class _ChoiceList extends StatelessWidget {
         return ListTile(
           selected: selected,
           contentPadding: EdgeInsetsDirectional.only(
-            start: 24 + 16.0 * choice.depth.clamp(0, 4),
-            end: 24,
+            start: 16 + 20.0 * choice.depth,
+            end: 16,
           ),
           leading: switch (choice.leading) {
             null => null,
@@ -785,11 +785,28 @@ class _PreviewRow extends StatelessWidget {
                 children: [
                   Text(row.title, maxLines: 2, overflow: TextOverflow.ellipsis),
                   if (row.dueLabel case final due?)
-                    Text(
-                      due,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: dueColor,
-                      ),
+                    Row(
+                      children: [
+                        // As on the widget: overdue not by colour alone.
+                        if (row.tone == WidgetDueTone.overdue) ...[
+                          Icon(
+                            Icons.error_outline,
+                            size: MediaQuery.textScalerOf(context)
+                                .scale(12)
+                                .clamp(12, 24),
+                            color: dueColor,
+                          ),
+                          const SizedBox(width: 2),
+                        ],
+                        Flexible(
+                          child: Text(
+                            due,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: dueColor,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                 ],
               ),

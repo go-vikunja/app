@@ -5,6 +5,7 @@ import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/app/theme/app_theme.dart';
 import 'package:vikunja_mobile/app/theme/hex_color.dart';
 import 'package:vikunja_mobile/app/theme/legible_color.dart';
+import 'package:vikunja_mobile/features/common/presentation/project_icon.dart';
 import 'package:vikunja_mobile/features/common/presentation/user_avatar.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_formatting.dart';
 
@@ -286,6 +287,33 @@ class DueBadge extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A task's project: its title after its folder in its colour, an icon of
+/// [metaIconSize].
+class ProjectMeta extends StatelessWidget {
+  const new({
+    required this.title,
+    required this.hexColor,
+    this.style,
+    super.key,
+  });
+
+  final String title;
+  final String hexColor;
+
+  /// Null takes the surrounding text style.
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      ProjectIcon(hexColor: hexColor, size: metaIconSize(context)),
+      const SizedBox(width: 4),
+      Flexible(child: Text(title, style: style)),
+    ],
+  );
 }
 
 /// A task's comment count, in the primary colour with a dot on the icon

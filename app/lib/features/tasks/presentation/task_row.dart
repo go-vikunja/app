@@ -8,7 +8,6 @@ import 'package:vikunja_logic/vikunja_logic.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/features/common/presentation/avatar_stack.dart';
-import 'package:vikunja_mobile/features/common/presentation/project_icon.dart';
 import 'package:vikunja_mobile/features/projects/application/project_access.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/favourite_button.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/moment_formatter.dart';
@@ -161,13 +160,10 @@ class TaskRow extends ConsumerWidget {
     );
 
     final project = switch (summary.projectTitle) {
-      final project? => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ProjectIcon(hexColor: projectHexColor ?? '', size: iconSize),
-          const SizedBox(width: 4),
-          Flexible(child: Text(project, style: mutedSmall)),
-        ],
+      final project? => ProjectMeta(
+        title: project,
+        hexColor: projectHexColor ?? '',
+        style: mutedSmall,
       ),
       null => null,
     };

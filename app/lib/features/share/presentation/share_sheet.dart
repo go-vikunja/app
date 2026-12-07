@@ -34,6 +34,7 @@ import 'package:vikunja_mobile/features/tasks/presentation/details/attachment_ro
 import 'package:vikunja_mobile/features/tasks/presentation/pickers/picker_sheet.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/pickers/project_picker.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/rich_text/attachment_image_view.dart';
+import 'package:vikunja_mobile/features/tasks/presentation/task_meta.dart';
 
 final _log = Logger('ShareSheet');
 
@@ -571,7 +572,7 @@ class _ShareSheetState extends ConsumerState<ShareSheet> {
       for (final task in candidates)
         _TaskChoice(
           task: task,
-          projectTitle: projectsById[task.projectId]?.displayTitle(l10n),
+          project: projectsById[task.projectId],
           selected: task.id == _targetId,
           onTap: _submitting ? null : () => setState(() => _targetId = task.id),
         ),
@@ -631,17 +632,19 @@ class _TaskChoice extends StatelessWidget {
     required this.task,
     required this.selected,
     required this.onTap,
-    this.projectTitle,
+    this.project,
   });
 
   final Task task;
   final bool selected;
   final VoidCallback? onTap;
-  final String? projectTitle;
+
+  /// The task's project as stored on this device; null when it is not.
+  final Project? project;
 
   @override
   Widget build(BuildContext context) {
-    final projectTitle = this.projectTitle;
+    final project = this.project;
     return ListTile(
       contentPadding: EdgeInsets.zero,
       selected: selected,
@@ -649,7 +652,12 @@ class _TaskChoice extends StatelessWidget {
         selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
       ),
       title: Text(task.title),
-      subtitle: projectTitle == null ? null : Text(projectTitle),
+      subtitle: project == null
+          ? null
+          : ProjectMeta(
+              title: project.displayTitle(context.l10n),
+              hexColor: project.hexColor,
+            ),
       onTap: onTap,
     );
   }

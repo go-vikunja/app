@@ -186,7 +186,7 @@ void main() {
       'saved for the account', (tester) async {
     await pumpUpcoming(tester);
 
-    await toggleMenuItem(tester, en.upcomingShowWithoutDate);
+    await toggleMenuItem(tester, en.upcomingShowWithoutDueDate);
     expect(sectionTitles(tester).last, en.sectionNoDueDate);
     expect(rowTitles(tester).last, 'Someday');
     final headers = tester.widgetList<ListSectionHeader>(
@@ -239,7 +239,7 @@ void main() {
       en.selectTasks,
       en.activityButton(0),
       en.upcomingShowOverdue,
-      en.upcomingShowWithoutDate,
+      en.upcomingShowWithoutDueDate,
     ]);
   });
 
@@ -497,6 +497,72 @@ void main() {
       en.sectionTomorrow,
       'Fri, Oct 16',
     ]);
+  });
+
+  group('the subtitle row', () {
+    final range = find.text(
+      en.upcomingSubtitle(en.rangeNext7Days, 'Oct 13 – Oct 20', 3),
+    );
+    final picked = find.text(en.upcomingDaySubtitle('Wed, Oct 14', 1));
+    final strip = find.byType(DayStrip);
+    final allDays = find.widgetWithText(TextButton, en.upcomingAllDays);
+
+    double listTop(WidgetTester tester) => tester
+        .getTopLeft(
+          find.descendant(
+            of: find.byType(UpcomingScreen),
+            matching: find.byType(CustomScrollView),
+          ),
+        )
+        .dy;
+
+    double rowHeight(WidgetTester tester) =>
+        tester.getTopLeft(strip).dy - listTop(tester);
+
+    testWidgets('is 48 dp with and without a picked day, All days filling '
+        'it', (tester) async {
+      // Wide enough for either subtitle on one line in the test font.
+      useWindow(tester, androidTabletLandscape);
+      await pumpSignedInApp(tester, sync: data, now: now);
+      await openTab(tester, en.tabUpcoming);
+      expect(tester.getSize(range).height, 20);
+      expect(rowHeight(tester), kMinInteractiveDimension);
+
+      await tester.tap(day('Wed, Oct 14'));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(picked).height, 20);
+      expect(rowHeight(tester), kMinInteractiveDimension);
+      expect(tester.getSize(allDays).height, kMinInteractiveDimension);
+      expect(tester.getBottomLeft(allDays).dy, tester.getTopLeft(strip).dy);
+
+      await tester.tap(allDays);
+      await tester.pumpAndSettle();
+      expect(rowHeight(tester), kMinInteractiveDimension);
+    });
+
+    testWidgets('keeps 4 dp above and below a subtitle that wraps, two '
+        'lines within 48 dp, and picking a day and All days move neither it '
+        'nor the strip', (tester) async {
+      await pumpUpcoming(tester);
+      expect(tester.getSize(range).height, 40);
+      final top = tester.getTopLeft(strip).dy;
+      final middle = tester.getCenter(range).dy;
+      expect(tester.getTopLeft(range).dy - listTop(tester), 4);
+      expect(top - tester.getBottomLeft(range).dy, 4);
+      expect(top - listTop(tester), kMinInteractiveDimension);
+
+      await tester.tap(day('Wed, Oct 14'));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(strip).dy, top);
+      expect(tester.getCenter(picked).dy, middle);
+      expect(tester.getSize(allDays).height, kMinInteractiveDimension);
+      expect(tester.getBottomLeft(allDays).dy, lessThanOrEqualTo(top));
+
+      await tester.tap(allDays);
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(strip).dy, top);
+      expect(tester.getCenter(range).dy, middle);
+    });
   });
 
   testWidgets('a picked day shows its overdue tasks too; a day without '

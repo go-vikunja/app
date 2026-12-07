@@ -23,6 +23,9 @@ final class FakeActivityRepository implements ActivityRepository {
   /// throws.
   Exception? refreshFailure;
 
+  /// Thrown by [markAllRead] while set, as when the database fails.
+  Exception? markAllReadFailure;
+
   /// Called by [refresh] before it returns; may change [notifications].
   Future<void> Function()? onRefresh;
 
@@ -96,6 +99,7 @@ final class FakeActivityRepository implements ActivityRepository {
   @override
   Future<void> markAllRead() async {
     markAllReadCalls++;
+    if (markAllReadFailure case final failure?) throw failure;
     _notifications = [
       for (final n in _notifications)
         if (n.isRead) n else _read(n),

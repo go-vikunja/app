@@ -146,7 +146,7 @@ void main() {
       );
 
       expect(sheet, findsNothing);
-      expect(find.text(en.notificationTaskGone), findsOneWidget);
+      expect(find.text(en.taskEditGoneBody), findsOneWidget);
     });
 
     testWidgets('"+" opens the New task sheet in the widget\'s project', (
