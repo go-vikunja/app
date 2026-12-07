@@ -12,6 +12,7 @@ import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/features/common/presentation/empty_state.dart';
 import 'package:vikunja_mobile/features/common/presentation/form_parts.dart';
 import 'package:vikunja_mobile/features/common/presentation/list_section_header.dart';
+import 'package:vikunja_mobile/features/onboarding/presentation/connect/connect_header.dart';
 import 'package:vikunja_mobile/features/search/presentation/search_page.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/details/detail_section_header.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/pickers/picker_sheet.dart';
@@ -104,6 +105,28 @@ void main() {
       // Android names the route by the label; the hint of the empty field
       // follows it.
       expect(field.label.split('\n').first, en.search);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
+
+  testWidgets(
+    "the title of a page without an app bar is the page's level-1 heading, "
+    'which names the route on Android',
+    (tester) async {
+      await pumpWidgets(
+        tester,
+        const ConnectHeader(title: 'Add account', tagline: 'Another server.'),
+      );
+
+      final title = find.text('Add account');
+      expectHeading(tester, title, 1);
+      expect(
+        semanticsOf(tester, title).flagsCollection.namesRoute,
+        defaultTargetPlatform == TargetPlatform.android,
+      );
     },
     variant: const TargetPlatformVariant({
       TargetPlatform.android,

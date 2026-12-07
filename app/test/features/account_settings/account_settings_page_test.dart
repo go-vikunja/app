@@ -1232,7 +1232,7 @@ void main() {
           false;
 
       testWidgets('ask it again, as before the sign-in: Cancel opens nothing, '
-          'Continue anyway grants it and opens the page', (tester) async {
+          'Connect grants it and opens the page', (tester) async {
         await revoked(tester);
 
         await tapRow(tester, en.accountSettingsChangePassword);

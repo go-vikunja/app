@@ -50,7 +50,7 @@ void main() {
     return (tile.subtitle as Text?)?.data;
   }
 
-  group("the Account tab's Connection entry", () {
+  group("the Account tab's Connection settings entry", () {
     testWidgets('says what is stored, then what needs the user, and opens '
         'the screen', (tester) async {
       await pumpSignedInApp(tester, auth: auth);

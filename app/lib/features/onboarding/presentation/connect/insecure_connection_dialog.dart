@@ -41,7 +41,11 @@ Future<bool> confirmInsecureConnection(
         AdaptiveDialogAction(
           onPressed: () => Navigator.of(context).pop(true),
           isDestructive: true,
-          child: Text(l10n.insecureDialogContinue),
+          child: Text(
+            httpsFailed
+                ? l10n.insecureFallbackDialogContinue
+                : l10n.insecureDialogContinue,
+          ),
         ),
       ],
     ),

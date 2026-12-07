@@ -6,8 +6,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_api/vikunja_api.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/core/text/server_address_display.dart';
+import 'package:vikunja_mobile/features/common/presentation/section_card.dart';
+import 'package:vikunja_mobile/features/common/presentation/settings_section.dart';
 import 'package:vikunja_mobile/features/onboarding/presentation/connect/connect_server_screen.dart';
+import 'package:vikunja_mobile/features/onboarding/presentation/overview/server_header.dart';
 import 'package:vikunja_mobile/features/onboarding/presentation/overview/server_overview_screen.dart';
+import 'package:vikunja_mobile/features/onboarding/presentation/overview/sign_in_methods_section.dart';
 
 import '../../../helpers/fakes.dart';
 import '../../../helpers/pump_app.dart';
@@ -16,6 +20,11 @@ import '../../../helpers/server_connections.dart';
 final Finder _continueButton = find.widgetWithText(
   FilledButton,
   en.continueToSignIn,
+);
+
+final Finder _signInRows = find.descendant(
+  of: find.byType(SignInMethodsSection),
+  matching: find.byType(ListTile),
 );
 
 void _expectTexts(Iterable<String> texts, Matcher matcher) {
@@ -65,8 +74,49 @@ void main() {
       en.overviewInsecureBadge,
       en.legalImprint,
     ], findsNothing);
-    expect(find.byType(ListTile), findsOneWidget);
+    expect(_signInRows, findsOneWidget);
     expect(_continueButton, findsOneWidget);
+  });
+
+  testWidgets('its sections are drawn like the settings pages: headings and '
+      'cards line up with theirs, and each feature is a row with a 24 dp '
+      'muted icon', (tester) async {
+    useTallSurface(tester);
+    await pumpServerOverview(tester, oauthServer230());
+
+    for (final heading in [en.signInMethodsHeading, en.featuresHeading]) {
+      final section = find.ancestor(
+        of: find.text(heading),
+        matching: find.byType(SettingsSection),
+      );
+      expect(section, findsOneWidget, reason: heading);
+      expect(
+        tester.getTopLeft(find.text(heading)).dx,
+        SectionCard.headerPadding.start,
+        reason: heading,
+      );
+      final card = tester.getRect(
+        find.descendant(of: section, matching: find.byType(Material)).first,
+      );
+      expect(card.left, SectionCard.defaultMargin.left, reason: heading);
+      expect(card.right, 400 - SectionCard.defaultMargin.right);
+    }
+    expect(
+      tester.getRect(find.byType(ServerHeader)).left,
+      SectionCard.defaultMargin.left,
+    );
+
+    final row = find.widgetWithText(ListTile, en.featureComments);
+    expect(row, findsOneWidget);
+    final icon = find.descendant(of: row, matching: find.byType(Icon));
+    expect(tester.getSize(icon), const Size.square(24));
+    final glyph = tester.widget<RichText>(
+      find.descendant(of: icon, matching: find.byType(RichText)),
+    );
+    expect(
+      glyph.text.style!.color,
+      Theme.of(tester.element(row)).colorScheme.onSurfaceVariant,
+    );
   });
 
   testWidgets('2.0 server: too old for browser sign-in, even with OIDC', (
@@ -139,7 +189,7 @@ void main() {
     );
     expect(find.text(en.legalPrivacy), findsNothing);
     expect(find.text(en.signInBrowserSubtitle), findsNothing);
-    expect(find.byType(ListTile), findsOneWidget);
+    expect(_signInRows, findsOneWidget);
 
     final badges = tester
         .widgetList<Text>(find.textContaining('API v'))

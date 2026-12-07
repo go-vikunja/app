@@ -5,8 +5,8 @@ import 'package:vikunja_mobile/core/storage/preferences_store.dart';
 
 /// The plain http account that [entry], a user account over https, stands
 /// in for: the same user (id and name) on the same host and path, where the
-/// Connection page of an http address looks for https. With both signed
-/// in, every reminder comes twice.
+/// Connection settings page of an http address looks for https. With both
+/// signed in, every reminder comes twice.
 RegisteredAccount? httpTwinOf(
   Iterable<RegisteredAccount> accounts,
   RegisteredAccount entry,

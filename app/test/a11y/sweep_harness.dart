@@ -481,8 +481,9 @@ const _cardMargin = 16.0;
 
 /// A capped screen's main list spans the window beside the rail (or the
 /// project tree's column), so its margins scroll, and its boxes fill the
-/// band; an uncapped screen reaches past the list band, a screen with its
-/// own cap keeps to it; an overlay keeps to its cap.
+/// band; an uncapped screen reaches past the list band, a centred
+/// single-purpose page keeps to the narrow column; an overlay keeps to its
+/// cap.
 void _expectReadableWidths(WidgetTester tester, SweepScenario scenario) {
   switch (scenario.kind) {
     case SweepKind.route:
@@ -493,8 +494,8 @@ void _expectReadableWidths(WidgetTester tester, SweepScenario scenario) {
           _expectInBand(tester, scenario, ReadableWidth.form);
         case ReadableClass.uncapped:
           _expectPastListBand(tester, scenario);
-        case ReadableClass.ownCap:
-          _expectWithinOwnCap(tester, scenario);
+        case ReadableClass.narrowColumn:
+          _expectWithinNarrowColumn(tester, scenario);
         case null:
           return;
       }
@@ -618,10 +619,12 @@ void _expectPastListBand(WidgetTester tester, SweepScenario scenario) {
   );
 }
 
-void _expectWithinOwnCap(WidgetTester tester, SweepScenario scenario) {
-  final cap = readableOwnCaps[scenario.key]!;
+void _expectWithinNarrowColumn(WidgetTester tester, SweepScenario scenario) {
   final boxes = find
-      .descendant(of: _mainList(tester, scenario), matching: ownCapContentBoxes)
+      .descendant(
+        of: _mainList(tester, scenario),
+        matching: narrowColumnContentBoxes,
+      )
       .evaluate();
   expect(boxes, isNotEmpty, reason: scenario.key);
   final content = boxes
@@ -629,7 +632,7 @@ void _expectWithinOwnCap(WidgetTester tester, SweepScenario scenario) {
       .reduce((all, rect) => all.expandToInclude(rect));
   expect(
     content.width,
-    lessThanOrEqualTo(cap + layoutTolerance),
-    reason: '${scenario.key} keeps to its own cap',
+    lessThanOrEqualTo(ReadableWidth.narrowColumn + layoutTolerance),
+    reason: '${scenario.key} keeps to the narrow column',
   );
 }

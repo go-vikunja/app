@@ -15,6 +15,7 @@ import 'package:vikunja_mobile/core/network/network_profile_providers.dart';
 import 'package:vikunja_mobile/features/common/presentation/external_link.dart';
 import 'package:vikunja_mobile/features/common/presentation/motion.dart';
 import 'package:vikunja_mobile/features/common/presentation/screen_title.dart';
+import 'package:vikunja_mobile/features/common/presentation/section_card.dart';
 import 'package:vikunja_mobile/features/connection/presentation/browser_leg_hint.dart';
 import 'package:vikunja_mobile/features/connection/presentation/connection_settings_action.dart';
 import 'package:vikunja_mobile/features/onboarding/application/browser_sign_in_method.dart';
@@ -161,6 +162,9 @@ class _ServerOverviewScreenState extends ConsumerState<ServerOverviewScreen> {
     final signInMethod = browserSignInMethodFor(connection);
     final motd = connection.info.motd.trim();
     final legal = connection.info.legal;
+    // The sections' cards keep this margin themselves, as on the settings
+    // pages, so the other cards take it from here.
+    const margin = SectionCard.defaultMargin;
     // On short screens (landscape phones), or with text so large that the
     // buttons grow as tall, a pinned bar would leave only a strip for the
     // content, so the actions scroll with it instead.
@@ -226,53 +230,71 @@ class _ServerOverviewScreenState extends ConsumerState<ServerOverviewScreen> {
             maxWidth: ReadableWidth.form,
             builder: (_, _, inset) => ListView(
               controller: _scrollController,
-              padding: EdgeInsets.fromLTRB(16 + inset, 8, 16 + inset, 24),
+              padding: EdgeInsets.fromLTRB(inset, 8, inset, 24),
               children: [
                 if (signIn case SignInFailed(
                   :final error,
                   :final serverRoot,
                 )) ...[
-                  ConnectionErrorCard(
-                    message: describeSignInFailure(
-                      l10n,
-                      error,
-                      serverRoot: serverRoot,
-                      platform: theme.platform,
+                  Padding(
+                    padding: margin,
+                    child: ConnectionErrorCard(
+                      message: describeSignInFailure(
+                        l10n,
+                        error,
+                        serverRoot: serverRoot,
+                        platform: theme.platform,
+                      ),
+                      action: ConnectionSettingsAction.appliesTo(error)
+                          ? ConnectionSettingsAction(
+                              error: error,
+                              serverRoot: serverRoot,
+                              foreground: theme.colorScheme.onErrorContainer,
+                            )
+                          : null,
                     ),
-                    action: ConnectionSettingsAction.appliesTo(error)
-                        ? ConnectionSettingsAction(
-                            error: error,
-                            serverRoot: serverRoot,
-                            foreground: theme.colorScheme.onErrorContainer,
-                          )
-                        : null,
                   ),
                   const SizedBox(height: 20),
                 ],
-                ServerHeader(connection: connection),
+                Padding(
+                  padding: margin,
+                  child: ServerHeader(connection: connection),
+                ),
                 const SizedBox(height: 20),
-                SupportStatusCard(connection: connection),
+                Padding(
+                  padding: margin,
+                  child: SupportStatusCard(connection: connection),
+                ),
                 if (connection.info.demoModeEnabled) ...[
                   const SizedBox(height: 16),
-                  const DemoNote(),
+                  const Padding(padding: margin, child: DemoNote()),
                 ],
                 if (motd.isNotEmpty) ...[
                   const SizedBox(height: 16),
-                  MotdCard(message: motd),
+                  Padding(
+                    padding: margin,
+                    child: MotdCard(message: motd),
+                  ),
                 ],
                 if (signInMethod != null) ...[
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 8),
                   SignInMethodsSection(method: signInMethod),
                 ],
                 if (isSupported) ...[
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 8),
                   ServerFeaturesSection(connection: connection),
                 ],
                 if (LegalLinksRow.hasAny(legal)) ...[
                   const SizedBox(height: 16),
-                  LegalLinksRow(links: legal),
+                  Padding(
+                    padding: margin,
+                    child: LegalLinksRow(links: legal),
+                  ),
                 ],
-                if (!pinActions) ...[const SizedBox(height: 24), actions],
+                if (!pinActions) ...[
+                  const SizedBox(height: 24),
+                  Padding(padding: margin, child: actions),
+                ],
               ],
             ),
           ),

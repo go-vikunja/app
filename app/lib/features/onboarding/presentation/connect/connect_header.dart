@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
 
+/// The top of a page without an app bar. Its title is the page's level-1
+/// heading and, on Android, names the route, as an app bar's title does.
 class ConnectHeader extends StatelessWidget {
   const new({this.title, this.tagline, super.key});
 
@@ -26,6 +28,10 @@ class ConnectHeader extends StatelessWidget {
         Semantics(
           header: true,
           headingLevel: 1,
+          namesRoute: switch (theme.platform) {
+            TargetPlatform.iOS || TargetPlatform.macOS => null,
+            _ => true,
+          },
           child: Text(
             title ?? context.l10n.appTitle,
             style: theme.textTheme.headlineMedium,

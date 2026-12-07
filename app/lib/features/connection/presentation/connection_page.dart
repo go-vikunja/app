@@ -268,7 +268,7 @@ class _ConnectionOverviewState extends ConsumerState<_ConnectionOverview> {
           ),
         ),
       ],
-      _ => <Widget>[LoadingPlaceholder(label: l10n.connectionTitle)],
+      _ => <Widget>[LoadingPlaceholder(label: l10n.connectionLoading)],
     };
 
     return Scaffold(

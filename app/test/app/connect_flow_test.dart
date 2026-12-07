@@ -153,7 +153,7 @@ void main() {
       find.text(en.insecureFallbackDialogBody('old.example.com')),
       findsOneWidget,
     );
-    await tester.tap(find.text(en.insecureDialogContinue));
+    await tester.tap(find.text(en.insecureFallbackDialogContinue));
     await tester.pumpAndSettle();
 
     expect(find.byType(ServerOverviewScreen), findsOneWidget);

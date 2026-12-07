@@ -268,7 +268,7 @@ Forward the emulator's `localhost:34527` to the host once per emulator start, th
 adb reverse tcp:34527 tcp:34527
 ```
 
-The app uses a server over plain `http://` only after you confirm it; the permission is kept for that server address and can be revoked under Connection in the Account tab.
+The app uses a server over plain `http://` only after you confirm it; the permission is kept for that server address and can be revoked under Connection settings in the Account tab.
 
 **Crash reports** ([Diagnostics](decisions.md#diagnostics)) are only in a build made with a Sentry DSN, which the release builds take from a repository variable ([releasing.md](releasing.md#crash-reports)). Without it there is no question, no switch and no running SDK. To try them, pass a DSN as a define:
 

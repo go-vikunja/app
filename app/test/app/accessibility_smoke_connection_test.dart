@@ -222,7 +222,9 @@ void main() {
     });
 
     testWidgets('the connect screen with a certificate failure, its fix and '
-        'the connection options at 200 % in dark mode ($code)', (tester) async {
+        'the connection settings at 200 % in dark mode ($code)', (
+      tester,
+    ) async {
       useWorstCase(tester, locale);
       final l10n = lookupAppLocalizations(locale);
       final auth = AuthFakes();

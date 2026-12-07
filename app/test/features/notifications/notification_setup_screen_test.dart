@@ -4,15 +4,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
+import 'package:vikunja_mobile/app/layout/readable_width.dart';
 import 'package:vikunja_mobile/app/router/app_router.dart';
 import 'package:vikunja_mobile/core/notifications/notification_gateway.dart';
 import 'package:vikunja_mobile/core/sync/sync_status.dart';
 import 'package:vikunja_mobile/features/home/presentation/home_shell.dart';
 import 'package:vikunja_mobile/features/notifications/application/notifications_onboarding.dart';
 import 'package:vikunja_mobile/features/notifications/presentation/notification_setup_screen.dart';
+import 'package:vikunja_mobile/features/onboarding/presentation/connect/connect_header.dart';
 import 'package:vikunja_mobile/features/sync/presentation/first_sync_screen.dart';
 
 import '../../helpers/auth_fakes.dart';
+import '../../helpers/large_screens.dart';
 import '../../helpers/notification_ui_fakes.dart';
 import '../../helpers/pump_app.dart';
 import '../../helpers/server_connections.dart';
@@ -104,6 +107,19 @@ void main() {
     expect(find.text(en.notificationSetupOnlyYours), findsOneWidget);
     expect(find.text(en.notificationSetupFollowed), findsNothing);
     expect(notifications.calls('requestPermission'), 0);
+  });
+
+  testWidgets('its title names the route on Android, and its column is the '
+      'narrow one of the onboarding pages on a tablet too', (tester) async {
+    useWindow(tester, androidTabletLandscape);
+    await pumpSetup(tester);
+
+    final title = tester.getSemantics(find.text(en.notificationSetupTitle));
+    expect(title.getSemanticsData().headingLevel, 1);
+    expect(title.getSemanticsData().flagsCollection.namesRoute, isTrue);
+    final column = tester.getRect(find.byType(ConnectHeader));
+    expect(column.width, ReadableWidth.narrowColumn);
+    expect(column.center.dx, androidTabletLandscape.width / 2);
   });
 
   testWidgets('on Vikunja 2.8.0 the setup promises the tasks the user '

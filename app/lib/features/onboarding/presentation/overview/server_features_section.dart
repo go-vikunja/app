@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
+import 'package:vikunja_mobile/features/common/presentation/settings_section.dart';
 import 'package:vikunja_mobile/features/onboarding/presentation/overview/file_size_format.dart';
-import 'package:vikunja_mobile/features/onboarding/presentation/widgets/section_heading.dart';
 
 class ServerFeaturesSection extends StatelessWidget {
   const new({required this.connection, super.key});
@@ -13,24 +13,14 @@ class ServerFeaturesSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final features = _enabledFeatures(l10n);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return SettingsSection(
+      title: l10n.featuresHeading,
       children: [
-        SectionHeading(l10n.featuresHeading),
         if (features.isEmpty)
-          Text(l10n.featuresNone)
+          ListTile(title: Text(l10n.featuresNone))
         else
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Column(
-                children: [
-                  for (final (icon, label) in features)
-                    _FeatureRow(icon: icon, label: label),
-                ],
-              ),
-            ),
-          ),
+          for (final (icon, label) in features)
+            ListTile(leading: Icon(icon), title: Text(label)),
       ],
     );
   }
@@ -73,27 +63,5 @@ class ServerFeaturesSection extends StatelessWidget {
     return configured.isEmpty
         ? l10n.featureAttachments
         : l10n.featureAttachmentsWithLimit(configured);
-  }
-}
-
-class _FeatureRow extends StatelessWidget {
-  const new({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        children: [
-          Icon(icon, size: 20, color: theme.colorScheme.primary),
-          const SizedBox(width: 16),
-          Expanded(child: Text(label, style: theme.textTheme.bodyLarge)),
-        ],
-      ),
-    );
   }
 }

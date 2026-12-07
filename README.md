@@ -46,7 +46,7 @@ Vikunja is the open-source to-do app you can host yourself. The app is for every
 
 No server at hand? **Try the public demo** connects to [try.vikunja.io](https://try.vikunja.io), where you sign in with the username `demo` and the password `demo`. Everyone shares this account and it is reset now and then, so keep nothing personal there.
 
-To open a project that someone shared with you by link, paste the link into the address field or tap **Open a shared link**. If your server uses its own certificate, needs a client certificate or sits behind an access proxy, set that up under **Connection options** below the address field.
+To open a project that someone shared with you by link, paste the link into the address field or tap **Open a shared link**. If your server uses its own certificate, needs a client certificate or sits behind an access proxy, set that up under **Connection settings** below the address field.
 
 When you update from an earlier version of the app on Android, it fills in your server and tries to keep you signed in. Widgets on your home screen stay there and ask to be set up once.
 

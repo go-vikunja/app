@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
+import 'package:vikunja_mobile/app/layout/readable_width.dart';
 import 'package:vikunja_mobile/features/onboarding/application/current_server.dart';
 import 'package:vikunja_mobile/features/onboarding/presentation/connect/connect_header.dart';
 import 'package:vikunja_mobile/features/onboarding/presentation/connect/connect_server_screen.dart';
@@ -13,6 +14,7 @@ import 'package:vikunja_mobile/features/onboarding/presentation/connect/connecti
 import 'package:vikunja_mobile/features/onboarding/presentation/overview/server_overview_screen.dart';
 
 import '../../../helpers/fakes.dart';
+import '../../../helpers/large_screens.dart';
 import '../../../helpers/pump_app.dart';
 import '../../../helpers/server_connections.dart';
 
@@ -59,6 +61,40 @@ void main() {
     expect(field.enableSuggestions, isFalse);
     expect(field.autofillHints, [AutofillHints.url]);
   });
+
+  testWidgets(
+    "the app's name is the screen's heading, which names the route "
+    'on Android',
+    (tester) async {
+      await pumpVikunjaApp(tester, connector: connector);
+
+      final title = tester
+          .getSemantics(find.text(en.appTitle))
+          .getSemanticsData();
+      expect(title.headingLevel, 1);
+      expect(
+        title.flagsCollection.namesRoute,
+        defaultTargetPlatform == TargetPlatform.android,
+      );
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
+
+  for (final size in [androidSmallLandscape, androidTabletLandscape]) {
+    testWidgets('the form keeps to the narrow column of the onboarding pages, '
+        '${sizeName(size)}', (tester) async {
+      useWindow(tester, size);
+      await pumpVikunjaApp(tester, connector: connector);
+
+      final column = tester.getRect(find.byType(ConnectHeader));
+      expect(column.width, ReadableWidth.narrowColumn);
+      expect(column.center.dx, size.width / 2);
+      expect(tester.getRect(_addressField).width, ReadableWidth.narrowColumn);
+    });
+  }
 
   testWidgets('an empty address shows an inline error and does not connect', (
     tester,
@@ -472,7 +508,7 @@ void main() {
       expect(find.text(en.insecureDialogTitle), findsNothing);
       expect(containerOf(tester).read(currentServerProvider), isNull);
 
-      await tester.tap(find.text(en.insecureDialogContinue));
+      await tester.tap(find.text(en.insecureFallbackDialogContinue));
       await tester.pumpAndSettle();
 
       expect(find.byType(ServerOverviewScreen), findsOneWidget);

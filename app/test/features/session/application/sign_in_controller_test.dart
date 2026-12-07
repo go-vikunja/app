@@ -497,7 +497,7 @@ void main() {
       expect(await consented(), isFalse);
     });
 
-    test('Continue anyway grants it before the browser opens', () async {
+    test('Connect grants it before the browser opens', () async {
       final complete = completingSignIn();
       bool? consentedWhenOpened;
       auth.webAuthenticator.handler = (url, scheme) async {
@@ -513,7 +513,7 @@ void main() {
     });
 
     test('signing in again after a revoke asks again: Cancel opens nothing, '
-        'Continue anyway grants it and signs in', () async {
+        'Connect grants it and signs in', () async {
       final alice = await auth.seedAccount(
         insecureServer(),
         tokens: issueTokens(issuedAt: DateTime.now().toUtc()),

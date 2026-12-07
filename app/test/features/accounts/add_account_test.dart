@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
@@ -69,6 +70,29 @@ void main() {
       accounts.alice.id,
     );
   });
+
+  testWidgets(
+    'its title names the route on Android, as an app bar title '
+    'would',
+    (tester) async {
+      await accounts.seed(withCarol: false);
+      await accounts.pump(tester);
+      await openAddAccount(tester);
+
+      final title = tester
+          .getSemantics(find.text(en.accountAdd))
+          .getSemanticsData();
+      expect(title.headingLevel, 1);
+      expect(
+        title.flagsCollection.namesRoute,
+        defaultTargetPlatform == TargetPlatform.android,
+      );
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
 
   testWidgets('system back closes it too', (tester) async {
     await accounts.seed(withCarol: false);

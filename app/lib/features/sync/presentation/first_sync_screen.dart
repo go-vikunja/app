@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
+import 'package:vikunja_mobile/app/layout/readable_width.dart';
 import 'package:vikunja_mobile/core/auth/account_registry.dart';
 import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/core/auth/failed_without_token.dart';
@@ -114,34 +115,18 @@ class _FirstSyncScreenState extends ConsumerState<FirstSyncScreen> {
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
+                constraints: const BoxConstraints(
+                  maxWidth: ReadableWidth.narrowColumn,
+                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Image.asset(
-                      ConnectHeader.logoAsset,
-                      width: 72,
-                      height: 72,
-                      excludeFromSemantics: true,
-                    ),
-                    const SizedBox(height: 20),
-                    Semantics(
-                      header: true,
-                      headingLevel: 1,
-                      child: Text(
-                        l10n.firstSyncTitle,
-                        style: theme.textTheme.headlineMedium,
-                        textAlign: TextAlign.center,
+                    ConnectHeader(
+                      title: l10n.firstSyncTitle,
+                      tagline: l10n.firstSyncBody(
+                        displayHost(entry.connection.rootUri),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      l10n.firstSyncBody(displayHost(entry.connection.rootUri)),
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      textAlign: TextAlign.center,
                     ),
                     if (previousAppNote != null) ...[
                       const SizedBox(height: 24),

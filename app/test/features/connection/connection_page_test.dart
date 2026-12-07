@@ -10,6 +10,7 @@ import 'package:vikunja_mobile/core/network/network_profile_providers.dart';
 import 'package:vikunja_mobile/core/network/network_profiles.dart';
 import 'package:vikunja_mobile/core/network/origin_key.dart';
 import 'package:vikunja_mobile/core/sync/sync_status.dart';
+import 'package:vikunja_mobile/features/common/presentation/loading_placeholder.dart';
 import 'package:vikunja_mobile/features/connection/application/certificate_checks.dart';
 import 'package:vikunja_mobile/features/connection/presentation/certificate_page.dart';
 import 'package:vikunja_mobile/features/connection/presentation/connection_page.dart';
@@ -231,6 +232,42 @@ void main() {
 
       expect(find.text(en.connectionProfileDamagedTitle), findsNothing);
       expect(find.text(en.connectionDeviceTrust), findsOneWidget);
+    });
+
+    testWidgets('while the settings are read, the page says so under its '
+        'title', (tester) async {
+      usePhoneSurface(tester, logicalSize: const Size(360, 1400));
+      await pumpVikunjaApp(
+        tester,
+        auth: auth,
+        overrides: [
+          checks.providerOverride,
+          connectionProfileProvider(secure).overrideWith(
+            (ref) =>
+                Stream.fromFuture(Completer<ConnectionProfileState>().future),
+          ),
+        ],
+      );
+      unawaited(
+        containerOf(tester)
+            .read(appRouterProvider)
+            .push(AppRoutes.connectionFor(secure)),
+      );
+      await pumpUntil(tester, find.byType(ConnectionPage));
+      await pumpFrames(tester, 3);
+
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text(en.connectionTitle),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.widgetWithText(LoadingPlaceholder, en.connectionLoading),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel(en.connectionLoading), findsOneWidget);
     });
 
     testWidgets('settings not readable yet show the notice and Try again, '

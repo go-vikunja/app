@@ -42,6 +42,12 @@ class ReadableWidth extends StatelessWidget {
   /// Floating snackbars, with the margins beside them.
   static const snackBar = 640.0;
 
+  /// The centred column of a single-purpose page (Connect, the first sync,
+  /// notification setup, the app lock) on every window, so a plain
+  /// `ConstrainedBox` rather than [ReadableWidth] (decision log: Look and
+  /// layout).
+  static const narrowColumn = 480.0;
+
   /// Flutter's own bounds for a dialog's width, which the date and time
   /// pickers keep under the [dialog] cap.
   static const defaultDialogConstraints = BoxConstraints(minWidth: 280);

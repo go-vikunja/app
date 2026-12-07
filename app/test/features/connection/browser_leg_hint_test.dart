@@ -186,7 +186,7 @@ void main() {
     });
 
     testWidgets('an http server whose permission for unencrypted connections '
-        'was revoked asks it again; Cancel opens nothing, Continue anyway '
+        'was revoked asks it again; Cancel opens nothing, Connect '
         'grants it and opens the browser', (tester) async {
       final server = insecureServer();
       final origin = OriginKey.of(server.rootUri);

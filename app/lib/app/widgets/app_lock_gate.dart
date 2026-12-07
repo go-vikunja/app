@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
+import 'package:vikunja_mobile/app/layout/readable_width.dart';
 import 'package:vikunja_mobile/app/theme/app_theme.dart';
 import 'package:vikunja_mobile/app/theme/system_bar_style.dart';
 import 'package:vikunja_mobile/core/platform/app_backgrounding.dart';
@@ -211,7 +212,9 @@ class _LockScreen extends ConsumerWidget {
                         ),
                         child: Center(
                           child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 420),
+                            constraints: const BoxConstraints(
+                              maxWidth: ReadableWidth.narrowColumn,
+                            ),
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
@@ -263,7 +266,9 @@ class _LockScreen extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 420),
+                    constraints: const BoxConstraints(
+                      maxWidth: ReadableWidth.narrowColumn,
+                    ),
                     child: SizedBox(
                       width: double.infinity,
                       child: FilledButton.icon(

@@ -20,8 +20,8 @@ String? connectionSummary(AppLocalizations l10n, NetworkProfile? profile) {
   ].join(', ');
 }
 
-/// The Account tab's subtitle of the Connection entry: what needs the
-/// user, else what is stored.
+/// The Account tab's subtitle of the Connection settings row: what needs
+/// the user, else what is stored.
 String? connectionStatusText(
   AppLocalizations l10n,
   ConnectionProfileState state,

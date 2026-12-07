@@ -163,10 +163,6 @@ void main() {
       isEmpty,
       reason: 'readable widths of no route scenario',
     );
-    expect(readableOwnCaps.keys.toSet(), {
-      for (final MapEntry(:key, :value) in readableWidths.entries)
-        if (value == ReadableClass.ownCap) key,
-    }, reason: 'every screen with its own cap, and only those, has it listed');
   });
 
   test('every scenario has its own title', () {

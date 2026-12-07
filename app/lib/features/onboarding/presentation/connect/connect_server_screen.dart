@@ -9,6 +9,7 @@ import 'package:vikunja_api/vikunja_api.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_logic/vikunja_logic.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
+import 'package:vikunja_mobile/app/layout/readable_width.dart';
 import 'package:vikunja_mobile/app/router/app_router.dart';
 import 'package:vikunja_mobile/app/widgets/status_card.dart';
 import 'package:vikunja_mobile/core/auth/account_registry.dart';
@@ -312,7 +313,7 @@ class _ConnectServerScreenState extends ConsumerState<ConnectServerScreen> {
   void _onStateChanged(ConnectServerState? previous, ConnectServerState next) {
     switch (next) {
       // An address opened from elsewhere, such as the https offer of the
-      // Connection page.
+      // Connection settings page.
       case ConnectServerConnecting(:final input, target: ConnectTarget.server)
           when input.trim() != _address.text.trim():
         _address.text = input;
@@ -482,7 +483,9 @@ class _ConnectServerScreenState extends ConsumerState<ConnectServerScreen> {
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: EdgeInsets.fromLTRB(24, widget.adding ? 8 : 32, 24, 24),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
+              constraints: const BoxConstraints(
+                maxWidth: ReadableWidth.narrowColumn,
+              ),
               child: Form(
                 key: _formKey,
                 child: IgnorePointer(

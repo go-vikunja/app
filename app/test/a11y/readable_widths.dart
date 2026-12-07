@@ -21,8 +21,9 @@ enum ReadableClass {
   /// The board, the timeline and the description editor: the whole width.
   uncapped,
 
-  /// Onboarding and lock screens with their own, narrower cap.
-  ownCap,
+  /// Centred single-purpose pages: at most `ReadableWidth.narrowColumn` on
+  /// every window.
+  narrowColumn,
 }
 
 /// Every route scenario of the sweep, by its key. The tablet pass checks
@@ -83,16 +84,16 @@ const readableWidths = <String, ReadableClass>{
   '/home/account-settings/data-export': ReadableClass.form640,
   '/home/privacy': ReadableClass.form640,
   '/about': ReadableClass.form640,
-  '/': ReadableClass.ownCap,
+  '/': ReadableClass.narrowColumn,
   '/server': ReadableClass.form640,
   '/connection [https]': ReadableClass.form640,
   '/connection [http]': ReadableClass.form640,
   '/connection [headers]': ReadableClass.form640,
   '/connection [certificate]': ReadableClass.form640,
   '/connection [clientCertificate]': ReadableClass.form640,
-  '/sync': ReadableClass.ownCap,
-  '/notifications-setup': ReadableClass.ownCap,
-  '/home/accounts/add': ReadableClass.ownCap,
+  '/sync': ReadableClass.narrowColumn,
+  '/notifications-setup': ReadableClass.narrowColumn,
+  '/home/accounts/add': ReadableClass.narrowColumn,
   '/home/accounts/add/server': ReadableClass.form640,
 };
 
@@ -123,17 +124,8 @@ final Map<String, (Finder, String)> readableBoxOverrides = {
   ),
 };
 
-/// The cap of each `ownCap` screen, which the tablet pass checks its
-/// content against.
-const readableOwnCaps = <String, double>{
-  '/': 480,
-  '/home/accounts/add': 480,
-  '/sync': 420,
-  '/notifications-setup': 420,
-};
-
-/// The boxes of an `ownCap` screen that stay within its cap.
-final Finder ownCapContentBoxes = find.byWidgetPredicate(
+/// The boxes of a `narrowColumn` screen that stay within its cap.
+final Finder narrowColumnContentBoxes = find.byWidgetPredicate(
   (widget) =>
       widget is Text || widget is TextField || widget is ButtonStyleButton,
 );

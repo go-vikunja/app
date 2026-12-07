@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
+import 'package:vikunja_mobile/app/layout/readable_width.dart';
 import 'package:vikunja_mobile/app/router/app_router.dart';
 import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/core/auth/session_diagnostics.dart';
@@ -12,11 +13,13 @@ import 'package:vikunja_mobile/core/time/clock_provider.dart';
 import 'package:vikunja_mobile/features/common/presentation/data_failure_card.dart';
 import 'package:vikunja_mobile/features/home/presentation/home_shell.dart';
 import 'package:vikunja_mobile/features/home/presentation/reauth_banner.dart';
+import 'package:vikunja_mobile/features/onboarding/presentation/connect/connect_header.dart';
 import 'package:vikunja_mobile/features/onboarding/presentation/connect/connect_server_screen.dart';
 import 'package:vikunja_mobile/features/sync/presentation/first_sync_screen.dart';
 
 import '../../helpers/auth_fakes.dart';
 import '../../helpers/fakes.dart';
+import '../../helpers/large_screens.dart';
 import '../../helpers/pump_app.dart';
 import '../../helpers/server_connections.dart';
 import '../../helpers/sync_fakes.dart';
@@ -72,6 +75,16 @@ void main() {
     expect(data.engine.ensureInitialSyncCalls, 1);
     expect(data.engine.refreshCalls, 0);
     expect(bar(tester).value, isNull);
+  });
+
+  testWidgets('its column is the narrow one of the onboarding pages on a '
+      'tablet too', (tester) async {
+    useWindow(tester, androidTabletLandscape);
+    await pumpFirstSync(tester);
+
+    final column = tester.getRect(find.byType(ConnectHeader));
+    expect(column.width, ReadableWidth.narrowColumn);
+    expect(column.center.dx, androidTabletLandscape.width / 2);
   });
 
   testWidgets('shows the phase, the counts and the progress', (tester) async {
@@ -280,13 +293,19 @@ void main() {
   });
 
   testWidgets('the phase is one live region with the counts as its value, '
-      'and the title a heading', (tester) async {
+      'and the title a heading that names the route on Android', (
+    tester,
+  ) async {
     final semantics = tester.ensureSemantics();
     await pumpFirstSync(tester);
 
     expect(
       tester.getSemantics(find.text(en.firstSyncTitle)),
-      matchesSemantics(label: en.firstSyncTitle, isHeader: true),
+      matchesSemantics(
+        label: en.firstSyncTitle,
+        isHeader: true,
+        namesRoute: true,
+      ),
     );
     expect(
       tester.getSemantics(find.text(en.syncPhaseAccount)),

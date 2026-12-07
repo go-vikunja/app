@@ -334,7 +334,7 @@ void main() {
     expect(find.byType(ServerOverviewScreen), findsOneWidget);
   });
 
-  group('Connection options', () {
+  group('Connection settings', () {
     String optionsText(WidgetTester tester) => tester
         .widgetList<Text>(
           find.descendant(
@@ -407,9 +407,8 @@ void main() {
       expect(optionsText(tester), contains(en.connectionOptionsNeedAddress));
     });
 
-    testWidgets('mark an address with saved settings and open its screen', (
-      tester,
-    ) async {
+    testWidgets('mark an address with saved settings and open its screen, '
+        'titled as the button is named', (tester) async {
       await pump(tester);
       await profilesOver(auth)
           .trustCertificate(origin, tlsFixtureCertificate('selfsigned.pem'));
@@ -422,6 +421,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ConnectionPage), findsOneWidget);
       expect(find.text(en.connectionPinnedTitle), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text(en.connectionOptions),
+        ),
+        findsOneWidget,
+      );
     });
   });
 }

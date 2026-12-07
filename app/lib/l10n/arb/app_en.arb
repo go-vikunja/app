@@ -156,7 +156,10 @@
   "failureUnexpectedTitle": "Something went wrong",
   "failureUnexpectedExplanation": "An unexpected error occurred while connecting.",
   "failureUnexpectedSuggestion": "Try again in a moment.",
-  "insecureDialogTitle": "Unencrypted connection",
+  "insecureDialogTitle": "Connect without encryption?",
+  "@insecureDialogTitle": {
+    "description": "Title of the question before connecting to a server over plain http, whose confirm button is insecureDialogContinue."
+  },
   "insecureDialogBody": "{host} uses http:// instead of https://. Your password and tasks would travel unencrypted, and anyone on the same network could read or change them.\n\nOnly continue on a network you trust, such as your home network or a VPN.",
   "@insecureDialogBody": {
     "description": "Body of the warning before connecting to a server over plain http; host is the server's address, for example 192.168.1.20:3456.",
@@ -168,10 +171,17 @@
     }
   },
   "insecureDialogCancel": "Cancel",
-  "insecureDialogContinue": "Continue anyway",
-  "insecureFallbackDialogTitle": "No encrypted connection",
+  "insecureDialogContinue": "Connect",
+  "@insecureDialogContinue": {
+    "description": "Confirm button of the question insecureDialogTitle; allows unencrypted connections to this server address."
+  },
+  "insecureFallbackDialogContinue": "Use http://",
+  "@insecureFallbackDialogContinue": {
+    "description": "Confirm button of the question insecureFallbackDialogTitle; connects over plain http this time. Keep http:// as it is."
+  },
+  "insecureFallbackDialogTitle": "Use unencrypted http:// instead?",
   "@insecureFallbackDialogTitle": {
-    "description": "Title of the warning when an address typed without http:// or https:// could not be reached over https and the server answered over plain http instead."
+    "description": "Title of the question when an address typed without http:// or https:// could not be reached over https and the server answered over plain http instead, whose confirm button is insecureFallbackDialogContinue. Keep http:// as it is."
   },
   "insecureFallbackDialogBody": "{host} didn't answer over https://, only over unencrypted http://. If it normally uses https://, someone on this network may be blocking it.\n\nOnly continue if you know the server uses http:// and you trust this network: your password and tasks would travel unencrypted.",
   "@insecureFallbackDialogBody": {
@@ -8905,9 +8915,9 @@
   "@connectionSaveFailed": {
     "description": "Snackbar when writing the connection settings failed."
   },
-  "connectionOptions": "Connection options",
+  "connectionOptions": "Connection settings",
   "@connectionOptions": {
-    "description": "Text button under the server address field on the connect screen: certificate, client certificate and access headers for the typed address."
+    "description": "Text button under the server address field on the connect screen that opens the connection settings (certificate, client certificate and access headers) of the typed address; the same name as the page's title (connectionTitle)."
   },
   "connectionOptionsFor": "Settings for {origin}",
   "@connectionOptionsFor": {
@@ -8921,11 +8931,15 @@
   },
   "connectionOptionsSaved": "Saved settings",
   "@connectionOptionsSaved": {
-    "description": "Indicator next to Connection options when settings are stored for the typed address."
+    "description": "Indicator next to Connection settings (connectionOptions) on the connect screen when settings are stored for the typed address."
   },
-  "connectionTitle": "Connection",
+  "connectionTitle": "Connection settings",
   "@connectionTitle": {
-    "description": "Title of the connection settings screen of a server address, and the Account tab entry to it."
+    "description": "Title of the connection settings page of a server address, and the Account tab's row that opens it; the same name as the connect screen's button (connectionOptions)."
+  },
+  "connectionLoading": "Loading connection settings…",
+  "@connectionLoading": {
+    "description": "Caption under the spinner while the connection settings page reads the stored settings of a server address."
   },
   "connectionIntro": "Used by this app for every account at this address. The browser that opens the sign-in page does not use them.",
   "@connectionIntro": {
@@ -9119,19 +9133,19 @@
   },
   "connectionStatusPinMismatch": "Certificate changed",
   "@connectionStatusPinMismatch": {
-    "description": "Subtitle of the Account tab's Connection entry after the server presented another certificate."
+    "description": "Subtitle of the Account tab's Connection settings row (connectionTitle) after the server presented another certificate."
   },
   "connectionStatusNeedsReentry": "Needs re-entry",
   "@connectionStatusNeedsReentry": {
-    "description": "Subtitle of the Account tab's Connection entry when stored headers or the client certificate are missing."
+    "description": "Subtitle of the Account tab's Connection settings row (connectionTitle) when stored headers or the client certificate are missing."
   },
   "connectionStatusUnavailable": "Not available yet",
   "@connectionStatusUnavailable": {
-    "description": "Subtitle of the Account tab's Connection entry while secure storage cannot be read yet."
+    "description": "Subtitle of the Account tab's Connection settings row (connectionTitle) while secure storage cannot be read yet."
   },
   "connectionStatusDamaged": "Settings could not be read",
   "@connectionStatusDamaged": {
-    "description": "Subtitle of the Account tab's Connection entry when the stored settings are unreadable."
+    "description": "Subtitle of the Account tab's Connection settings row (connectionTitle) when the stored settings are unreadable."
   },
   "connectionNeedsReentryTitle": "Some settings need to be entered again",
   "@connectionNeedsReentryTitle": {
@@ -9825,9 +9839,9 @@
   "@actionFailureRenewalDeferred": {
     "description": "Snackbar or inline error after an action, download or search failed because the app's renewal of the sign-in had to wait for another part of the app (a background sync) that was renewing it at the same time, so the request was never sent; this is not a missing connection and the server changed nothing. The app adds failureRenewalDeferredSuggestion after it. Like failureRenewalDeferredExplanation without the server name."
   },
-  "actionFailureConnectionSettings": "This server's connection settings stopped the request. Check them under Connection on the Account tab.",
+  "actionFailureConnectionSettings": "This server's connection settings stopped the request. Check them under Connection settings on the Account tab.",
   "@actionFailureConnectionSettings": {
-    "description": "Snackbar or inline note after a change, a search or a read failed because the server's stored connection settings stopped the request: a client certificate the server refused or that is missing, unencrypted connections not allowed, or settings not available yet, incomplete or unreadable. Not a missing connection; trying again at once does not help. After a read (a task's attachments, reactions or comments, an image, the assignee search) it follows on a line of its own the note that says what could not be loaded; on the account settings and avatar pages it stands alone above the settings. Connection (connectionTitle) is the Account tab's entry to the settings."
+    "description": "Snackbar or inline note after a change, a search or a read failed because the server's stored connection settings stopped the request: a client certificate the server refused or that is missing, unencrypted connections not allowed, or settings not available yet, incomplete or unreadable. Not a missing connection; trying again at once does not help. After a read (a task's attachments, reactions or comments, an image, the assignee search) it follows on a line of its own the note that says what could not be loaded; on the account settings and avatar pages it stands alone above the settings. Connection settings (connectionTitle) is the Account tab's entry to the settings."
   },
   "attachmentFileMissing": "The file is missing from the server.",
   "@attachmentFileMissing": {
@@ -10449,11 +10463,11 @@
   },
   "connectionCleartextTrustedNetwork": "Only connect on a network you trust, such as your home network or a VPN.",
   "@connectionCleartextTrustedNetwork": {
-    "description": "On the Connection page of a plain http address, under connectionCleartextAllowedSince: the advice of the question that allowed unencrypted connections (insecureDialogBody), as everything at this address travels unencrypted."
+    "description": "On the Connection settings page of a plain http address, under connectionCleartextAllowedSince: the advice of the question that allowed unencrypted connections (insecureDialogBody), as everything at this address travels unencrypted."
   },
   "connectionOptionsNeedAddress": "Type the server address first.",
   "@connectionOptionsNeedAddress": {
-    "description": "Under Connection options (connectionOptions) on the connect screen while the address field holds no server address; the button is disabled until it does."
+    "description": "Under Connection settings (connectionOptions) on the connect screen while the address field holds no server address; the button is disabled until it does."
   },
   "aboutPrivacyPolicySummary": "The app has no server of its own: apart from crash reports you allow, it talks only to the servers you add.",
   "@aboutPrivacyPolicySummary": {
@@ -10701,7 +10715,7 @@
   },
   "connectionOptionsHttpsFirst": "The app tries https:// first",
   "@connectionOptionsHttpsFirst": {
-    "description": "Under Connection options (connectionOptions) on the connect screen, after connectionOptionsFor, while the address was typed without http:// or https://: the settings are those of the https:// address, which the app tries before http://."
+    "description": "Under Connection settings (connectionOptions) on the connect screen, after connectionOptionsFor, while the address was typed without http:// or https://: the settings are those of the https:// address, which the app tries before http://."
   },
   "newTaskSetInTitle": "Set in the title",
   "@newTaskSetInTitle": {

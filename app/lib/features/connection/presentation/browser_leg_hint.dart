@@ -104,7 +104,7 @@ ConfirmBrowserLeg browserLegConfirmation(BuildContext context, WidgetRef ref) {
 String otherSignInHostWarning(AppLocalizations l10n, OtherSignInHost host) =>
     l10n.signInOtherHostBody(host.server, host.signInPage);
 
-/// The "Unencrypted connection" question of an http server whose
+/// The "Connect without encryption?" question of an http server whose
 /// permission is missing, as when the server was added, before any other
 /// question about [leg]; every caller of the sign-in asks it first. True at
 /// once without it, false when the page is gone.

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
+import 'package:vikunja_mobile/app/layout/readable_width.dart';
 import 'package:vikunja_mobile/app/router/app_router.dart';
 import 'package:vikunja_mobile/app/theme/app_theme.dart';
 import 'package:vikunja_mobile/core/auth/auth_providers.dart';
@@ -251,6 +252,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(lockScreen, findsNothing);
       expect(device.prompts, 6);
+    });
+
+    testWidgets('keeps to the narrow column of the onboarding pages on a '
+        'tablet too', (tester) async {
+      useWindow(tester, androidTabletLandscape);
+      device.holdPrompts = true;
+      await start(tester);
+
+      final button = tester.getRect(unlockButton);
+      expect(button.width, ReadableWidth.narrowColumn);
+      expect(button.center.dx, androidTabletLandscape.width / 2);
     });
 
     testWidgets('Unlock is disabled while the system prompt is up', (

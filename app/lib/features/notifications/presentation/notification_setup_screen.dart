@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
+import 'package:vikunja_mobile/app/layout/readable_width.dart';
 import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/core/notifications/local_notification_gateway_provider.dart';
 import 'package:vikunja_mobile/core/notifications/notification_gateway.dart';
@@ -116,7 +117,6 @@ class _NotificationSetupScreenState
       ),
     );
     final l10n = context.l10n;
-    final theme = Theme.of(context);
     final (title, body) = switch (_step) {
       _Step.permission => (
         l10n.notificationSetupTitle,
@@ -134,35 +134,14 @@ class _NotificationSetupScreenState
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
+              constraints: const BoxConstraints(
+                maxWidth: ReadableWidth.narrowColumn,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Image.asset(
-                    ConnectHeader.logoAsset,
-                    width: 72,
-                    height: 72,
-                    excludeFromSemantics: true,
-                  ),
-                  const SizedBox(height: 20),
-                  Semantics(
-                    header: true,
-                    headingLevel: 1,
-                    child: Text(
-                      title,
-                      style: theme.textTheme.headlineMedium,
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    body,
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
+                  ConnectHeader(title: title, tagline: body),
                   if (_step == _Step.permission) ...[
                     const SizedBox(height: 24),
                     _Point(
