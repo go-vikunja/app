@@ -210,6 +210,67 @@ The app can send opt-in crash reports to Vikunja's Sentry, into the old app's pr
 - **Licence notices on Android:** `tool/build_android_notices.py` puts the group `io.sentry` under Sentry Java's MIT licence (`tool/android_notices/sentry.txt`), `io.sentry:sentry-native-ndk` under sentry-native's (`sentry_native.txt`) and `com.abovevacant:epitaph`, sentry-android-core's tombstone decoder, under its own (`epitaph.txt`). It adds the code that Sentry Java vendors from `tool/android_notices/sentry_third_party_notices.md`, a copy of the `META-INF/SENTRY_THIRD_PARTY_NOTICES.md` in the `io.sentry:sentry` jar, and refuses it unless its SHA-256 is the one `SENTRY_NOTICES_SHA256` records for the locked version. `--check`, which `checks.sh` and the release build run, fails while `app/assets/legal/android.md` differs from what the script writes. iOS: [licence notices](#licence-notices).
 - **Raising Sentry:** `sentry` and `sentry_flutter` are held at one exact version in `app/pubspec.yaml`. After a raise, write the locks and the verification metadata again ([Gradle's dependency verification](#gradle-dependency-verification)); copy the new jar's `SENTRY_THIRD_PARTY_NOTICES.md` over `sentry_third_party_notices.md` and record its SHA-256 in `SENTRY_NOTICES_SHA256`; compare `sentry.txt`, `sentry_native.txt` and `epitaph.txt` with the licences of the new versions at their tags; write `android.md`; on iOS, after a build has resolved the new sentry-cocoa, update `app/assets/legal/ios.md` and commit both `Package.resolved` with equal pins ([licence notices](#licence-notices)). Then go through the new versions' options against the allowlists ([Diagnostics](decisions.md#diagnostics)): Dart's integrations are an allowlist, so a new one stays off, but the Android options are set one by one, so a new one keeps Sentry's default.
 
+## Settings and scheduled runs
+
+**Repository variables** (Settings > Secrets and variables > Actions > Variables). None of them is a secret. The temporary ones are set for one release and removed again, as every release goes out with them while they stay:
+
+| Variable | Kept | Meaning |
+|---|---|---|
+| `VIKUNJA_APP_SENTRY_DSN` | permanent | The crash reports' DSN, with no spaces ([crash reports](#crash-reports)). |
+| `VIKUNJA_APP_PLAY_ROLLOUT` | permanent, optional | The share of a staged production rollout, 0.1 when unset ([the rollout](#the-rollout)). |
+| `VIKUNJA_APP_ALLOW_INCOMPLETE_GERMAN` | temporary | The tag of one patch release that may go without complete German ([a hotfix](#a-hotfix)). Delete it after the release. |
+| `VIKUNJA_APP_SKIP_WEBSITE_CHECK` | temporary | `true` while vikunja.io is down and a release cannot wait ([the website](#the-website-and-the-store-listings)). Back to `false` after the release. |
+| `VIKUNJA_APP_PLAY_CHANGES_NOT_SENT_FOR_REVIEW` | temporary | `true` when Play holds changes that must be sent for review in the Console ([when the publish job fails](#when-the-publish-job-fails)). Delete it right after. |
+| `VIKUNJA_APP_RELEASE_DRY_RUN`, `VIKUNJA_APP_IOS_JOB` | test repository only | They switch the dry-run jobs on outside go-vikunja/app ([the dry run](#the-dry-run)). They are never set in go-vikunja/app. |
+
+**Secrets** live only in the environments `release`, `crowdin` and `store-listing`, listed in [step 3](#before-the-push), step 4 and step 14 above. Nobody can read one back, so the holder of the value is the only copy besides the environment: say in the maintainers' notes which role holds which master copy, never a value.
+
+**Scheduled and manual runs.** GitHub emails a failed scheduled run to whoever last changed its schedule, so look at the Actions tab each week; it turns scheduled workflows off after 60 days without activity in a public repository (re-enable them under Actions).
+
+| Workflow | When | A failure means | What to do |
+|---|---|---|---|
+| CI | on push and pull request, Mondays 05:23 UTC | A job is red; the scheduled run skips `ios`. After a week of no change it is usually the outside world: a new advisory (`osv`), a runner image, Docker Hub limits. | Read the failing job. Fix it on `main` through a pull request; for an advisory see `osv-scanner.toml` and [Security and privacy](decisions.md#security-and-privacy), and [Gradle dependency verification](#gradle-dependency-verification) for a changed checksum. |
+| Contract matrix | nightly 02:17 UTC, on a tag, by hand | An older or newer server release answers differently from what the app expects. | Find the release in the run. Fix the app, or, if the server changed on purpose, record it in [Servers](decisions.md#servers). A release is approved only with this run green or each failure recorded ([cutting a release](#cutting-a-release) step 10). |
+| Crowdin | nightly 02:37 UTC, by hand | The token expired or is revoked; `secret-scope` found a copy of the token outside the environment; or the export came back as another build than asked for ([the workflow](#the-workflow-crowdin)). | Replace the token as [rotating and renewing](#rotating-and-renewing) says, delete the copy, or change one translation on Crowdin and run the workflow again. The pull request stays as it was. |
+| Upstream versions | Mondays 05:41 UTC | Flutter's stable release or Cronet is newer than the pin. | [Raising Flutter](#raising-flutter) or [raising Cronet](#raising-cronet). |
+| Website pages | Mondays 05:47 UTC | A vikunja.io page that the app links does not open signed out. | Tell the admin of go-vikunja/website. It fails every week until the pages are first published. |
+| Vikunja server release | Mondays 05:53 UTC | Docker Hub has a newer Vikunja release than the contract tests' image. | [A new Vikunja release](#a-new-vikunja-release). |
+| Store listing | by hand | See [the workflow](#the-workflow-store-listing). | Its section lists each refusal. |
+| Release | a `v*` tag | See [when the publish job fails](#when-the-publish-job-fails). | Never "Re-run all jobs". |
+
+## Rotating and renewing
+
+The order is always the same: the new value goes into the environment first, a reviewed commit changes `tool/ci/release_certificates.txt` where a certificate is involved, and a new tag carries both, as the jobs read the file from the tag. A run already waiting for approval carries the old `release_certificates.txt` in its tag: reject it and tag again.
+
+- **The Crowdin token** (set to expire, so the sync stops on that day): a new personal access token of a Crowdin account with the Developer role in project 462614, entered as the secret `CROWDIN_PERSONAL_TOKEN` of the environment `crowdin`, then Actions > Crowdin > Run workflow. Delete the old token in Crowdin's Account Settings > API.
+- **The Play listing's service account key:** create a new JSON key for the service account in Google Cloud (IAM & Admin > Service Accounts > Keys), enter it as `VIKUNJA_APP_PLAY_LISTING_SERVICE_ACCOUNT_JSON` of the environment `store-listing`, run the workflow, and delete the old key there and every copy of the new file ([step 13](#after-the-push)).
+- **The release's Play service account key** (`GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`) and **the dl.vikunja.io storage keys** (`S3_ACCESS_KEY`, `S3_SECRET_KEY`): the same way, in the environment `release`; the holder of the Google Cloud project or the storage creates the new key and deletes the old one afterwards. Check the next release's `publish` job: it fails at the Play or the storage step without a working key, before anything is published.
+- **The upload key** (`KEYSTORE_BASE64`, `KEY_PROPERTIES`): Play can reset a lost or leaked upload key through the Play Console, which gives a new upload certificate. Then: the new keystore in the environment, the new certificate's SHA-256 into `upload=` of `tool/ci/release_certificates.txt` in a reviewed pull request, and the key registered for [developer verification](https://developer.android.com/developer-verification/guides). While there is no separate APK key, the upload key signs the APK too: installs of earlier APKs from dl.vikunja.io and GitHub then no longer update, so say so in the release notes and in a pinned issue ([communication](#communication)).
+- **The Apple Distribution certificate** (valid for one year): create a new one as in [step 7 of the first upload](#once-before-the-first-upload), export it as a .p12, replace `VIKUNJA_APP_IOS_CERTIFICATE_BASE64` and `VIKUNJA_APP_IOS_CERTIFICATE_PASSWORD`, put its SHA-256 into `ios=`, and create the two App Store profiles again with it (step 8), replacing `VIKUNJA_APP_IOS_APP_PROFILE_BASE64` and `VIKUNJA_APP_IOS_WIDGETS_PROFILE_BASE64`. Profiles expire on their own, so renew them before then; `ios_publish.sh` prints each profile's expiry and refuses an expired one.
+- **The App Store Connect API key** (`VIKUNJA_APP_ASC_KEY_ID`, `VIKUNJA_APP_ASC_ISSUER_ID`, `VIKUNJA_APP_ASC_KEY_P8`): generate a new team key as in [step 5](#once-before-the-first-upload), replace the three secrets, then revoke the old key in App Store Connect.
+- **A leaked key or token:** revoke it at its issuer first (Crowdin, Google Cloud, App Store Connect, the storage, Apple's certificates), then rotate as above, then read the runs since the leak under Actions and the releases, stores and bucket for anything you did not publish. A leaked upload or distribution key also changes what the committed fingerprints must be, so the next real release fails until `release_certificates.txt` names the new one. Report a leak that exposed users as `SECURITY.md` says.
+
+## Withdrawing a build
+
+Nothing already installed can be taken back; a bad build is replaced by a higher version ([a hotfix](#a-hotfix), or the next beta). Meanwhile stop the spread, by channel:
+
+| Channel | How to stop it | Note |
+|---|---|---|
+| Play, production | Halt the rollout ([the rollout](#the-rollout)). | Devices that have the version keep it. |
+| Play, `beta` track | Replace it with the next beta; a version code cannot be reused or removed. | Testers get the fix as an update. |
+| TestFlight | In App Store Connect, expire the build, or remove the group's access to it. | Builds expire after 90 days anyway. |
+| App Store | Pause the phased release, then submit the fix ([the rollout](#the-rollout)). | There is no rollback. |
+| dl.vikunja.io | Delete the object from the bucket. | Never re-run the release afterwards: each step publishes again what is missing. |
+| GitHub release | Put a warning at the top of the notes; do not delete the release or the tag. | The files stay, so a re-run still matches them. |
+
+Link the issue in the notes ([communication](#communication)). Leave the files in place when the release only needs a warning: a re-run of the same tag then still matches them.
+
+## A wrong tag
+
+A release tag is never moved or deleted ([cutting a release](#cutting-a-release) step 9). Nothing is signed or published before a reviewer approves `publish` and `publish-ios`, so a tag that should not have been pushed is stopped there: open the run, Review deployments > Reject, and Cancel workflow for the rest. The tag stays, unused; the next tag carries the fix. A tag that was approved and published is a published build: [withdraw it](#withdrawing-a-build).
+
+Because "Prevent self-review" is off, one reviewer can approve their own tag. If only one reviewer is available, the release is theirs alone: read the run's summary, the Contract matrix run and the checks of [cutting a release](#cutting-a-release) before approving.
+
 ## Raising Cronet
 
 The app embeds Cronet, Chromium's network stack, which only an app update brings up to date ([threat model](threat-model.md) R34). Google publishes `org.chromium.net:cronet-bundled` a week or two after the Chrome stable release it is built from. Look at `https://dl.google.com/android/maven2/org/chromium/net/cronet-bundled/maven-metadata.xml` at each Chrome stable release and before each release of the app; the weekly workflow "Upstream versions" fails while it lists a newer version than `build.gradle.kts` pins. For a newer version:
