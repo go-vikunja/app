@@ -511,9 +511,9 @@ const _cardMargin = 16.0;
 
 /// A capped screen's main list spans the window beside the rail (or the
 /// project tree's column), so its margins scroll, and its boxes fill the
-/// band; an uncapped screen reaches past the list band, a centred
-/// single-purpose page keeps to the narrow column; an overlay keeps to its
-/// cap.
+/// band; an editor's view fills the form band; an uncapped screen reaches
+/// past the list band, a centred single-purpose page keeps to the narrow
+/// column; an overlay keeps to its cap.
 void _expectReadableWidths(WidgetTester tester, SweepScenario scenario) {
   switch (scenario.kind) {
     case SweepKind.route:
@@ -522,6 +522,8 @@ void _expectReadableWidths(WidgetTester tester, SweepScenario scenario) {
           _expectInBand(tester, scenario, ReadableWidth.list);
         case ReadableClass.form640:
           _expectInBand(tester, scenario, ReadableWidth.form);
+        case ReadableClass.editor640:
+          _expectEditorInBand(tester, scenario);
         case ReadableClass.uncapped:
           _expectPastListBand(tester, scenario);
         case ReadableClass.narrowColumn:
@@ -611,6 +613,21 @@ void _expectInBand(
     rects.map((rect) => rect.right).reduce(math.max),
     greaterThanOrEqualTo(band.right - _cardMargin - layoutTolerance),
     reason: 'the content of ${scenario.key} reaches the end of its band',
+  );
+}
+
+/// The editor's view fills the form band, with no list around it.
+void _expectEditorInBand(WidgetTester tester, SweepScenario scenario) {
+  expect(editorViewBox, findsOneWidget, reason: scenario.key);
+  expectFillsBand(
+    tester.getRect(editorViewBox),
+    readableBand(
+      tester,
+      ReadableWidth.form,
+      left: _listLeft(tester, scenario),
+      right: _listRight(tester, scenario),
+    ),
+    reason: 'the editor of ${scenario.key} fills its band',
   );
 }
 

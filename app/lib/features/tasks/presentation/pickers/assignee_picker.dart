@@ -7,7 +7,7 @@ import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/core/auth/failed_without_token.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/features/common/presentation/action_failure_text.dart';
-import 'package:vikunja_mobile/features/common/presentation/initials_avatar.dart';
+import 'package:vikunja_mobile/features/common/presentation/user_avatar.dart';
 import 'package:vikunja_mobile/features/sync/application/offline_state.dart';
 import 'package:vikunja_mobile/features/tasks/application/people_search.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/pickers/picker_sheet.dart';
@@ -273,7 +273,7 @@ class _AssigneePickerState extends ConsumerState<AssigneePicker> {
                 CheckboxListTile.adaptive(
                   value: _isSelected(user),
                   onChanged: (_) => _toggle(user),
-                  secondary: InitialsAvatar(name: user.displayName, radius: 18),
+                  secondary: UserAvatar(user: user, radius: 18),
                   title: Text(user.displayName),
                   subtitle: Text(l10n.assigneeUsername(user.username)),
                 ),

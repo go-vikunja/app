@@ -9,6 +9,10 @@ import 'package:vikunja_mobile/features/about/presentation/support_details_page.
 import 'package:vikunja_mobile/features/account_settings/presentation/account_settings_page.dart';
 import 'package:vikunja_mobile/features/account_settings/presentation/sessions_page.dart';
 import 'package:vikunja_mobile/features/common/presentation/settings_section.dart';
+import 'package:vikunja_mobile/features/description_editor/application/editor_protocol.dart';
+import 'package:vikunja_mobile/features/description_editor/presentation/description_editor_page.dart';
+import 'package:vikunja_mobile/features/description_editor/presentation/editor_toolbar.dart';
+import 'package:vikunja_mobile/features/description_editor/presentation/mention_bar.dart';
 import 'package:vikunja_mobile/features/home/presentation/account_tab.dart';
 import 'package:vikunja_mobile/features/onboarding/presentation/overview/overview_actions.dart';
 import 'package:vikunja_mobile/features/onboarding/presentation/overview/server_header.dart';
@@ -17,6 +21,7 @@ import 'package:vikunja_mobile/features/search/presentation/search_page.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/edit/task_edit_page.dart';
 
 import '../a11y/sweep_data.dart';
+import '../helpers/editor_bridge_fakes.dart';
 import '../helpers/large_screens.dart';
 import '../helpers/pump_app.dart';
 import '../helpers/server_connections.dart';
@@ -279,6 +284,61 @@ void main() {
     }
   });
 
+  group('the description editor', () {
+    for (final window in [
+      _window(iPad11Landscape),
+      _window(androidTabletPortrait),
+      _window(iPhone),
+      _window(androidLandscape),
+    ]) {
+      testWidgets('keeps its view, its toolbar buttons and the people for '
+          'an @ in the band, ${_title(window, window.page)}', (tester) async {
+        useWindow(tester, window.size);
+        final bridges = FakeEditorBridges();
+        await pumpSweepApp(tester, overrides: [bridges.override]);
+        pushTo(tester, AppRoutes.taskDescription(1));
+        await tester.pumpAndSettle();
+
+        _expectFormBand(
+          tester,
+          find.byKey(FakeEditorBridge.viewKey),
+          window.page,
+        );
+        expectFillsBand(tester.getRect(find.byType(EditorToolbar)), (
+          left: 0,
+          right: windowSize(tester).width,
+        ));
+        expect(
+          tester
+              .getTopLeft(find.widgetWithIcon(IconButton, Icons.format_bold))
+              .dx,
+          moreOrLessEquals(
+            _formBand(tester, window.page).left + 4,
+            epsilon: layoutTolerance,
+          ),
+        );
+
+        bridges.last.emit(const MentionQuery(''));
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pumpAndSettle();
+        expectFillsBand(tester.getRect(find.byType(MentionBar)), (
+          left: 0,
+          right: windowSize(tester).width,
+        ));
+        _expectFormBand(
+          tester,
+          find
+              .descendant(
+                of: find.byType(MentionBar),
+                matching: find.byType(ListTile),
+              )
+              .first,
+          window.page,
+        );
+      }, variant: TargetPlatformVariant.only(window.platform));
+    }
+  });
+
   group('the server overview', () {
     for (final (window, pinned) in [
       (_window(androidTabletLandscape), true),
@@ -374,6 +434,22 @@ void main() {
         tester,
         find.byType(TaskEditPage),
         title: find.text(en.taskEditTitle),
+        lastAction: find.widgetWithText(TextButton, en.taskEditSave),
+        actionGap: 8,
+      );
+    }, variant: android);
+
+    testWidgets('the description editor with a text action, '
+        '${_title(window, window.page)}', (tester) async {
+      useWindow(tester, window.size);
+      await pumpSweepApp(tester, overrides: [FakeEditorBridges().override]);
+      pushTo(tester, AppRoutes.taskDescription(1));
+      await tester.pumpAndSettle();
+
+      _expectAppBarInBand(
+        tester,
+        find.byType(DescriptionEditorPage),
+        title: find.text(en.descriptionEditorTitle),
         lastAction: find.widgetWithText(TextButton, en.taskEditSave),
         actionGap: 8,
       );

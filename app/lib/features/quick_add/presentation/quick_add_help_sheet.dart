@@ -14,26 +14,42 @@ Future<void> showQuickAddHelp(
   required QuickAddPrefixes prefixes,
   required DateTime now,
   bool guest = false,
-}) => showModalBottomSheet<void>(
-  context: context,
-  barrierLabel: sheetBarrierLabel(context),
-  useRootNavigator: true,
-  isScrollControlled: true,
-  useSafeArea: true,
-  showDragHandle: true,
-  builder: (context) => DraggableScrollableSheet(
-    expand: false,
-    initialChildSize: 0.75,
-    maxChildSize: 0.95,
-    builder: (context, scrollController) => QuickAddHelpSheet(
-      mode: mode,
-      prefixes: prefixes,
-      now: now,
-      guest: guest,
-      scrollController: scrollController,
-    ),
-  ),
-);
+}) {
+  Widget help(ScrollController scrollController) => QuickAddHelpSheet(
+    mode: mode,
+    prefixes: prefixes,
+    now: now,
+    guest: guest,
+    scrollController: scrollController,
+  );
+
+  switch (Theme.of(context).platform) {
+    case TargetPlatform.iOS || TargetPlatform.macOS:
+      return showReadableCupertinoSheet<void>(
+        context: context,
+        showDragHandle: true,
+        scrollableBuilder: (context, scrollController) => Material(
+          color: Theme.of(context).colorScheme.surface,
+          child: SafeArea(top: false, child: help(scrollController)),
+        ),
+      );
+    case _:
+      return showModalBottomSheet<void>(
+        context: context,
+        barrierLabel: sheetBarrierLabel(context),
+        useRootNavigator: true,
+        isScrollControlled: true,
+        useSafeArea: true,
+        showDragHandle: true,
+        builder: (context) => DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.75,
+          maxChildSize: 0.95,
+          builder: (context, scrollController) => help(scrollController),
+        ),
+      );
+  }
+}
 
 const _monthAbbreviations = [
   'jan',
@@ -135,7 +151,14 @@ class QuickAddHelpSheet extends StatelessWidget {
 
     return ListView(
       controller: scrollController,
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+      // The Cupertino sheet's drag handle is drawn in the top inset; the
+      // Material sheet has used it up.
+      padding: EdgeInsets.fromLTRB(
+        16,
+        MediaQuery.paddingOf(context).top,
+        16,
+        24,
+      ),
       children: [
         SheetTitle(l10n.quickAddHelpTitle),
         const SizedBox(height: 8),

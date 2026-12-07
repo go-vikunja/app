@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
+import 'package:vikunja_mobile/app/layout/readable_width.dart';
 import 'package:vikunja_mobile/features/attachments/application/attachment_picker.dart';
 import 'package:vikunja_mobile/features/attachments/presentation/attachment_source_items.dart';
 import 'package:vikunja_mobile/features/description_editor/application/editor_protocol.dart';
@@ -212,26 +213,29 @@ class EditorToolbar extends StatelessWidget {
           container: true,
           explicitChildNodes: true,
           label: l10n.editorToolbar,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(
-              horizontal: _padding,
-              vertical: _padding,
-            ),
-            child: Row(
-              children: [
-                for (final (index, group) in groups.indexed) ...[
-                  if (index > 0)
-                    SizedBox(
-                      height: 24,
-                      child: VerticalDivider(
-                        width: 12,
-                        color: colors.outlineVariant,
+          child: ReadableWidth.builder(
+            maxWidth: ReadableWidth.form,
+            builder: (context, _, inset) => SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.symmetric(
+                horizontal: _padding + inset,
+                vertical: _padding,
+              ),
+              child: Row(
+                children: [
+                  for (final (index, group) in groups.indexed) ...[
+                    if (index > 0)
+                      SizedBox(
+                        height: 24,
+                        child: VerticalDivider(
+                          width: 12,
+                          color: colors.outlineVariant,
+                        ),
                       ),
-                    ),
-                  ...group,
+                    ...group,
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),

@@ -7,6 +7,7 @@ import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/core/auth/session_manager.dart';
 import 'package:vikunja_mobile/core/sync/sync_status.dart';
+import 'package:vikunja_mobile/features/common/presentation/user_avatar.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/create/project_field.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/edit/task_edit_page.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/pickers/assignee_picker.dart';
@@ -72,9 +73,16 @@ void main() {
   bool ticked(WidgetTester tester, String name) =>
       tester.widget<CheckboxListTile>(row(name)).value ?? false;
 
+  List<String> avatarsIn(WidgetTester tester, Finder of) => [
+    for (final avatar in tester.widgetList<UserAvatar>(
+      find.descendant(of: of, matching: find.byType(UserAvatar)),
+    ))
+      avatar.user.username,
+  ];
+
   group('section', () {
-    testWidgets('shows initials and the display name with an unassign '
-        'button each', (tester) async {
+    testWidgets('shows the avatar, the initials until it arrives, and the '
+        'display name with an unassign button each', (tester) async {
       data.tasks.all = [
         sampleTask(id: 1, title: 'Shopping', assignees: const [carol, bob]),
       ];
@@ -82,11 +90,12 @@ void main() {
 
       final chip = find.widgetWithText(InputChip, 'Carol Writer');
       expect(chip, findsOneWidget);
+      expect(avatarsIn(tester, chip), ['carol']);
       expect(
         find.descendant(of: chip, matching: find.text('CW')),
         findsOneWidget,
       );
-      expect(find.widgetWithText(InputChip, 'bob'), findsOneWidget);
+      expect(avatarsIn(tester, find.widgetWithText(InputChip, 'bob')), ['bob']);
       expect(
         tester.getSemantics(
           find.byTooltip(en.taskEditUnassign('Carol Writer')),
@@ -124,6 +133,7 @@ void main() {
 
       expect(users.searches, [(1, '')]);
       expect(rowNames(tester), ['Carol Writer', 'Alice Example', 'bob']);
+      expect(avatarsIn(tester, picker()), ['carol', 'alice', 'bob']);
       expect(ticked(tester, 'Carol Writer'), isTrue);
       expect(inPicker(find.text('@alice')), findsOneWidget);
       expect(inPicker(find.text(en.assigneePickerOffline)), findsNothing);

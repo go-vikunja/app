@@ -8,9 +8,9 @@ import 'package:vikunja_logic/vikunja_logic.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/core/filters/search_index.dart';
 import 'package:vikunja_mobile/core/repositories/task_search_providers.dart';
-import 'package:vikunja_mobile/features/common/presentation/initials_avatar.dart';
 import 'package:vikunja_mobile/features/common/presentation/motion.dart';
 import 'package:vikunja_mobile/features/common/presentation/project_icon.dart';
+import 'package:vikunja_mobile/features/common/presentation/user_avatar.dart';
 import 'package:vikunja_mobile/features/filters/application/filter_check.dart';
 import 'package:vikunja_mobile/features/filters/application/filter_syntax.dart';
 import 'package:vikunja_mobile/features/filters/presentation/filter_error_text.dart';
@@ -655,9 +655,7 @@ class _FilterFieldState extends ConsumerState<FilterField>
             for (final user in users)
               if (fits(user.username, name: user.name))
                 _SuggestionChip(
-                  avatar: ExcludeSemantics(
-                    child: InitialsAvatar(name: user.displayName, radius: 10),
-                  ),
+                  avatar: UserAvatar(user: user, radius: 10),
                   label: user.displayName,
                   tooltip: l10n.assigneeUsername(user.username),
                   onPressed: () => insertValue(user.username),

@@ -276,6 +276,12 @@ const overlayInventory = <String, OverlayCoverage>{
     'test/app/accessibility_smoke_test.dart',
   ),
   'features/quick_add/presentation/quick_add_help_sheet.dart '
+      'showQuickAddHelp showReadableCupertinoSheet': Exempt(
+    'the same scrolling text sheet in the frame of the iOS pickers; '
+    'opened at 200 % on iOS in '
+    'test/features/quick_add/presentation/magic_composer_test.dart',
+  ),
+  'features/quick_add/presentation/quick_add_help_sheet.dart '
       'showQuickAddHelp showModalBottomSheet': Exempt(
     'a scrolling text sheet; opened at 200 % in '
     'test/app/accessibility_smoke_test.dart',

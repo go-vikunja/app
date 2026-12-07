@@ -10,6 +10,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_logic/vikunja_logic.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
+import 'package:vikunja_mobile/app/layout/readable_app_bar.dart';
+import 'package:vikunja_mobile/app/layout/readable_width.dart';
 import 'package:vikunja_mobile/app/widgets/adaptive_dialog_action.dart';
 import 'package:vikunja_mobile/core/attachments/attachment_image_providers.dart';
 import 'package:vikunja_mobile/core/repositories/attachment_repository.dart';
@@ -1266,6 +1268,7 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
 
     final content = gone
         ? CenteredScrollView(
+            maxWidth: ReadableWidth.form,
             child: switch (widget.target) {
               TaskDescriptionTarget() => EmptyState(
                 icon: Icons.search_off,
@@ -1294,44 +1297,50 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
           )
         : LayoutBuilder(
             builder: (context, constraints) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (bridge != null)
-                        KeyedSubtree(
-                          key: ObjectKey(bridge),
-                          child: bridge.buildView(context),
-                        ),
-                      if (_load case EditorLoad.failed || EditorLoad.stopped)
-                        ColoredBox(
-                          color: colors.surface,
-                          child: CenteredScrollView(
-                            child: _LoadFailure(
-                              message: _load == EditorLoad.failed
-                                  ? l10n.descriptionEditorFailed
-                                  : _copy != null
-                                  ? l10n.descriptionEditorStoppedKept
-                                  : l10n.descriptionEditorStoppedLost,
-                              action: _load == EditorLoad.stopped
-                                  ? l10n.descriptionEditorReload
-                                  : l10n.retry,
-                              onRetry: () =>
-                                  _start(_opened ?? '', restored: _copy),
+                  // A box around the view, not an inset in a scroll view:
+                  // the page in the WebView scrolls itself.
+                  child: ReadableWidth(
+                    maxWidth: ReadableWidth.form,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (bridge != null)
+                          KeyedSubtree(
+                            key: ObjectKey(bridge),
+                            child: bridge.buildView(context),
+                          ),
+                        if (_load case EditorLoad.failed || EditorLoad.stopped)
+                          ColoredBox(
+                            color: colors.surface,
+                            child: CenteredScrollView(
+                              child: _LoadFailure(
+                                message: _load == EditorLoad.failed
+                                    ? l10n.descriptionEditorFailed
+                                    : _copy != null
+                                    ? l10n.descriptionEditorStoppedKept
+                                    : l10n.descriptionEditorStoppedLost,
+                                action: _load == EditorLoad.stopped
+                                    ? l10n.descriptionEditorReload
+                                    : l10n.retry,
+                                onRetry: () =>
+                                    _start(_opened ?? '', restored: _copy),
+                              ),
+                            ),
+                          )
+                        else if (_load == EditorLoad.loading)
+                          ColoredBox(
+                            color: colors.surface,
+                            child: CenteredScrollView(
+                              child: LoadingPlaceholder(
+                                label: l10n.descriptionEditorLoading,
+                              ),
                             ),
                           ),
-                        )
-                      else if (_load == EditorLoad.loading)
-                        ColoredBox(
-                          color: colors.surface,
-                          child: CenteredScrollView(
-                            child: LoadingPlaceholder(
-                              label: l10n.descriptionEditorLoading,
-                            ),
-                          ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
                 ValueListenableBuilder(
@@ -1379,7 +1388,8 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
         }
       },
       child: Scaffold(
-        appBar: AppBar(
+        appBar: ReadableAppBar(
+          maxWidth: ReadableWidth.form,
           title: ScreenTitle(_title(l10n)),
           actions: [
             AppBarTextAction(
@@ -1410,10 +1420,13 @@ class _DescriptionEditorPageState extends ConsumerState<DescriptionEditorPage> {
         body: Column(
           children: [
             if (preparingImage)
-              PreparingFilesRow(
-                label: l10n.editorImagePreparing,
-                onCancel: _cancelImagePick,
-                padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 4, 8),
+              ReadableWidth(
+                maxWidth: ReadableWidth.form,
+                child: PreparingFilesRow(
+                  label: l10n.editorImagePreparing,
+                  onCancel: _cancelImagePick,
+                  padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 4, 8),
+                ),
               ),
             Expanded(child: content),
           ],

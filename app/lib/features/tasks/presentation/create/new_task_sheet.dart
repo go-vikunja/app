@@ -74,6 +74,8 @@ Future<void> showNewTaskSheet(
 }) {
   // Over the tab bar, not inside the tab's own navigator.
   final navigator = Navigator.of(context, rootNavigator: true);
+  // A bottom sheet on iOS too, unlike the pickers: the swipe guard drives
+  // its animation controller (decision log: Look and layout).
   final animation = BottomSheet.createAnimationController(navigator);
   return showModalBottomSheet<void>(
     context: context,

@@ -8,8 +8,8 @@ import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/core/filters/search_index.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/text/project_titles.dart';
-import 'package:vikunja_mobile/features/common/presentation/initials_avatar.dart';
 import 'package:vikunja_mobile/features/common/presentation/project_icon.dart';
+import 'package:vikunja_mobile/features/common/presentation/user_avatar.dart';
 import 'package:vikunja_mobile/features/labels/presentation/label_color_dot.dart';
 import 'package:vikunja_mobile/features/projects/application/projects_provider.dart';
 import 'package:vikunja_mobile/features/quick_add/application/known_users_provider.dart';
@@ -215,9 +215,7 @@ class _MagicSuggestionsState extends ConsumerState<MagicSuggestions> {
       for (final user in people)
         if (!_named(user.username))
           _SuggestionChip(
-            avatar: ExcludeSemantics(
-              child: InitialsAvatar(name: user.displayName, radius: 10),
-            ),
+            avatar: UserAvatar(user: user, radius: 10),
             label: user.displayName,
             tooltip: context.l10n.assigneeUsername(user.username),
             onPressed: () =>

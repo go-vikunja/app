@@ -1,13 +1,17 @@
 import 'dart:async';
 
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoSheetRoute;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
+import 'package:vikunja_mobile/app/layout/readable_sheet.dart';
 import 'package:vikunja_mobile/app/theme/legible_color.dart';
+import 'package:vikunja_mobile/app/widgets/sheet_title.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/sync/sync_status.dart';
 import 'package:vikunja_mobile/features/common/presentation/project_icon.dart';
+import 'package:vikunja_mobile/features/common/presentation/user_avatar.dart';
 import 'package:vikunja_mobile/features/labels/presentation/label_color_dot.dart';
 import 'package:vikunja_mobile/features/quick_add/application/quick_add_plan.dart';
 import 'package:vikunja_mobile/features/quick_add/presentation/magic_spans.dart';
@@ -294,6 +298,27 @@ void main() {
             )
             .hexColor,
         'ff006e',
+      );
+      expect(
+        tester
+            .widget<UserAvatar>(
+              find.descendant(
+                of: chip('Sam Example'),
+                matching: find.byType(UserAvatar),
+              ),
+            )
+            .user,
+        sam,
+      );
+      // An alarm clock, as every reminder has; the bell is Follow's.
+      expect(
+        find.descendant(
+          of: chip(
+            en.reminderBefore(en.periodDays(1), en.reminderReferenceDueDate),
+          ),
+          matching: find.byIcon(Icons.alarm),
+        ),
+        findsOneWidget,
       );
       // Compact density would shrink the chips to 40 dp.
       for (final chip in find.byType(Chip).evaluate()) {
@@ -700,6 +725,17 @@ void main() {
       await typeLine(tester, 'Ask @a');
       await tester.pump();
       expect(suggestion('Sam Example'), findsOneWidget);
+      expect(
+        tester
+            .widget<UserAvatar>(
+              find.descendant(
+                of: suggestion('Sam Example'),
+                matching: find.byType(UserAvatar),
+              ),
+            )
+            .user,
+        sam,
+      );
       expect(suggestion('Alex Doe'), findsNothing);
       expect(harness.users.searches, isEmpty);
 
@@ -825,7 +861,9 @@ void main() {
 
   group('help', () {
     testWidgets('the button at the end of the title field opens it, also '
-        'with the field empty', (tester) async {
+        'with the field empty; the title starts below the drag handle', (
+      tester,
+    ) async {
       await harness.open(tester);
 
       expect(
@@ -837,7 +875,17 @@ void main() {
       );
       await tester.tap(find.byTooltip(en.quickAddHelp));
       await tester.pumpAndSettle();
-      expect(find.byType(QuickAddHelpSheet), findsOneWidget);
+      final help = find.byType(QuickAddHelpSheet);
+      expect(help, findsOneWidget);
+      // The Material sheet's handle has its own area above the content.
+      expect(
+        tester
+            .getTopLeft(
+              find.descendant(of: help, matching: find.byType(SheetTitle)),
+            )
+            .dy,
+        tester.getTopLeft(help).dy,
+      );
     });
 
     testWidgets('help explains the syntax in the prefixes of the mode', (
@@ -935,6 +983,60 @@ void main() {
       expect(find.text(en.quickAddHelpLabelsBodyGuest('*')), findsOneWidget);
       expect(find.text(en.quickAddHelpLabelsCreated('*')), findsNothing);
     });
+
+    testWidgets('on iOS it is a Cupertino sheet like the pickers, over the '
+        'New task sheet, which stays a Material sheet; its title clears the '
+        'drag handle, at 200 % it scrolls to its end, and dragging it down '
+        'closes only the help', (tester) async {
+      useAccessibilityExtremes(tester);
+      await harness.open(tester);
+      await tester.tap(find.byTooltip(en.quickAddHelp));
+      await tester.pumpAndSettle();
+
+      final help = find.byType(QuickAddHelpSheet);
+      expect(
+        ModalRoute.of(tester.element(help)),
+        isA<CupertinoSheetRoute<void>>(),
+      );
+      expect(
+        find.ancestor(of: help, matching: find.byType(ReadableSheetWidth)),
+        findsOneWidget,
+      );
+      expect(
+        ModalRoute.of(tester.element(find.byType(NewTaskSheet))),
+        isA<ModalBottomSheetRoute<void>>(),
+      );
+      // Below the drag handle, which the sheet draws in its top 15 dp.
+      expect(
+        tester
+                .getTopLeft(
+                  find.descendant(of: help, matching: find.byType(SheetTitle)),
+                )
+                .dy -
+            tester.getTopLeft(help).dy,
+        greaterThanOrEqualTo(15),
+      );
+      final position = tester
+          .state<ScrollableState>(
+            find.descendant(of: help, matching: find.byType(Scrollable)).first,
+          )
+          .position;
+      // The list builds lazily, so its end moves while it scrolls there.
+      for (var i = 0; i < 20 && position.extentAfter > 0; i++) {
+        position.jumpTo(position.maxScrollExtent);
+        await tester.pumpAndSettle();
+      }
+      expect(position.extentAfter, 0);
+      expect(find.text(en.quickAddHelpMode('Vikunja')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      position.jumpTo(0);
+      await tester.pumpAndSettle();
+
+      await tester.drag(help, const Offset(0, 600));
+      await tester.pumpAndSettle();
+      expect(help, findsNothing);
+      expect(find.byType(NewTaskSheet), findsOneWidget);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
   });
 
   group('modes', () {

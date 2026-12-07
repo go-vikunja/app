@@ -7,6 +7,7 @@ import 'package:vikunja_mobile/app/router/app_router.dart';
 import 'package:vikunja_mobile/app/theme/app_theme.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/features/common/presentation/project_icon.dart';
+import 'package:vikunja_mobile/features/common/presentation/user_avatar.dart';
 import 'package:vikunja_mobile/features/filters/presentation/filter_field.dart';
 import 'package:vikunja_mobile/features/filters/presentation/filter_text_controller.dart';
 import 'package:vikunja_mobile/features/labels/presentation/label_color_dot.dart';
@@ -450,9 +451,8 @@ void main() {
     expect(tester.widget<ActionChip>(chip('Home')).tooltip, isNull);
   });
 
-  testWidgets('projects by title saved as ids, people by username', (
-    tester,
-  ) async {
+  testWidgets('projects by title saved as ids, people by username, shown '
+      'with their avatars', (tester) async {
     await openNewSavedFilter(tester);
 
     await type(tester, 'project = ');
@@ -462,6 +462,18 @@ void main() {
 
     await type(tester, 'project = Garden && assignees = ');
     expect(chipLabels(tester), ['Anna', 'ben']);
+    expect(
+      [
+        for (final avatar in tester.widgetList<UserAvatar>(
+          find.descendant(
+            of: find.byType(ActionChip),
+            matching: find.byType(UserAvatar),
+          ),
+        ))
+          avatar.user.username,
+      ],
+      ['anna', 'ben'],
+    );
     expect(find.byTooltip(en.assigneeUsername('anna')), findsOneWidget);
     await choose(tester, 'Anna');
     expect(filterText(tester), 'project = Garden && assignees = anna ');

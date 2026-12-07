@@ -789,7 +789,7 @@ How the code carries this out: [architecture 3](architecture.md#3-inside-the-app
 
 ### Large screens
 
-- **Widths are capped only on windows** at least 480 dp high and at least 840 dp wide or 900 dp high, so never on phones (why: every large phone in landscape is at least 840 dp wide but under 480 dp high): lists to 840 dp; forms, sheets, settings pages and snackbars to 640 dp (why for snackbars: they fit every band without a wrapper per page); dialogs to 560 dp, except Flutter's date and time pickers, which need more.
+- **Widths are capped only on windows** at least 480 dp high and at least 840 dp wide or 900 dp high, so never on phones (why: every large phone in landscape is at least 840 dp wide but under 480 dp high): lists to 840 dp; forms, the description and comment editors, sheets, settings pages and snackbars to 640 dp (why for snackbars: they fit every band without a wrapper per page); dialogs to 560 dp, except Flutter's date and time pickers, which need more.
 - **Centred single-purpose pages keep a 480 dp column on every window,** as the maintainer chose: Connect and Add account, the first sync, notification setup and the app lock, an exception to the caps (why: a centred column of one purpose reads best narrow on any window).
 - **No golden images:** layouts are checked by geometry in widget tests (why: CI renders on Linux, development on macOS).
 - **The task pane beside the list** on windows at least 840 × 480 dp, not in tabletop posture, for tasks opened in a tab other than Account; elsewhere the sheet. One pane per tab, at most 10 tasks deep, 40 % of the content within 360–480 dp.
@@ -814,6 +814,7 @@ Limits:
 - *App:* The account's `language` and `timezone` are not used for display; the device's are.
 - *App:* Windows 600–839 dp wide and 480–899 dp high (split screens in portrait) get no caps.
 - *App:* Pages over the shell cover the rail or the tab bar and get no pane.
+- *App:* On iOS the New task sheet is a Material bottom sheet under the Cupertino sheets it opens (why: its swipe guard, which brings it back up and asks before a swipe down drops what was typed, drives the bottom sheet's animation controller).
 - *Not built:* An option to hide the project tree.
 
 ## Accessibility

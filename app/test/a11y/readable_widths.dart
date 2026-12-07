@@ -18,7 +18,11 @@ enum ReadableClass {
   /// Settings, forms and detail pages: centred, at most 640.
   form640,
 
-  /// The board, the timeline and the description editor: the whole width.
+  /// The description and comment editors: their view, which scrolls
+  /// itself, centred and at most 640.
+  editor640,
+
+  /// The board and the timeline: the whole width.
   uncapped,
 
   /// Centred single-purpose pages: at most `ReadableWidth.narrowColumn` on
@@ -52,9 +56,9 @@ const readableWidths = <String, ReadableClass>{
   '/home/projects/:id [pane gantt]': ReadableClass.uncapped,
   '/home/projects/:id [pane favourites]': ReadableClass.list840,
   '/home/tasks/:id/edit': ReadableClass.form640,
-  '/home/tasks/:id/description': ReadableClass.uncapped,
-  '/home/tasks/:id/comments/:commentId/edit': ReadableClass.uncapped,
-  '/home/project/:id/description': ReadableClass.uncapped,
+  '/home/tasks/:id/description': ReadableClass.editor640,
+  '/home/tasks/:id/comments/:commentId/edit': ReadableClass.editor640,
+  '/home/project/:id/description': ReadableClass.editor640,
   '/home/project/:id/edit': ReadableClass.form640,
   '/home/project/:id/views': ReadableClass.form640,
   '/home/project/:id/share': ReadableClass.form640,
@@ -64,15 +68,15 @@ const readableWidths = <String, ReadableClass>{
   '/home/labels/new': ReadableClass.form640,
   '/home/labels/:id': ReadableClass.list840,
   '/home/labels/:id/edit': ReadableClass.form640,
-  '/home/labels/:id/description': ReadableClass.uncapped,
+  '/home/labels/:id/description': ReadableClass.editor640,
   '/home/teams': ReadableClass.form640,
   '/home/teams/:id': ReadableClass.form640,
-  '/home/teams/:id/description': ReadableClass.uncapped,
+  '/home/teams/:id/description': ReadableClass.editor640,
   '/home/trash [tasks]': ReadableClass.list840,
   '/home/trash [projects]': ReadableClass.list840,
   '/home/filters/new': ReadableClass.form640,
   '/home/filters/:id/edit': ReadableClass.form640,
-  '/home/filters/:id/description': ReadableClass.uncapped,
+  '/home/filters/:id/description': ReadableClass.editor640,
   '/home/widgets': ReadableClass.form640,
   '/home/widgets/configure': ReadableClass.form640,
   '/home/account-settings': ReadableClass.form640,
@@ -130,11 +134,11 @@ final Finder narrowColumnContentBoxes = find.byWidgetPredicate(
       widget is Text || widget is TextField || widget is ButtonStyleButton,
 );
 
-/// What takes the whole width on the `uncapped` screens: the timeline, the
-/// board and the description editor's view.
+/// What takes the whole width on the `uncapped` screens: the timeline and
+/// the board.
 final Finder uncappedContentBoxes = find.byWidgetPredicate(
-  (widget) =>
-      widget is TimelineChart ||
-      widget is ProjectBoard ||
-      widget.key == FakeEditorBridge.viewKey,
+  (widget) => widget is TimelineChart || widget is ProjectBoard,
 );
+
+/// The editor's view on the `editor640` screens.
+final Finder editorViewBox = find.byKey(FakeEditorBridge.viewKey);

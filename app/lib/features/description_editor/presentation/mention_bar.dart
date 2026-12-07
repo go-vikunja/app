@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
+import 'package:vikunja_mobile/app/layout/readable_width.dart';
 import 'package:vikunja_mobile/features/common/presentation/user_avatar.dart';
 import 'package:vikunja_mobile/features/description_editor/application/mention_suggestions.dart';
 
@@ -52,38 +53,41 @@ class MentionBar extends StatelessWidget {
                     : null,
               ),
               Flexible(
-                child: ListView(
-                  shrinkWrap: true,
-                  padding: EdgeInsets.zero,
-                  children: [
-                    if (note != null)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-                        child: Text(note, style: noteStyle),
-                      ),
-                    if (status != null)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
+                child: ReadableWidth.builder(
+                  maxWidth: ReadableWidth.form,
+                  builder: (context, _, inset) => ListView(
+                    shrinkWrap: true,
+                    padding: EdgeInsets.symmetric(horizontal: inset),
+                    children: [
+                      if (note != null)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                          child: Text(note, style: noteStyle),
                         ),
-                        child: Semantics(
-                          liveRegion: true,
-                          child: Text(status, style: noteStyle),
+                      if (status != null)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                          child: Semantics(
+                            liveRegion: true,
+                            child: Text(status, style: noteStyle),
+                          ),
                         ),
-                      ),
-                    for (final user in people)
-                      ListTile(
-                        key: ValueKey(('mention', user.username)),
-                        dense: true,
-                        leading: UserAvatar(user: user, radius: 14),
-                        title: Text(user.displayName),
-                        subtitle: user.displayName == user.username
-                            ? null
-                            : Text('@${user.username}'),
-                        onTap: () => onPick(user),
-                      ),
-                  ],
+                      for (final user in people)
+                        ListTile(
+                          key: ValueKey(('mention', user.username)),
+                          dense: true,
+                          leading: UserAvatar(user: user, radius: 14),
+                          title: Text(user.displayName),
+                          subtitle: user.displayName == user.username
+                              ? null
+                              : Text('@${user.username}'),
+                          onTap: () => onPick(user),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ],
