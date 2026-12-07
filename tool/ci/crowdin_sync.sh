@@ -194,6 +194,13 @@ restore() {
   git checkout -q HEAD -- "$1" 2>/dev/null || rm -f "$1"
 }
 
+incomplete() {
+  echo "::error title=Crowdin export incomplete::$*: Crowdin likely handed back an older build, of other languages," \
+    "instead of building the ones asked for. Nothing is taken, so the pull request stays as it is; the next run" \
+    "asks again."
+  exit 1
+}
+
 if [[ "$step" == upload ]]; then
   if ((dry_run)); then
     echo "Would upload ${ARB_DIR}/app_en.arb to the file of the Crowdin project that crowdin.yml names:" \
@@ -227,12 +234,44 @@ if [[ "$step" == download ]]; then
   rm -rf "$WORK_DIR"
   mkdir -p "${WORK_DIR}/arb"
   : >"${WORK_DIR}/dropped.txt"
+  scratch="$(mktemp -d)"
+  trap 'rm -rf "$scratch"' EXIT
+  # Crowdin may answer a build request with an older build of other languages,
+  # which the CLI takes as it comes. The CLI writes each file of the archive,
+  # unchanged ones too, so a file newer than the marker is one it held.
+  touch -t 200001020000 "${scratch}/marker"
+  find "$ARB_DIR" -type f -exec touch -t 200001010000 {} +
 
   # Every language but German first. Swiss German without its project-level
   # mapping, or any other language whose two-letter code is de or en, would
   # be written over app_de.arb or app_en.arb here (decision log: Languages).
   run_cli download translations "${download_flags[@]}" --exclude-language de
   no_symlinks
+  written="$(find "$ARB_DIR" -type f -newer "${scratch}/marker" | sed "s|^${ARB_DIR}/||")"
+  others=0
+  while IFS= read -r name; do
+    if [[ "$name" =~ $ARB_NAME && "$name" != app_de.arb && "$name" != app_en.arb ]]; then
+      others=1
+    fi
+  done <<<"$written"
+  if ((others == 0)); then
+    incomplete "The download of every language but German brought no file of another language"
+  fi
+  git ls-files -z -- "$ARB_DIR" >"${scratch}/tracked"
+  missing=()
+  while IFS= read -r -d '' path; do
+    name="${path#"${ARB_DIR}/"}"
+    if [[ "$name" =~ $ARB_NAME && "$name" != app_de.arb && "$name" != app_en.arb ]] &&
+      ! grep -qxF -- "$name" <<<"$written"; then
+      count="$(git show "HEAD:${path}" | message_count 2>/dev/null)" || count=-1
+      if [[ "$count" != 0 ]]; then
+        missing+=("$name")
+      fi
+    fi
+  done <"${scratch}/tracked"
+  if ((${#missing[@]})); then
+    incomplete "The download of every language but German lacks ${missing[*]}, which the checkout has"
+  fi
   dropped=()
   for name in app_de.arb app_en.arb; do
     if [[ -n "$(git status --porcelain -- "${ARB_DIR}/${name}")" ]]; then
@@ -242,14 +281,23 @@ if [[ "$step" == download ]]; then
   done
 
   before="$(arb_state)"
-  run_cli download translations "${download_flags[@]}" --language de
+  touch -c -t 200001010000 "${ARB_DIR}/app_de.arb"
+  run_cli download translations "${download_flags[@]}" --language de 2>&1 | tee "${scratch}/german.log"
   no_symlinks
   if [[ "$(arb_state)" != "$before" ]]; then
     fail "the download of German alone changed other files than ${ARB_DIR}/app_de.arb"
   fi
+  if [[ ! "${ARB_DIR}/app_de.arb" -nt "${scratch}/marker" ]]; then
+    incomplete "The download of German alone brought no app_de.arb"
+  fi
+  # The CLI counts, per Crowdin file, the archive's files of languages it did
+  # not ask for; Swiss German among them would have been written as app_de.arb.
+  if grep -Eq '(^|[[:space:]])- /?app/app_en\.arb \([0-9]+\)' "${scratch}/german.log"; then
+    incomplete "The download of German alone held other languages of app/app_en.arb, so its app_de.arb may be one" \
+      "of them"
+  fi
 
-  listing="$(mktemp)"
-  trap 'rm -f "$listing"' EXIT
+  listing="${scratch}/listing"
   git ls-files -z --modified --others --exclude-standard -- "$ARB_DIR" >"$listing"
   taken=()
   while IFS= read -r -d '' path; do
