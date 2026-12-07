@@ -251,6 +251,103 @@ void main() {
     );
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
+  group('a pinned header', () {
+    // Centred in a node of its own: Flutter's check skips a target at the
+    // screen's edge.
+    Widget target(String label, {double size = 48}) => Center(
+      child: Semantics(
+        container: true,
+        button: true,
+        label: label,
+        onTap: () {},
+        child: SizedBox(width: 120, height: size),
+      ),
+    );
+
+    // A 60 dp header over 48 dp rows, scrolled by 24 dp: the first row is
+    // cut to 24 dp at the header's lower edge, the fourth whole below it.
+    Widget pinnedList({double fourthRow = 48}) {
+      final controller = ScrollController(initialScrollOffset: 24);
+      addTearDown(controller.dispose);
+      return CustomScrollView(
+        controller: controller,
+        slivers: [
+          PinnedHeaderSliver(
+            child: ColoredBox(
+              color: Colors.white,
+              child: SizedBox(height: 60, child: target('Close')),
+            ),
+          ),
+          SliverList.list(
+            children: [
+              for (var row = 0; row < 20; row++)
+                target('Row $row', size: row == 3 ? fourthRow : 48),
+            ],
+          ),
+        ],
+      );
+    }
+
+    Future<void> pumpScaffold(WidgetTester tester, Widget body) async {
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: body)));
+      await tester.pump();
+    }
+
+    testWidgets('cuts a row as the edge of its list would', (tester) async {
+      await pumpScaffold(tester, pinnedList());
+
+      final flutter = await _evaluate(tester, androidTapTargetGuideline);
+      expect(flutter.passed, isFalse);
+      expect(flutter.reason, contains('"Row 0"'));
+      expect(
+        (await _evaluate(tester, sweepAndroidTapTargetGuideline)).passed,
+        isTrue,
+      );
+    });
+
+    testWidgets('leaves a small row below its edge to the check', (
+      tester,
+    ) async {
+      await pumpScaffold(tester, pinnedList(fourthRow: 30));
+
+      final evaluation = await _evaluate(
+        tester,
+        sweepAndroidTapTargetGuideline,
+      );
+      expect(evaluation.passed, isFalse);
+      expect(evaluation.reason, contains('"Row 3"'));
+      expect(evaluation.reason, isNot(contains('"Row 0"')));
+    });
+
+    testWidgets('cuts nothing in another list beside it', (tester) async {
+      await pumpScaffold(
+        tester,
+        Row(
+          children: [
+            Expanded(child: pinnedList()),
+            Expanded(
+              child: ListView(
+                children: [
+                  const SizedBox(height: 60),
+                  target('Beside', size: 30),
+                  for (var row = 0; row < 20; row++) target('Other $row'),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+
+      final evaluation = await _evaluate(
+        tester,
+        sweepAndroidTapTargetGuideline,
+      );
+      expect(evaluation.passed, isFalse);
+      expect(evaluation.reason, contains('"Beside"'));
+      expect(evaluation.reason, isNot(contains('"Row 0"')));
+    });
+  });
+
   testWidgets("Android keeps the date picker's day cells below 48 dp", (
     tester,
   ) async {

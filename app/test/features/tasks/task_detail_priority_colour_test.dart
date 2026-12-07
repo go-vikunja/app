@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/router/app_router.dart';
+import 'package:vikunja_mobile/app/theme/app_theme.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_detail_sheet.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_meta.dart';
 
@@ -30,8 +31,7 @@ void main() {
   Finder inSheet(Finder matching) =>
       find.descendant(of: find.byType(TaskDetailSheet), matching: matching);
 
-  testWidgets("the sheet draws urgent as the task's row does, and keeps the "
-      'error red for the overdue due date', (tester) async {
+  Future<void> openDetail(WidgetTester tester) async {
     usePhoneSurface(tester, logicalSize: const Size(400, 1800));
     await pumpSignedInApp(tester, sync: data, now: now);
     final context = containerOf(tester)
@@ -41,6 +41,11 @@ void main() {
         .currentContext!;
     unawaited(showTaskDetail(context, task: data.tasks.find(1)!));
     await tester.pumpAndSettle();
+  }
+
+  testWidgets("the sheet draws urgent as the task's row does, and keeps the "
+      'error red for the overdue due date', (tester) async {
+    await openDetail(tester);
 
     final name = inSheet(find.text(en.priorityUrgent));
     final colors = Theme.of(tester.element(name)).colorScheme;
@@ -58,6 +63,28 @@ void main() {
       ],
       isNotEmpty,
       reason: 'the overdue due date',
+    );
+  });
+
+  testWidgets("High's name takes the amber of the task's row, its flag the "
+      'highlight', (tester) async {
+    data.tasks.all = [
+      sampleTask(
+        id: 1,
+        title: 'File the taxes',
+      ).copyWith(priority: TaskPriority.high),
+    ];
+    await openDetail(tester);
+
+    final name = inSheet(find.text(en.priorityHigh));
+    final context = tester.element(name);
+    expect(
+      tester.widget<Text>(name).style?.color,
+      Theme.of(context).colorScheme.tertiary,
+    );
+    expect(
+      tester.widget<Icon>(inSheet(find.byIcon(Icons.flag))).color,
+      HighlightColors.of(context).highlight,
     );
   });
 }

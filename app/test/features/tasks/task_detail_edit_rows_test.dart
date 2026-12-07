@@ -112,6 +112,26 @@ void main() {
     });
   }
 
+  testWidgets('the repeat row bears the name of the field it opens', (
+    tester,
+  ) async {
+    await openDetail(tester, 1);
+
+    final row = inSheet(find.text(en.taskDetailRepeat));
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(TaskEditPage),
+        matching: find.text(en.taskDetailRepeat),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('in a project the user may only read, the rows stay text', (
     tester,
   ) async {

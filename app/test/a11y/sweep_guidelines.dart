@@ -84,12 +84,36 @@ final class _TapTargetGuideline extends MinimumTapTargetGuideline {
   bool shouldSkipNode(SemanticsNode node) {
     if (super.shouldSkipNode(node)) return true;
     if (_isReadOnlySelectableText(node)) return true;
+    if (_cutByPinnedHeader(node)) return true;
     if (_nativeRects.isEmpty) return false;
     final logical = _logicalRect(node, _pixelRatio);
     return logical.width >= wcagMinimumTarget.width &&
         logical.height >= wcagMinimumTarget.height &&
         _nativeRects.any((native) => _encloses(native, logical));
   }
+}
+
+/// Whether [node] starts at the lower edge of a header pinned at the top of
+/// a scroll view it is in, such as the task sheet's: the header cuts it as
+/// the scroll view's own edge would, where Flutter's check skips a target,
+/// and the next scroll stop sees it whole.
+bool _cutByPinnedHeader(SemanticsNode node) {
+  final top = _globalRect(node).top;
+  for (var scrolling = node.parent; scrolling != null;) {
+    final outer = scrolling.parent;
+    if (scrolling.flagsCollection.hasImplicitScrolling && outer != null) {
+      var cut = false;
+      outer.visitChildren((child) {
+        cut =
+            child.isTagged(RenderViewport.excludeFromScrolling) &&
+            (_globalRect(child).bottom - top).abs() < 1;
+        return !cut;
+      });
+      if (cut) return true;
+    }
+    scrolling = outer;
+  }
+  return false;
 }
 
 /// Read-only selectable text, e.g. the server's message of the day: WCAG

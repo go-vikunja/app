@@ -87,7 +87,7 @@ class AttachmentRow extends StatelessWidget {
         ? null
         : PopupMenuButton<AttachmentAction>(
             tooltip: l10n.attachmentOptions(name),
-            icon: const Icon(Icons.more_vert),
+            icon: Icon(Icons.adaptive.more),
             onSelected: (action) => onAction(action, _originOf(context)),
             itemBuilder: (context) => [
               for (final action in actions)

@@ -146,7 +146,7 @@ void main() {
       expectPane(tester, taskId: 1);
       final comment = inPane(find.text('Comment number 30'));
       expect(comment, findsOneWidget);
-      final list = tester.getRect(inPane(find.byType(ListView)).first);
+      final list = tester.getRect(inPane(find.byType(CustomScrollView)).first);
       expect(list.contains(tester.getCenter(comment)), isTrue);
       expect(
         tester

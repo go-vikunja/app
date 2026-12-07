@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
@@ -80,7 +81,7 @@ class ReactionChips extends ConsumerWidget {
   }
 }
 
-/// A 32 dp pill in a 48 dp tall tap target, like a Material chip.
+/// A 32 dp pill in a 48 × 48 dp tap target, like a Material chip.
 class _ChipFrame extends StatelessWidget {
   const new({
     required this.selected,
@@ -102,31 +103,60 @@ class _ChipFrame extends StatelessWidget {
         color: selected ? colors.primary : colors.outlineVariant,
       ),
     );
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-      child: Center(
-        widthFactor: 1,
-        child: Opacity(
-          opacity: enabled ? 1 : 0.6,
-          child: Material(
-            color: selected
-                ? colors.primaryContainer
-                : colors.surfaceContainerHigh,
-            shape: shape,
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: onTap,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 32),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Center(widthFactor: 1, heightFactor: 1, child: child),
+    return _TapFrame(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+        child: Center(
+          widthFactor: 1,
+          child: Opacity(
+            opacity: enabled ? 1 : 0.6,
+            child: Material(
+              color: selected
+                  ? colors.primaryContainer
+                  : colors.surfaceContainerHigh,
+              shape: shape,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onTap,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 32),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Center(
+                      widthFactor: 1,
+                      heightFactor: 1,
+                      child: child,
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Sends a tap beside the pill but inside its frame to the pill's centre,
+/// as Material's buttons and chips do, so the pill's ink shows for it too.
+class _TapFrame extends SingleChildRenderObjectWidget {
+  const new({required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderTapFrame();
+}
+
+class _RenderTapFrame extends RenderProxyBox {
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (super.hitTest(result, position: position)) return true;
+    if (!size.contains(position)) return false;
+    final center = size.center(Offset.zero);
+    return result.addWithRawTransform(
+      transform: MatrixUtils.forceToPoint(center),
+      position: center,
+      hitTest: (result, _) => super.hitTest(result, position: center),
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -1327,300 +1328,311 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
                     ? const LinearProgressIndicator()
                     : null,
               );
-              final list = ListView(
+              final rows = <Widget>[
+                InheritedFollowNote(
+                  follow: _actions.follow,
+                  taskId: task.id,
+                  projectTitles: projectTitles,
+                ),
+                const SizedBox(height: 4),
+                _Inset(
+                  child: TaskDetailTitle(
+                    task: task,
+                    onEdit: changer == null
+                        ? null
+                        : () => unawaited(_edit(task)),
+                  ),
+                ),
+                // The done button says an open task's state, unless the
+                // task is locked and the button gone.
+                if (task.done || pending || locked)
+                  _Inset(
+                    child: TaskStatusLine(done: task.done, pending: pending),
+                  ),
+                // The shell's banner is under the sheet; while the
+                // session has ended, the shell's session strip stands
+                // in for it, as a Retry could not get through.
+                if (offline && pane == null && !sessionEnded)
+                  _Inset(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: OfflineNotice(
+                        onRetry: () => _retryOffline(task.id),
+                      ),
+                    ),
+                  ),
+                if (details != null && hasReactions)
+                  _Inset(
+                    child: ReactionChips(
+                      reactions: details.reactions,
+                      offline: offline,
+                      onToggle: mayReact
+                          ? (value) =>
+                                unawaited(_actions.reactToTask(task, value))
+                          : null,
+                      onAdd: mayReact
+                          ? () => unawaited(
+                              _actions.pickThenReact(
+                                (value) => _actions.reactToTask(
+                                  task,
+                                  value,
+                                  add: true,
+                                ),
+                              ),
+                            )
+                          : null,
+                      pending: _actions.pendingTaskReactions,
+                    ),
+                  ),
+                const SizedBox(height: 12),
+                if (!locked)
+                  _Inset(
+                    child: TaskDoneButton(
+                      done: task.done,
+                      onPressed: changer == null
+                          ? null
+                          : () => unawaited(
+                              _actions.setDone(changer, task, done: !task.done),
+                            ),
+                    ),
+                  ),
+                ...attributeSection(
+                  context,
+                  task: task,
+                  formatter: formatter,
+                  now: now,
+                  onOpenLabel: _openLabel,
+                  onChangeDueDate: inPlace(
+                    (editor) => editDueDate(
+                      context,
+                      repository: editor,
+                      task: task,
+                      clock: ref.read(clockProvider),
+                      display: ref.read(displaySettingsProvider),
+                    ),
+                  ),
+                  onChangePriority: inPlace(
+                    (editor) =>
+                        editPriority(context, repository: editor, task: task),
+                  ),
+                  onChangeReminders: inPlace(
+                    (editor) => editReminders(
+                      context,
+                      repository: editor,
+                      taskId: task.id,
+                    ),
+                  ),
+                  onChangeLabels: inPlace(
+                    (editor) =>
+                        editLabels(context, repository: editor, task: task),
+                  ),
+                  onAddReminder: inPlace(
+                    (editor) => addReminder(
+                      context,
+                      repository: editor,
+                      task: task,
+                      now: ref.read(clockProvider)(),
+                      showMessage: _showMessage,
+                    ),
+                  ),
+                  onEditField: changer == null
+                      ? null
+                      : (field) => unawaited(_edit(task, field: field)),
+                  remindersNote:
+                      remindersNeedFollow && !guest && !task.done && task.id > 0
+                      ? UnfollowedRemindersNote(
+                          follow: _actions.follow,
+                          onFollow: () => unawaited(
+                            _actions.toggleFollow(task, projectTitles),
+                          ),
+                        )
+                      : null,
+                ),
+                if (task.parentTasks.isNotEmpty)
+                  ParentTasksBlock(
+                    parents: inCreationOrder(task.parentTasks),
+                    projectTitleOf: otherProjectTitle,
+                    onOpen: _open,
+                    onRemove: changer == null
+                        ? null
+                        : (parent) => unawaited(
+                            _removeRelation(
+                              changer,
+                              task,
+                              TaskRelationKind.parentTask,
+                              parent,
+                            ),
+                          ),
+                  ),
+                if (task.subtasks.isNotEmpty || changer != null)
+                  SubtasksSection(
+                    // Keeps the typed title and the focus when rows above
+                    // come or go, such as the pending note.
+                    key: const ValueKey('subtasks'),
+                    subtasks: inCreationOrder(task.subtasks),
+                    projectTitleOf: otherProjectTitle,
+                    onOpen: _open,
+                    onDoneChanged: repository == null
+                        ? null
+                        : (subtask, {required done}) => unawaited(
+                            _actions.setSubtaskDone(
+                              repository,
+                              subtask,
+                              done: done,
+                            ),
+                          ),
+                    isReadOnly: subtaskReadOnly,
+                    onRemove: changer == null
+                        ? null
+                        : (subtask) => unawaited(
+                            _removeRelation(
+                              changer,
+                              task,
+                              TaskRelationKind.subtask,
+                              subtask,
+                            ),
+                          ),
+                    onAdd: changer == null
+                        ? null
+                        : (title) => _addSubtask(changer, task, title),
+                    onFocused: widget.expand,
+                  ),
+                ...descriptionSection(
+                  task: task,
+                  onLink: _openLink,
+                  onTaskLink: (taskId) => unawaited(_openLinkedTask(taskId)),
+                  onEdit: descriptionWriter == null || readOnly
+                      ? null
+                      : () => unawaited(_editDescription(task)),
+                  onToggleTaskItem: descriptionWriter == null || readOnly
+                      ? null
+                      : (html, item) => unawaited(
+                          _toggleChecklistItem(
+                            descriptionWriter,
+                            task,
+                            html,
+                            item,
+                          ),
+                        ),
+                  attachments: details?.attachments,
+                ),
+                if (_details.value case TaskDetailsFailed(:final failure)
+                    when task.id > 0)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: DetailsNotice(
+                      text: (l10n) => readFailureText(
+                        l10n,
+                        failure,
+                        offline: l10n.taskDetailDetailsOffline,
+                        failed: l10n.taskDetailDetailsFailed,
+                        guest: guest,
+                      ),
+                      onRetry: () => _retryDetails(task.id),
+                      failure: failure,
+                    ),
+                  )
+                else if (loaded case TaskDetailsLoaded(
+                  storedAt: final at?,
+                  :final failure?,
+                ))
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: DetailsNotice(
+                      text: (l10n) {
+                        final when = storedWhen(l10n, at, now: now);
+                        return readFailureText(
+                          l10n,
+                          failure,
+                          offline: l10n.taskDetailDetailsStored(when),
+                          failed: l10n.taskDetailDetailsStoredFailed(when),
+                          guest: guest,
+                        );
+                      },
+                      onRetry: () => _retryDetails(task.id),
+                      failure: failure,
+                    ),
+                  ),
+                TaskAttachmentsSection(
+                  // Keeps a running download when rows above come or go,
+                  // such as the offline or details notice.
+                  key: const ValueKey('attachments'),
+                  task: task,
+                  details: details,
+                  controller: _details,
+                  writable: descriptionWriter != null && !readOnly,
+                  offline: offline,
+                  onMessage: _showMessage,
+                  onMessageAfterClose: _showMessageBelow,
+                ),
+                RelatedTasksSection(
+                  task: task,
+                  projectTitleOf: otherProjectTitle,
+                  onOpen: _open,
+                  onRemove: changer == null
+                      ? null
+                      : (kind, other) => unawaited(
+                          _removeRelation(changer, task, kind, other),
+                        ),
+                  onAdd: changer == null
+                      ? null
+                      : () => unawaited(_addRelation(changer, task)),
+                ),
+                if (details != null &&
+                    (commentsOffered || details.commentCount > 0))
+                  ...commentsSection(
+                    count: details.commentCount,
+                    state: _comments.value,
+                    now: now,
+                    controller: _comments,
+                    onLink: _openLink,
+                    onTaskLink: (taskId) => unawaited(_openLinkedTask(taskId)),
+                    projectId: task.projectId,
+                    actions: _commentActions(
+                      task,
+                      me: me,
+                      offline: offline,
+                      linkBases: linkBases,
+                      canComment: canComment,
+                      mayReact: mayReact,
+                    ),
+                    attachments: details.attachments,
+                    headerKey: _commentsHeader,
+                    keyOf: _commentKey,
+                    highlighted: _highlighted,
+                    guest: guest,
+                  ),
+                if (commentsNote != null)
+                  _Inset(child: CommentsNote(text: commentsNote)),
+                const SizedBox(height: 16),
+                _Inset(child: TaskMetadataLine(task: task)),
+              ];
+              final list = CustomScrollView(
                 controller: widget.scrollController,
                 // iOS has no other way to close the keyboard of the subtask
                 // field, which keeps it up for the next one.
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.only(bottom: 24),
-                children: [
-                  if (pane == null) ...[header, progress],
-                  InheritedFollowNote(
-                    follow: _actions.follow,
-                    taskId: task.id,
-                    projectTitles: projectTitles,
-                  ),
-                  const SizedBox(height: 4),
-                  _Inset(
-                    child: TaskDetailTitle(
-                      task: task,
-                      onEdit: changer == null
-                          ? null
-                          : () => unawaited(_edit(task)),
-                    ),
-                  ),
-                  // The done button says an open task's state, unless the
-                  // task is locked and the button gone.
-                  if (task.done || pending || locked)
-                    _Inset(
-                      child: TaskStatusLine(done: task.done, pending: pending),
-                    ),
-                  // The shell's banner is under the sheet; while the
-                  // session has ended, the shell's session strip stands
-                  // in for it, as a Retry could not get through.
-                  if (offline && pane == null && !sessionEnded)
-                    _Inset(
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: OfflineNotice(
-                          onRetry: () => _retryOffline(task.id),
+                slivers: [
+                  // Inside the list, not above it, so that it drags the
+                  // sheet as the list does.
+                  if (pane == null)
+                    _PinnedWhileRoom(
+                      // One node for the tag that keeps it out of what
+                      // scrolls, as in PinnedHeaderSliver.
+                      child: Semantics(
+                        container: true,
+                        explicitChildNodes: true,
+                        child: Material(
+                          color: colors.surface,
+                          child: Column(children: [header, progress]),
                         ),
                       ),
                     ),
-                  if (details != null && hasReactions)
-                    _Inset(
-                      child: ReactionChips(
-                        reactions: details.reactions,
-                        offline: offline,
-                        onToggle: mayReact
-                            ? (value) =>
-                                  unawaited(_actions.reactToTask(task, value))
-                            : null,
-                        onAdd: mayReact
-                            ? () => unawaited(
-                                _actions.pickThenReact(
-                                  (value) => _actions.reactToTask(
-                                    task,
-                                    value,
-                                    add: true,
-                                  ),
-                                ),
-                              )
-                            : null,
-                        pending: _actions.pendingTaskReactions,
-                      ),
-                    ),
-                  const SizedBox(height: 12),
-                  if (!locked)
-                    _Inset(
-                      child: TaskDoneButton(
-                        done: task.done,
-                        onPressed: changer == null
-                            ? null
-                            : () => unawaited(
-                                _actions.setDone(
-                                  changer,
-                                  task,
-                                  done: !task.done,
-                                ),
-                              ),
-                      ),
-                    ),
-                  ...attributeSection(
-                    context,
-                    task: task,
-                    formatter: formatter,
-                    now: now,
-                    onOpenLabel: _openLabel,
-                    onChangeDueDate: inPlace(
-                      (editor) => editDueDate(
-                        context,
-                        repository: editor,
-                        task: task,
-                        clock: ref.read(clockProvider),
-                        display: ref.read(displaySettingsProvider),
-                      ),
-                    ),
-                    onChangePriority: inPlace(
-                      (editor) =>
-                          editPriority(context, repository: editor, task: task),
-                    ),
-                    onChangeReminders: inPlace(
-                      (editor) => editReminders(
-                        context,
-                        repository: editor,
-                        taskId: task.id,
-                      ),
-                    ),
-                    onChangeLabels: inPlace(
-                      (editor) =>
-                          editLabels(context, repository: editor, task: task),
-                    ),
-                    onAddReminder: inPlace(
-                      (editor) => addReminder(
-                        context,
-                        repository: editor,
-                        task: task,
-                        now: ref.read(clockProvider)(),
-                        showMessage: _showMessage,
-                      ),
-                    ),
-                    onEditField: changer == null
-                        ? null
-                        : (field) => unawaited(_edit(task, field: field)),
-                    remindersNote:
-                        remindersNeedFollow &&
-                            !guest &&
-                            !task.done &&
-                            task.id > 0
-                        ? UnfollowedRemindersNote(
-                            follow: _actions.follow,
-                            onFollow: () => unawaited(
-                              _actions.toggleFollow(task, projectTitles),
-                            ),
-                          )
-                        : null,
+                  SliverPadding(
+                    padding: const EdgeInsets.only(bottom: 24),
+                    sliver: SliverList.list(children: rows),
                   ),
-                  if (task.parentTasks.isNotEmpty)
-                    ParentTasksBlock(
-                      parents: inCreationOrder(task.parentTasks),
-                      projectTitleOf: otherProjectTitle,
-                      onOpen: _open,
-                      onRemove: changer == null
-                          ? null
-                          : (parent) => unawaited(
-                              _removeRelation(
-                                changer,
-                                task,
-                                TaskRelationKind.parentTask,
-                                parent,
-                              ),
-                            ),
-                    ),
-                  if (task.subtasks.isNotEmpty || changer != null)
-                    SubtasksSection(
-                      // Keeps the typed title and the focus when rows above
-                      // come or go, such as the pending note.
-                      key: const ValueKey('subtasks'),
-                      subtasks: inCreationOrder(task.subtasks),
-                      projectTitleOf: otherProjectTitle,
-                      onOpen: _open,
-                      onDoneChanged: repository == null
-                          ? null
-                          : (subtask, {required done}) => unawaited(
-                              _actions.setSubtaskDone(
-                                repository,
-                                subtask,
-                                done: done,
-                              ),
-                            ),
-                      isReadOnly: subtaskReadOnly,
-                      onRemove: changer == null
-                          ? null
-                          : (subtask) => unawaited(
-                              _removeRelation(
-                                changer,
-                                task,
-                                TaskRelationKind.subtask,
-                                subtask,
-                              ),
-                            ),
-                      onAdd: changer == null
-                          ? null
-                          : (title) => _addSubtask(changer, task, title),
-                      onFocused: widget.expand,
-                    ),
-                  ...descriptionSection(
-                    task: task,
-                    onLink: _openLink,
-                    onTaskLink: (taskId) => unawaited(_openLinkedTask(taskId)),
-                    onEdit: descriptionWriter == null || readOnly
-                        ? null
-                        : () => unawaited(_editDescription(task)),
-                    onToggleTaskItem: descriptionWriter == null || readOnly
-                        ? null
-                        : (html, item) => unawaited(
-                            _toggleChecklistItem(
-                              descriptionWriter,
-                              task,
-                              html,
-                              item,
-                            ),
-                          ),
-                    attachments: details?.attachments,
-                  ),
-                  if (_details.value case TaskDetailsFailed(:final failure)
-                      when task.id > 0)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                      child: DetailsNotice(
-                        text: (l10n) => readFailureText(
-                          l10n,
-                          failure,
-                          offline: l10n.taskDetailDetailsOffline,
-                          failed: l10n.taskDetailDetailsFailed,
-                          guest: guest,
-                        ),
-                        onRetry: () => _retryDetails(task.id),
-                        failure: failure,
-                      ),
-                    )
-                  else if (loaded case TaskDetailsLoaded(
-                    storedAt: final at?,
-                    :final failure?,
-                  ))
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                      child: DetailsNotice(
-                        text: (l10n) {
-                          final when = storedWhen(l10n, at, now: now);
-                          return readFailureText(
-                            l10n,
-                            failure,
-                            offline: l10n.taskDetailDetailsStored(when),
-                            failed: l10n.taskDetailDetailsStoredFailed(when),
-                            guest: guest,
-                          );
-                        },
-                        onRetry: () => _retryDetails(task.id),
-                        failure: failure,
-                      ),
-                    ),
-                  TaskAttachmentsSection(
-                    // Keeps a running download when rows above come or go,
-                    // such as the offline or details notice.
-                    key: const ValueKey('attachments'),
-                    task: task,
-                    details: details,
-                    controller: _details,
-                    writable: descriptionWriter != null && !readOnly,
-                    offline: offline,
-                    onMessage: _showMessage,
-                    onMessageAfterClose: _showMessageBelow,
-                  ),
-                  RelatedTasksSection(
-                    task: task,
-                    projectTitleOf: otherProjectTitle,
-                    onOpen: _open,
-                    onRemove: changer == null
-                        ? null
-                        : (kind, other) => unawaited(
-                            _removeRelation(changer, task, kind, other),
-                          ),
-                    onAdd: changer == null
-                        ? null
-                        : () => unawaited(_addRelation(changer, task)),
-                  ),
-                  if (details != null &&
-                      (commentsOffered || details.commentCount > 0))
-                    ...commentsSection(
-                      count: details.commentCount,
-                      state: _comments.value,
-                      now: now,
-                      controller: _comments,
-                      onLink: _openLink,
-                      onTaskLink: (taskId) =>
-                          unawaited(_openLinkedTask(taskId)),
-                      projectId: task.projectId,
-                      actions: _commentActions(
-                        task,
-                        me: me,
-                        offline: offline,
-                        linkBases: linkBases,
-                        canComment: canComment,
-                        mayReact: mayReact,
-                      ),
-                      attachments: details.attachments,
-                      headerKey: _commentsHeader,
-                      keyOf: _commentKey,
-                      highlighted: _highlighted,
-                      guest: guest,
-                    ),
-                  if (commentsNote != null)
-                    _Inset(child: CommentsNote(text: commentsNote)),
-                  const SizedBox(height: 16),
-                  _Inset(child: TaskMetadataLine(task: task)),
                 ],
               );
               // The composer takes no more than the height above the
@@ -1670,4 +1682,59 @@ class _Inset extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 16),
     child: child,
   );
+}
+
+/// [child] pinned at the top of the list, as the pane keeps its header,
+/// while it takes at most half of the list's height; in a lower list, such
+/// as on a phone in landscape with the keyboard up, it scrolls away with
+/// the rest, which it would otherwise cover.
+class _PinnedWhileRoom extends SingleChildRenderObjectWidget {
+  const new({required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderPinnedWhileRoom();
+}
+
+class _RenderPinnedWhileRoom extends RenderSliverToBoxAdapter {
+  var _pinned = false;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    final child = this.child;
+    if (child == null) return;
+    final extent = child.size.height;
+    _pinned = extent <= constraints.viewportMainAxisExtent / 2;
+    if (!_pinned) return;
+    (child.parentData! as SliverPhysicalParentData).paintOffset = Offset.zero;
+    geometry = SliverGeometry(
+      scrollExtent: extent,
+      paintOrigin: constraints.overlap,
+      paintExtent: math.min(
+        extent,
+        constraints.remainingPaintExtent - constraints.overlap,
+      ),
+      layoutExtent: (extent - constraints.scrollOffset).clamp(
+        0,
+        constraints.remainingPaintExtent,
+      ),
+      maxPaintExtent: extent,
+      maxScrollObstructionExtent: extent,
+      cacheExtent: calculateCacheOffset(constraints, from: 0, to: extent),
+      hasVisualOverflow: true,
+    );
+  }
+
+  @override
+  double childMainAxisPosition(RenderBox child) =>
+      _pinned ? 0 : super.childMainAxisPosition(child);
+
+  @override
+  void describeSemanticsConfiguration(SemanticsConfiguration config) {
+    super.describeSemanticsConfiguration(config);
+    if (_pinned && geometry!.layoutExtent < child!.size.height) {
+      config.addTagForChildren(RenderViewport.excludeFromScrolling);
+    }
+  }
 }

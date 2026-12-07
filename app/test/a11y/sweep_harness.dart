@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,8 +29,8 @@ const sweepLocales = [Locale('en'), Locale('de')];
 
 /// Guideline evaluations per scenario: the first frame, then one per
 /// scroll of the main list, because the guidelines skip nodes off screen
-/// or at a scroll edge.
-const maxScrollStops = 10;
+/// or at a scroll edge. A list the stops do not page to its end fails.
+const maxScrollStops = 20;
 
 enum SweepKind { route, overlay, state }
 
@@ -347,12 +348,21 @@ Future<void> runScenario(
       position.jumpTo(
         math.min(
           position.maxScrollExtent,
-          position.pixels + position.viewportDimension * 0.8,
+          position.pixels +
+              (position.viewportDimension - _pinnedExtent(scrollable!)) * 0.8,
         ),
       );
       await _settle(tester, scenario);
       expect(tester.takeException(), isNull);
       await evaluate('${where}scroll stop $stop');
+    }
+    if (position != null) {
+      expect(
+        position.extentAfter,
+        lessThanOrEqualTo(0),
+        reason:
+            'the ${where}list goes on after ${maxScrollStops - 1} scroll stops',
+      );
     }
   }
 
@@ -438,6 +448,26 @@ ScrollableState? _paneScrollable(WidgetTester tester) => _largestVertical(
       .hitTestable()
       .evaluate(),
 );
+
+/// What stays pinned at the top of [scrollable]'s list, such as the task
+/// sheet's header: the stops page by what scrolls below it, so that each
+/// target is whole at one of them.
+double _pinnedExtent(ScrollableState scrollable) {
+  var extent = 0.0;
+  void visit(RenderObject object) {
+    if (object is RenderViewportBase) {
+      object.visitChildren((sliver) {
+        extent +=
+            (sliver as RenderSliver).geometry?.maxScrollObstructionExtent ?? 0;
+      });
+    } else {
+      object.visitChildren(visit);
+    }
+  }
+
+  scrollable.context.findRenderObject()?.visitChildren(visit);
+  return extent;
+}
 
 ScrollableState? _largestVertical(Iterable<Element> scrollables) {
   ScrollableState? largest;

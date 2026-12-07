@@ -572,7 +572,7 @@ class _CommentMenu extends StatelessWidget {
     return PopupMenuButton<_CommentAction>(
       tooltip: l10n.commentOptions(comment.author.displayName),
       enabled: enabled,
-      icon: const Icon(Icons.more_vert),
+      icon: Icon(Icons.adaptive.more),
       onSelected: (action) => switch (action) {
         _CommentAction.reply => actions.onReply?.call(comment),
         _CommentAction.copyLink => actions.onCopyLink?.call(comment),

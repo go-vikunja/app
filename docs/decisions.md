@@ -802,6 +802,7 @@ How the code carries this out: [architecture 3](architecture.md#3-inside-the-app
 - **The pin "Keep open after adding"** empties title and description after an add (why a mode: Enter adds, so only a mode lets the keyboard add task after task). Leaving with text typed asks first ([Tasks](#tasks)).
 - **The edit page** takes the sheet's form, with one priority row starting at Unset so a priority can be cleared.
 - **The task detail header** shows the project chip with its parents, on a line of their own when they do not fit beside the buttons. The chip keeps one line and fades out what does not fit; screen readers read the whole name.
+- **The task sheet's header stays at its top** while the content scrolls, as in the pane, unless it would take more than half the list's height, as in landscape with the keyboard up (why: Edit, More and Close stay in reach while reading comments).
 - **Under the task detail's title** the state word shows only for a done task, one not synced yet and one the user may not change, which has no done button; the reaction row shows once the task has a reaction, and until then Add reaction is in the More menu (why: "Open" repeated the done button, and with a lone reaction button it pushed the due date and the other fields down on a phone).
 - **The Account tab's order:** banners and header; Account settings, Organize, Accounts; Sync; Home screen, Notifications, Privacy, Appearance; Server; Sign out; the About row above the version line.
 - **Appearance** holds Theme, "Use system colors" and App language, with "On this device" at the end of its header like Home screen, Notifications and Privacy (why: the same mark as the other sections kept on the device, once per section instead of under every row).
@@ -851,6 +852,7 @@ How the code carries this out: [architecture 3](architecture.md#3-inside-the-app
 ### The guards
 
 - **The route sweep** (`app/test/a11y/`, run in CI) is the guard: every route needs a scenario, and every dialog, sheet, menu, picker and page route an overlay scenario or an exemption with its reason. No check is relaxed without a reason in the test and an entry among the deviations above.
+- **What a scroll edge or a pinned header cuts** the sweep checks at the next scroll stop, which shows it whole (why: the checks measure the whole box, and the cut part shows something else). It is no deviation, as nothing goes unchecked.
 - **An emulator scan of the release build replaces the Accessibility Scanner,** on a device too (why: the Scanner needs a Google sign-in).
 - **The manual TalkBack, Switch Access and VoiceOver pass** ([accessibility checklist](accessibility-checklist.md)) needs a person on a device (why: TalkBack ignores the input an agent sends over adb).
 

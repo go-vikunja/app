@@ -1169,7 +1169,10 @@
   "taskDetailLabels": "Labels",
   "taskDetailAssignees": "Assignees",
   "taskDetailReminders": "Reminders",
-  "taskDetailRepeat": "Repeats",
+  "taskDetailRepeat": "Repeat",
+  "@taskDetailRepeat": {
+    "description": "Name of the task sheet's row that shows how the task repeats, such as Every week; a tap on the row opens the edit page at its repeat field. The same word as that field's heading there and in the new-task sheet (taskEditRepeat)."
+  },
   "taskDetailDescription": "Description",
   "taskDetailNoDescription": "No description",
   "taskDetailClose": "Close details",
@@ -4273,10 +4276,16 @@
     }
   },
   "attachmentDeleteConfirm": "Delete",
-  "attachmentDeleted": "The attachment was deleted.",
+  "attachmentDeleted": "Attachment deleted",
+  "@attachmentDeleted": {
+    "description": "Message at the bottom of the task sheet once an attachment of the task was deleted."
+  },
   "attachmentCoverSet": "The cover image was changed.",
   "attachmentCoverRemoved": "The cover image was removed.",
-  "attachmentSaved": "Saved.",
+  "attachmentSaved": "Saved",
+  "@attachmentSaved": {
+    "description": "Message once a file was saved by Save to device: an attachment in the task sheet, or the copy of a queued upload under Sync problems."
+  },
   "attachmentPreparing": "Preparing files…",
   "@attachmentPreparing": {
     "description": "Shown on Android with a progress bar and a Cancel button below a task's attachments while the files picked under Add attachment › Files are made ready for upload: copied into the app, which takes a while for a large file another app keeps online, and their location removed. Announced to screen readers."
@@ -10651,7 +10660,7 @@
   },
   "taskDetailChangeRepeat": "Change repeat",
   "@taskDetailChangeRepeat": {
-    "description": "Screen reader: the tap hint of the Repeats row in the task sheet, which opens the edit page at the repeat. Screen readers say it after 'Double tap to'."
+    "description": "Screen reader: the tap hint of the Repeat row in the task sheet, which opens the edit page at the repeat. Screen readers say it after 'Double tap to'."
   },
   "taskDetailChangeAssignees": "Change assignees",
   "@taskDetailChangeAssignees": {

@@ -790,6 +790,9 @@ void main() {
       await scrollToEnd(tester, find.byType(TaskDetailSheet));
       expect(tester.takeException(), isNull);
 
+      // Out from under the sheet's pinned header.
+      await tester.ensureVisible(find.text(l10n.taskDetailAddRelation));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(l10n.taskDetailAddRelation));
       await tester.pumpAndSettle();
       expect(find.byType(AddRelationSheet), findsOneWidget);

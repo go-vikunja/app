@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,6 +16,7 @@ import 'package:vikunja_mobile/features/description_editor/presentation/descript
 import 'package:vikunja_mobile/features/description_editor/presentation/mention_bar.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/details/comment_composer.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/details/comments_section.dart';
+import 'package:vikunja_mobile/features/tasks/presentation/details/detail_header.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/details/reaction_chips.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/details/reaction_picker.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_detail_sheet.dart';
@@ -93,6 +95,20 @@ void main() {
               widget.tooltip == en.commentSending),
     ),
   );
+
+  /// The part of the sheet's list that its pinned header leaves in view.
+  Rect listInView(WidgetTester tester) {
+    final list = tester.getRect(inSheet(find.byType(CustomScrollView)).first);
+    final header = tester.getRect(
+      find
+          .ancestor(
+            of: inSheet(find.byType(TaskDetailHeader)),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+    return Rect.fromLTRB(list.left, header.bottom, list.right, list.bottom);
+  }
 
   bool sendEnabled(WidgetTester tester) =>
       tester.widget<IconButton>(sendButton()).onPressed != null;
@@ -219,7 +235,7 @@ void main() {
       );
       // Pinned: below the list, not in it.
       expect(
-        find.descendant(of: find.byType(ListView), matching: field()),
+        find.descendant(of: find.byType(CustomScrollView), matching: field()),
         findsNothing,
       );
 
@@ -985,9 +1001,7 @@ void main() {
       );
       final posted = inSheet(find.text('Latest word'));
       expect(posted, findsOneWidget);
-      final viewport = tester.getRect(
-        find.descendant(of: sheet(), matching: find.byType(ListView)),
-      );
+      final viewport = listInView(tester);
       expect(viewport.contains(tester.getCenter(posted)), isTrue);
     });
 
@@ -1216,6 +1230,44 @@ void main() {
       expect(find.text(en.reactionAdd), findsNothing);
     });
 
+    testWidgets("a tap in a chip's 48 dp frame beside its 32 dp pill "
+        'reacts, and one beside Add reaction opens the choice', (tester) async {
+      data.details.detailsByTask[4] = const TaskDetails(
+        maxPermission: Permission.write,
+        reactions: {
+          '👍': [_anna],
+        },
+      );
+      await openDetail(tester);
+      Rect frameOf(Finder chip) => tester.getRect(
+        find.ancestor(of: chip, matching: find.byType(Tooltip)).first,
+      );
+      Rect pillOf(Finder chip) => tester.getRect(
+        find.ancestor(of: chip, matching: find.byType(Material)).first,
+      );
+
+      final thumbs = inSheet(find.text('👍 1'));
+      expect(frameOf(thumbs).height, 48);
+      expect(pillOf(thumbs).height, 32);
+      final above = Offset(pillOf(thumbs).center.dx, frameOf(thumbs).top + 4);
+      expect(pillOf(thumbs).contains(above), isFalse);
+      await tester.tapAt(above);
+      await tester.pumpAndSettle();
+      expect(data.details.calls.last, 'addReaction task 4 👍');
+      expect(inSheet(find.text('👍 2')), findsOneWidget);
+
+      final add = find.descendant(
+        of: inSheet(find.byType(ReactionChips)),
+        matching: find.byIcon(Icons.add_reaction_outlined),
+      );
+      expect(frameOf(add).size, const Size.square(48));
+      final corner = frameOf(add).topLeft + const Offset(2, 2);
+      expect(pillOf(add).contains(corner), isFalse);
+      await tester.tapAt(corner);
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, en.reactionOther), findsOneWidget);
+    });
+
     testWidgets('on a comment too', (tester) async {
       seedComments([
         sampleComment(
@@ -1244,6 +1296,44 @@ void main() {
       expect(data.details.calls.last, 'addReaction comment 1 🚀');
     });
   });
+
+  testWidgets(
+    "the sheet's More and the options of an attachment and of a "
+    "comment show the platform's More icon",
+    (tester) async {
+      final attachment = sampleAttachment(id: 3, taskId: 4);
+      seedComments([sampleComment(id: 1)]);
+      data.details.detailsByTask[4] = TaskDetails(
+        commentCount: 1,
+        maxPermission: Permission.write,
+        attachments: [attachment],
+      );
+      await openDetail(tester);
+      await showComments(tester);
+
+      final more = defaultTargetPlatform == TargetPlatform.iOS
+          ? Icons.more_horiz
+          : Icons.more_vert;
+      for (final tooltip in [
+        en.moreActions,
+        en.attachmentOptions(attachment.name),
+        en.commentOptions('Anna'),
+      ]) {
+        expect(
+          find.descendant(
+            of: inSheet(find.byTooltip(tooltip)),
+            matching: find.byIcon(more),
+          ),
+          findsOneWidget,
+          reason: tooltip,
+        );
+      }
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
 
   group('a live thread', () {
     testWidgets('a change on the server reads the details and the shown '
@@ -1301,9 +1391,7 @@ void main() {
 
       final row = inSheet(find.text('Comment number 30'));
       expect(row, findsOneWidget);
-      final viewport = tester.getRect(
-        find.descendant(of: sheet(), matching: find.byType(ListView)),
-      );
+      final viewport = listInView(tester);
       expect(viewport.contains(tester.getCenter(row)), isTrue);
       final tile = tester.widget<CommentTile>(
         find.ancestor(of: row, matching: find.byType(CommentTile)),
@@ -1329,9 +1417,7 @@ void main() {
 
       expect(data.details.calls, contains('comments 4 page 1 oldest'));
       final heading = inSheet(find.text(en.taskDetailComments(30)));
-      final viewport = tester.getRect(
-        find.descendant(of: sheet(), matching: find.byType(ListView)),
-      );
+      final viewport = listInView(tester);
       expect(viewport.contains(tester.getCenter(heading)), isTrue);
     });
   });
@@ -1416,9 +1502,7 @@ void main() {
       }
       await tester.pump();
 
-      final viewport = tester.getRect(
-        find.descendant(of: sheet(), matching: find.byType(ListView)),
-      );
+      final viewport = listInView(tester);
       final row = tester.getRect(tile);
       expect(
         row.top - viewport.top,

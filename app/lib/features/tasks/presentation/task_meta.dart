@@ -379,7 +379,7 @@ class ChecklistCount extends StatelessWidget {
 /// A label as a small pill in its colour from the server, with black or
 /// white text as on the web, which keeps at least 4.5:1; without a
 /// colour in the secondary container colour. With [onTap] it is a button
-/// that shows the label's tasks, with a tap target of the minimum height.
+/// that shows the label's tasks, with a tap target of the minimum size.
 class LabelPill extends StatelessWidget {
   const new({required this.label, this.onTap, super.key});
 
@@ -423,6 +423,7 @@ class LabelPill extends StatelessWidget {
         borderRadius: BorderRadius.circular(4),
         child: ConstrainedBox(
           constraints: const BoxConstraints(
+            minWidth: kMinInteractiveDimension,
             minHeight: kMinInteractiveDimension,
           ),
           child: Align(widthFactor: 1, child: pill),

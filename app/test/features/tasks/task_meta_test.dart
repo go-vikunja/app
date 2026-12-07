@@ -325,6 +325,40 @@ void main() {
       expect(textColor(tester, 'Night'), const Color(0xFFFFFFFF));
     });
 
+    testWidgets('as a button, a short label takes at least a 48 dp square, '
+        'its pill unchanged in the middle, and a tap beside the pill opens '
+        'it', (tester) async {
+      Rect pillOf(String title) => tester.getRect(
+        find.ancestor(
+          of: find.text(title),
+          matching: find.byType(DecoratedBox),
+        ),
+      );
+      await pump(tester, LabelPill(label: sampleLabel(id: 1, title: 'UI')));
+      final plain = pillOf('UI');
+      expect(plain.width, lessThan(48));
+
+      var opened = 0;
+      await pump(
+        tester,
+        LabelPill(
+          label: sampleLabel(id: 1, title: 'UI'),
+          onTap: () => opened++,
+        ),
+      );
+      final frame = tester.getRect(find.byType(InkWell));
+      final pill = pillOf('UI');
+      expect(frame.width, greaterThanOrEqualTo(48));
+      expect(frame.height, greaterThanOrEqualTo(48));
+      expect(pill.size, plain.size);
+      expect(pill.center.dx, closeTo(frame.center.dx, 0.5));
+
+      final beside = Offset(frame.left + 2, frame.center.dy);
+      expect(pill.contains(beside), isFalse);
+      await tester.tapAt(beside);
+      expect(opened, 1);
+    });
+
     testWidgets('without a colour in the secondary container colours', (
       tester,
     ) async {

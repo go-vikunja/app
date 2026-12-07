@@ -410,7 +410,7 @@ class _Attribute extends StatelessWidget {
 }
 
 /// The priority with its flag, coloured as in the task rows: urgent and up
-/// in [urgentPriorityColor], amber for high, muted below.
+/// in [urgentPriorityColor], amber for high, a muted flag below.
 class _PriorityValue extends StatelessWidget {
   const new({required this.priority});
 
@@ -419,11 +419,14 @@ class _PriorityValue extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final urgent = priority.value >= 4;
-    final (icon, color) = switch (priority.value) {
-      >= 4 => (Icons.flag, urgentPriorityColor(context)),
-      3 => (Icons.flag, HighlightColors.of(context).highlight),
-      _ => (Icons.outlined_flag, colors.onSurfaceVariant),
+    final (icon, color, textColor) = switch (priority.value) {
+      >= 4 => (
+        Icons.flag,
+        urgentPriorityColor(context),
+        urgentPriorityColor(context, text: true),
+      ),
+      3 => (Icons.flag, HighlightColors.of(context).highlight, colors.tertiary),
+      _ => (Icons.outlined_flag, colors.onSurfaceVariant, null),
     };
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -433,9 +436,7 @@ class _PriorityValue extends StatelessWidget {
         Flexible(
           child: Text(
             priorityLabel(context.l10n, priority),
-            style: urgent
-                ? TextStyle(color: urgentPriorityColor(context, text: true))
-                : null,
+            style: textColor == null ? null : TextStyle(color: textColor),
           ),
         ),
       ],
