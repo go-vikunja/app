@@ -32,7 +32,7 @@ Also
 • Your account settings, the two-factor status and the signed-in sessions.
 • On an iPad in landscape, and on a 13-inch iPad in portrait too, a task opens beside the list.
 • Light and dark mode.
-• Languages: English and German.
+• Languages: English, German and Ukrainian.
 • For self-hosted setups: your server's own certificate or CA certificate, client certificates, access headers, and plain http only after you confirm it.
 
 Privacy

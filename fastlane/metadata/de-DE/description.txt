@@ -32,7 +32,7 @@ Außerdem
 • Deine Account-Einstellungen, der Zwei-Faktor-Status und die angemeldeten Sitzungen.
 • Auf einem iPad im Querformat, auf einem 13-Zoll-iPad auch im Hochformat, öffnet sich eine Aufgabe neben der Liste.
 • Heller und dunkler Modus.
-• Sprachen: Deutsch und Englisch.
+• Sprachen: Deutsch, Englisch und Ukrainisch.
 • Für selbst gehostete Server: das eigene Zertifikat oder CA-Zertifikat deines Servers, Client-Zertifikate, Zugangs-Header und unverschlüsseltes http erst nach deiner Bestätigung.
 
 Privatsphäre

@@ -36,7 +36,7 @@ Also
 • On tablets and unfolded foldables, a task opens beside the list.
 • Share text, links or files from other apps into a new or existing task.
 • Light and dark mode, and colors from your wallpaper on Android 12 and later.
-• Languages: English and German.
+• Languages: English, German and Ukrainian.
 • For self-hosted setups: your server's own certificate or CA certificate, client certificates, access headers, and plain http only after you confirm it.
 
 Privacy

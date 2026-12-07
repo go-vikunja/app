@@ -66,6 +66,7 @@ final class _MaterialLocalizationsDelegate
   static const Map<String, _LocalizationsFactory> _languages = {
     'en': _EnglishLocalizations.new,
     'de': _GermanLocalizations.new,
+    'uk': _UkLocalizations.new,
   };
 
   @override
@@ -180,6 +181,34 @@ final class _EnglishLocalizations extends MaterialLocalizationEn
 
 final class _GermanLocalizations extends MaterialLocalizationDe
     with _AppOverrides {
+  new(
+    _Formats formats, {
+    required this.regional,
+    required this.firstDayOfWeek,
+    required this.use24Hour,
+  }) : super(
+         fullYearFormat: formats.fullYear,
+         compactDateFormat: formats.compactDate,
+         shortDateFormat: formats.shortDate,
+         mediumDateFormat: formats.mediumDate,
+         longDateFormat: formats.longDate,
+         yearMonthFormat: formats.yearMonth,
+         shortMonthDayFormat: formats.shortMonthDay,
+         decimalFormat: formats.decimal,
+         twoDigitZeroPaddedFormat: formats.twoDigitZeroPadded,
+       );
+
+  @override
+  final MaterialLocalizations regional;
+
+  @override
+  final int? firstDayOfWeek;
+
+  @override
+  final bool? use24Hour;
+}
+
+final class _UkLocalizations extends MaterialLocalizationUk with _AppOverrides {
   new(
     _Formats formats, {
     required this.regional,
