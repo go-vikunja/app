@@ -381,8 +381,7 @@ tool/e2e/accessibility_scan.sh --font largest --screen kanban --screen kanban-do
 - [Releasing](releasing.md): the release checklist: what Vikunja's maintainers set up once in go-vikunja/app, the website and the store consoles, the version and the tag, what the release workflow publishes to Google Play, dl.vikunja.io and GitHub, the Play listing's upload, the staged rollout, retries and the dry run, and the iOS build's way to TestFlight.
 - [Beta](beta.md): how a beta runs, from the steps before the first tag to the testers, the feedback and the final release.
 - [Store listings](store-listing.md): what both stores' listings say, every form of the Play Console and App Store Connect with its answer and why, the graphics and the screenshot session.
-- [Drafts for vikunja.io](vikunja-io-drafts.md): the privacy section "Mobile app", the help page `/help/mobile` and the imprint's scope sentence.
-- [Drafts of server issues](server-issue-drafts.md): the server changes that would close the gaps the decision log marks *Server:*, written for Vikunja's maintainers.
+- [Drafts for Vikunja's repositories](upstream-drafts.md), in the order of their importance: the texts for vikunja.io (the privacy section "Mobile app", the help page `/help/mobile`, the imprint's scope sentence) and the server changes that would close the gaps the decision log marks *Server:*, written for Vikunja's maintainers.
 - [Glossary](glossary.md): the terms and the style of the app's texts in English and German, which every string follows.
 - [Accessibility checklist](accessibility-checklist.md): the manual pass with TalkBack, Switch Access and VoiceOver that goes with the automated accessibility sweep.
 - [Roadmap](roadmap.md): what is left before 1.0.
