@@ -14,6 +14,7 @@
 	<array>
 		<string>en</string>
 		<string>de</string>
+		<string>uk</string>
 	</array>
 	<key>CFBundleDisplayName</key>
 	<string>Vikunja</string>
