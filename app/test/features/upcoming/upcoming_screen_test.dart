@@ -12,6 +12,7 @@ import 'package:vikunja_mobile/core/repositories/list_preferences.dart';
 import 'package:vikunja_mobile/core/time/clock_provider.dart';
 import 'package:vikunja_mobile/features/accounts/application/account_switcher.dart';
 import 'package:vikunja_mobile/features/common/presentation/list_section_header.dart';
+import 'package:vikunja_mobile/features/common/presentation/menu_items.dart';
 import 'package:vikunja_mobile/features/inbox/presentation/inbox_button.dart';
 import 'package:vikunja_mobile/features/inbox/presentation/inbox_screen.dart';
 import 'package:vikunja_mobile/features/overview/presentation/overview_screen.dart';
@@ -23,6 +24,7 @@ import 'package:vikunja_mobile/features/upcoming/presentation/timeline_day.dart'
 import 'package:vikunja_mobile/features/upcoming/presentation/upcoming_screen.dart';
 
 import '../../helpers/large_screens.dart';
+import '../../helpers/menu_layout.dart';
 import '../../helpers/pump_app.dart';
 import '../../helpers/sample_data.dart';
 import '../../helpers/sync_fakes.dart';
@@ -81,16 +83,13 @@ void main() {
       row.task.title,
   ];
 
-  // The item's text sits under an IgnorePointer; the item itself takes taps.
   Future<void> toggleMenuItem(WidgetTester tester, String label) async {
     await tester.tap(find.byTooltip(en.moreActions));
     await tester.pumpAndSettle();
     await tester.tap(
       find.ancestor(
         of: find.text(label),
-        matching: find.byWidgetPredicate(
-          (widget) => widget is CheckedPopupMenuItem,
-        ),
+        matching: find.byWidgetPredicate((widget) => widget is CheckedMenuItem),
       ),
     );
     await tester.pumpAndSettle();
@@ -210,11 +209,38 @@ void main() {
     await tester.tap(find.byTooltip(en.moreActions));
     await tester.pumpAndSettle();
     final items = tester
-        .widgetList<CheckedPopupMenuItem<Object>>(
-          find.byWidgetPredicate((widget) => widget is CheckedPopupMenuItem),
+        .widgetList<CheckedMenuItem<Object>>(
+          find.byWidgetPredicate((widget) => widget is CheckedMenuItem),
         )
         .map((item) => item.checked);
     expect(items, [false, true]);
+  });
+
+  testWidgets('the overflow starts every label at one line, beside a check '
+      'or not, in rows as tall as a touch target', (tester) async {
+    await pumpUpcoming(tester);
+
+    await tester.tap(find.byTooltip(en.moreActions));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester
+          .widget<CheckedMenuItem<Object>>(
+            find.ancestor(
+              of: find.text(en.upcomingShowOverdue),
+              matching: find.byWidgetPredicate((w) => w is CheckedMenuItem),
+            ),
+          )
+          .checked,
+      isTrue,
+    );
+    expectAlignedMenuItems(tester, [
+      en.refresh,
+      en.selectTasks,
+      en.activityButton(0),
+      en.upcomingShowOverdue,
+      en.upcomingShowWithoutDate,
+    ]);
   });
 
   testWidgets('the range sheet lists the web presets and picks one', (

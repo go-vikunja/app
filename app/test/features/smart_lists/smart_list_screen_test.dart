@@ -15,6 +15,7 @@ import 'package:vikunja_mobile/features/quick_add/application/quick_add_service_
 import 'package:vikunja_mobile/features/smart_lists/presentation/smart_list_screen.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/create/new_task_sheet.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_row.dart';
+import 'package:vikunja_mobile/features/tasks/presentation/task_selection.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_write_feedback.dart';
 
 import '../../helpers/fake_quick_add_service.dart';
@@ -219,6 +220,24 @@ void main() {
 
       expect(data.engine.refreshInNewRunCalls, 1);
       expect(data.tasks.savedFilterRefreshes, isEmpty);
+    });
+
+    testWidgets("the menu's Refresh runs a sync and its Select tasks starts "
+        'a selection with none selected', (tester) async {
+      await openList(tester, Project.favoritesId);
+      Future<void> choose(String label) async {
+        await tester.tap(find.byTooltip(en.moreActions));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+      }
+
+      await choose(en.refresh);
+      expect(data.engine.refreshInNewRunCalls, 1);
+
+      await choose(en.selectTasks);
+      expect(find.byType(TaskSelectionBar), findsOneWidget);
+      expect(find.text(en.selectionCount(0)), findsOneWidget);
     });
   });
 
@@ -554,6 +573,13 @@ void main() {
         findsOneWidget,
       );
       expect(data.tasks.savedFilterRefreshes, isEmpty);
+
+      await tester.tap(find.byTooltip(en.moreActions));
+      await tester.pumpAndSettle();
+      expect(find.text(en.refresh), findsOneWidget);
+      expect(find.text(en.selectTasks), findsNothing);
+      expect(find.text(en.projectEdit), findsNothing);
+      expect(find.text(en.projectDelete), findsNothing);
     });
 
     testWidgets('tasks that go while the filter is still listed download '

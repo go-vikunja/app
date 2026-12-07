@@ -7,13 +7,16 @@ import 'package:vikunja_mobile/features/tasks/presentation/confirm_dialog.dart';
 /// user's [defaultProject] when it is archived along.
 Future<bool> confirmArchiveProject(
   BuildContext context, {
+  required String project,
   required bool archive,
   String? defaultProject,
 }) {
   final l10n = context.l10n;
   return confirmAdaptive(
     context,
-    title: archive ? l10n.projectArchiveTitle : l10n.projectUnarchiveTitle,
+    title: archive
+        ? l10n.projectArchiveTitle(project)
+        : l10n.projectUnarchiveTitle(project),
     body: [
       if (archive) l10n.projectArchiveBody else l10n.projectUnarchiveBody,
       if (defaultProject != null) l10n.projectIncludesDefault(defaultProject),

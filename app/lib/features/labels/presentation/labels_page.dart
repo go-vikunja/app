@@ -16,6 +16,7 @@ import 'package:vikunja_mobile/app/router/pushed_pages.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/features/common/presentation/centered_scroll_view.dart';
 import 'package:vikunja_mobile/features/common/presentation/empty_state.dart';
+import 'package:vikunja_mobile/features/common/presentation/menu_items.dart';
 import 'package:vikunja_mobile/features/common/presentation/refreshable_list.dart';
 import 'package:vikunja_mobile/features/common/presentation/screen_title.dart';
 import 'package:vikunja_mobile/features/common/presentation/section_card.dart';
@@ -335,36 +336,19 @@ class _LabelRow extends StatelessWidget {
               icon: Icon(Icons.adaptive.more),
               onSelected: onAction,
               itemBuilder: (context) => [
-                PopupMenuItem(
-                  value: _LabelAction.edit,
-                  child: IgnorePointer(
-                    child: ListTile(
-                      leading: const Icon(Icons.edit_outlined),
-                      title: Text(l10n.labelsEdit),
-                    ),
-                  ),
+                menuItem(
+                  _LabelAction.edit,
+                  icon: Icons.edit_outlined,
+                  label: l10n.labelsEdit,
                 ),
-                PopupMenuItem(
-                  value: _LabelAction.delete,
+                const PopupMenuDivider(),
+                menuItem(
+                  _LabelAction.delete,
+                  icon: Icons.delete_outline,
+                  label: l10n.labelsDelete,
+                  color: deletable ? colors.error : null,
                   enabled: deletable,
-                  child: IgnorePointer(
-                    child: ListTile(
-                      enabled: deletable,
-                      leading: Icon(
-                        Icons.delete_outline,
-                        color: deletable ? colors.error : null,
-                      ),
-                      title: Text(
-                        l10n.labelsDelete,
-                        style: TextStyle(
-                          color: deletable ? colors.error : null,
-                        ),
-                      ),
-                      subtitle: deletable
-                          ? null
-                          : Text(l10n.labelsNeedsConnection),
-                    ),
-                  ),
+                  hint: deletable ? null : l10n.labelsNeedsConnection,
                 ),
               ],
             ),

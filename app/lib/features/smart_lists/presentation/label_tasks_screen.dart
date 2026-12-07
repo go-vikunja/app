@@ -11,6 +11,7 @@ import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/time/clock_tick_provider.dart';
 import 'package:vikunja_mobile/features/common/presentation/centered_scroll_view.dart';
 import 'package:vikunja_mobile/features/common/presentation/empty_state.dart';
+import 'package:vikunja_mobile/features/common/presentation/menu_items.dart';
 import 'package:vikunja_mobile/features/common/presentation/refreshable_list.dart';
 import 'package:vikunja_mobile/features/common/presentation/screen_title.dart';
 import 'package:vikunja_mobile/features/overview/application/due_date_groups.dart';
@@ -18,11 +19,14 @@ import 'package:vikunja_mobile/features/projects/application/projects_provider.d
 import 'package:vikunja_mobile/features/smart_lists/application/smart_list_providers.dart';
 import 'package:vikunja_mobile/features/smart_lists/presentation/due_sections_list.dart';
 import 'package:vikunja_mobile/features/sync/application/outbox_providers.dart';
+import 'package:vikunja_mobile/features/sync/presentation/sync_progress_bar.dart';
 import 'package:vikunja_mobile/features/tasks/application/label_providers.dart';
 import 'package:vikunja_mobile/features/tasks/application/minimum_priority_provider.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/bulk_task_actions.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_list_actions.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_selection.dart';
+
+enum _Action { refresh, select }
 
 /// The open tasks with one label, grouped by due date like a saved
 /// filter's list: what `done = false && labels in <id>` finds in a saved
@@ -61,6 +65,7 @@ class _LabelTasksScreenState extends ConsumerState<LabelTasksScreen>
     final l10n = context.l10n;
     final found = ref.watch(labelByIdProvider(widget.labelId));
     final label = found.value;
+    final gone = found.hasValue && label == null;
     final tasks = ref.watch(labelTasksProvider(widget.labelId));
     final projects = ref.watch(projectsProvider).value ?? const <Project>[];
     final projectsById = {for (final project in projects) project.id: project};
@@ -78,16 +83,43 @@ class _LabelTasksScreenState extends ConsumerState<LabelTasksScreen>
     return selectionBackHandler(
       child: Scaffold(
         appBar: selecting
-            ? selectionBar(selectable)
+            ? selectionBar(selectable, bottom: const SyncProgressBar())
             : ReadableAppBar(
                 maxWidth: ReadableWidth.list,
                 title: ScreenTitle(title),
                 actions: [
-                  RefreshButton(onPressed: refreshing ? null : refresh),
+                  PopupMenuButton<_Action>(
+                    tooltip: l10n.moreActions,
+                    onSelected: (action) {
+                      switch (action) {
+                        case _Action.refresh:
+                          unawaited(refresh());
+                        case _Action.select:
+                          startSelection();
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      // For whoever cannot pull the list, a screen reader
+                      // among them.
+                      menuItem(
+                        _Action.refresh,
+                        icon: Icons.refresh,
+                        label: l10n.refresh,
+                        enabled: !refreshing,
+                      ),
+                      if (!gone)
+                        menuItem(
+                          _Action.select,
+                          icon: Icons.checklist,
+                          label: l10n.selectTasks,
+                        ),
+                    ],
+                  ),
                 ],
+                bottom: const SyncProgressBar(),
               ),
         bottomNavigationBar: selecting ? selectionActionBar(selectable) : null,
-        body: found.hasValue && label == null
+        body: gone
             ? CenteredScrollView(
                 maxWidth: ReadableWidth.list,
                 child: EmptyState(

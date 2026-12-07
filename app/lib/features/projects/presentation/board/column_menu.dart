@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
-import 'package:vikunja_mobile/features/common/presentation/title_and_hint.dart';
+import 'package:vikunja_mobile/features/common/presentation/menu_items.dart';
 
 enum ColumnAction {
   rename,
@@ -70,54 +70,54 @@ class ColumnMenuButton extends StatelessWidget {
     return PopupMenuButton<ColumnAction>(
       tooltip: l10n.boardColumnOptionsFor(bucket.title),
       enabled: enabled,
-      icon: const Icon(Icons.more_vert),
+      icon: Icon(Icons.adaptive.more),
       onSelected: onSelected,
       itemBuilder: (context) => [
-        _item(ColumnAction.rename, Icons.edit_outlined, l10n.boardColumnRename),
-        _item(
+        menuItem(
+          ColumnAction.rename,
+          icon: Icons.edit_outlined,
+          label: l10n.boardColumnRename,
+        ),
+        menuItem(
           ColumnAction.limit,
-          Icons.format_list_numbered,
-          l10n.boardColumnLimit(
+          icon: Icons.format_list_numbered,
+          label: l10n.boardColumnLimit(
             limit > 0 ? '$limit' : l10n.boardColumnLimitNotSet,
           ),
         ),
         if (canChangeView) ...[
           const PopupMenuDivider(),
-          CheckedPopupMenuItem(
+          CheckedMenuItem(
             value: ColumnAction.done,
             checked: isDone,
-            child: TitleAndHint(
-              title: l10n.boardDoneColumn,
-              hint: l10n.boardDoneColumnHintExtended,
-            ),
+            label: l10n.boardDoneColumn,
+            hint: l10n.boardDoneColumnHintExtended,
           ),
-          CheckedPopupMenuItem(
+          CheckedMenuItem(
             value: ColumnAction.defaultColumn,
             checked: isDefault,
-            child: TitleAndHint(
-              title: l10n.boardDefaultColumn,
-              hint: l10n.boardDefaultColumnHint,
-            ),
+            label: l10n.boardDefaultColumn,
+            hint: l10n.boardDefaultColumnHint,
           ),
         ],
         if (canMoveLeft || canMoveRight) const PopupMenuDivider(),
         if (canMoveLeft)
-          _item(
+          menuItem(
             ColumnAction.moveLeft,
-            Icons.arrow_back,
-            l10n.boardColumnMoveLeft,
+            icon: Icons.arrow_back,
+            label: l10n.boardColumnMoveLeft,
           ),
         if (canMoveRight)
-          _item(
+          menuItem(
             ColumnAction.moveRight,
-            Icons.arrow_forward,
-            l10n.boardColumnMoveRight,
+            icon: Icons.arrow_forward,
+            label: l10n.boardColumnMoveRight,
           ),
         const PopupMenuDivider(),
-        _item(
+        menuItem(
           ColumnAction.delete,
-          Icons.delete_outline,
-          l10n.boardColumnDelete,
+          icon: Icons.delete_outline,
+          label: l10n.boardColumnDelete,
           color: cannotDelete == null ? error : null,
           enabled: cannotDelete == null,
           hint: cannotDelete,
@@ -125,26 +125,4 @@ class ColumnMenuButton extends StatelessWidget {
       ],
     );
   }
-
-  /// Laid out like the checked items, whose check takes the icon's place.
-  static PopupMenuItem<ColumnAction> _item(
-    ColumnAction value,
-    IconData icon,
-    String label, {
-    Color? color,
-    bool enabled = true,
-    String? hint,
-  }) => PopupMenuItem(
-    value: value,
-    enabled: enabled,
-    child: IgnorePointer(
-      child: ListTile(
-        enabled: enabled,
-        leading: Icon(icon, color: color),
-        title: hint == null
-            ? Text(label, style: TextStyle(color: color))
-            : TitleAndHint(title: label, hint: hint),
-      ),
-    ),
-  );
 }

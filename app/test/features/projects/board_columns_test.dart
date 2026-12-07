@@ -9,12 +9,14 @@ import 'package:vikunja_mobile/app/router/app_router.dart';
 import 'package:vikunja_mobile/core/repositories/bucket_repository.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/features/common/presentation/count_badge.dart';
+import 'package:vikunja_mobile/features/common/presentation/menu_items.dart';
 import 'package:vikunja_mobile/features/projects/presentation/board/board_card.dart';
 import 'package:vikunja_mobile/features/projects/presentation/board/board_column.dart';
 import 'package:vikunja_mobile/features/projects/presentation/board/column_changes.dart';
 import 'package:vikunja_mobile/features/projects/presentation/board/column_menu.dart';
 import 'package:vikunja_mobile/features/projects/presentation/board/column_sheets.dart';
 import 'package:vikunja_mobile/features/projects/presentation/board/new_column_tile.dart';
+import 'package:vikunja_mobile/features/projects/presentation/project_tasks_screen.dart';
 
 import '../../helpers/auth_fakes.dart';
 import '../../helpers/guest_app.dart';
@@ -241,12 +243,69 @@ void main() {
 
     await tester.tap(itemOf(ColumnAction.delete), warnIfMissed: false);
     await tester.pumpAndSettle();
-    expect(find.text(en.boardDeleteColumnTitle), findsNothing);
+    expect(find.text(en.boardDeleteColumnTitle(column)), findsNothing);
     expect(data.buckets.calls, isEmpty);
     await closeMenu(tester);
   }
 
   group('the header menu', () {
+    testWidgets("is opened by the platform's More", (tester) async {
+      await pumpBoard(tester);
+
+      expect(
+        find.descendant(
+          of: menuButtonOf('Doing'),
+          matching: find.byIcon(Icons.more_horiz),
+        ),
+        findsOne,
+      );
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets('starts every label at one line, the checked ones too, in '
+        "one-line rows as tall as the project menu's", (tester) async {
+      await pumpBoard(tester);
+      await openMenuOf(tester, 'Doing');
+
+      final starts = {
+        for (final label in [
+          en.boardColumnRename,
+          en.boardDoneColumn,
+          en.boardDefaultColumn,
+          en.boardColumnMoveLeft,
+          en.boardColumnDelete,
+        ])
+          tester.getTopLeft(find.text(label)).dx,
+      };
+      expect(starts, hasLength(1));
+      for (final action in [
+        ColumnAction.rename,
+        ColumnAction.moveLeft,
+        ColumnAction.delete,
+      ]) {
+        expect(tester.getSize(itemOf(action)).height, kMinInteractiveDimension);
+      }
+      await closeMenu(tester);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(ProjectTasksScreen),
+          matching: find.byTooltip(en.moreActions),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .getSize(
+              find.ancestor(
+                of: find.text(en.refresh),
+                matching: find.byWidgetPredicate((w) => w is PopupMenuItem),
+              ),
+            )
+            .height,
+        kMinInteractiveDimension,
+      );
+    });
+
     testWidgets("every header has an options button with the web's items in "
         'its order, moves only where the column can go', (tester) async {
       await pumpBoard(tester);
@@ -275,8 +334,8 @@ void main() {
       expect(find.text(en.boardDefaultColumnHint), findsOne);
       final done = menuItem(tester, ColumnAction.done);
       final defaultColumn = menuItem(tester, ColumnAction.defaultColumn);
-      expect((done as CheckedPopupMenuItem).checked, isFalse);
-      expect((defaultColumn as CheckedPopupMenuItem).checked, isTrue);
+      expect((done as CheckedMenuItem<ColumnAction>).checked, isFalse);
+      expect((defaultColumn as CheckedMenuItem<ColumnAction>).checked, isTrue);
       await closeMenu(tester);
 
       await openMenuOf(tester, 'Doing');
@@ -301,7 +360,10 @@ void main() {
         ColumnAction.delete,
       ]);
       expect(
-        (menuItem(tester, ColumnAction.done) as CheckedPopupMenuItem).checked,
+        (menuItem(
+          tester,
+          ColumnAction.done,
+        ) as CheckedMenuItem<ColumnAction>).checked,
         isTrue,
       );
     });
@@ -422,7 +484,7 @@ void main() {
 
       await tester.tap(itemOf(ColumnAction.delete), warnIfMissed: false);
       await tester.pumpAndSettle();
-      expect(find.text(en.boardDeleteColumnTitle), findsNothing);
+      expect(find.text(en.boardDeleteColumnTitle('Backlog')), findsNothing);
       expect(data.buckets.calls, isEmpty);
     });
   });
@@ -518,9 +580,9 @@ void main() {
       await choose(tester, 'Backlog', ColumnAction.delete);
       expect(
         find.text(
-          '${en.boardDeleteColumnBody('Backlog')}\n'
-          '${en.boardDeleteColumnTasksMove('Doing')}\n'
-          '${en.boardDeleteColumnBecomesDefault('Doing')}',
+          '${en.boardDeleteColumnTasksMove('Doing')}\n\n'
+          '${en.boardDeleteColumnBecomesDefault('Doing')}\n\n'
+          '${en.boardDeleteColumnBody}',
         ),
         findsOne,
       );
@@ -760,7 +822,7 @@ void main() {
         (menuItem(
           tester,
           ColumnAction.defaultColumn,
-        ) as CheckedPopupMenuItem).checked,
+        ) as CheckedMenuItem<ColumnAction>).checked,
         isTrue,
       );
       await tester.tap(itemOf(ColumnAction.defaultColumn));
@@ -923,11 +985,11 @@ void main() {
       await pumpBoard(tester);
 
       await choose(tester, 'Doing', ColumnAction.delete);
-      expect(find.text(en.boardDeleteColumnTitle), findsOne);
+      expect(find.text(en.boardDeleteColumnTitle('Doing')), findsOne);
       expect(
         find.text(
-          '${en.boardDeleteColumnBody('Doing')}\n'
-          '${en.boardDeleteColumnTasksMove('Backlog')}',
+          '${en.boardDeleteColumnTasksMove('Backlog')}\n\n'
+          '${en.boardDeleteColumnBody}',
         ),
         findsOne,
       );
@@ -966,9 +1028,9 @@ void main() {
       await choose(tester, 'Backlog', ColumnAction.delete);
       expect(
         find.text(
-          '${en.boardDeleteColumnBody('Backlog')}\n'
-          '${en.boardDeleteColumnTasksMove('Doing')}\n'
-          '${en.boardDeleteColumnBecomesDefault('Doing')}',
+          '${en.boardDeleteColumnTasksMove('Doing')}\n\n'
+          '${en.boardDeleteColumnBecomesDefault('Doing')}\n\n'
+          '${en.boardDeleteColumnBody}',
         ),
         findsOne,
       );
@@ -996,8 +1058,8 @@ void main() {
       await choose(tester, 'Complete', ColumnAction.delete);
       expect(
         find.text(
-          '${en.boardDeleteColumnBody('Complete')}\n'
-          '${en.boardDeleteColumnTasksMove('Backlog')}',
+          '${en.boardDeleteColumnTasksMove('Backlog')}\n\n'
+          '${en.boardDeleteColumnBody}',
         ),
         findsOne,
       );
@@ -1008,7 +1070,8 @@ void main() {
       await pumpBoard(tester, size: const Size(2000, 900));
 
       await choose(tester, 'Later', ColumnAction.delete);
-      expect(find.text(en.boardDeleteColumnBody('Later')), findsOne);
+      expect(find.text(en.boardDeleteColumnTitle('Later')), findsOne);
+      expect(find.text(en.boardDeleteColumnBody), findsOne);
     });
   });
 

@@ -15,6 +15,7 @@ import 'package:vikunja_mobile/features/common/presentation/announce.dart';
 import 'package:vikunja_mobile/features/common/presentation/centered_scroll_view.dart';
 import 'package:vikunja_mobile/features/common/presentation/empty_state.dart';
 import 'package:vikunja_mobile/features/common/presentation/loading_placeholder.dart';
+import 'package:vikunja_mobile/features/common/presentation/menu_items.dart';
 import 'package:vikunja_mobile/features/common/presentation/screen_title.dart';
 import 'package:vikunja_mobile/features/common/presentation/section_card.dart';
 import 'package:vikunja_mobile/features/projects/application/projects_provider.dart';
@@ -266,22 +267,31 @@ class _ViewRow extends StatelessWidget {
           : PopupMenuButton<_ViewAction>(
               tooltip: l10n.projectViewOptionsFor(title),
               enabled: enabled,
-              icon: const Icon(Icons.more_vert),
+              icon: Icon(Icons.adaptive.more),
               onSelected: onAction,
               itemBuilder: (context) => [
-                _item(_ViewAction.edit, Icons.edit_outlined, l10n.projectEdit),
+                menuItem(
+                  _ViewAction.edit,
+                  icon: Icons.edit_outlined,
+                  label: l10n.projectEdit,
+                ),
                 if (canMoveUp)
-                  _item(_ViewAction.moveUp, Icons.arrow_upward, l10n.moveUp),
-                if (canMoveDown)
-                  _item(
-                    _ViewAction.moveDown,
-                    Icons.arrow_downward,
-                    l10n.moveDown,
+                  menuItem(
+                    _ViewAction.moveUp,
+                    icon: Icons.arrow_upward,
+                    label: l10n.moveUp,
                   ),
-                _item(
+                if (canMoveDown)
+                  menuItem(
+                    _ViewAction.moveDown,
+                    icon: Icons.arrow_downward,
+                    label: l10n.moveDown,
+                  ),
+                const PopupMenuDivider(),
+                menuItem(
                   _ViewAction.delete,
-                  Icons.delete_outline,
-                  l10n.projectViewDelete,
+                  icon: Icons.delete_outline,
+                  label: l10n.projectViewDelete,
                   color: canDelete ? colors.error : null,
                   enabled: canDelete,
                   hint: canDelete ? null : l10n.projectViewLastOne,
@@ -290,24 +300,4 @@ class _ViewRow extends StatelessWidget {
             ),
     );
   }
-
-  static PopupMenuItem<_ViewAction> _item(
-    _ViewAction value,
-    IconData icon,
-    String label, {
-    Color? color,
-    bool enabled = true,
-    String? hint,
-  }) => PopupMenuItem(
-    value: value,
-    enabled: enabled,
-    child: IgnorePointer(
-      child: ListTile(
-        enabled: enabled,
-        leading: Icon(icon, color: color),
-        title: Text(label, style: TextStyle(color: color)),
-        subtitle: hint == null ? null : Text(hint),
-      ),
-    ),
-  );
 }

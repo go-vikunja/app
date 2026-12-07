@@ -8,7 +8,9 @@ import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/core/repositories/list_preferences.dart';
 import 'package:vikunja_mobile/core/repositories/task_lists.dart';
 import 'package:vikunja_mobile/features/common/presentation/data_failure_card.dart';
+import 'package:vikunja_mobile/features/common/presentation/empty_state.dart';
 import 'package:vikunja_mobile/features/common/presentation/list_section_header.dart';
+import 'package:vikunja_mobile/features/common/presentation/menu_items.dart';
 import 'package:vikunja_mobile/features/projects/presentation/project_row.dart';
 import 'package:vikunja_mobile/features/projects/presentation/project_tasks_screen.dart';
 import 'package:vikunja_mobile/features/smart_lists/application/smart_list_providers.dart';
@@ -29,11 +31,11 @@ Future<void> refreshFromMenu(WidgetTester tester) async {
   await tester.tap(find.text(en.refresh));
 }
 
-CheckedPopupMenuItem<Object?> checkedItem(WidgetTester tester, String label) =>
-    tester.widget<CheckedPopupMenuItem<Object?>>(
+CheckedMenuItem<Object?> checkedItem(WidgetTester tester, String label) =>
+    tester.widget<CheckedMenuItem<Object?>>(
       find.ancestor(
         of: find.text(label),
-        matching: find.byWidgetPredicate((w) => w is CheckedPopupMenuItem),
+        matching: find.byWidgetPredicate((w) => w is CheckedMenuItem),
       ),
     );
 
@@ -267,11 +269,82 @@ void main() {
     expect(find.widgetWithText(AppBar, 'Reports'), findsOneWidget);
   });
 
-  testWidgets('without projects shows the empty state', (tester) async {
+  testWidgets('without projects shows the empty state, whose two actions '
+      'are its own, in one button style', (tester) async {
     data.projects.all = [];
     await pumpProjects(tester);
 
     expect(find.text(en.projectsEmptyTitle), findsOneWidget);
+    final buttons = [
+      for (final label in [en.projectNew, en.savedFilterNew])
+        find.descendant(
+          of: find.byType(EmptyState),
+          matching: find.ancestor(
+            of: find.text(label),
+            matching: find.byWidgetPredicate((w) => w is FilledButton),
+          ),
+        ),
+    ];
+    for (final button in buttons) {
+      expect(button, findsOneWidget);
+    }
+    expect(find.byType(OutlinedButton), findsNothing);
+    final first = tester.getRect(buttons[0]);
+    final second = tester.getRect(buttons[1]);
+    expect(first.height, second.height);
+    expect(first.center.dx, moreOrLessEquals(second.center.dx));
+    expect(second.top, greaterThan(first.bottom));
+  });
+
+  testWidgets("the menu's labels start at one line, the checked ones' too, "
+      'in rows of one height', (tester) async {
+    await pumpProjects(tester);
+    await tester.tap(find.byTooltip(en.moreActions));
+    await tester.pumpAndSettle();
+
+    final labels = [
+      en.refresh,
+      en.savedFilterNew,
+      en.projectsShowSavedFilters,
+      en.projectsShowArchived,
+    ];
+    final starts = {
+      for (final label in labels) tester.getTopLeft(find.text(label)).dx,
+    };
+    expect(starts, hasLength(1));
+    final heights = {
+      for (final label in labels)
+        tester
+            .getSize(
+              find.ancestor(
+                of: find.text(label),
+                matching: find.byWidgetPredicate((w) => w is PopupMenuItem),
+              ),
+            )
+            .height,
+    };
+    expect(heights, {kMinInteractiveDimension});
+    expect(checkedItem(tester, en.projectsShowSavedFilters).checked, isTrue);
+    expect(
+      find.descendant(
+        of: find.ancestor(
+          of: find.text(en.projectsShowSavedFilters),
+          matching: find.byWidgetPredicate((w) => w is CheckedMenuItem),
+        ),
+        matching: find.byIcon(Icons.done),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.ancestor(
+          of: find.text(en.projectsShowArchived),
+          matching: find.byWidgetPredicate((w) => w is CheckedMenuItem),
+        ),
+        matching: find.byIcon(Icons.done),
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets('a refresh the server fails is explained above the list', (
@@ -640,7 +713,7 @@ void main() {
         find.ancestor(
           of: find.text(en.projectsShowArchived),
           matching: find.byWidgetPredicate(
-            (widget) => widget is CheckedPopupMenuItem,
+            (widget) => widget is CheckedMenuItem,
           ),
         ),
       );

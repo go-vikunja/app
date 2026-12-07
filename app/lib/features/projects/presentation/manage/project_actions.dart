@@ -14,7 +14,6 @@ import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/repositories/trash_repository_providers.dart';
 import 'package:vikunja_mobile/core/settings/user_settings_providers.dart';
 import 'package:vikunja_mobile/core/text/project_titles.dart';
-import 'package:vikunja_mobile/features/common/presentation/title_and_hint.dart';
 import 'package:vikunja_mobile/features/projects/application/project_management.dart';
 import 'package:vikunja_mobile/features/projects/application/projects_provider.dart';
 import 'package:vikunja_mobile/features/projects/presentation/manage/duplicate_project_sheet.dart';
@@ -137,6 +136,7 @@ mixin ProjectManagementActions<W extends ConsumerStatefulWidget>
     final defaultProject = archived ? _defaultProjectBelow(project.id) : null;
     if (!await confirmArchiveProject(
           context,
+          project: project.displayTitle(l10n),
           archive: archived,
           defaultProject: defaultProject?.displayTitle(l10n),
         ) ||
@@ -211,42 +211,4 @@ mixin ProjectManagementActions<W extends ConsumerStatefulWidget>
     }
     return projects.where((p) => p.id == defaultId).firstOrNull;
   }
-}
-
-/// An item of the project menu, laid out like its Follow item: a muted
-/// icon, or one in [color] with the label.
-PopupMenuItem<T> projectMenuItem<T>(
-  T value, {
-  required IconData icon,
-  required String label,
-  Color? color,
-  bool enabled = true,
-  String? hint,
-}) => PopupMenuItem(
-  value: value,
-  enabled: enabled,
-  child: Row(
-    children: [
-      ProjectMenuIcon(icon, color: color),
-      const SizedBox(width: 12),
-      Flexible(
-        child: hint == null
-            ? Text(label, style: TextStyle(color: color))
-            : TitleAndHint(title: label, hint: hint),
-      ),
-    ],
-  ),
-);
-
-class ProjectMenuIcon extends StatelessWidget {
-  const new(this.icon, {this.color, super.key});
-
-  final IconData icon;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) => Icon(
-    icon,
-    color: color ?? Theme.of(context).colorScheme.onSurfaceVariant,
-  );
 }

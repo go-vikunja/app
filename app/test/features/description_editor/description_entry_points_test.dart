@@ -4,10 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/router/app_router.dart';
+import 'package:vikunja_mobile/core/links/external_link_opener.dart';
 import 'package:vikunja_mobile/features/description_editor/presentation/description_editor_page.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_detail_sheet.dart';
 
 import '../../helpers/editor_bridge_fakes.dart';
+import '../../helpers/fakes.dart';
 import '../../helpers/pump_app.dart';
 import '../../helpers/route_report.dart';
 import '../../helpers/sample_data.dart';
@@ -357,9 +359,8 @@ void main() {
   });
 
   group('project edit page', () {
-    testWidgets('the Description row opens the editor for the project', (
-      tester,
-    ) async {
+    testWidgets('the description shows as rich text, and Edit description '
+        'opens the editor for the project', (tester) async {
       await pumpApp(tester);
       unawaited(
         containerOf(tester)
@@ -368,9 +369,10 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text(en.projectEditDescription), findsOneWidget);
-      expect(find.text('About work'), findsOneWidget);
+      expect(find.text('About work', findRichText: true), findsOneWidget);
+      expect(find.text(en.projectDescriptionAdd), findsNothing);
 
-      await tester.tap(find.text(en.projectEditDescription));
+      await tester.tap(find.text(en.projectDescriptionEdit));
       await tester.pumpAndSettle();
       expect(bridges.last.init!.html, '<p>About <strong>work</strong></p>');
       await saveEdit(tester, '<p>About everything</p>');
@@ -378,7 +380,7 @@ void main() {
       expect(data.projects.updates, [
         (1, const ProjectChanges(description: '<p>About everything</p>')),
       ]);
-      expect(find.text('About everything'), findsOneWidget);
+      expect(find.text('About everything', findRichText: true), findsOneWidget);
       expect(find.text(en.descriptionEditorSaved), findsOneWidget);
     });
 
@@ -391,7 +393,7 @@ void main() {
             .push(AppRoutes.projectEdit(1)),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text(en.projectEditDescription));
+      await tester.tap(find.text(en.projectDescriptionEdit));
       await tester.pumpAndSettle();
 
       await refreshRoutes(tester);
@@ -401,8 +403,44 @@ void main() {
       expect(find.text(en.descriptionEditorSaved), findsOneWidget);
     });
 
-    testWidgets('a description of only an image reads as images, and one '
-        'without anything as none', (tester) async {
+    testWidgets("the description's links work: a web page goes to the "
+        'system, a task of the account opens over the page', (tester) async {
+      data.projects.all = [
+        copyProject(
+          sampleProject(id: 1, title: 'Work', identifier: 'WORK'),
+          description: [
+            '<p>See <a href="https://example.com/docs">the docs</a> and ',
+            '<a href="https://tasks.example.org/vikunja/tasks/1">',
+            'the report</a></p>',
+          ].join(),
+        ),
+      ];
+      await pumpApp(tester);
+      unawaited(
+        containerOf(tester)
+            .read(appRouterProvider)
+            .push(AppRoutes.projectEdit(1)),
+      );
+      await tester.pumpAndSettle();
+      final opener = containerOf(
+        tester,
+      ).read(externalLinkOpenerProvider) as FakeExternalLinkOpener;
+
+      await tester.tapOnText(find.textRange.ofSubstring('the docs'));
+      await tester.pumpAndSettle();
+      expect(opener.opened, [Uri.parse('https://example.com/docs')]);
+      expect(find.byType(TaskDetailSheet), findsNothing);
+
+      await tester.tapOnText(find.textRange.ofSubstring('the report'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TaskDetailSheet), findsOneWidget);
+      expect(inSheet(find.text('Quarterly report')), findsWidgets);
+      expect(opener.opened, hasLength(1));
+      expect(find.byType(DescriptionEditorPage), findsNothing);
+    });
+
+    testWidgets('a description of only an image offers Edit, and one '
+        'without anything Add', (tester) async {
       data.projects.all = [
         copyProject(
           sampleProject(id: 1, title: 'Work', identifier: 'WORK'),
@@ -414,20 +452,15 @@ void main() {
       final router = containerOf(tester).read(appRouterProvider);
       unawaited(router.push(AppRoutes.projectEdit(1)));
       await tester.pumpAndSettle();
-      expect(
-        find.widgetWithText(ListTile, en.descriptionImagesOnly),
-        findsOneWidget,
-      );
+      expect(find.text(en.projectDescriptionEdit), findsOneWidget);
+      expect(find.text(en.projectDescriptionAdd), findsNothing);
 
       router.pop();
       await tester.pumpAndSettle();
       unawaited(router.push(AppRoutes.projectEdit(4)));
       await tester.pumpAndSettle();
-      expect(
-        find.widgetWithText(ListTile, en.projectEditNoDescription),
-        findsOneWidget,
-      );
-      expect(find.text(en.descriptionImagesOnly), findsNothing);
+      expect(find.text(en.projectDescriptionAdd), findsOneWidget);
+      expect(find.text(en.projectDescriptionEdit), findsNothing);
     });
   });
 }

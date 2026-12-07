@@ -3917,20 +3917,6 @@
   "@boardColumnLimitBelowCount": {
     "description": "Under the limit field of a kanban column when the limit typed is below the tasks in it, which the server accepts."
   },
-  "boardDeleteColumnTitle": "Spalte löschen?",
-  "@boardDeleteColumnTitle": {
-    "description": "Title of the confirmation for deleting a kanban column."
-  },
-  "boardDeleteColumnBody": "„{column}“ wird aus diesem Board gelöscht.",
-  "@boardDeleteColumnBody": {
-    "description": "Body of the confirmation for deleting a kanban column; column is the column's title, for example Doing.",
-    "placeholders": {
-      "column": {
-        "type": "String",
-        "example": "Doing"
-      }
-    }
-  },
   "boardDeleteColumnTasksMove": "Die Aufgaben darin werden nicht gelöscht, sondern kommen nach „{column}“.",
   "@boardDeleteColumnTasksMove": {
     "description": "Second line of the confirmation before deleting a kanban column that holds tasks; names the column the server moves them to.",
@@ -4695,8 +4681,6 @@
   "projectDuplicated": "Projekt dupliziert",
   "projectArchive": "Archivieren",
   "projectUnarchive": "Archivierung aufheben",
-  "projectArchiveTitle": "Dieses Projekt archivieren?",
-  "projectUnarchiveTitle": "Archivierung dieses Projekts aufheben?",
   "projectArchiveBody": "Es ist dann schreibgeschützt: keine Änderungen und keine neuen Aufgaben, solange es archiviert ist. Seine Unterprojekte werden ebenfalls archiviert.",
   "projectUnarchiveBody": "Du kannst es wieder bearbeiten und Aufgaben darin erstellen. Auch bei seinen Unterprojekten wird die Archivierung aufgehoben.",
   "@projectUnarchiveBody": {
@@ -5232,7 +5216,6 @@
     "description": "Announced after a checkbox in a description was unticked."
   },
   "projectEditDescription": "Beschreibung",
-  "projectEditNoDescription": "Keine Beschreibung",
   "syncProblemDescriptionConflict": "Die Beschreibung wurde auch im Web geändert.",
   "syncProblemRecurringScheduleKept": "Diese Wiederholungsaufgabe ist auf den nächsten Vorfall verschoben. Einige Änderungen konnten nicht wieder sicher angewendet werden, sodass die Serverversion für sie erhalten wurde.",
   "@syncProblemRecurringScheduleKept": {
@@ -6821,7 +6804,6 @@
   },
   "labelsCustomColourInvalid": "Gib drei oder sechs Hex-Ziffern ein.",
   "labelsDescription": "Beschreibung",
-  "labelsNoDescription": "Keine Beschreibung",
   "labelsEditDescription": "Beschreibung bearbeiten",
   "labelsAddDescription": "Beschreibung hinzufügen",
   "labelsDescriptionAfterCreate": "Eine Beschreibung kannst du hinzufügen, sobald es das Label gibt.",

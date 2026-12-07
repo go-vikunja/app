@@ -3930,13 +3930,9 @@
   "@boardColumnLimitBelowCount": {
     "description": "Under the limit field of a kanban column when the limit typed is below the tasks in it, which the server accepts."
   },
-  "boardDeleteColumnTitle": "Delete the column?",
+  "boardDeleteColumnTitle": "Delete “{column}”?",
   "@boardDeleteColumnTitle": {
-    "description": "Title of the confirmation for deleting a kanban column."
-  },
-  "boardDeleteColumnBody": "“{column}” will be deleted from this board.",
-  "@boardDeleteColumnBody": {
-    "description": "Body of the confirmation for deleting a kanban column; column is the column's title, for example Doing.",
+    "description": "Title of the confirmation for deleting a kanban column; column is the column's title, for example Doing.",
     "placeholders": {
       "column": {
         "type": "String",
@@ -3944,9 +3940,13 @@
       }
     }
   },
+  "boardDeleteColumnBody": "This can't be undone.",
+  "@boardDeleteColumnBody": {
+    "description": "Last paragraph of the confirmation for deleting a kanban column, after the ones that say where its tasks go."
+  },
   "boardDeleteColumnTasksMove": "Its tasks aren't deleted but move to “{column}”.",
   "@boardDeleteColumnTasksMove": {
-    "description": "Second line of the confirmation before deleting a kanban column that holds tasks; names the column the server moves them to.",
+    "description": "First paragraph of the confirmation before deleting a kanban column that holds tasks, whose title names the column; names the column the server moves the tasks to.",
     "placeholders": {
       "column": {
         "type": "String",
@@ -4714,8 +4714,26 @@
   "projectDuplicated": "Project duplicated",
   "projectArchive": "Archive",
   "projectUnarchive": "Unarchive",
-  "projectArchiveTitle": "Archive this project?",
-  "projectUnarchiveTitle": "Unarchive this project?",
+  "projectArchiveTitle": "Archive “{project}”?",
+  "@projectArchiveTitle": {
+    "description": "Title of the confirmation for archiving a project; project is the project's title, for example Work.",
+    "placeholders": {
+      "project": {
+        "type": "String",
+        "example": "Work"
+      }
+    }
+  },
+  "projectUnarchiveTitle": "Unarchive “{project}”?",
+  "@projectUnarchiveTitle": {
+    "description": "Title of the confirmation for unarchiving a project; project is the project's title, for example Work.",
+    "placeholders": {
+      "project": {
+        "type": "String",
+        "example": "Work"
+      }
+    }
+  },
   "projectArchiveBody": "It becomes read-only: no edits and no new tasks while it is archived. Its subprojects are archived too.",
   "projectUnarchiveBody": "You can edit it and add tasks to it again. Its subprojects are unarchived too.",
   "@projectUnarchiveBody": {
@@ -4725,8 +4743,18 @@
   "projectUnarchivedDone": "Project unarchived",
   "projectArchiveDefaultHint": "Your default project can't be archived.",
   "projectNewSubproject": "New subproject",
+  "projectFavouriteLabel": "Favorite project",
+  "@projectFavouriteLabel": {
+    "description": "Screen reader: the name of the star in a project's app bar, read as a switch with its state, on while the project is among the favorites. Unlike favouriteLabel it names the project, as a task's star may show on the same screen."
+  },
   "projectAddToFavourites": "Add to favorites",
+  "@projectAddToFavourites": {
+    "description": "Tooltip of the star in the app bar of a project or saved filter that is not among the favorites; screen readers hear the star as the switch projectFavouriteLabel or savedFilterFavouriteLabel instead."
+  },
   "projectRemoveFromFavourites": "Remove from favorites",
+  "@projectRemoveFromFavourites": {
+    "description": "Tooltip of the star in the app bar of a project or saved filter that is among the favorites; screen readers hear the star as the switch projectFavouriteLabel or savedFilterFavouriteLabel instead."
+  },
   "projectFavourited": "Added to favorites",
   "projectUnfavourited": "Removed from favorites",
   "projectDelete": "Delete",
@@ -5053,6 +5081,10 @@
   "@savedFilterFavouriteHint": {
     "description": "Subtitle of the Favorite switch on the saved filter form."
   },
+  "savedFilterFavouriteLabel": "Favorite saved filter",
+  "@savedFilterFavouriteLabel": {
+    "description": "Screen reader: the name of the star in a saved filter's app bar, read as a switch with its state, on while the saved filter is among the favorites. Unlike favouriteLabel it names the saved filter, as a task's star may show on the same screen."
+  },
   "savedFilterFilterRequired": "Enter a filter.",
   "@savedFilterFilterRequired": {
     "description": "Error under the filter field of the saved filter form when it is empty."
@@ -5148,7 +5180,7 @@
   "descriptionEditorTitle": "Description",
   "descriptionImagesOnly": "Images only",
   "@descriptionImagesOnly": {
-    "description": "Subtitle of the Description row in Edit task and Edit project when the description holds one or more images but no text."
+    "description": "Subtitle of the Description row in Edit task when the description holds one or more images but no text."
   },
   "descriptionEditorPlaceholder": "Write a description…",
   "@descriptionEditorPlaceholder": {
@@ -5251,7 +5283,14 @@
     "description": "Announced after a checkbox in a description was unticked."
   },
   "projectEditDescription": "Description",
-  "projectEditNoDescription": "No description",
+  "projectDescriptionEdit": "Edit description",
+  "@projectDescriptionEdit": {
+    "description": "Button under the description on the Edit project page that opens it in the rich-text editor, which saves it on its own. Shown when the project has a description."
+  },
+  "projectDescriptionAdd": "Add description",
+  "@projectDescriptionAdd": {
+    "description": "Button on the Edit project page that opens the rich-text editor to write the project's description, which saves it on its own. Shown when the project has no description yet."
+  },
   "syncProblemDescriptionConflict": "The description was changed on the web too.",
   "syncProblemRecurringScheduleKept": "This repeating task moved to its next occurrence. Some changes could not be safely applied again, so the server's version was kept for them.",
   "@syncProblemRecurringScheduleKept": {
@@ -6859,7 +6898,6 @@
   },
   "labelsCustomColourInvalid": "Enter three or six hex digits.",
   "labelsDescription": "Description",
-  "labelsNoDescription": "No description",
   "labelsEditDescription": "Edit description",
   "labelsAddDescription": "Add description",
   "labelsDescriptionAfterCreate": "You can add a description once the label exists.",

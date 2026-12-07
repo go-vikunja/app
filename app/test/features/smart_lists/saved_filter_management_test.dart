@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:ui' show Tristate;
 
+import 'package:flutter/rendering.dart' show SemanticsNode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/router/app_router.dart';
+import 'package:vikunja_mobile/core/links/external_link_opener.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/repositories/task_lists.dart';
 import 'package:vikunja_mobile/features/description_editor/presentation/description_editor_page.dart';
@@ -13,6 +16,7 @@ import 'package:vikunja_mobile/features/smart_lists/presentation/smart_list_scre
 import 'package:vikunja_mobile/features/tasks/presentation/rich_text/rich_html.dart';
 
 import '../../helpers/editor_bridge_fakes.dart';
+import '../../helpers/fakes.dart';
 import '../../helpers/label_user_fakes.dart';
 import '../../helpers/network_failures.dart';
 import '../../helpers/pump_app.dart';
@@ -110,6 +114,18 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Finder star() => find.descendant(
+    of: find.byType(AppBar),
+    matching: find.byWidgetPredicate(
+      (widget) => widget is IconButton && widget.isSelected != null,
+    ),
+  );
+
+  Future<void> tapStar(WidgetTester tester) async {
+    await tester.tap(star());
+    await tester.pumpAndSettle();
+  }
+
   Future<void> chooseItem(WidgetTester tester, String label) async {
     await tester.tap(
       find.ancestor(
@@ -147,14 +163,45 @@ void main() {
       expect(find.byType(SavedFilterFormPage), findsOneWidget);
     });
 
-    testWidgets("a saved filter's menu offers edit, favourite and delete; "
-        'the Favorites list has no menu', (tester) async {
+    testWidgets("a saved filter's star favourites it, and its menu offers "
+        'Refresh and Select, then Edit, then Delete set apart; the Favorites '
+        'list has no star and only Refresh and Select', (tester) async {
       await pumpAt(tester, AppRoutes.project(urgent.projectId));
+      expect(
+        tester.widget<IconButton>(star()).tooltip,
+        en.projectAddToFavourites,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byTooltip(en.refresh),
+        ),
+        findsNothing,
+      );
       await openMenu(tester);
 
-      expect(find.text(en.projectEdit), findsOneWidget);
-      expect(find.text(en.projectAddToFavourites), findsOneWidget);
-      expect(find.text(en.projectDelete), findsOneWidget);
+      final labels = [
+        en.refresh,
+        en.selectTasks,
+        en.projectEdit,
+        en.projectDelete,
+      ];
+      double top(String label) => tester.getTopLeft(find.text(label)).dy;
+      expect([...labels]..sort((a, b) => top(a).compareTo(top(b))), labels);
+      expect(find.text(en.projectAddToFavourites), findsNothing);
+      final dividers = [
+        for (final divider in find.byType(PopupMenuDivider).evaluate())
+          tester.getTopLeft(find.byWidget(divider.widget)).dy,
+      ]..sort();
+      expect(dividers, hasLength(2));
+      expect(
+        dividers[0],
+        inExclusiveRange(top(en.selectTasks), top(en.projectEdit)),
+      );
+      expect(
+        dividers[1],
+        inExclusiveRange(top(en.projectEdit), top(en.projectDelete)),
+      );
 
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -162,13 +209,13 @@ void main() {
           .read(appRouterProvider)
           .go(AppRoutes.project(Project.favoritesId));
       await tester.pumpAndSettle();
-      expect(
-        find.descendant(
-          of: find.byType(AppBar),
-          matching: find.byTooltip(en.moreActions),
-        ),
-        findsNothing,
-      );
+      expect(star(), findsNothing);
+      await openMenu(tester);
+      expect(find.text(en.refresh), findsOneWidget);
+      expect(find.text(en.selectTasks), findsOneWidget);
+      expect(find.text(en.projectEdit), findsNothing);
+      expect(find.text(en.projectDelete), findsNothing);
+      expect(find.byType(PopupMenuDivider), findsNothing);
     });
   });
 
@@ -433,6 +480,32 @@ void main() {
       );
     });
 
+    testWidgets("a link in the description opens in the system's browser", (
+      tester,
+    ) async {
+      data.projects.savedFilters = const [
+        SavedFilterRef(
+          projectId: -2,
+          title: 'Urgent',
+          description:
+              '<p>See <a href="https://example.com/plan">the plan</a></p>',
+          definition: SavedFilterDefinition(
+            filter: ViewFilter(filter: 'done = false'),
+          ),
+        ),
+      ];
+      await pumpAt(tester, AppRoutes.savedFilterEdit(-2));
+      final opener = containerOf(
+        tester,
+      ).read(externalLinkOpenerProvider) as FakeExternalLinkOpener;
+
+      await tester.tapOnText(find.textRange.ofSubstring('the plan'));
+      await tester.pumpAndSettle();
+
+      expect(opener.opened, [Uri.parse('https://example.com/plan')]);
+      expect(find.byType(DescriptionEditorPage), findsNothing);
+    });
+
     testWidgets('a description of only an image is shown and offers Edit', (
       tester,
     ) async {
@@ -555,17 +628,54 @@ void main() {
   });
 
   group('menu', () {
-    testWidgets('adds to and removes from the favourites', (tester) async {
+    testWidgets('the star adds to and removes from the favourites', (
+      tester,
+    ) async {
       await pumpAt(tester, AppRoutes.project(urgent.projectId));
 
-      await openMenu(tester);
-      await chooseItem(tester, en.projectAddToFavourites);
+      await tapStar(tester);
       expect(data.savedFilters.calls, ['setFavorite -2 true']);
       expect(find.text(en.projectFavourited), findsOneWidget);
+      expect(tester.widget<IconButton>(star()).isSelected, isTrue);
+      expect(
+        tester.widget<IconButton>(star()).tooltip,
+        en.projectRemoveFromFavourites,
+      );
 
-      await openMenu(tester);
-      await chooseItem(tester, en.projectRemoveFromFavourites);
+      await tapStar(tester);
       expect(data.savedFilters.calls.last, 'setFavorite -2 false');
+    });
+
+    testWidgets('the star is a switch whose name stays the same as its '
+        'state changes, never also selected', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpAt(tester, AppRoutes.project(urgent.projectId));
+      SemanticsNode node() => tester.getSemantics(star());
+      expect(
+        node(),
+        isSemantics(
+          label: en.savedFilterFavouriteLabel,
+          isButton: true,
+          hasToggledState: true,
+          isToggled: false,
+          hasTapAction: true,
+        ),
+      );
+      expect(node().flagsCollection.isSelected, isNot(Tristate.isTrue));
+      expect(node().tooltip, isEmpty);
+
+      await tapStar(tester);
+
+      expect(
+        node(),
+        isSemantics(
+          label: en.savedFilterFavouriteLabel,
+          hasToggledState: true,
+          isToggled: true,
+        ),
+      );
+      expect(node().flagsCollection.isSelected, isNot(Tristate.isTrue));
+      semantics.dispose();
     });
 
     testWidgets('delete asks first, then goes back to the Projects tab', (
@@ -598,8 +708,7 @@ void main() {
       data.savedFilters.failure = offline;
       await pumpAt(tester, AppRoutes.project(urgent.projectId));
 
-      await openMenu(tester);
-      await chooseItem(tester, en.projectAddToFavourites);
+      await tapStar(tester);
 
       expect(find.text(en.savedFilterChangeNeedsConnection), findsOneWidget);
       expect(data.projects.savedFilters.single.isFavorite, isFalse);
@@ -610,8 +719,7 @@ void main() {
       data.savedFilters.failure = const Forbidden();
       await pumpAt(tester, AppRoutes.project(urgent.projectId));
 
-      await openMenu(tester);
-      await chooseItem(tester, en.projectAddToFavourites);
+      await tapStar(tester);
 
       expect(find.text(en.savedFilterChangeForbidden), findsOneWidget);
     });

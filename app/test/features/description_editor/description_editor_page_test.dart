@@ -9,6 +9,7 @@ import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/app/router/app_router.dart';
 import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
+import 'package:vikunja_mobile/features/common/presentation/menu_items.dart';
 import 'package:vikunja_mobile/features/description_editor/application/description_drafts.dart';
 import 'package:vikunja_mobile/features/description_editor/application/description_target.dart';
 import 'package:vikunja_mobile/features/description_editor/application/editor_protocol.dart';
@@ -20,6 +21,7 @@ import 'package:vikunja_mobile/features/description_editor/presentation/mention_
 import '../../helpers/auth_fakes.dart';
 import '../../helpers/editor_bridge_fakes.dart';
 import '../../helpers/label_user_fakes.dart';
+import '../../helpers/menu_layout.dart';
 import '../../helpers/pump_app.dart';
 import '../../helpers/sample_data.dart';
 import '../../helpers/sync_fakes.dart';
@@ -283,7 +285,7 @@ void main() {
       await openEditor(tester);
 
       Finder option(String text) =>
-          find.widgetWithText(CheckedPopupMenuItem<int>, text);
+          find.widgetWithText(CheckedMenuItem<int>, text);
       await tapTool(tester, en.editorTextStyle);
       await tester.tap(option(en.editorHeading(2)));
       await tester.pumpAndSettle();
@@ -338,6 +340,30 @@ void main() {
         await tester.pumpAndSettle();
         expect(bridge.commands.last, EditorCommand(command), reason: label);
       }
+    });
+
+    testWidgets('the table menu, with no icon or check, keeps no empty '
+        'icon slot before its labels', (tester) async {
+      await openEditor(tester);
+      await tapTool(tester, en.editorTable);
+      final labels = [
+        en.editorInsertTable,
+        en.editorAddRow,
+        en.editorAddColumn,
+        en.editorDeleteRow,
+        en.editorDeleteColumn,
+        en.editorDeleteTable,
+      ];
+      expectAlignedMenuItems(tester, labels);
+      final item = find.ancestor(
+        of: find.text(en.editorInsertTable),
+        matching: find.byWidgetPredicate((widget) => widget is PopupMenuItem),
+      );
+      expect(
+        tester.getTopLeft(find.text(en.editorInsertTable)).dx -
+            tester.getTopLeft(item).dx,
+        lessThan(24),
+      );
     });
 
     testWidgets('undo and redo follow what the page says is possible', (

@@ -1982,7 +1982,14 @@ void main() {
 
         await openMenu();
         await choose(l10n.boardColumnDelete);
-        expect(find.text(l10n.boardDeleteColumnTitle), findsOneWidget);
+        expect(
+          find.text(
+            l10n.boardDeleteColumnTitle(
+              'A column whose title is long enough to wrap twice',
+            ),
+          ),
+          findsOneWidget,
+        );
         expect(tester.takeException(), isNull);
         await tester.tap(find.text(l10n.cancel));
         await tester.pumpAndSettle();
@@ -2447,9 +2454,10 @@ void main() {
       await scrollToEnd(tester, find.byType(CustomScrollView));
       expect(tester.takeException(), isNull);
 
+      expect(find.byTooltip(l10n.projectAddToFavourites), findsOneWidget);
       await tester.tap(find.byTooltip(l10n.moreActions));
       await tester.pumpAndSettle();
-      expect(find.text(l10n.projectAddToFavourites), findsOneWidget);
+      expect(find.text(l10n.selectTasks), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.tap(find.text(l10n.projectDelete));
       await tester.pumpAndSettle();

@@ -10,6 +10,7 @@ import 'package:vikunja_mobile/features/tasks/presentation/task_detail_sheet.dar
 
 import '../../helpers/auth_fakes.dart';
 import '../../helpers/guest_app.dart';
+import '../../helpers/menu_layout.dart';
 import '../../helpers/pump_app.dart';
 import '../../helpers/sample_data.dart';
 import '../../helpers/server_connections.dart';
@@ -133,6 +134,21 @@ void main() {
         '---',
         en.taskDuplicate,
         '---',
+        en.taskDelete,
+      ]);
+    });
+
+    testWidgets('starts every label at one line, in rows as tall as a touch '
+        'target', (tester) async {
+      await pumpApp(tester);
+      await openDetail(tester, 4);
+      await openMenu(tester);
+
+      expectAlignedMenuItems(tester, [
+        en.taskCopyLink,
+        en.taskShareLink,
+        en.reactionAdd,
+        en.taskDuplicate,
         en.taskDelete,
       ]);
     });

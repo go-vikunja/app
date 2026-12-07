@@ -39,6 +39,48 @@ class FavouriteButton extends StatelessWidget {
   }
 }
 
+/// The star in the app bar of a project or a saved filter, which changes
+/// whether it is among the favorites. Like [FavouriteButton] a screen
+/// reader hears a switch of a fixed name, here [label], which names the
+/// project or saved filter apart from a task's star beside it.
+class AppBarFavouriteStar extends StatelessWidget {
+  const new({
+    required this.label,
+    required this.isFavorite,
+    required this.onPressed,
+    super.key,
+  });
+
+  final String label;
+  final bool isFavorite;
+
+  /// Null while a change is on its way.
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: onPressed != null,
+      toggled: isFavorite,
+      label: label,
+      onTap: onPressed,
+      excludeSemantics: true,
+      child: IconButton(
+        onPressed: onPressed,
+        tooltip: isFavorite
+            ? l10n.projectRemoveFromFavourites
+            : l10n.projectAddToFavourites,
+        isSelected: isFavorite,
+        icon: const Icon(Icons.star_outline),
+        selectedIcon: const FilledStar(),
+      ),
+    );
+  }
+}
+
 /// The highlight's star, outlined in the tertiary colour so that the pale
 /// amber stands out from a light surface.
 class FilledStar extends StatelessWidget {

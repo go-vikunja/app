@@ -149,6 +149,11 @@ const _savedFilterForm = BehindClosedRoutes([
   '/home/filters/new',
   '/home/filters/:id/edit',
 ]);
+const _ownSavedFilter = Open(
+  "never reached by a guest: only a stored saved filter of the account's own "
+  'gets its star and menu, and the server lists a link share no saved '
+  'filters, only its project',
+);
 const _teams = BehindClosedRoutes(['/home/teams']);
 const _team = BehindClosedRoutes(['/home/teams/:id']);
 const _trash = BehindClosedRoutes(['/home/trash']);
@@ -604,12 +609,13 @@ const guestActionInventory = <String, GuestActionEntry>{
     uses: {'savedFilterRepositoryProvider'},
   ),
   'features/smart_lists/presentation/smart_list_screen.dart '
-      '_SmartListScreenState._onAction': (
-    Open(
-      "never reached by a guest: only a stored saved filter of the account's "
-      'own gets this menu, and the server lists a link share no saved '
-      'filters, only its project',
-    ),
+      '_SmartListScreenState._delete': (
+    _ownSavedFilter,
+    uses: {'savedFilterRepositoryProvider'},
+  ),
+  'features/smart_lists/presentation/smart_list_screen.dart '
+      '_SmartListScreenState._toggleFavourite': (
+    _ownSavedFilter,
     uses: {'savedFilterRepositoryProvider', 'setFavorite'},
   ),
   'features/sync/application/realtime_connection_providers.dart '

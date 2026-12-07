@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_logic/vikunja_logic.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
+import 'package:vikunja_mobile/features/common/presentation/menu_items.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/rich_text/attachment_image_view.dart';
 
 IconData attachmentIcon(TaskAttachment attachment) =>
@@ -90,21 +91,11 @@ class AttachmentRow extends StatelessWidget {
             icon: Icon(Icons.adaptive.more),
             onSelected: (action) => onAction(action, _originOf(context)),
             itemBuilder: (context) => [
-              for (final action in actions)
-                if (offline && _onlineOnly.contains(action))
-                  PopupMenuItem(
-                    value: action,
-                    enabled: false,
-                    child: Semantics(
-                      hint: l10n.attachmentNeedsConnection,
-                      child: _ActionLabel(action: action, enabled: false),
-                    ),
-                  )
-                else
-                  PopupMenuItem(
-                    value: action,
-                    child: _ActionLabel(action: action),
-                  ),
+              for (final (index, action) in actions.indexed) ...[
+                if (action == AttachmentAction.delete && index > 0)
+                  const PopupMenuDivider(),
+                _menuItem(l10n, colors, action),
+              ],
             ],
           );
     // The menu stays its own node beside the row's.
@@ -175,21 +166,13 @@ class AttachmentRow extends StatelessWidget {
     if (box is! RenderBox || !box.hasSize) return null;
     return box.localToGlobal(Offset.zero) & box.size;
   }
-}
 
-class _ActionLabel extends StatelessWidget {
-  const new({required this.action, this.enabled = true});
-
-  final AttachmentAction action;
-
-  /// The error colour would override a disabled item's dimmed style.
-  final bool enabled;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final colors = Theme.of(context).colorScheme;
-    final destructive = enabled && action == AttachmentAction.delete;
+  PopupMenuItem<AttachmentAction> _menuItem(
+    AppLocalizations l10n,
+    ColorScheme colors,
+    AttachmentAction action,
+  ) {
+    final needsConnection = offline && _onlineOnly.contains(action);
     final (icon, label) = switch (action) {
       AttachmentAction.open => (Icons.open_in_new, l10n.attachmentOpen),
       AttachmentAction.share => (Icons.share_outlined, l10n.attachmentShare),
@@ -207,17 +190,16 @@ class _ActionLabel extends StatelessWidget {
       ),
       AttachmentAction.delete => (Icons.delete_outline, l10n.attachmentDelete),
     };
-    return Row(
-      children: [
-        Icon(icon, color: destructive ? colors.error : null),
-        const SizedBox(width: 12),
-        Flexible(
-          child: Text(
-            label,
-            style: destructive ? TextStyle(color: colors.error) : null,
-          ),
-        ),
-      ],
+    return menuItem(
+      action,
+      icon: icon,
+      label: label,
+      // The error colour would override a disabled item's dimmed style.
+      color: action == AttachmentAction.delete && !needsConnection
+          ? colors.error
+          : null,
+      enabled: !needsConnection,
+      spokenHint: needsConnection ? l10n.attachmentNeedsConnection : null,
     );
   }
 }

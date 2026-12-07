@@ -6,6 +6,7 @@ import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/core/time/clock_tick_provider.dart';
 import 'package:vikunja_mobile/features/common/presentation/action_failure_text.dart';
+import 'package:vikunja_mobile/features/common/presentation/menu_items.dart';
 import 'package:vikunja_mobile/features/common/presentation/section_card.dart';
 import 'package:vikunja_mobile/features/common/presentation/user_avatar.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/details/comments_controller.dart';
@@ -569,6 +570,7 @@ class _CommentMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final colors = Theme.of(context).colorScheme;
     return PopupMenuButton<_CommentAction>(
       tooltip: l10n.commentOptions(comment.author.displayName),
       enabled: enabled,
@@ -580,59 +582,43 @@ class _CommentMenu extends StatelessWidget {
         _CommentAction.delete => actions.onDelete?.call(comment),
       },
       itemBuilder: (context) => [
-        for (final action in items)
-          if (actions.offline &&
-              (action == _CommentAction.edit ||
-                  action == _CommentAction.delete))
-            PopupMenuItem(
-              value: action,
-              enabled: false,
-              child: Semantics(
-                hint: l10n.commentFailedNeedsConnection,
-                child: _CommentActionLabel(action: action, enabled: false),
-              ),
-            )
-          else
-            PopupMenuItem(
-              value: action,
-              child: _CommentActionLabel(action: action),
-            ),
+        for (final (index, action) in items.indexed) ...[
+          if (action == _CommentAction.delete && index > 0)
+            const PopupMenuDivider(),
+          _menuItem(l10n, colors, action),
+        ],
       ],
     );
   }
-}
 
-class _CommentActionLabel extends StatelessWidget {
-  const new({required this.action, this.enabled = true});
-
-  final _CommentAction action;
-
-  /// The error colour would override a disabled item's dimmed style.
-  final bool enabled;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final colors = Theme.of(context).colorScheme;
-    final destructive = enabled && action == _CommentAction.delete;
-    return Row(
-      children: [
-        Icon(switch (action) {
-          _CommentAction.reply => Icons.reply,
-          _CommentAction.copyLink => Icons.link,
-          _CommentAction.edit => Icons.edit_outlined,
-          _CommentAction.delete => Icons.delete_outline,
-        }, color: destructive ? colors.error : null),
-        const SizedBox(width: 12),
-        Flexible(
-          child: Text(switch (action) {
-            _CommentAction.reply => l10n.commentReply,
-            _CommentAction.copyLink => l10n.commentCopyLink,
-            _CommentAction.edit => l10n.commentEdit,
-            _CommentAction.delete => l10n.commentDelete,
-          }, style: destructive ? TextStyle(color: colors.error) : null),
-        ),
-      ],
+  PopupMenuItem<_CommentAction> _menuItem(
+    AppLocalizations l10n,
+    ColorScheme colors,
+    _CommentAction action,
+  ) {
+    final needsConnection =
+        actions.offline &&
+        (action == _CommentAction.edit || action == _CommentAction.delete);
+    return menuItem(
+      action,
+      icon: switch (action) {
+        _CommentAction.reply => Icons.reply,
+        _CommentAction.copyLink => Icons.link,
+        _CommentAction.edit => Icons.edit_outlined,
+        _CommentAction.delete => Icons.delete_outline,
+      },
+      label: switch (action) {
+        _CommentAction.reply => l10n.commentReply,
+        _CommentAction.copyLink => l10n.commentCopyLink,
+        _CommentAction.edit => l10n.commentEdit,
+        _CommentAction.delete => l10n.commentDelete,
+      },
+      // The error colour would override a disabled item's dimmed style.
+      color: action == _CommentAction.delete && !needsConnection
+          ? colors.error
+          : null,
+      enabled: !needsConnection,
+      spokenHint: needsConnection ? l10n.commentFailedNeedsConnection : null,
     );
   }
 }

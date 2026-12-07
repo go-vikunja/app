@@ -2,12 +2,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_mobile/app/layout/readable_width.dart';
 import 'package:vikunja_mobile/app/router/app_router.dart';
+import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/time/clock_provider.dart';
 import 'package:vikunja_mobile/features/common/presentation/list_section_header.dart';
 import 'package:vikunja_mobile/features/smart_lists/presentation/label_tasks_screen.dart';
+import 'package:vikunja_mobile/features/sync/presentation/sync_progress_bar.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_row.dart';
+import 'package:vikunja_mobile/features/tasks/presentation/task_selection.dart';
 
 import '../../a11y/sweep_data.dart';
+import '../../helpers/label_user_fakes.dart';
 import '../../helpers/large_screens.dart';
 import '../../helpers/pump_app.dart';
 import '../../helpers/sample_data.dart';
@@ -15,7 +19,7 @@ import '../../helpers/sample_data.dart';
 void main() {
   for (final size in [androidPhone, androidTabletLandscape]) {
     testWidgets("at ${sizeName(size)} the app bar's back button, title and "
-        "refresh keep to the list's band, where the cards are, and its "
+        "menu keep to the list's band, where the cards are, and its "
         'surface spans the window over the shell', (tester) async {
       useWindow(tester, size);
       await pumpSweepApp(tester);
@@ -43,7 +47,7 @@ void main() {
         tester
             .getRect(
               find.ancestor(
-                of: find.byTooltip(en.refresh),
+                of: find.byTooltip(en.moreActions),
                 matching: find.byType(IconButton),
               ),
             )
@@ -56,6 +60,64 @@ void main() {
       );
     });
   }
+
+  testWidgets("the menu's Refresh runs a sync and its Select tasks starts a "
+      'selection as a long press does; the sync bar sits under either bar', (
+    tester,
+  ) async {
+    final data = sweepData();
+    await pumpSweepApp(tester, data: data);
+    pushTo(tester, AppRoutes.labelTasks(calls.id));
+    await tester.pumpAndSettle();
+    final screen = find.byType(LabelTasksScreen);
+    Finder barOf(Type type) => find.descendant(
+      of: find.descendant(of: screen, matching: find.byType(type)),
+      matching: find.byType(SyncProgressBar),
+    );
+    Future<void> choose(String label) async {
+      await tester.tap(find.byTooltip(en.moreActions));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    expect(barOf(AppBar), findsOneWidget);
+    expect(find.byTooltip(en.refresh), findsNothing);
+
+    await choose(en.refresh);
+    expect(data.engine.refreshInNewRunCalls, 1);
+
+    await choose(en.selectTasks);
+    expect(find.byType(TaskSelectionBar), findsOneWidget);
+    expect(find.text(en.selectionCount(0)), findsOneWidget);
+    expect(barOf(TaskSelectionBar), findsOneWidget);
+  });
+
+  testWidgets('a label deleted while its list is open says it is gone, and '
+      'the menu only refreshes', (tester) async {
+    final labels = FakeLabelRepository(labels: sweepLabels());
+    await pumpSignedInApp(
+      tester,
+      sync: sweepData(),
+      now: sweepNow,
+      overrides: [
+        labelRepositoryProvider.overrideWithValue(labels),
+        userRepositoryProvider.overrideWithValue(FakeUserRepository()),
+      ],
+    );
+    pushTo(tester, AppRoutes.labelTasks(calls.id));
+    await tester.pumpAndSettle();
+    expect(find.text(en.labelTasksGoneTitle), findsNothing);
+
+    await labels.delete(calls.id);
+    await tester.pumpAndSettle();
+
+    expect(find.text(en.labelTasksGoneTitle), findsOneWidget);
+    await tester.tap(find.byTooltip(en.moreActions));
+    await tester.pumpAndSettle();
+    expect(find.text(en.refresh), findsOneWidget);
+    expect(find.text(en.selectTasks), findsNothing);
+  });
 
   testWidgets("at midnight, within a minute while it is open, last night's "
       "task is overdue and tomorrow's is today", (tester) async {

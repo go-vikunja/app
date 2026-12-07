@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
+import 'package:vikunja_mobile/features/common/presentation/menu_items.dart';
 
 enum TaskDetailMenuAction {
   moveToColumn,
@@ -46,68 +47,46 @@ class TaskDetailMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final colors = Theme.of(context).colorScheme;
-    PopupMenuItem<TaskDetailMenuAction> menuItem(
-      TaskDetailMenuAction action,
-      IconData icon,
-      String text, {
-      bool enabled = true,
-      Color? color,
-      String? hint,
-    }) => PopupMenuItem(
-      value: action,
-      enabled: enabled,
-      child: Semantics(
-        hint: hint,
-        child: Row(
-          children: [
-            Icon(icon, color: color),
-            const SizedBox(width: 12),
-            Flexible(
-              child: Text(
-                text,
-                style: color == null ? null : TextStyle(color: color),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
     final menuItems = <PopupMenuEntry<TaskDetailMenuAction>>[
       if (moves)
         menuItem(
           TaskDetailMenuAction.moveToColumn,
-          Icons.view_kanban_outlined,
-          l10n.taskMoveToColumn,
+          icon: Icons.view_kanban_outlined,
+          label: l10n.taskMoveToColumn,
         ),
       if (links) ...[
-        menuItem(TaskDetailMenuAction.copyLink, Icons.link, l10n.taskCopyLink),
+        menuItem(
+          TaskDetailMenuAction.copyLink,
+          icon: Icons.link,
+          label: l10n.taskCopyLink,
+        ),
         menuItem(
           TaskDetailMenuAction.share,
-          Icons.share_outlined,
-          l10n.taskShareLink,
+          icon: Icons.share_outlined,
+          label: l10n.taskShareLink,
         ),
       ],
       if (reacts)
         menuItem(
           TaskDetailMenuAction.addReaction,
-          Icons.add_reaction_outlined,
-          l10n.reactionAdd,
+          icon: Icons.add_reaction_outlined,
+          label: l10n.reactionAdd,
           enabled: !offline,
-          hint: offline ? l10n.commentFailedNeedsConnection : null,
+          spokenHint: offline ? l10n.commentFailedNeedsConnection : null,
         ),
       if (changes) ...[
         if (moves || links || reacts) const PopupMenuDivider(),
         menuItem(
           TaskDetailMenuAction.duplicate,
-          Icons.content_copy_outlined,
-          l10n.taskDuplicate,
+          icon: Icons.content_copy_outlined,
+          label: l10n.taskDuplicate,
           enabled: !duplicating,
         ),
         const PopupMenuDivider(),
         menuItem(
           TaskDetailMenuAction.delete,
-          Icons.delete_outline,
-          l10n.taskDelete,
+          icon: Icons.delete_outline,
+          label: l10n.taskDelete,
           color: colors.error,
         ),
       ],

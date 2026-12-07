@@ -19,6 +19,7 @@ import 'package:vikunja_mobile/features/account_settings/presentation/session_la
 import 'package:vikunja_mobile/features/common/presentation/announce.dart';
 import 'package:vikunja_mobile/features/common/presentation/empty_state.dart';
 import 'package:vikunja_mobile/features/common/presentation/latest_read.dart';
+import 'package:vikunja_mobile/features/common/presentation/menu_items.dart';
 import 'package:vikunja_mobile/features/common/presentation/refreshable_list.dart';
 import 'package:vikunja_mobile/features/common/presentation/screen_title.dart';
 import 'package:vikunja_mobile/features/common/presentation/section_card.dart';
@@ -366,17 +367,11 @@ class _SessionRow extends StatelessWidget {
           icon: Icon(Icons.adaptive.more),
           onSelected: (_) => onEnd(session, line),
           itemBuilder: (context) => [
-            PopupMenuItem(
-              value: _SessionAction.end,
-              child: IgnorePointer(
-                child: ListTile(
-                  leading: Icon(Icons.logout, color: colors.error),
-                  title: Text(
-                    l10n.sessionsEnd,
-                    style: TextStyle(color: colors.error),
-                  ),
-                ),
-              ),
+            menuItem(
+              _SessionAction.end,
+              icon: Icons.logout,
+              label: l10n.sessionsEnd,
+              color: colors.error,
             ),
           ],
         ),

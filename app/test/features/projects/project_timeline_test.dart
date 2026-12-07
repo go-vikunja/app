@@ -848,12 +848,27 @@ void main() {
     final semantics = tester.ensureSemantics();
     await pumpTimeline(tester);
 
+    // The pair of the List view and the project tree.
+    expect(
+      find.descendant(
+        of: find.byTooltip(en.projectTimelineCollapse('Parent')),
+        matching: find.byIcon(Icons.expand_less),
+      ),
+      findsOneWidget,
+    );
     await tapShown(
       tester,
       find.byTooltip(en.projectTimelineCollapse('Parent')),
     );
     expect(rowTitles(tester), isNot(contains('Child')));
     expect(rowOf(tester, 'Parent').collapsed, isTrue);
+    expect(
+      find.descendant(
+        of: find.byTooltip(en.projectTimelineExpand('Parent')),
+        matching: find.byIcon(Icons.expand_more),
+      ),
+      findsOneWidget,
+    );
     // The blocked task's arrow is still drawn: it is not under the parent.
     expect(rowTitles(tester), contains('Blocked'));
 

@@ -238,7 +238,7 @@ class TimelineRow extends StatelessWidget {
             minimumSize: const Size.square(kMinInteractiveDimension),
           ),
           icon: Icon(
-            collapsed ? Icons.chevron_right : Icons.expand_more,
+            collapsed ? Icons.expand_more : Icons.expand_less,
             color: colors.onSurfaceVariant,
           ),
         ),

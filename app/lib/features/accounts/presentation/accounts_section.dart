@@ -8,6 +8,7 @@ import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/features/accounts/presentation/account_actions.dart';
 import 'package:vikunja_mobile/features/accounts/presentation/account_identity.dart';
 import 'package:vikunja_mobile/features/accounts/presentation/account_tile.dart';
+import 'package:vikunja_mobile/features/common/presentation/menu_items.dart';
 import 'package:vikunja_mobile/features/common/presentation/settings_section.dart';
 
 /// The accounts other than the active one, most recently active first: a
@@ -85,20 +86,11 @@ class _AccountMenu extends ConsumerWidget {
         ),
       },
       itemBuilder: (context) => [
-        PopupMenuItem(
-          value: _AccountAction.remove,
-          child: Row(
-            children: [
-              Icon(Icons.logout, color: colors.error),
-              const SizedBox(width: 12),
-              Flexible(
-                child: Text(
-                  l10n.accountRemove,
-                  style: TextStyle(color: colors.error),
-                ),
-              ),
-            ],
-          ),
+        menuItem(
+          _AccountAction.remove,
+          icon: Icons.logout,
+          label: l10n.accountRemove,
+          color: colors.error,
         ),
       ],
     );

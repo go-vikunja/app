@@ -116,10 +116,14 @@ void main() {
 
   final writeItems = [
     en.projectEdit,
-    en.projectAddToFavourites,
     en.projectNewSubproject,
     en.projectArchive,
   ];
+  // The server takes a favourite as a change of the project.
+  final star = find.descendant(
+    of: find.byType(AppBar),
+    matching: find.byTooltip(en.projectAddToFavourites),
+  );
   final adminItems = [en.projectViews, en.projectDelete];
 
   group('a project the user may only read', () {
@@ -134,13 +138,7 @@ void main() {
       for (final item in [...writeItems, ...adminItems]) {
         expect(shown(item), isFalse, reason: item);
       }
-      expect(
-        find.descendant(
-          of: find.byType(AppBar),
-          matching: find.byTooltip(en.projectAddToFavourites),
-        ),
-        findsNothing,
-      );
+      expect(star, findsNothing);
     });
 
     testWidgets('has no new task button and says it is read only', (
@@ -278,6 +276,7 @@ void main() {
         expect(shown(item), isFalse, reason: item);
       }
       expect(shown(en.shareMenuItem), isTrue);
+      expect(star, findsOneWidget);
     });
 
     testWidgets('keeps its new task button, rows and task sheet', (
@@ -378,6 +377,7 @@ void main() {
     for (final item in [...writeItems, ...adminItems, en.shareMenuItem]) {
       expect(shown(item), isTrue, reason: item);
     }
+    expect(star, findsOneWidget);
   });
 
   testWidgets('an archived project offers no Share, as on the web', (

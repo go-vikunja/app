@@ -18,8 +18,9 @@ final class Exempt extends OverlayCoverage {
 }
 
 const _menuOfTextItems =
-    'a Material popup menu of text items; its labelled button is swept with '
-    'the page, and the items are 48 dp rows that read their text';
+    'a Material popup menu of the shared menuItem and CheckedMenuItem rows; '
+    'its labelled button is swept with the page, and the items are rows of '
+    'at least 48 dp that read their text';
 const _pickerForm =
     'a picker sheet with a PickerHeader over labelled fields and rows, '
     'built like the new-team and link sheets the sweep opens';
@@ -334,6 +335,12 @@ const overlayInventory = <String, OverlayCoverage>{
       'pickTeam showPickerSheet': Swept(
     'team picker',
   ),
+  'features/smart_lists/presentation/label_tasks_screen.dart '
+      '_LabelTasksScreenState.build PopupMenuButton': Exempt(
+    "$_menuOfTextItems; the first two items of the saved filter's menu, "
+    'which test/app/accessibility_smoke_test.dart opens at 200 %; opened in '
+    'test/features/smart_lists/label_tasks_screen_test.dart',
+  ),
   'features/smart_lists/presentation/smart_list_screen.dart '
       '_SmartListScreenState._menu PopupMenuButton': Exempt(
     '$_menuOfTextItems; opened at 200 % in '
@@ -358,10 +365,10 @@ const overlayInventory = <String, OverlayCoverage>{
   ),
   'features/tasks/presentation/details/attachments_section.dart '
       '_TaskAttachmentsSectionState._pickSource showMenu': Exempt(
-    'the attachment sources as a Material popup menu of text items, opened '
-    "by the section's labelled Add attachment row, which is swept with the "
-    'task sheet; the items are 48 dp rows that read their text; opened at '
-    '200 % in test/app/accessibility_smoke_test.dart',
+    'the attachment sources as a Material popup menu of the shared menuItem '
+    "rows, opened by the section's labelled Add attachment row, which is "
+    'swept with the task sheet; the items are 48 dp rows that read their '
+    'text; opened at 200 % in test/app/accessibility_smoke_test.dart',
   ),
   'features/tasks/presentation/details/attribute_editors.dart '
       'editReminders showPickerSheet': Swept(

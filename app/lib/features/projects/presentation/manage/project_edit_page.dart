@@ -14,7 +14,6 @@ import 'package:vikunja_mobile/app/router/pushed_pages.dart';
 import 'package:vikunja_mobile/app/theme/app_theme.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/repositories/trash_repository_providers.dart';
-import 'package:vikunja_mobile/core/text/html_to_text.dart';
 import 'package:vikunja_mobile/features/common/presentation/announce.dart';
 import 'package:vikunja_mobile/features/common/presentation/app_bar_text_action.dart';
 import 'package:vikunja_mobile/features/common/presentation/centered_scroll_view.dart';
@@ -22,6 +21,7 @@ import 'package:vikunja_mobile/features/common/presentation/empty_state.dart';
 import 'package:vikunja_mobile/features/common/presentation/form_parts.dart';
 import 'package:vikunja_mobile/features/common/presentation/loading_placeholder.dart';
 import 'package:vikunja_mobile/features/common/presentation/screen_title.dart';
+import 'package:vikunja_mobile/features/description_editor/presentation/description_block.dart';
 import 'package:vikunja_mobile/features/projects/application/project_access.dart';
 import 'package:vikunja_mobile/features/projects/application/project_tree.dart';
 import 'package:vikunja_mobile/features/projects/application/projects_provider.dart';
@@ -29,16 +29,15 @@ import 'package:vikunja_mobile/features/projects/presentation/manage/form_parts.
 import 'package:vikunja_mobile/features/projects/presentation/manage/parent_picker.dart';
 import 'package:vikunja_mobile/features/projects/presentation/manage/project_change_failure.dart';
 import 'package:vikunja_mobile/features/projects/presentation/manage/project_confirmations.dart';
-import 'package:vikunja_mobile/features/tasks/application/account_context_providers.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/edit/color_row.dart';
-import 'package:vikunja_mobile/features/tasks/presentation/rich_text/rich_html.dart';
 
 final _log = Logger('ProjectEdit');
 
 /// Title, identifier, colour and parent of a project. Save sends only what
 /// differs from the project as it was when the page opened, waits for the
 /// server and stays open with the reason when it refuses. The description
-/// opens the editor, which saves it on its own.
+/// shows as the web wrote it, with a button into the editor, which saves it
+/// on its own.
 class ProjectEditPage extends ConsumerStatefulWidget {
   const new({required this.projectId, super.key});
 
@@ -264,7 +263,7 @@ class _ProjectEditPageState extends ConsumerState<ProjectEditPage> {
   }
 }
 
-class _Form extends ConsumerWidget {
+class _Form extends StatelessWidget {
   const new({
     required this.titleController,
     required this.titleTooLong,
@@ -302,20 +301,9 @@ class _Form extends ConsumerWidget {
   final String? parentLockedNote;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final colors = Theme.of(context).colorScheme;
     final hasTitle = titleController.text.trim().isNotEmpty;
-    final descriptionText = switch (htmlToPlainText(description)) {
-      ''
-          when richDocumentOf(
-            description,
-            ref.watch(activeLinkBasesProvider),
-          ).hasImage =>
-        l10n.descriptionImagesOnly,
-      '' => l10n.projectEditNoDescription,
-      final text => text,
-    };
     return ReadableWidth.builder(
       maxWidth: ReadableWidth.form,
       builder: (_, _, inset) => ListView(
@@ -391,18 +379,12 @@ class _Form extends ConsumerWidget {
               ),
             ),
           ),
-          const SizedBox(height: 16),
-          ListTile(
-            leading: Icon(Icons.notes, color: colors.onSurfaceVariant),
-            title: Text(l10n.projectEditDescription),
-            subtitle: Text(
-              descriptionText,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-            ),
-            trailing: const Icon(Icons.chevron_right),
-            enabled: onEditDescription != null,
-            onTap: onEditDescription,
+          DescriptionBlock(
+            title: l10n.projectEditDescription,
+            html: description,
+            addLabel: l10n.projectDescriptionAdd,
+            editLabel: l10n.projectDescriptionEdit,
+            onEdit: onEditDescription,
           ),
         ],
       ),

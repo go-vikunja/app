@@ -3,6 +3,7 @@ import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/app/layout/readable_width.dart';
 import 'package:vikunja_mobile/features/attachments/application/attachment_picker.dart';
 import 'package:vikunja_mobile/features/attachments/presentation/attachment_source_items.dart';
+import 'package:vikunja_mobile/features/common/presentation/menu_items.dart';
 import 'package:vikunja_mobile/features/description_editor/application/editor_protocol.dart';
 
 enum _TableAction {
@@ -316,10 +317,10 @@ class _HeadingMenu extends StatelessWidget {
           icon: const Icon(Icons.title),
           itemBuilder: (context) => [
             for (var option = 0; option <= 3; option++)
-              CheckedPopupMenuItem(
+              CheckedMenuItem(
                 value: option,
                 checked: option == level,
-                child: Text(name(option)),
+                label: name(option),
               ),
           ],
         ),
@@ -370,7 +371,7 @@ class _TableMenu extends StatelessWidget {
       _TableAction action,
       String label, {
       required bool available,
-    }) => PopupMenuItem(value: action, enabled: available, child: Text(label));
+    }) => menuItem(action, label: label, enabled: available, iconSlot: false);
     return PopupMenuButton<_TableAction>(
       enabled: enabled,
       requestFocus: false,

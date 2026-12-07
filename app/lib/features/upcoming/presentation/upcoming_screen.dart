@@ -19,6 +19,7 @@ import 'package:vikunja_mobile/core/time/clock_tick_provider.dart';
 import 'package:vikunja_mobile/features/accounts/presentation/account_switcher_button.dart';
 import 'package:vikunja_mobile/features/common/presentation/day_range_picker.dart';
 import 'package:vikunja_mobile/features/common/presentation/empty_state.dart';
+import 'package:vikunja_mobile/features/common/presentation/menu_items.dart';
 import 'package:vikunja_mobile/features/common/presentation/option_sheet.dart';
 import 'package:vikunja_mobile/features/common/presentation/refreshable_list.dart';
 import 'package:vikunja_mobile/features/common/presentation/screen_title.dart';
@@ -267,30 +268,27 @@ class _UpcomingScreenState extends ConsumerState<UpcomingScreen>
                         ),
                       },
                       itemBuilder: (context) => [
-                        PopupMenuItem(
-                          value: _Action.refresh,
+                        menuItem(
+                          _Action.refresh,
+                          label: l10n.refresh,
                           enabled: !refreshing,
-                          child: Text(l10n.refresh),
                         ),
-                        PopupMenuItem(
-                          value: _Action.select,
-                          child: Text(l10n.selectTasks),
-                        ),
+                        menuItem(_Action.select, label: l10n.selectTasks),
                         if (!guest)
-                          PopupMenuItem(
-                            value: _Action.inbox,
-                            child: Text(l10n.activityButton(unread)),
+                          menuItem(
+                            _Action.inbox,
+                            label: l10n.activityButton(unread),
                           ),
                         const PopupMenuDivider(),
-                        CheckedPopupMenuItem(
+                        CheckedMenuItem(
                           value: _Action.toggleOverdue,
                           checked: preferences.showOverdue,
-                          child: Text(l10n.upcomingShowOverdue),
+                          label: l10n.upcomingShowOverdue,
                         ),
-                        CheckedPopupMenuItem(
+                        CheckedMenuItem(
                           value: _Action.toggleWithoutDueDate,
                           checked: preferences.showWithoutDueDate,
-                          child: Text(l10n.upcomingShowWithoutDate),
+                          label: l10n.upcomingShowWithoutDate,
                         ),
                       ],
                     ),

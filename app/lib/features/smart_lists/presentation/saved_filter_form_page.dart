@@ -6,7 +6,6 @@ import 'package:go_router/go_router.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
-import 'package:vikunja_logic/vikunja_logic.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/app/layout/readable_app_bar.dart';
 import 'package:vikunja_mobile/app/layout/readable_width.dart';
@@ -25,14 +24,11 @@ import 'package:vikunja_mobile/features/common/presentation/empty_state.dart';
 import 'package:vikunja_mobile/features/common/presentation/form_parts.dart';
 import 'package:vikunja_mobile/features/common/presentation/loading_placeholder.dart';
 import 'package:vikunja_mobile/features/common/presentation/screen_title.dart';
+import 'package:vikunja_mobile/features/description_editor/presentation/description_block.dart';
 import 'package:vikunja_mobile/features/filters/presentation/filter_field.dart';
 import 'package:vikunja_mobile/features/projects/presentation/manage/form_parts.dart';
 import 'package:vikunja_mobile/features/smart_lists/application/smart_list_providers.dart';
 import 'package:vikunja_mobile/features/smart_lists/presentation/saved_filter_failure.dart';
-import 'package:vikunja_mobile/features/tasks/application/account_context_providers.dart';
-import 'package:vikunja_mobile/features/tasks/presentation/open/task_opener.dart';
-import 'package:vikunja_mobile/features/tasks/presentation/rich_text/rich_html.dart';
-import 'package:vikunja_mobile/features/tasks/presentation/rich_text/rich_link_actions.dart';
 
 final _log = Logger('SavedFilterForm');
 
@@ -263,24 +259,6 @@ class _SavedFilterFormPageState extends ConsumerState<SavedFilterFormPage> {
     }
   }
 
-  void _openLink(String href) => unawaited(
-    openRichTextLink(
-      ref,
-      href,
-      openTask: _openTask,
-      showMessage: (text) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(text(context.l10n))));
-      },
-    ),
-  );
-
-  void _openTask(int taskId) => unawaited(
-    ref.read(taskOpenerProvider).openInActiveAccount(TaskById(taskId)),
-  );
-
   Future<void> _leaveIfConfirmed() async {
     final router = GoRouter.of(context);
     if (await confirmDiscardChanges(
@@ -460,13 +438,14 @@ class _SavedFilterFormPageState extends ConsumerState<SavedFilterFormPage> {
           ),
           const SizedBox(height: 16),
           if (widget.pseudoProjectId case final pseudoProjectId?)
-            _RichDescription(
+            DescriptionBlock(
+              title: l10n.savedFilterDescriptionLabel,
               html: _storedDescription(start),
+              addLabel: l10n.savedFilterAddDescription,
+              editLabel: l10n.savedFilterEditDescription,
               onEdit: enabled
                   ? () => unawaited(_editDescription(pseudoProjectId))
                   : null,
-              onLink: _openLink,
-              onTaskLink: _openTask,
             )
           else
             Padding(
@@ -517,65 +496,6 @@ class _SavedFilterFormPageState extends ConsumerState<SavedFilterFormPage> {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// An existing saved filter's description as the web wrote it, and the way
-/// into the description editor.
-class _RichDescription extends ConsumerWidget {
-  const new({
-    required this.html,
-    required this.onEdit,
-    required this.onLink,
-    required this.onTaskLink,
-  });
-
-  final String html;
-
-  /// Null while the form is being saved.
-  final VoidCallback? onEdit;
-  final ValueChanged<String> onLink;
-  final ValueChanged<int> onTaskLink;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    final hasDescription = !richDocumentOf(
-      html,
-      ref.watch(activeLinkBasesProvider),
-    ).isEmpty;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        FormSectionTitle(l10n.savedFilterDescriptionLabel),
-        if (hasDescription)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: SelectionArea(
-              child: RichHtml(
-                html: html,
-                onLink: onLink,
-                onTaskLink: onTaskLink,
-              ),
-            ),
-          ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 4, 16, 0),
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
-              onPressed: onEdit,
-              icon: Icon(hasDescription ? Icons.edit_outlined : Icons.add),
-              label: Text(
-                hasDescription
-                    ? l10n.savedFilterEditDescription
-                    : l10n.savedFilterAddDescription,
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

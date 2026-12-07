@@ -20,6 +20,7 @@ import 'package:vikunja_mobile/features/common/presentation/empty_state.dart';
 import 'package:vikunja_mobile/features/common/presentation/latest_read.dart';
 import 'package:vikunja_mobile/features/common/presentation/list_note.dart';
 import 'package:vikunja_mobile/features/common/presentation/loading_placeholder.dart';
+import 'package:vikunja_mobile/features/common/presentation/menu_items.dart';
 import 'package:vikunja_mobile/features/common/presentation/read_notice.dart';
 import 'package:vikunja_mobile/features/common/presentation/refreshable_list.dart';
 import 'package:vikunja_mobile/features/common/presentation/screen_title.dart';
@@ -672,38 +673,22 @@ class _MemberRow extends StatelessWidget {
               onSelected: onAction,
               itemBuilder: (context) => [
                 if (canToggleAdmin)
-                  PopupMenuItem(
-                    value: _MemberAction.toggleAdmin,
-                    child: IgnorePointer(
-                      child: ListTile(
-                        leading: Icon(
-                          member.admin
-                              ? Icons.remove_moderator_outlined
-                              : Icons.add_moderator_outlined,
-                        ),
-                        title: Text(
-                          member.admin
-                              ? l10n.teamMakeMember
-                              : l10n.teamMakeAdmin,
-                        ),
-                      ),
-                    ),
+                  menuItem(
+                    _MemberAction.toggleAdmin,
+                    icon: member.admin
+                        ? Icons.remove_moderator_outlined
+                        : Icons.add_moderator_outlined,
+                    label: member.admin
+                        ? l10n.teamMakeMember
+                        : l10n.teamMakeAdmin,
                   ),
+                if (canToggleAdmin && canRemove) const PopupMenuDivider(),
                 if (canRemove)
-                  PopupMenuItem(
-                    value: _MemberAction.remove,
-                    child: IgnorePointer(
-                      child: ListTile(
-                        leading: Icon(
-                          Icons.person_remove_outlined,
-                          color: colors.error,
-                        ),
-                        title: Text(
-                          l10n.teamRemoveMember,
-                          style: TextStyle(color: colors.error),
-                        ),
-                      ),
-                    ),
+                  menuItem(
+                    _MemberAction.remove,
+                    icon: Icons.person_remove_outlined,
+                    label: l10n.teamRemoveMember,
+                    color: colors.error,
                   ),
               ],
             )

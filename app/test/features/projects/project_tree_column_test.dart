@@ -9,6 +9,7 @@ import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/layout/readable_width.dart';
 import 'package:vikunja_mobile/app/router/app_router.dart';
 import 'package:vikunja_mobile/features/common/presentation/loading_placeholder.dart';
+import 'package:vikunja_mobile/features/common/presentation/menu_items.dart';
 import 'package:vikunja_mobile/features/projects/presentation/board/project_board.dart';
 import 'package:vikunja_mobile/features/projects/presentation/project_list_body.dart';
 import 'package:vikunja_mobile/features/projects/presentation/project_row.dart';
@@ -774,7 +775,7 @@ void main() {
         final showArchived = find.ancestor(
           of: find.text(en.projectsShowArchived),
           matching: find.byWidgetPredicate(
-            (widget) => widget is CheckedPopupMenuItem,
+            (widget) => widget is CheckedMenuItem,
           ),
         );
         await tester.tap(menuButton);
@@ -788,7 +789,7 @@ void main() {
         await tester.tap(menuButton);
         await tester.pumpAndSettle();
         expect(
-          tester.widget<CheckedPopupMenuItem<Object?>>(showArchived).checked,
+          tester.widget<CheckedMenuItem<Object?>>(showArchived).checked,
           isFalse,
         );
         await tester.tap(showArchived);
@@ -797,7 +798,7 @@ void main() {
         await tester.tap(menuButton);
         await tester.pumpAndSettle();
         expect(
-          tester.widget<CheckedPopupMenuItem<Object?>>(showArchived).checked,
+          tester.widget<CheckedMenuItem<Object?>>(showArchived).checked,
           isTrue,
         );
       });

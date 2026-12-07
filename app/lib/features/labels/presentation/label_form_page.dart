@@ -23,6 +23,7 @@ import 'package:vikunja_mobile/features/common/presentation/form_parts.dart';
 import 'package:vikunja_mobile/features/common/presentation/list_note.dart';
 import 'package:vikunja_mobile/features/common/presentation/loading_placeholder.dart';
 import 'package:vikunja_mobile/features/common/presentation/screen_title.dart';
+import 'package:vikunja_mobile/features/description_editor/presentation/description_block.dart';
 import 'package:vikunja_mobile/features/labels/application/label_groups.dart';
 import 'package:vikunja_mobile/features/labels/presentation/label_change_failure.dart';
 import 'package:vikunja_mobile/features/sync/application/offline_state.dart';
@@ -31,9 +32,6 @@ import 'package:vikunja_mobile/features/tasks/application/account_context_provid
 import 'package:vikunja_mobile/features/tasks/application/label_providers.dart';
 import 'package:vikunja_mobile/features/tasks/application/label_search.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/edit/color_row.dart';
-import 'package:vikunja_mobile/features/tasks/presentation/open/task_opener.dart';
-import 'package:vikunja_mobile/features/tasks/presentation/rich_text/rich_html.dart';
-import 'package:vikunja_mobile/features/tasks/presentation/rich_text/rich_link_actions.dart';
 
 final _log = Logger('LabelForm');
 
@@ -210,24 +208,6 @@ class _LabelFormPageState extends ConsumerState<LabelFormPage> {
     }
   }
 
-  void _openLink(String href) => unawaited(
-    openRichTextLink(
-      ref,
-      href,
-      openTask: _openTask,
-      showMessage: (text) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(text(context.l10n))));
-      },
-    ),
-  );
-
-  void _openTask(int taskId) => unawaited(
-    ref.read(taskOpenerProvider).openInActiveAccount(TaskById(taskId)),
-  );
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -278,8 +258,6 @@ class _LabelFormPageState extends ConsumerState<LabelFormPage> {
         onColorPicked: _pickColor,
         onColorTyped: _typeColor,
         onSubmit: () => unawaited(_save()),
-        onLink: _openLink,
-        onTaskLink: _openTask,
       );
     } else if (loaded) {
       body = CenteredScrollView(
@@ -333,7 +311,7 @@ class _LabelFormPageState extends ConsumerState<LabelFormPage> {
   }
 }
 
-class _Form extends ConsumerWidget {
+class _Form extends StatelessWidget {
   const new({
     required this.titleController,
     required this.titleError,
@@ -349,8 +327,6 @@ class _Form extends ConsumerWidget {
     required this.onColorPicked,
     required this.onColorTyped,
     required this.onSubmit,
-    required this.onLink,
-    required this.onTaskLink,
   });
 
   final TextEditingController titleController;
@@ -370,23 +346,15 @@ class _Form extends ConsumerWidget {
   final ValueChanged<String> onColorPicked;
   final ValueChanged<String> onColorTyped;
   final VoidCallback onSubmit;
-  final ValueChanged<String> onLink;
-  final ValueChanged<int> onTaskLink;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final used = titleController.text.runes.length;
     final left = Label.maxTitleLength - used;
     final description = this.description;
-    final hasDescription =
-        description != null &&
-        !richDocumentOf(
-          description,
-          ref.watch(activeLinkBasesProvider),
-        ).isEmpty;
     final muted = theme.textTheme.bodyMedium?.copyWith(
       color: colors.onSurfaceVariant,
     );
@@ -466,40 +434,20 @@ class _Form extends ConsumerWidget {
               onChanged: onColorTyped,
             ),
           ),
-          FormSectionTitle(l10n.labelsDescription),
-          if (description == null)
+          if (description == null) ...[
+            FormSectionTitle(l10n.labelsDescription),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text(l10n.labelsDescriptionAfterCreate, style: muted),
-            )
-          else ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: SelectionArea(
-                child: RichHtml(
-                  html: description,
-                  onLink: onLink,
-                  onTaskLink: onTaskLink,
-                  empty: Text(l10n.labelsNoDescription, style: muted),
-                ),
-              ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 8, 16, 0),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextButton.icon(
-                  onPressed: onEditDescription,
-                  icon: Icon(hasDescription ? Icons.edit_outlined : Icons.add),
-                  label: Text(
-                    hasDescription
-                        ? l10n.labelsEditDescription
-                        : l10n.labelsAddDescription,
-                  ),
-                ),
-              ),
+          ] else
+            DescriptionBlock(
+              title: l10n.labelsDescription,
+              html: description,
+              addLabel: l10n.labelsAddDescription,
+              editLabel: l10n.labelsEditDescription,
+              onEdit: onEditDescription,
             ),
-          ],
         ],
       ),
     );

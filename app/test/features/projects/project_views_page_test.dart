@@ -393,6 +393,37 @@ void main() {
     ]);
   });
 
+  testWidgets("the options button is the platform's More, and its menu sets "
+      'Delete apart and starts every label at one line', (tester) async {
+    await pumpViews(tester, 1);
+
+    final button = find.byTooltip(
+      en.projectViewOptionsFor(en.projectViewGantt),
+    );
+    expect(
+      find.descendant(of: button, matching: find.byIcon(Icons.more_horiz)),
+      findsOneWidget,
+    );
+    await openOptions(tester, en.projectViewGantt);
+
+    double top(String label) => tester.getTopLeft(find.text(label)).dy;
+    final divider = tester.getTopLeft(find.byType(PopupMenuDivider)).dy;
+    expect(
+      divider,
+      inExclusiveRange(top(en.moveDown), top(en.projectViewDelete)),
+    );
+    final starts = {
+      for (final label in [
+        en.projectEdit,
+        en.moveUp,
+        en.moveDown,
+        en.projectViewDelete,
+      ])
+        tester.getTopLeft(find.text(label)).dx,
+    };
+    expect(starts, hasLength(1));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
   testWidgets('the last view cannot be deleted, and the menu says why', (
     tester,
   ) async {

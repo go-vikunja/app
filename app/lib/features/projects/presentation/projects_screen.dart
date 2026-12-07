@@ -23,6 +23,7 @@ import 'package:vikunja_mobile/features/common/presentation/announce.dart';
 import 'package:vikunja_mobile/features/common/presentation/centered_scroll_view.dart';
 import 'package:vikunja_mobile/features/common/presentation/empty_state.dart';
 import 'package:vikunja_mobile/features/common/presentation/list_section_header.dart';
+import 'package:vikunja_mobile/features/common/presentation/menu_items.dart';
 import 'package:vikunja_mobile/features/common/presentation/refreshable_list.dart';
 import 'package:vikunja_mobile/features/common/presentation/screen_title.dart';
 import 'package:vikunja_mobile/features/common/presentation/section_card.dart';
@@ -192,26 +193,23 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen>
               }
             },
             itemBuilder: (context) => [
-              PopupMenuItem(
-                value: _Action.refresh,
+              menuItem(
+                _Action.refresh,
+                label: l10n.refresh,
                 enabled: !refreshing,
-                child: Text(l10n.refresh),
               ),
               if (!guest) ...[
-                PopupMenuItem(
-                  value: _Action.newSavedFilter,
-                  child: Text(l10n.savedFilterNew),
-                ),
-                CheckedPopupMenuItem(
+                menuItem(_Action.newSavedFilter, label: l10n.savedFilterNew),
+                CheckedMenuItem(
                   value: _Action.toggleSavedFilters,
                   checked: showSavedFilters,
-                  child: Text(l10n.projectsShowSavedFilters),
+                  label: l10n.projectsShowSavedFilters,
                 ),
               ],
-              CheckedPopupMenuItem(
+              CheckedMenuItem(
                 value: _Action.toggleArchived,
                 checked: preferences.showArchived,
-                child: Text(l10n.projectsShowArchived),
+                label: l10n.projectsShowArchived,
               ),
             ],
           ),
@@ -850,36 +848,35 @@ class _SectionsState extends ConsumerState<_Sections> {
         favouriteFilters.isNotEmpty ||
         favourites.isNotEmpty;
     if (rows.isEmpty && !hasFavourites && savedFilters.isEmpty) {
+      final onCreate = widget.onCreate;
+      final onCreateSavedFilter = widget.onCreateSavedFilter;
       return CenteredScrollView(
         header: widget.notice,
         maxWidth: ReadableWidth.list,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            EmptyState(
-              icon: Icons.folder_open,
-              title: l10n.projectsEmptyTitle,
-              body: l10n.projectsEmptyBody,
-            ),
-            if (widget.onCreate case final onCreate?)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 32),
-                child: FilledButton.icon(
-                  onPressed: onCreate,
-                  icon: const Icon(Icons.add),
-                  label: Text(l10n.projectNew),
+        child: EmptyState(
+          icon: Icons.folder_open,
+          title: l10n.projectsEmptyTitle,
+          body: l10n.projectsEmptyBody,
+          action: onCreate == null && onCreateSavedFilter == null
+              ? null
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 8,
+                  children: [
+                    if (onCreate != null)
+                      FilledButton.tonalIcon(
+                        onPressed: onCreate,
+                        icon: const Icon(Icons.add),
+                        label: Text(l10n.projectNew),
+                      ),
+                    if (onCreateSavedFilter != null)
+                      FilledButton.tonalIcon(
+                        onPressed: onCreateSavedFilter,
+                        icon: const Icon(Icons.filter_list),
+                        label: Text(l10n.savedFilterNew),
+                      ),
+                  ],
                 ),
-              ),
-            if (widget.onCreateSavedFilter case final onCreateSavedFilter?)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(32, 8, 32, 32),
-                child: OutlinedButton.icon(
-                  onPressed: onCreateSavedFilter,
-                  icon: const Icon(Icons.filter_list),
-                  label: Text(l10n.savedFilterNew),
-                ),
-              ),
-          ],
         ),
       );
     }

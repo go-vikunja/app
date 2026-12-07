@@ -370,7 +370,6 @@ void main() {
 
       expect(find.text(en.labelsEditDescription), findsOneWidget);
       expect(find.text(en.labelsAddDescription), findsNothing);
-      expect(find.text(en.labelsNoDescription), findsNothing);
     });
 
     testWidgets('a label deleted meanwhile shows that it is gone', (

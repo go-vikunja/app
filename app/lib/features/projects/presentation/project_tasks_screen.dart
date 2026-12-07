@@ -23,6 +23,7 @@ import 'package:vikunja_mobile/core/time/clock_tick_provider.dart';
 import 'package:vikunja_mobile/features/common/presentation/centered_scroll_view.dart';
 import 'package:vikunja_mobile/features/common/presentation/empty_state.dart';
 import 'package:vikunja_mobile/features/common/presentation/list_note.dart';
+import 'package:vikunja_mobile/features/common/presentation/menu_items.dart';
 import 'package:vikunja_mobile/features/common/presentation/refreshable_list.dart';
 import 'package:vikunja_mobile/features/common/presentation/screen_title.dart';
 import 'package:vikunja_mobile/features/projects/application/project_access.dart';
@@ -58,7 +59,6 @@ enum _Action {
   unarchive,
   follow,
   newSubproject,
-  favourite,
   delete,
 }
 
@@ -479,21 +479,19 @@ class _ProjectTasksScreenState extends ConsumerState<ProjectTasksScreen>
                     project?.displayTitle(l10n) ?? l10n.projectUnknownTitle,
                   ),
                   actions: [
+                    // The server takes a favourite as a change of the
+                    // project.
                     if (project != null &&
                         _followable &&
                         !archived &&
                         access.canEdit &&
                         !guest)
-                      IconButton(
+                      AppBarFavouriteStar(
+                        label: l10n.projectFavouriteLabel,
+                        isFavorite: project.isFavorite,
                         onPressed: managingProject
                             ? null
                             : () => unawaited(toggleProjectFavourite(project)),
-                        tooltip: project.isFavorite
-                            ? l10n.projectRemoveFromFavourites
-                            : l10n.projectAddToFavourites,
-                        isSelected: project.isFavorite,
-                        icon: const Icon(Icons.star_outline),
-                        selectedIcon: const FilledStar(),
                       ),
                     if (managingProject)
                       SizedBox.square(
@@ -532,14 +530,14 @@ class _ProjectTasksScreenState extends ConsumerState<ProjectTasksScreen>
                           return [
                             // For whoever cannot pull the list, a screen
                             // reader among them.
-                            projectMenuItem(
+                            menuItem(
                               _Action.refresh,
                               icon: Icons.refresh,
                               label: l10n.refresh,
                               enabled: !refreshing,
                             ),
                             if (selects && !archived && access.canChangeTasks)
-                              projectMenuItem(
+                              menuItem(
                                 _Action.select,
                                 icon: Icons.checklist,
                                 label: l10n.selectTasks,
@@ -648,8 +646,6 @@ class _ProjectTasksScreenState extends ConsumerState<ProjectTasksScreen>
         unawaited(setProjectArchived(project, archived: false));
       case _Action.newSubproject:
         unawaited(createSubproject(project));
-      case _Action.favourite:
-        unawaited(toggleProjectFavourite(project));
       case _Action.delete:
         unawaited(deleteProject(project));
       case _Action.refresh || _Action.follow || _Action.select:
@@ -678,7 +674,7 @@ class _ProjectTasksScreenState extends ConsumerState<ProjectTasksScreen>
     if (archived) {
       return [
         if (access.canArchive && !guest)
-          projectMenuItem(
+          menuItem(
             _Action.unarchive,
             icon: Icons.unarchive_outlined,
             label: l10n.projectUnarchive,
@@ -691,43 +687,34 @@ class _ProjectTasksScreenState extends ConsumerState<ProjectTasksScreen>
     final groups = <List<PopupMenuEntry<_Action>>>[
       [
         if (access.canEdit && !guest)
-          projectMenuItem(
+          menuItem(
             _Action.edit,
             icon: Icons.edit_outlined,
             label: l10n.projectEdit,
           ),
         if (access.canManageViews && !guest)
-          projectMenuItem(
+          menuItem(
             _Action.views,
             icon: Icons.view_agenda_outlined,
             label: l10n.projectViews,
           ),
         if (!guest)
-          projectMenuItem(
+          menuItem(
             _Action.share,
             icon: Icons.share_outlined,
             label: l10n.shareMenuItem,
-          ),
-        // The server takes a favourite as a change of the project.
-        if (access.canEdit && !guest)
-          projectMenuItem(
-            _Action.favourite,
-            icon: project.isFavorite ? Icons.star : Icons.star_outline,
-            label: project.isFavorite
-                ? l10n.projectRemoveFromFavourites
-                : l10n.projectAddToFavourites,
           ),
         if (!guest) _followItem(l10n),
       ],
       [
         if (access.canCreateChild && !guest)
-          projectMenuItem(
+          menuItem(
             _Action.newSubproject,
             icon: Icons.create_new_folder_outlined,
             label: l10n.projectNewSubproject,
           ),
         if (access.canDuplicate && !guest)
-          projectMenuItem(
+          menuItem(
             _Action.duplicate,
             icon: Icons.content_copy_outlined,
             label: l10n.projectDuplicate,
@@ -735,7 +722,7 @@ class _ProjectTasksScreenState extends ConsumerState<ProjectTasksScreen>
       ],
       [
         if (access.canArchive && !guest)
-          projectMenuItem(
+          menuItem(
             _Action.archive,
             icon: Icons.archive_outlined,
             label: l10n.projectArchive,
@@ -743,7 +730,7 @@ class _ProjectTasksScreenState extends ConsumerState<ProjectTasksScreen>
             hint: isDefault ? l10n.projectArchiveDefaultHint : null,
           ),
         if (!isDefault && access.canDelete && !guest)
-          projectMenuItem(
+          menuItem(
             _Action.delete,
             icon: Icons.delete_outline,
             label: l10n.projectDelete,
@@ -768,30 +755,23 @@ class _ProjectTasksScreenState extends ConsumerState<ProjectTasksScreen>
     final state = _follow.value;
     final following = state is FollowKnown && state.following;
     final fixed = _follow.fixed;
-    return PopupMenuItem(
-      value: _Action.follow,
+    return menuItem(
+      _Action.follow,
       enabled: switch (state) {
         FollowUnknown(:final loading) => !loading,
         FollowKnown(:final saving) => !saving,
       },
-      child: Row(
-        children: [
-          ProjectMenuIcon(switch ((fixed, following)) {
-            (true, _) => Icons.notifications_active_outlined,
-            (_, true) => Icons.notifications_off_outlined,
-            _ => Icons.notifications_outlined,
-          }),
-          const SizedBox(width: 12),
-          Flexible(
-            child: Text(switch (state) {
-              FollowUnknown(loading: true) => l10n.followChecking,
-              _ when fixed => l10n.followingViaSomeProject,
-              _ when following => l10n.unfollowProject,
-              _ => l10n.followProject,
-            }),
-          ),
-        ],
-      ),
+      icon: switch ((fixed, following)) {
+        (true, _) => Icons.notifications_active_outlined,
+        (_, true) => Icons.notifications_off_outlined,
+        _ => Icons.notifications_outlined,
+      },
+      label: switch (state) {
+        FollowUnknown(loading: true) => l10n.followChecking,
+        _ when fixed => l10n.followingViaSomeProject,
+        _ when following => l10n.unfollowProject,
+        _ => l10n.followProject,
+      },
     );
   }
 }

@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:ui' show Tristate;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/rendering.dart' show SemanticsNode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
@@ -82,6 +84,14 @@ void main() {
     );
   }
 
+  // The task rows' stars share the English tooltips.
+  final starButton = find.descendant(
+    of: find.byType(AppBar),
+    matching: find.byWidgetPredicate(
+      (widget) => widget is IconButton && widget.isSelected != null,
+    ),
+  );
+
   PopupMenuItem<Object?> itemWith(WidgetTester tester, String label) =>
       tester.widget<PopupMenuItem<Object?>>(
         find.ancestor(
@@ -92,6 +102,7 @@ void main() {
 
   final allItems = [
     en.refresh,
+    en.selectTasks,
     en.projectEdit,
     en.projectViews,
     en.projectDuplicate,
@@ -113,9 +124,9 @@ void main() {
 
       expect(shownInOrder(tester, allItems), [
         en.refresh,
+        en.selectTasks,
         en.projectEdit,
         en.projectViews,
-        en.projectAddToFavourites,
         en.followProject,
         en.projectNewSubproject,
         en.projectDuplicate,
@@ -130,7 +141,7 @@ void main() {
       expect(dividers, hasLength(3));
       expect(
         dividers[0],
-        inExclusiveRange(top(en.refresh), top(en.projectEdit)),
+        inExclusiveRange(top(en.selectTasks), top(en.projectEdit)),
       );
       expect(
         dividers[1],
@@ -140,6 +151,36 @@ void main() {
         dividers[2],
         inExclusiveRange(top(en.projectDuplicate), top(en.projectArchive)),
       );
+    });
+
+    testWidgets('starts every label at one line, in one-line rows as tall '
+        'as a touch target', (tester) async {
+      await pumpProject(tester, 1);
+      await openMenu(tester);
+
+      final labels = [
+        en.refresh,
+        en.selectTasks,
+        en.projectEdit,
+        en.followProject,
+        en.projectDelete,
+      ];
+      expect({
+        for (final label in labels) tester.getTopLeft(find.text(label)).dx,
+      }, hasLength(1));
+      for (final label in labels) {
+        expect(
+          tester
+              .getSize(
+                find.ancestor(
+                  of: find.text(label),
+                  matching: find.byWidgetPredicate((w) => w is PopupMenuItem),
+                ),
+              )
+              .height,
+          kMinInteractiveDimension,
+        );
+      }
     });
 
     testWidgets('of an archived project only unarchives it, and follows', (
@@ -182,36 +223,9 @@ void main() {
     });
   });
 
-  testWidgets('Add to favourites stars it, and the menu then removes it', (
-    tester,
-  ) async {
+  testWidgets('the star in the app bar adds and removes the favorite, '
+      'which the menu does not offer', (tester) async {
     await pumpProject(tester, 1);
-
-    await choose(tester, en.projectAddToFavourites);
-    expect(data.projects.updates, [
-      (1, const ProjectChanges(isFavorite: true)),
-    ]);
-    expect(find.text(en.projectFavourited), findsOneWidget);
-
-    await choose(tester, en.projectRemoveFromFavourites);
-    expect(data.projects.updates.last, (
-      1,
-      const ProjectChanges(isFavorite: false),
-    ));
-    expect(find.text(en.projectUnfavourited), findsOneWidget);
-  });
-
-  testWidgets('the star in the app bar does what the menu does', (
-    tester,
-  ) async {
-    await pumpProject(tester, 1);
-    // The task rows' stars share the English tooltips.
-    final starButton = find.descendant(
-      of: find.byType(AppBar),
-      matching: find.byWidgetPredicate(
-        (widget) => widget is IconButton && widget.isSelected != null,
-      ),
-    );
     IconButton star() => tester.widget<IconButton>(starButton);
     expect(star().isSelected, isFalse);
     expect(star().tooltip, en.projectAddToFavourites);
@@ -232,6 +246,46 @@ void main() {
       const ProjectChanges(isFavorite: false),
     ));
     expect(star().isSelected, isFalse);
+    expect(find.text(en.projectUnfavourited), findsOneWidget);
+
+    await openMenu(tester);
+    expect(find.text(en.projectAddToFavourites), findsNothing);
+    expect(find.text(en.projectRemoveFromFavourites), findsNothing);
+  });
+
+  testWidgets('the star in the app bar is a switch whose name stays the '
+      'same as its state changes, never also selected', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pumpProject(tester, 1);
+    SemanticsNode star() => tester.getSemantics(starButton);
+    expect(
+      star(),
+      isSemantics(
+        label: en.projectFavouriteLabel,
+        isButton: true,
+        isEnabled: true,
+        hasEnabledState: true,
+        hasToggledState: true,
+        isToggled: false,
+        hasTapAction: true,
+      ),
+    );
+    expect(star().flagsCollection.isSelected, isNot(Tristate.isTrue));
+    expect(star().tooltip, isEmpty);
+
+    await tester.tap(starButton);
+    await tester.pumpAndSettle();
+
+    expect(
+      star(),
+      isSemantics(
+        label: en.projectFavouriteLabel,
+        hasToggledState: true,
+        isToggled: true,
+      ),
+    );
+    expect(star().flagsCollection.isSelected, isNot(Tristate.isTrue));
+    semantics.dispose();
   });
 
   testWidgets('an archived project shows no star to change', (tester) async {
@@ -257,7 +311,8 @@ void main() {
     );
     await pumpProject(tester, 7);
 
-    await choose(tester, en.projectAddToFavourites);
+    await tester.tap(starButton);
+    await tester.pumpAndSettle();
 
     expect(find.text(en.projectTitleTooLongToChange), findsOneWidget);
   });
@@ -266,11 +321,14 @@ void main() {
     data.projects.failure = offline;
     await pumpProject(tester, 1);
 
-    await choose(tester, en.projectAddToFavourites);
+    await tester.tap(starButton);
+    await tester.pumpAndSettle();
 
     expect(find.text(en.projectChangeNeedsConnection), findsOneWidget);
-    await openMenu(tester);
-    expect(find.text(en.projectAddToFavourites), findsOneWidget);
+    expect(
+      tester.widget<IconButton>(starButton).tooltip,
+      en.projectAddToFavourites,
+    );
   });
 
   testWidgets('while a change is on its way the menu waits', (tester) async {
@@ -278,13 +336,13 @@ void main() {
     data.projects.beforeCall = (_) => answer.future;
     await pumpProject(tester, 1);
 
-    await openMenu(tester);
-    await tester.tap(find.text(en.projectAddToFavourites));
+    await tester.tap(starButton);
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 
     expect(find.byTooltip(en.moreActions), findsNothing);
     expect(find.bySemanticsLabel(en.projectSaving), findsOneWidget);
+    expect(tester.widget<IconButton>(starButton).onPressed, isNull);
     answer.complete();
     await tester.pumpAndSettle();
     expect(find.byTooltip(en.moreActions), findsOneWidget);
@@ -297,7 +355,7 @@ void main() {
       await pumpProject(tester, 1);
 
       await choose(tester, en.projectArchive);
-      expect(find.text(en.projectArchiveTitle), findsOneWidget);
+      expect(find.text(en.projectArchiveTitle('Work')), findsOneWidget);
       expect(find.text(en.projectArchiveBody), findsOneWidget);
       await tester.tap(find.text(en.projectArchive).last);
       await tester.pumpAndSettle();
@@ -341,7 +399,7 @@ void main() {
       expect(find.text(en.projectUnarchiveParentFirst), findsOneWidget);
       await tester.tap(find.text(en.projectUnarchive), warnIfMissed: false);
       await tester.pumpAndSettle();
-      expect(find.text(en.projectUnarchiveTitle), findsNothing);
+      expect(find.text(en.projectUnarchiveTitle('Old child')), findsNothing);
       expect(data.projects.calls, isEmpty);
     });
 

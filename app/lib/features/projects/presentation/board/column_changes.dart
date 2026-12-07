@@ -61,13 +61,13 @@ Future<bool> confirmDeleteColumn(
   final l10n = context.l10n;
   return confirmAdaptive(
     context,
-    title: l10n.boardDeleteColumnTitle,
+    title: l10n.boardDeleteColumnTitle(column),
     body: [
-      l10n.boardDeleteColumnBody(column),
       if (tasksGoTo != null) l10n.boardDeleteColumnTasksMove(tasksGoTo),
       if (tasksGoTo != null && becomesDefault)
         l10n.boardDeleteColumnBecomesDefault(tasksGoTo),
-    ].join('\n'),
+      l10n.boardDeleteColumnBody,
+    ].join('\n\n'),
     confirmLabel: l10n.boardDeleteColumnConfirm,
     destructive: true,
   );

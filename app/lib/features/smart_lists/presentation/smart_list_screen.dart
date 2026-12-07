@@ -21,11 +21,11 @@ import 'package:vikunja_mobile/core/time/clock_provider.dart';
 import 'package:vikunja_mobile/core/time/clock_tick_provider.dart';
 import 'package:vikunja_mobile/features/common/presentation/empty_state.dart';
 import 'package:vikunja_mobile/features/common/presentation/list_note.dart';
+import 'package:vikunja_mobile/features/common/presentation/menu_items.dart';
 import 'package:vikunja_mobile/features/common/presentation/refreshable_list.dart';
 import 'package:vikunja_mobile/features/common/presentation/screen_title.dart';
 import 'package:vikunja_mobile/features/overview/application/due_date_groups.dart';
 import 'package:vikunja_mobile/features/projects/application/projects_provider.dart';
-import 'package:vikunja_mobile/features/projects/presentation/manage/project_actions.dart';
 import 'package:vikunja_mobile/features/projects/presentation/project_tree_column.dart';
 import 'package:vikunja_mobile/features/smart_lists/application/quiet_download.dart';
 import 'package:vikunja_mobile/features/smart_lists/application/smart_list_providers.dart';
@@ -39,13 +39,14 @@ import 'package:vikunja_mobile/features/tasks/application/new_task_offered.dart'
 import 'package:vikunja_mobile/features/tasks/presentation/bulk_task_actions.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/confirm_dialog.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/create/new_task_sheet.dart';
+import 'package:vikunja_mobile/features/tasks/presentation/favourite_button.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/relative_time.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_list_actions.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_selection.dart';
 
 final _log = Logger('SmartList');
 
-enum _Action { select, edit, favourite, delete }
+enum _Action { refresh, select, edit, delete }
 
 /// A list that is no project, grouped by due date like the Overview: the
 /// open favourite tasks from the local database (Favorites, -1), or a saved
@@ -53,8 +54,8 @@ enum _Action { select, edit, favourite, delete }
 /// definition, or as of its last download where the device cannot (the
 /// definition is unknown, the engine refuses it, or it needs a board). The
 /// done tasks a saved filter matches follow in a Done section unless its
-/// text leaves them out. A saved filter's menu edits, favourites and
-/// deletes it online.
+/// text leaves them out. A saved filter's star favourites it and its menu
+/// edits and deletes it, online.
 class SmartListScreen extends ConsumerStatefulWidget {
   const new({required this.pseudoProjectId, super.key});
 
@@ -256,46 +257,64 @@ class _SmartListScreenState extends ConsumerState<SmartListScreen>
     }
   }
 
-  Future<void> _onAction(_Action action, SavedFilterRef filter) async {
+  Future<void> _toggleFavourite(SavedFilterRef filter) async {
+    final repository = ref.read(savedFilterRepositoryProvider);
+    if (repository == null) return;
+    final l10n = context.l10n;
+    final favourite = !filter.isFavorite;
+    await _manage(
+      favourite ? l10n.projectFavourited : l10n.projectUnfavourited,
+      () => repository.setFavorite(filter.projectId, favorite: favourite),
+    );
+  }
+
+  Future<void> _delete(SavedFilterRef filter) async {
     final repository = ref.read(savedFilterRepositoryProvider);
     if (repository == null) return;
     final l10n = context.l10n;
     final router = GoRouter.of(context);
-    switch (action) {
-      case _Action.select:
+    final confirmed = await confirmAdaptive(
+      context,
+      title: l10n.savedFilterDeleteTitle(
+        projectDisplayTitle(l10n, filter.title, projectId: filter.projectId),
+      ),
+      body: l10n.savedFilterDeleteBody,
+      confirmLabel: l10n.projectDelete,
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
+    final deleted = await _manage(
+      l10n.savedFilterDeleted,
+      () => repository.delete(filter.projectId),
+    );
+    if (deleted) router.go(AppRoutes.projects);
+  }
+
+  void _onAction(_Action action, SavedFilterRef? filter) {
+    switch ((action, filter)) {
+      case (_Action.refresh, _):
+        unawaited(refresh());
+      case (_Action.select, _):
         startSelection();
-      case _Action.edit:
-        unawaited(router.push(AppRoutes.savedFilterEdit(filter.projectId)));
-      case _Action.favourite:
-        final favourite = !filter.isFavorite;
-        await _manage(
-          favourite ? l10n.projectFavourited : l10n.projectUnfavourited,
-          () => repository.setFavorite(filter.projectId, favorite: favourite),
+      case (_Action.edit, final filter?):
+        unawaited(
+          GoRouter.of(context)
+              .push(AppRoutes.savedFilterEdit(filter.projectId)),
         );
-      case _Action.delete:
-        final confirmed = await confirmAdaptive(
-          context,
-          title: l10n.savedFilterDeleteTitle(
-            projectDisplayTitle(
-              l10n,
-              filter.title,
-              projectId: filter.projectId,
-            ),
-          ),
-          body: l10n.savedFilterDeleteBody,
-          confirmLabel: l10n.projectDelete,
-          destructive: true,
-        );
-        if (!confirmed || !mounted) return;
-        final deleted = await _manage(
-          l10n.savedFilterDeleted,
-          () => repository.delete(filter.projectId),
-        );
-        if (deleted) router.go(AppRoutes.projects);
+      case (_Action.delete, final filter?):
+        unawaited(_delete(filter));
+      case (_Action.edit || _Action.delete, null):
+        break;
     }
   }
 
-  Widget _menu(AppLocalizations l10n, SavedFilterRef filter) {
+  /// Refresh, and Select unless the filter is [gone]; for a saved filter
+  /// its own actions too, Delete set apart.
+  Widget _menu(
+    AppLocalizations l10n,
+    SavedFilterRef? filter, {
+    required bool gone,
+  }) {
     if (_managing) {
       return SizedBox.square(
         dimension: kMinInteractiveDimension,
@@ -312,32 +331,36 @@ class _SmartListScreenState extends ConsumerState<SmartListScreen>
     }
     return PopupMenuButton<_Action>(
       tooltip: l10n.moreActions,
-      onSelected: (action) => unawaited(_onAction(action, filter)),
+      onSelected: (action) => _onAction(action, filter),
       itemBuilder: (context) => [
-        projectMenuItem(
-          _Action.select,
-          icon: Icons.checklist,
-          label: l10n.selectTasks,
+        // For whoever cannot pull the list, a screen reader among them.
+        menuItem(
+          _Action.refresh,
+          icon: Icons.refresh,
+          label: l10n.refresh,
+          enabled: !refreshing,
         ),
-        const PopupMenuDivider(),
-        projectMenuItem(
-          _Action.edit,
-          icon: Icons.edit_outlined,
-          label: l10n.projectEdit,
-        ),
-        projectMenuItem(
-          _Action.favourite,
-          icon: filter.isFavorite ? Icons.star : Icons.star_outline,
-          label: filter.isFavorite
-              ? l10n.projectRemoveFromFavourites
-              : l10n.projectAddToFavourites,
-        ),
-        projectMenuItem(
-          _Action.delete,
-          icon: Icons.delete_outline,
-          label: l10n.projectDelete,
-          color: Theme.of(context).colorScheme.error,
-        ),
+        if (!gone)
+          menuItem(
+            _Action.select,
+            icon: Icons.checklist,
+            label: l10n.selectTasks,
+          ),
+        if (filter != null) ...[
+          const PopupMenuDivider(),
+          menuItem(
+            _Action.edit,
+            icon: Icons.edit_outlined,
+            label: l10n.projectEdit,
+          ),
+          const PopupMenuDivider(),
+          menuItem(
+            _Action.delete,
+            icon: Icons.delete_outline,
+            label: l10n.projectDelete,
+            color: Theme.of(context).colorScheme.error,
+          ),
+        ],
       ],
     );
   }
@@ -400,8 +423,15 @@ class _SmartListScreenState extends ConsumerState<SmartListScreen>
                   ),
                   title: ScreenTitle(title),
                   actions: [
-                    RefreshButton(onPressed: refreshing ? null : refresh),
-                    if (listed != null) _menu(l10n, listed),
+                    if (listed != null)
+                      AppBarFavouriteStar(
+                        label: l10n.savedFilterFavouriteLabel,
+                        isFavorite: listed.isFavorite,
+                        onPressed: _managing
+                            ? null
+                            : () => unawaited(_toggleFavourite(listed)),
+                      ),
+                    _menu(l10n, listed, gone: gone),
                   ],
                   bottom: const SyncProgressBar(),
                 ),
