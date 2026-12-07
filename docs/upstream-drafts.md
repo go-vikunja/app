@@ -7,7 +7,7 @@ What the app needs from Vikunja's own projects, in one file: what the published 
 3. Then what shows stale or wrong data.
 4. Then smaller errors and conveniences, and last what is optional.
 
-Some gaps of the app can only be closed in Vikunja's server; the decision log marks them *Server:* in each topic's Limits, and the app works around them as far as a client can. Drafts 2 to 22 are written for Vikunja's maintainers; a gap that needs a private report to security@vikunja.io is not drafted here. Each names the decision-log topic it relates to, such as [Sessions](decisions.md#sessions). They are in the app's voice ("we" is the app's side) and cite the server's source at v2.8.0; line numbers refer to that tag unless a draft says otherwise. No draft has an upstream issue of its own; the related ones are linked in its text. Before a draft is sent, its claims are checked against the newest release and `main`, and a reproduction it contains is run against a fresh instance.
+Some gaps of the app can only be closed in Vikunja's server; the decision log marks them *Server:* in each topic's Limits, and the app works around them as far as a client can. Drafts 2 to 22 are written for Vikunja's maintainers; a gap that needs a private report to security@vikunja.io is not drafted here. Each names the decision-log topic it relates to, such as [Sessions](decisions.md#sessions). They are in the app's voice ("we" is the app's side) and cite the server's source at v2.8.0; line numbers refer to that tag unless a draft says otherwise. No draft has an upstream issue of its own; the related ones are linked in its text. Before a draft is sent, its claims are checked against the newest release and `main`, and a reproduction it contains is run against a fresh instance. The drafts were last checked against v2.8.0, still the newest release, and `main` at f3ee48064: none of the gaps is fixed there, and where a file or line moved, the draft says so.
 
 | # | Draft | Goes to | Why it ranks here |
 |---|---|---|---|
@@ -147,7 +147,7 @@ All three changes are backward compatible: existing clients only see refreshes s
 - **`_txlock=immediate` for SQLite:** refreshes would queue instead of failing, so the loser gets a clean 401. But it changes locking for every transaction opened with `NewSession`, which is a much broader change than this needs.
 - **Rotating less often** (for example only when the token is older than some age): the gap is hit less often but stays, and part of the benefit of rotation is lost.
 
-Related: forum topic https://community.vikunja.io/t/4552 (a concurrent refresh race in the web client), #2863 (fixed on the client by f4bbe80), #4482.
+Related: forum topic https://community.vikunja.io/t/4552 (a concurrent refresh race in the web client), #2863 (closed; the web frontend now refreshes single-flight, f4bbe80), #4482.
 
 We're happy to test a build against the mobile app's session tests on SQLite and PostgreSQL.
 ````
@@ -200,11 +200,11 @@ Two small changes, independent of each other and backward compatible. v1 and v2 
    - When a long session was granted, the token answer echoes `"scope": "offline_access"` (RFC 6749 §5.1). Together with (1), the client then knows exactly what it got.
 
    This fits the open OAuth-for-MCP work:
-   - #4479 already ignores unknown scope values like `offline_access` and keeps requests without an MCP scope on the session path. Its new `scope` column on `oauth_codes` could carry `offline_access` too, if the code exchange then checks for MCP scopes instead of for any non-empty scope.
+   - #4479 already ignores unknown scope values like `offline_access` and keeps requests without an MCP scope, and without a `resource` parameter, on the session path. Its new `scope` column on `oauth_codes` could carry `offline_access` too, if the code exchange then checks for MCP scopes instead of for any non-empty scope.
    - The consent screen from #4480 could hold the question. As written, it drops a scope without MCP values before it calls `/oauth/authorize`.
    - The metadata from #4482 could list `offline_access` in `scopes_supported`.
 
-   A v2.8.0 server ignores the scope and returns a normal short session, so clients can always send it.
+   A v2.8.0 server ignores a scope sent on the authorize page's URL and returns a normal short session, so clients can always send it that way.
 
 ## Alternatives
 
@@ -230,7 +230,7 @@ When a create request reaches the server but the response never makes it back to
 ### Current behavior (v2.8.0)
 
 - **The server assigns every id, and no create accepts a key or client identifier.**
-  - The v2 creates are all plain POSTs:
+  - The v2 creates are plain POSTs, for example:
     - `pkg/routes/api/v2/tasks.go:97` (`tasks-create`)
     - `task_bulk_create.go:34`
     - `task_duplicate.go:38`
@@ -241,17 +241,17 @@ When a create request reaches the server but the response never makes it back to
     - `projects.go:59`
   - The v1 PUT creates behave the same way.
 - **`X-Request-Id` is only a correlation id.**
-  - `pkg/routes/routes.go:156-160` reuses the header or generates one.
+  - `pkg/routes/routes.go:157-160` reuses the header or generates one.
   - It goes into the logs and, through `pkg/routes/middleware/request_meta.go:28-44` and `pkg/events/request_meta.go:24-29`, into audit event metadata.
   - Nothing uses it to spot a repeated request.
 - **Task UIDs can only be set over CalDAV.**
   - `pkg/models/tasks.go:135-136` declares the task `UID` as `json:"-"`.
   - `pkg/models/tasks.go:1181-1184` assigns it on create.
-  - CalDAV does keep a client-chosen UID and refuses a second create with the same UID (`pkg/routes/caldav/listStorageProvider.go:596-611`). The REST API has nothing similar, and `tasks.uid` has no unique index.
+  - CalDAV does keep a client-chosen UID and refuses a second create with the same UID (`pkg/routes/caldav/listStorageProvider.go:596-611` at v2.8.0; on `main` the same check is `objectCreate.CanCreate` in `pkg/caldav/objects.go`). The REST API has nothing similar, and `tasks.uid` has no unique index.
 - **Nothing else can be matched reliably either.**
   - Label titles are not unique (`pkg/models/label.go:70-83`), and neither are team names.
   - Attachments carry no content hash (#3395).
-- **Marking a repeating task done is not idempotent.** Each Done moves the dates and reminders forward and reopens the task (`pkg/models/tasks.go:2119-2146`, `1956-1990`), so a repeated request skips an occurrence. Three writes reach this: `PUT /tasks/{task}`, `PUT /tasks/bulk` (`updateTasks`, `tasks.go:1796`) and a move into the done bucket (`pkg/models/kanban_task_bucket.go:150-157`).
+- **Marking a repeating task done is not idempotent.** Each Done moves the dates and reminders forward and reopens the task (`pkg/models/tasks.go:2119-2146`, `1956-1990` for the default repeat mode, the others from `1992`), so a repeated request skips an occurrence. Four writes reach this: `PUT /tasks/{task}` and `PATCH /tasks/{task}` (Huma's autopatch, which sends its own internal PUT), `PUT /tasks/bulk` (`updateTasks`, `tasks.go:1796`) and a move into the done bucket (`pkg/models/kanban_task_bucket.go:150-157`).
 
 ### Impact on clients
 
@@ -343,7 +343,7 @@ The smallest backward-compatible change:
    - A path that opens a second transaction while its first is still open then always waits on itself until the timeout. Today that works as long as the outer transaction has not written. Nested `NewSession` calls need a check first; #2336 already removed one from CalDAV authentication.
 2. Do not stop the process when `Begin` times out ([db.go#L617](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/db/db.go#L617)). Let the request fail with the answer from point 3.
 3. Map `SQLITE_BUSY` and `SQLITE_LOCKED`, extended codes included, to 503 with `Retry-After: 1` and a new error code meaning "the database is busy, nothing was saved". Do this in both the v1 error handler and the v2 `huma.NewError` chokepoint.
-   - There is precedent: 4037 `ErrDecodeBusy` already answers 503, and the rate limiter already sends `Retry-After`, which CORS exposes ([routes.go#L268](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/routes/routes.go#L268)).
+   - There is precedent: 4037 `ErrDecodeBusy` (`pkg/modules/imageutils/errors.go:52-66`) already answers 503, and the rate limiter already sends `Retry-After`, which CORS exposes ([routes.go#L268](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/routes/routes.go#L268)).
    - With point 1 in place, the loser of a refresh race waits, then finds the token already rotated and gets 401 code 16002, as on PostgreSQL when the winner commits first. Telling that apart from a revoked token is a separate problem (rotation without a grace period).
 4. Optional:
    - Real config keys, for example `database.sqlitetxlock` (default `immediate`) and `database.sqlitebusytimeout` (default 5000).
@@ -378,7 +378,7 @@ Adding the view of an offline-first mobile client, and what the source shows at 
 - `GET /tasks/{task}` and the by-index read take `conditional.Params` and send `ETag: "<updated UnixNano>-<max permission>"` (`pkg/routes/api/v2/tasks.go:131-153` and `:163-196`, `pkg/routes/api/v2/types.go:88-102`).
 - The PUT (`tasksUpdate`, `pkg/routes/api/v2/tasks.go:275-294`) and the DELETE (`tasksDelete`, `:296-307`) declare no conditional parameters, so an `If-Match` is ignored and a 412 can never happen. Their responses carry no ETag either (`singleBody`, `types.go:82-85`).
 - PATCH is Huma's autopatch (`pkg/routes/api/v2/huma.go:137-138`, huma v2.40.0). Autopatch already forwards the client's `If-Match` to its internal PUT. When the client sends none, it sets `If-Match` to the ETag of its own internal GET (`autopatch/autopatch.go:433-446`). The PUT drops both.
-- `Task.Update` locks the row (`pkg/models/tasks.go:434-468` → `lockTaskForWrite`, `:417-431`) and, without a field list, writes all editable task columns (`:1419-1434`, `:1769-1771`). The last write wins.
+- `Task.Update` locks the row with `FOR UPDATE` on MySQL and PostgreSQL (`pkg/models/tasks.go:434-468` → `lockTaskForWrite`, `:417-431`, `lockingSession`, `:408-414`; on SQLite there is no row lock) and, without a field list, writes all editable task columns (`:1419-1434`, `:1769-1771`). The last write wins.
 
 There is one more effect. Because the PUT writes all those columns, a PATCH that changes only `title` can restore an older value of another field. This happens when another write lands between autopatch's internal GET and its PUT. The `If-Match` that autopatch adds is meant to catch exactly that.
 
@@ -389,9 +389,9 @@ A mobile app queues edits while offline and sends them later. Without a precondi
 - A retried request that may already have reached the server can overwrite fields that a newer edit set in the meantime.
 
 **Smallest change we'd suggest**
-1. Add `conditional.Params` to the PUT of tasks. If possible, do the same for the other resources whose reads already send an ETag: labels, task comments, project views and saved filters. Autopatch then covers PATCH with no further work. DELETE could take the same check.
-2. Check the precondition inside the write transaction, after the row lock, against the ETag built from the locked row (same format as the read). If it differs, answer 412 with a Vikunja error code.
-3. Send the new ETag on a successful PUT. Autopatch copies the PUT's response headers into the PATCH response (`autopatch.go:450-454`), so PATCH gets it too. A client can then send several queued writes to one task in a row without a read in between.
+1. Add `conditional.Params` to the PUT of tasks. If possible, do the same for the other resources whose reads already send an ETag: labels, task comments, project views, saved filters, teams, bot users and time entries. Autopatch then covers PATCH with no further work. DELETE could take the same check.
+2. Check the precondition inside the write transaction, after the row lock (on SQLite, where there is none, the write fails with `SQLITE_BUSY` on a stale snapshot), against the ETag built from the locked row (same format as the read). If it differs, answer 412 with a Vikunja error code.
+3. Send the new ETag on a successful PUT. Autopatch copies the PUT's response headers into the PATCH response (`autopatch.go:450-454`), so PATCH gets it too. A client can then send several queued writes to one task in a row without a read in between, as long as nothing else bumps `updated` after the PUT answered: comment, assignee, attachment and relation changes do, asynchronously ([Missing updated bumps](#missing-updated-bumps)), and a spurious 412 then only costs a read.
 4. Requests without `If-Match` keep today's behavior. The one exception is PATCH: autopatch's own `If-Match` would turn its GET-to-PUT race into a 412 instead of a silent revert.
 5. Let clients detect support, for example with a flag in `/info` such as `conditional_writes: true`. The `If-Match` parameter on the PUT in the OpenAPI document would also show it.
 
@@ -625,7 +625,7 @@ These writes leave `tasks.updated` unchanged:
 
 1. **Position changes and Kanban bucket moves**, unless the move toggles `done`. `TaskPosition.Update` (`pkg/models/task_position.go:363-381`) and `TaskBucket.Update` → `updateTaskBucket` (`pkg/models/kanban_task_bucket.go:97-240`, `257-285`) write only `task_positions` / `task_buckets` rows. Both dispatch `TaskUpdatedEvent`, but none of its listeners bumps `updated` (`pkg/models/listeners.go:49,61`). `RecalculateTaskPositions` (`task_position.go:383-492`) rewrites the positions of a whole view the same way. View task lists (which carry `position` and `bucket_id`) and task reads with `expand=buckets` therefore return a different body with the same `updated`.
 2. **Reactions.** `Reaction.Create` / `Delete` (`pkg/models/reaction.go:156-212`) only insert or delete the row. No event is dispatched and nothing is bumped, yet `expand=reactions` shows the reactions.
-3. **The other side of a relation.** `create` inserts both edges (`pkg/models/task_relation.go:284-305`) and `Delete` removes both (`466-501`). But `TaskRelationCreatedEvent` / `TaskRelationDeletedEvent` carry only `rel.TaskID` (`309`, `498`), so `HandleTaskUpdateLastUpdated` bumps only that task and its project. The other task's `related_tasks` changes without a bump.
+3. **The other side of a relation.** `create` inserts both edges (`pkg/models/task_relation.go:284-305`) and `Delete` removes both (`466-501`). But `TaskRelationCreatedEvent` / `TaskRelationDeletedEvent` carry only `rel.TaskID` (`309-314`, `498-503`), so `HandleTaskUpdateLastUpdated` bumps only that task and its project. The other task's `related_tasks` changes without a bump.
 4. **Assignees removed by the access cleanup.** When a user loses access to a project, `deleteUserDataInProjects` (`pkg/models/project_access_cleanup.go:105-138`) bulk-deletes their `task_assignees` rows. No event is dispatched and no task is bumped.
 
 Bumps that do happen are late and coarse:
@@ -682,7 +682,7 @@ REST clients can fetch changes with `filter=updated > <last sync>`, but there is
 
 - `DELETE /tasks/{id}` soft-deletes the task. It sets `deleted_at` and moves the project's `updated` (`pkg/models/tasks.go:2251-2308`). The task is purged after 30 days (`pkg/models/task_delete_cron.go:33`, `:46`), or right away by a permanent delete or by emptying the trash (`pkg/models/task_trash.go:171`, `:288`).
 - Regular task reads skip trashed rows, so `GET /tasks` with `updated > X` never returns a deleted task.
-- The only "deleted since" query is `GetDeletedTasksSince` (`pkg/models/tasks.go:2430-2443`). Only CalDAV sync-collection uses it, one project per request. Its tokens become invalid after a user permanently deletes a task or empties the trash (`last_purged_at`, `pkg/models/task_trash.go:175-179`, `pkg/models/project_purge.go:25-44`) or after 30 days (`pkg/routes/caldav/sync_collection.go:184-198`).
+- The only "deleted since" query is `GetDeletedTasksSince` (`pkg/models/tasks.go:2430-2443`). Only CalDAV sync-collection uses it, one project per request. Its tokens become invalid after a user permanently deletes a task or empties the trash (`last_purged_at`, `pkg/models/task_trash.go:175-179`, `pkg/models/project_purge.go:25-44`) or after 30 days (`pkg/routes/caldav/sync_collection.go:184-198` at v2.8.0; on `main` the logic is in `pkg/caldav/sync.go`).
 - `GET /api/v2/tasks/deleted` is built for the trash page. It covers only projects the caller can write to, leaves out archived projects and link shares, has no `since` filter, and returns full task objects (`pkg/models/task_trash.go:187-205`, `:214`; `pkg/routes/api/v2/task_trash.go:35-42`). A read-only member never sees a delete there.
 - A task moved into a project the caller cannot read leaves no trace either. Only the new project's `updated` moves (`pkg/models/tasks.go:1791`).
 - Changes at the project level already show up when a client diffs `GET /projects?is_archived=true`, so they need nothing new:
@@ -714,7 +714,7 @@ GET /api/v2/tasks/removed?since=2026-01-15T10:00:00Z
 
 - `task_ids`: tasks with `deleted_at >= since` in every project the caller can read, archived ones included. This is the query of `GetDeletedTasksSince` (without its `uid` filter) run across projects with read permission. It needs no schema change, and readers already learn about these deletes through CalDAV.
 - `recheck_project_ids`: readable projects with `last_purged_at >= since`. A task that was trashed and then purged in that window is gone from the table, so the client re-counts only these projects. Cron purges need no entry, because they only remove tasks trashed more than 30 days ago.
-- A `since` older than the 30-day retention gets `410 Gone`, like CalDAV's `valid-sync-token` error. The client then does a full check.
+- A `since` older than the 30-day retention gets `410 Gone` (CalDAV answers the same case with `403` and its `valid-sync-token` precondition). The client then does a full check.
 - `server_time` is read before the query and is the `since` for the next call. The comparison is inclusive, as in CalDAV, so an id may come back twice.
 - Ids only, so even a 30-day window stays a small response.
 - Detection: a flag in `/info`, for example `"task_removals": true`. Clients call the endpoint only when the flag is set and keep counting otherwise. On 2.8.0 the path would fall through to `GET /tasks/{task}` and fail with 422, not 404.
@@ -768,7 +768,7 @@ The reminder cron already avoids this: it formats its bounds with `dbTimeFormat`
 
 The test suite doesn't catch it because testfixtures inserts the fixture dates through the driver (`pkg/db/test_fixtures.go:54-59`), so they carry the same offset suffix as the bound. That is why `start_date >= '2018-12-12T07:33:20+00:00'` passes (`pkg/models/task_collection_test.go:887`, tasks 7 and 9). Rows written through the API have no suffix.
 
-Related: #4506 (the same SQLite text comparison, in token cleanup) and #3181 (a day-boundary bug with a different cause, on PostgreSQL, fixed).
+Related: #4506 (token cleanup compared a cutoff with a local offset against UTC text on SQLite; closed, fixed in fbd47ec4d for that query only) and #3181 (a day-boundary bug with a different cause, on PostgreSQL, fixed).
 
 ### Impact on clients
 
@@ -796,7 +796,7 @@ Clients can detect the fix from the release that ships it. An explicit flag in `
 
 ### Alternatives
 
-- Wrap the SQLite driver once in `pkg/db` with a `driver.NamedValueChecker` that turns every `time.Time` argument into the stored layout in UTC. This would also fix #4506 and make the fixtures match production, but it touches every query.
+- Wrap the SQLite driver once in `pkg/db` with a `driver.NamedValueChecker` that turns every `time.Time` argument into the stored layout in UTC. This would make the fixtures match production, but it touches every query.
 - On SQLite, compare with `julianday(col) <op> julianday(?)`. This works with and without the suffix, but the column's index can no longer be used.
 - Document the quirk. Filter results then keep depending on the database, and clients keep the one-second workaround.
 ````
@@ -834,7 +834,7 @@ Build on the subscription API from #4020 (`PUT /user/settings/web-push/subscript
    - first, for events that already create a notification (reminders, assignments, comments, mentions);
    - then, for task and project changes, to the users who can see the project (the events already registered for project webhooks).
 
-   The server debounces bursts per subscription, so a bulk edit sends one message, not hundreds. It also sets the RFC 8030 `Topic` header, so that the push service keeps only the newest pending message for an offline device, and uses `Urgency: low` or `normal`. The server renders nothing per language, and the client fetches what changed through its normal sync.
+   The server debounces bursts per subscription, so a bulk edit sends one message, not hundreds. It also sets the RFC 8030 `Topic` header, so that the push service keeps only the newest pending message for an offline device, and sets `Urgency`. #4020 already sets `Topic` per delivery key and a TTL, but no `Urgency`; sync messages would need a constant topic and an urgency. The server renders nothing per language, and the client fetches what changed through its normal sync.
 3. **Detection:** #4020 adds `web_push_enabled` and `web_push_public_key` to `/info`. A field next to them, e.g. `"web_push_purposes": ["notification", "sync"]`, would tell clients what the server supports. Older servers don't return it, so clients keep polling there. The change is backward compatible.
 
 **iOS:** a native iOS app can't receive Web Push directly; it needs APNs with the app's own key. Since the server would speak only Web Push, this part can stay outside Vikunja. A small relay run by the Vikunja project for the official app could forward a Web Push message to APNs, still encrypted, the way Mastodon's iOS app works. Self-hosted servers would then need no APNs code or credentials. iOS throttles silent pushes and drops them after a force quit, so on iOS this would mostly help visible notifications. Without a relay, iOS stays poll-only and the change mainly helps Android.
@@ -867,10 +867,10 @@ Related: #1460 (full live state sync in the web UI) and #4025 (a withdrawn draft
 - Clients can subscribe only to `notification.created` and `timer.created|updated|deleted` ([connection.go#L336-L342](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/websocket/connection.go#L336-L342)). Timer events are sent only when the time-tracking feature is licensed ([listener.go#L94](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/websocket/listener.go#L94)).
 - The server already raises internal events for these changes:
   - `task.created/updated/deleted/restored`, `project.created/updated/deleted/restored`, and events for comments, assignees, attachments and relations ([models/events.go#L34-L306](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/models/events.go#L34-L306))
-  - a move between kanban buckets, a position change, and adding or removing a label on a task all dispatch `task.updated` ([kanban_task_bucket.go#L279](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/models/kanban_task_bucket.go#L279), [task_position.go#L380](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/models/task_position.go#L380), [label_task.go#L88](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/models/label_task.go#L88))
+  - a move between kanban buckets, a position change, and adding or removing a label on a task all dispatch `task.updated` ([kanban_task_bucket.go#L279](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/models/kanban_task_bucket.go#L279), [task_position.go#L380](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/models/task_position.go#L380), [label_task.go#L88](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/models/label_task.go#L88) for removing, [#L132](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/models/label_task.go#L132) for adding)
 
   These events feed webhooks and notifications, but no WebSocket listener uses them ([listener.go#L143-L152](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/websocket/listener.go#L143-L152)). Only creating, editing or deleting a label or a bucket raises no internal event.
-- Notifications skip the user who made the change (for example [models/listeners.go#L628](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/models/listeners.go#L628) and [#L818](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/models/listeners.go#L818)). A plain task edit (title, done, due date, bucket) creates no notification at all ([models/listeners.go#L40-L65](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/models/listeners.go#L40-L65)). So a user's second device never hears about that user's own edits, and most edits by others are not announced either.
+- Notifications skip the user who made the change (for example [models/listeners.go#L628](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/models/listeners.go#L628) and [#L818](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/models/listeners.go#L818)). A plain task edit (title, done, due date, bucket) creates no notification unless it adds a mention ([models/listeners.go#L40-L65](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/models/listeners.go#L40-L65)). So a user's second device never hears about that user's own edits, and most edits by others are not announced either.
 - Each connection has a 64-message buffer ([connection.go#L36](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/websocket/connection.go#L36), [#L63](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/websocket/connection.go#L63)). When it is full, `PublishForUser` drops the message and only logs a warning on the server ([hub.go#L97-L101](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/websocket/hub.go#L97-L101)). The client is not told.
 - Events pass through an in-process watermill GoChannel ([events.go#L39](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/events/events.go#L39), [#L111-L116](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/events/events.go#L111-L116)) and a per-process hub ([handler.go#L30](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/websocket/handler.go#L30)). With more than one API node, a client connected to a different node gets nothing; the code already notes this for revocations ([connection.go#L246](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/websocket/connection.go#L246)).
 - Messages carry no id ([messages.go#L41-L56](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/websocket/messages.go#L41-L56)) and the auth message has no `since`, so nothing is replayed after a reconnect or a server restart.
@@ -930,7 +930,7 @@ Since 2.8.0, reminders and the overdue mail go only to a task's resolved subscri
 - **The ETag ignores it.** The v2 task ETag is `updated` plus the permission ([pkg/routes/api/v2/types.go#L93-L102](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/routes/api/v2/types.go#L93-L102), used at [tasks.go#L152](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/routes/api/v2/tasks.go#L152) and [#L188](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/routes/api/v2/tasks.go#L188)). After a follow change, `If-None-Match` gets a 304 and the client keeps the old subscription. The v2 project read already sends no ETag for exactly this reason ([projects.go#L52](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/routes/api/v2/projects.go#L52), [#L142-L144](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/routes/api/v2/projects.go#L142-L144)).
 - **No listing.** v1 has only `PUT` and `DELETE /subscriptions/{entity}/{id}` ([pkg/routes/routes.go#L886-L887](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/routes/routes.go#L886-L887)). v2 has only `POST` and `DELETE` ([pkg/routes/api/v2/subscriptions.go](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/routes/api/v2/subscriptions.go)).
 - **The v2 PUT answer echoes the request body's subscription.** The handler returns the task after the update ([tasks.go#L275-L293](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/routes/api/v2/tasks.go#L275-L293)). `Task.Update` merges the body over the stored row ([pkg/models/tasks.go#L1712](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/models/tasks.go#L1712)) and never resolves `Subscription`. Whatever `subscription` the client sent comes back, even a made-up one, and none comes back when it sent none. (Related: #3316.)
-- **Who gets reminded.** Recipients come only from `GetSubscriptionsForEntities` ([pkg/models/task_reminder.go#L91](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/models/task_reminder.go#L91)). In 2.7.1 the assignees and the creator were reminded too.
+- **Who gets reminded.** Recipients come only from `GetSubscriptionsForEntities` ([pkg/models/task_reminder.go#L91](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/models/task_reminder.go#L91)); creators and assignees are subscribed implicitly (`tasks.go:1231`, `task_assignees.go:269`), so they still get reminders unless they opt out. In 2.7.1 the assignees and the creator were reminded too.
 
 Project lists already resolve the caller's subscription for many projects at once with `GetSubscriptionsForEntitiesAndUser` ([pkg/models/project.go#L774-L787](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/models/project.go#L774-L787)). Tasks have no such bulk path.
 
@@ -1221,7 +1221,7 @@ Two small, backward-compatible additions to `GET /info` would let API clients, o
 1. whether deleted tasks and projects go to the trash, and how long they stay there;
 2. the instance's stable, random id, which the server already has, so a client can tell that two addresses lead to the same server.
 
-Related: #3571 (the trash itself), #2393 (client compatibility through `/info`).
+Related: #3571 (the trash itself), #2393 (closed; the `api_min_compatible` field it asked for is not in `/info`).
 
 ## Current behavior (v2.8.0)
 
@@ -1235,11 +1235,11 @@ Related: #3571 (the trash itself), #2393 (client compatibility through `/info`).
   - v1 returns `{"message":"Successfully deleted."}` (`pkg/web/handler/delete.go:61`).
 - So a client can infer the trash only from `version`, which is unreliable:
   - `version.Version` defaults to `"dev"` (`pkg/version/version.go:25`) for builds made without the release ldflags.
-  - Unstable images report a `git describe` string such as `v2.8.0-23-a1b2c3d` (`magefile.go:123-147`, `:194`). Semver reads that as a pre-release, which sorts *below* 2.8.0, so a strict version check says "no trash" on an unstable build that has one.
+  - Unstable images report a `git describe` string such as `v2.8.0-23-a1b2c3d4e5` (`magefile.go:123-147`, `:194`). Semver reads that as a pre-release, which sorts *below* 2.8.0, so a strict version check says "no trash" on an unstable build that has one.
 
 **Instance identity**
 
-- The server already has a stable id. On every start `license.Init()` (`pkg/initialize/init.go:102`) loads or creates a random UUID in `license_status.instance_id` (`pkg/license/license.go:146-156`, `:348-376`). It is sent to the license server and shown to admins in the admin overview (`pkg/models/admin_overview.go:37`, `:81`), but `/info` doesn't return it.
+- The server already has a stable id. On every start `license.Init()` (`pkg/initialize/init.go:102`) loads or creates a random UUID in `license_status.instance_id` (`pkg/license/license.go:146-156`, `:348-376` at v2.8.0; after v2.8.0 it is also logged at startup and printed by `vikunja license instance-id`). It is sent to the license server and shown to admins in the admin overview (`pkg/models/admin_overview.go:37`, `:81`), but `/info` doesn't return it.
 - The closest public field, `frontend_url`, is `service.publicurl` (`info.go:146`). It defaults to empty (`pkg/config/config.go:390`) and changes exactly when the public address changes.
 
 ## Impact on clients
@@ -1335,7 +1335,7 @@ A client that supports those servers should send a bulk update only when `/info`
 These reports cover part of a gap. Each line names the draft that links them.
 
 - [go-vikunja/vikunja#3391](https://github.com/go-vikunja/vikunja/issues/3391) (idempotent task creation) and [#3395](https://github.com/go-vikunja/vikunja/issues/3395) (attachment hashes and idempotent uploads), both open: tasks and attachments only. [Idempotency keys](#idempotency-keys).
-- The open OAuth-for-MCP pull requests [#4479](https://github.com/go-vikunja/vikunja/pull/4479) to [#4484](https://github.com/go-vikunja/vikunja/pull/4484): consent only for scoped requests, `iss` only while `service.publicurl` is set; the review of #4480 asks the consent question for unscoped requests. [OAuth session lifetime](#oauth-session-lifetime).
+- The open OAuth-for-MCP pull requests [#4479](https://github.com/go-vikunja/vikunja/pull/4479) to [#4484](https://github.com/go-vikunja/vikunja/pull/4484): consent only for scoped requests, `iss` only while `service.publicurl` is set; an automated review of #4480 asks the consent question for unscoped requests. [OAuth session lifetime](#oauth-session-lifetime).
 - The open draft pull request [#4020](https://github.com/go-vikunja/vikunja/pull/4020): Web Push for browsers, with rendered notifications only. [Push](#push).
 - [#2379](https://github.com/go-vikunja/vikunja/issues/2379) (Quick Add with several labels answers "database is locked", closed as not planned): the browser's parallel requests only. [SQLite write locks](#sqlite-write-locks).
 - [#1460](https://github.com/go-vikunja/vikunja/issues/1460) (live sync of the web UI, open): full state sync, broader than id-only hints. [WebSocket change events](#websocket-change-events).
@@ -1345,7 +1345,7 @@ These reports cover part of a gap. Each line names the draft that links them.
 
 Candidates for a draft that were left out, and why:
 
-- **Fixed in a newer release:** `"subscription": null` patches failing with 422 on followed tasks (2.5.0); every link-share guest listed with read permission (2.6.0); a deleted share's token getting a codeless 500 on v1 (coded since 2.7.0); no task-by-index route (added in 2.4.0); project identifiers unique only in exact case (2.3 only); unfollowing what a followed project covers refused with 403 (opt-outs since 2.6.0); a deleted done or default column kept on the view (cleared since 2.5.0); account-settings writes wiping `frontend_settings` (merge-patch since 2.7.0); the two-factor status carrying the secret (2.7.0); codeless refresh refusals and codeless 401s (coded since 2.7.0); the v1 token endpoint sharing the sign-in limit without `Retry-After` (its own `tokenrefreshlimit` since 2.7.0); a code not burned after a failed PKCE, `client_id` or `redirect_uri` check (burned since 2.7.0); a non-image original served in place of a preview (2.7.1); a non-member removed from a team silently (refused since 2.7.1); no trash at all (2.8.0; the missing `/info` flag is in [Trash and instance id in /info](#trash-and-instance-id-in-info)); reminders reaching creators and assignees who unfollowed (subscribers only since 2.8.0); write answers with `max_permission` 0 (before 2.6).
+- **Fixed in a newer release:** `"subscription": null` patches failing with 422 on followed tasks (2.5.0); every link-share guest listed with read permission (2.6.0); a deleted share's token getting a codeless 500 on v1 (coded since 2.7.0); no task-by-index route (added in 2.4.0); project identifiers unique only in exact case (2.3 only); unfollowing what a followed project covers refused with 403 (opt-outs since 2.6.0); a deleted done or default column kept on the view (cleared since 2.5.0); account-settings writes wiping `frontend_settings` (merge-patch since 2.7.0); the two-factor status carrying the secret (2.7.0); codeless refresh refusals and codeless 401s (coded since 2.7.0); the v1 token endpoint sharing the sign-in limit without `Retry-After` (its own `tokenrefreshlimit` since 2.6.0, `Retry-After` since 2.7.0); a code not burned after a failed PKCE, `client_id` or `redirect_uri` check (burned since 2.7.0); a non-image original served in place of a preview (2.7.1); a non-member removing themselves from a team with a success answer (refused since 2.7.1; an admin removing a non-member still gets a silent success, a small gap that could join [Team admin role](#team-admin-role)); no trash at all (2.8.0; the missing `/info` flag is in [Trash and instance id in /info](#trash-and-instance-id-in-info)); reminders reaching creators and assignees who unfollowed (subscribers only since 2.8.0); write answers with `max_permission` 0 (before 2.6).
 - **Old releases only:** the error-code renumbering of 2.7.0 (1025, 1026, 4013, 14001, 1022); 2.3 answering an unreadable project identifier with not found; releases before 2.7 hanging under SQLite immediate transactions; the 2.8.0 upgrade migration re-following tasks unfollowed on 2.7.1.
 - **`per_page` capped without notice:** deliberate; v2's envelope returns the applied `per_page` and `total_pages`, `/info` reports `max_items_per_page`, and the app follows the returned page size; v1 is frozen.
 - **v1 replace semantics and v1 `page=0`** (the v1 task POST and v2 PUT replacing everything, the v1 project update unable to clear a description, a v1 view update without `kind` turning into a list view, the v1 label update, `page=0` returning every row): v1 is frozen, and a release with a fix would also have v2, whose merge-patch the app already uses.
@@ -1360,8 +1360,8 @@ Candidates for a draft that were left out, and why:
 - **Labels editable only by their creator although label lists carry no permission:** matches the server's own creator-only rule.
 - **Moving a project under a new parent needing admin there:** every server from 2.3.0 asks for it, and the app checks it as well; not a server gap.
 - **Text comparison in filters depending on the database** (SQLite byte order, PostgreSQL and MySQL collations): documented in the decision log, not a server bug the app needs fixed.
-- **No gzip on `/api` answers** (`pkg/routes/static.go:278-285`, v2.7.0): a reverse proxy can compress, and leaving it out may be deliberate (BREACH), so it is not server-only.
-- **Small answers the app copes with:** `max_file_size` reported as the raw config string, multi-file upload errors without the file name, the v2 authorize endpoint answering 500 to a wrong `response_type` on 2.7.0, and v1 storing reactions longer than v2 accepts; the app parses the size leniently, uploads one file per request and always sends `response_type=code`.
+- **No gzip on `/api` answers** (`pkg/routes/static.go:282-292` at v2.8.0 and on `main`): a reverse proxy can compress, and leaving it out may be deliberate (BREACH), so it is not server-only.
+- **Small answers the app copes with:** `max_file_size` reported as the raw config string, multi-file upload errors without the file name, the v2 authorize endpoint answering 500 to a wrong `response_type` on 2.7.0 (the code is unchanged since, not re-run), and v1 storing reactions longer than v2 accepts; the app parses the size leniently, uploads one file per request and always sends `response_type=code`.
 - **The Markdown PATCH trap** (`X-Vikunja-Format: markdown` re-converting the whole description on any patch): inferred only, and the app never sends Markdown.
 - **Web-frontend bugs, not server ones:** the web dropping the app's sign-in on an invite registration, Quick Add Magic parser bugs (QA-1 to QA-21, proposed to the web separately), the web's count of direct children on delete, Gantt drawing mistakes.
 - **Proxy or OS behavior, not the server's:** a proxy dropping `x-pagination-total-pages`, captive portals, nginx 495 and 496 pages, a server clock stepping back.
