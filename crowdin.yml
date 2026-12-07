@@ -18,8 +18,8 @@ files:
     # (app_sr.arb is committed). "no" is quoted: YAML 1.1 reads it as false.
     # The CLI took only Crowdin's standard codes here when this was written,
     # so Vikunja's custom Swiss German is mapped in the project's settings
-    # (decision log: Languages); the workflow takes German from a download of
-    # its own either way.
+    # (decision log: Languages); until then the workflow leaves it out of its
+    # download.
     languages_mapping:
       two_letters_code:
         pt-PT: pt

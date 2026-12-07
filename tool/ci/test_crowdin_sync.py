@@ -30,20 +30,23 @@ ENGLISH = {'appTitle': 'Vikunja', 'done': 'Done', 'later': 'Later', 'open': 'Ope
 GERMAN = {'appTitle': 'Vikunja', 'done': 'Erledigt'}
 SWISS = {'appTitle': 'Vikunja', 'done': 'Erlediget'}
 FRENCH = {'appTitle': 'Vikunja', 'done': 'Terminé'}
-# The checkout's French, which every export of the languages but German holds.
+# The checkout's French, which every full export holds.
 CHECKED_OUT_FRENCH = {'appTitle': 'Vikunja'}
 PR_URL = 'https://github.com/go-vikunja/app/pull/400'
-# What CLI 5.6.0 prints for the files of Vikunja's shared project that a
-# download of German alone does not map.
-OMITTED = ("Downloaded translations don't match the current project configuration. The translations for the "
-           'following sources will be omitted (use --verbose to get the list of the omitted translations):\n'
-           '\t- en.json (1)\n\t- en-api.json (1)\n\t- app_en.arb (1)\n')
 
 FAKE_TOOL = r'''
 import hashlib
 import json
 import os
 import sys
+
+# The project's languages; the CLI builds them but those excluded.
+LANGUAGES = ['fr', 'nl', 'de', 'de-swiss']
+# What CLI 5.6.0 prints for the files of Vikunja's shared project that
+# crowdin.yml does not name, with the number of languages the archive held.
+OMITTED = ("\x1b[?25h▲  Downloaded translations don't match the current project configuration. The translations "
+           'for the following sources will be omitted (use --verbose to get the list of the omitted translations):\n'
+           '\x1b[?25h\t- en.json ({0})\n\t- en-api.json ({0})\n\t- app_en.arb ({0})\n')
 
 tool, argv = sys.argv[1], sys.argv[2:]
 entry = {'tool': tool, 'argv': argv,
@@ -85,14 +88,14 @@ if tool == 'crowdin':
     if argv[:2] == ['upload', 'sources']:
         finish()
     if argv[:2] == ['download', 'translations']:
-        if '--exclude-language' in argv:
-            write(config.get('others', {}))
-            link(config.get('other_links', {}))
-        elif '--language' in argv:
-            write(config.get('german', {}))
-            link(config.get('german_links', {}))
-            finish(out=config.get('german_out', ''))
-        finish()
+        excluded = [argv[index + 1] for index, flag in enumerate(argv) if flag == '--exclude-language']
+        asked = [code for code in config.get('languages', LANGUAGES) if code not in excluded]
+        out = '' if config.get('unnamed') else (
+            '\x1b[?25h●  Building translations for languages: ' + ', '.join(asked) + '\n')
+        write(config.get('export', {}))
+        link(config.get('links', {}))
+        held = config.get('held', len(asked))
+        finish(out=out + (OMITTED.format(held) if held else '') + config.get('out', ''))
     finish(2, err='fake crowdin: unexpected call\n')
 
 if tool == 'gh':
@@ -235,7 +238,7 @@ class UsageTest(Fixture):
     def test_dry_runs_need_nothing(self):
         expected = {'upload': 'crowdin upload sources',
                     'download': 'crowdin download translations --export-only-approved '
-                                '--skip-untranslated-strings --exclude-language de'}
+                                '--skip-untranslated-strings --exclude-language de-swiss\n'}
         for step, text in expected.items():
             with self.subTest(step):
                 result = self.sync('--dry-run', step, official=False)
@@ -312,34 +315,42 @@ class DownloadTest(Fixture):
         directory = os.path.join(self.repo, 'build', 'crowdin', 'arb')
         return {name: json.loads(self.read(f'build/crowdin/arb/{name}')) for name in sorted(os.listdir(directory))}
 
-    def test_german_only_from_its_own_download(self):
+    def reset(self):
+        git(self.repo, 'checkout', '-q', '--', ARB)
+        git(self.repo, 'clean', '-q', '-f', '--', ARB)
+        if os.path.exists(self.output):
+            os.remove(self.output)
+
+    def assert_incomplete(self, result, reason):
+        self.assertEqual(result.returncode, 1)
+        (line,) = [line for line in result.stdout.splitlines() if line.startswith('::error')]
+        self.assertTrue(line.startswith(f'::error title=Crowdin export incomplete::{reason}: Crowdin likely handed '
+                                        'back an earlier build of other languages'), line)
+        self.assertIn('to sync sooner, change one and run the workflow again', line)
+        self.assertEqual(self.taken(), {})
+        self.assertNotIn('changed=true', self.outputs())
+
+    def test_one_download_of_every_language_but_swiss_german(self):
         german = dict(GERMAN, later='Später')
-        self.configure(others={'app_fr.arb': FRENCH, 'app_nl.arb': {'done': 'Klaar'}, 'app_de.arb': SWISS,
+        self.configure(export={'app_fr.arb': FRENCH, 'app_nl.arb': {'done': 'Klaar'}, 'app_de.arb': german,
                                'app_en.arb': {'done': 'Finished'}, 'app_es-419.arb': {'done': 'Hecho'},
-                               'sub/app_it.arb': {}},
-                       german={'app_de.arb': german}, german_out=OMITTED)
+                               'sub/app_it.arb': {}})
         result = self.download()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual([call['argv'] for call in self.calls()], [
-            ['download', 'translations', '--export-only-approved', '--skip-untranslated-strings',
-             '--exclude-language', 'de'],
-            ['download', 'translations', '--export-only-approved', '--skip-untranslated-strings',
-             '--language', 'de']])
-        for call in self.calls():
-            self.assertEqual(call['tokens'], {'CROWDIN_PERSONAL_TOKEN': sha(CROWDIN_TOKEN)})
+        (call,) = self.calls()
+        self.assertEqual(call['argv'], ['download', 'translations', '--export-only-approved',
+                                        '--skip-untranslated-strings', '--exclude-language', 'de-swiss'])
+        self.assertEqual(call['tokens'], {'CROWDIN_PERSONAL_TOKEN': sha(CROWDIN_TOKEN)})
         self.assertEqual(self.taken(), {'app_de.arb': german, 'app_fr.arb': FRENCH, 'app_nl.arb': {'done': 'Klaar'}})
         self.assertEqual(json.loads(self.read(f'{ARB}/app_en.arb')), ENGLISH)
-        self.assertEqual(self.read('build/crowdin/dropped.txt').splitlines(),
-                         ['app_de.arb', 'app_en.arb', 'app_es-419.arb', 'sub?app_it.arb'])
-        self.assertIn('::warning title=Crowdin file not taken::app_de.arb: a language other than German was exported '
-                      'as app_de.arb', result.stdout)
+        self.assertEqual(sorted(self.read('build/crowdin/dropped.txt').splitlines()),
+                         ['app_en.arb', 'app_es-419.arb', 'sub?app_it.arb'])
         self.assertIn('::warning title=Crowdin file not taken::app_en.arb: ', result.stdout)
         self.assertEqual(self.outputs(), 'changed=true\n')
 
     def test_a_new_language_without_a_text_is_not_taken(self):
-        self.configure(others={'app_fr.arb': CHECKED_OUT_FRENCH, 'app_nl.arb': {}, 'app_es.arb': {'done': 'Hecho'},
-                               'app_it.arb': {'@@locale': 'it'}},
-                       german={'app_de.arb': GERMAN})
+        self.configure(export={'app_de.arb': GERMAN, 'app_fr.arb': CHECKED_OUT_FRENCH, 'app_nl.arb': {},
+                               'app_es.arb': {'done': 'Hecho'}, 'app_it.arb': {'@@locale': 'it'}})
         result = self.download()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.taken(), {'app_es.arb': {'done': 'Hecho'}})
@@ -348,7 +359,7 @@ class DownloadTest(Fixture):
         self.assertNotIn('::warning', result.stdout)
 
     def test_an_export_without_texts_does_not_replace_a_file_that_has_some(self):
-        self.configure(others={'app_fr.arb': CHECKED_OUT_FRENCH}, german={'app_de.arb': {}})
+        self.configure(export={'app_fr.arb': CHECKED_OUT_FRENCH, 'app_de.arb': {}})
         result = self.download()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.taken(), {})
@@ -356,83 +367,82 @@ class DownloadTest(Fixture):
         self.assertIn('::warning title=Crowdin export without texts::app_de.arb came without a text', result.stdout)
         self.assertIn('changed=false', self.outputs())
 
-    def test_swiss_german_cannot_replace_unchanged_german(self):
-        self.configure(others={'app_fr.arb': CHECKED_OUT_FRENCH, 'app_de.arb': SWISS}, german={'app_de.arb': GERMAN})
-        result = self.download()
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.taken(), {})
-        self.assertEqual(json.loads(self.read(f'{ARB}/app_de.arb')), GERMAN)
-        self.assertEqual(self.read('build/crowdin/dropped.txt'), 'app_de.arb\n')
-        self.assertEqual(self.outputs(), 'changed=false\n')
-
     def test_nothing_changed(self):
-        self.configure(others={'app_fr.arb': CHECKED_OUT_FRENCH}, german={'app_de.arb': GERMAN})
+        self.configure(export={'app_fr.arb': CHECKED_OUT_FRENCH, 'app_de.arb': GERMAN})
         result = self.download()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.taken(), {})
         self.assertIn('changes no ARB file of the checkout', result.stdout)
         self.assertEqual(self.outputs(), 'changed=false\n')
 
-    def test_the_german_download_writes_nothing_else(self):
-        self.configure(others={'app_fr.arb': FRENCH}, german={'app_de.arb': GERMAN, 'app_gsw.arb': SWISS})
+    def test_a_language_crowdin_may_export_over_german_is_refused(self):
+        self.configure(languages=['fr', 'de', 'de-swiss', 'de-AT'], export={'app_fr.arb': FRENCH, 'app_de.arb': SWISS})
         result = self.download()
         self.assertEqual(result.returncode, 1)
-        self.assertIn('the download of German alone changed other files than app/lib/l10n/arb/app_de.arb',
-                      result.stderr)
-        self.assertNotIn('changed=true', self.outputs())
-
-    def test_an_older_build_of_german_alone_for_the_other_languages_is_not_taken(self):
-        self.configure(others={'app_de.arb': GERMAN}, german={'app_de.arb': dict(GERMAN, later='Später')})
-        result = self.download()
-        self.assertEqual(result.returncode, 1)
-        self.assertIn('::error title=Crowdin export incomplete::The download of every language but German brought no '
-                      'file of another language: Crowdin likely handed back an older build', result.stdout)
-        self.assertEqual(len(self.calls('crowdin')), 1)
+        self.assertIn('Crowdin builds de-AT, which it may export as app_de.arb over German: add it to '
+                      'excluded_languages in tool/ci/crowdin_sync.sh', ' '.join(result.stderr.split()))
         self.assertEqual(self.taken(), {})
         self.assertNotIn('changed=true', self.outputs())
+
+    def test_swiss_german_comes_once_the_project_maps_it(self):
+        script = os.path.join(self.repo, 'tool', 'ci', 'crowdin_sync.sh')
+        with open(script, encoding='utf-8') as f:
+            text = f.read()
+        lists = '\nexcluded_languages=(de-swiss)\nmapped_languages=()\n'
+        self.assertEqual(text.count(lists), 1)
+        with open(script, 'w', encoding='utf-8') as f:
+            f.write(text.replace(lists, '\nexcluded_languages=()\nmapped_languages=(de-swiss)\n'))
+        self.configure(export={'app_fr.arb': CHECKED_OUT_FRENCH, 'app_de.arb': GERMAN, 'app_gsw.arb': SWISS})
+        result = self.download()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        (call,) = self.calls()
+        self.assertEqual(call['argv'], ['download', 'translations', '--export-only-approved',
+                                        '--skip-untranslated-strings'])
+        self.assertEqual(self.taken(), {'app_gsw.arb': SWISS})
+
+    def test_an_older_build_of_german_alone_is_not_taken(self):
+        self.configure(export={'app_de.arb': dict(GERMAN, later='Später')}, held=1)
+        result = self.download()
+        self.assert_incomplete(result, 'The archive held 1 language, not the 3 asked for')
+        self.assertEqual(len(self.calls('crowdin')), 1)
+
+    def test_a_build_of_other_languages_is_not_taken(self):
+        cases = {'The archive held 4 languages, not the 3 asked for': {'held': 4},
+                 'The archive held app/app_en.arb in 1 language not asked for': {'out': '\t- app/app_en.arb (1)\n'}}
+        for reason, config in cases.items():
+            with self.subTest(reason):
+                self.reset()
+                self.configure(export={'app_fr.arb': FRENCH, 'app_de.arb': SWISS}, **config)
+                self.assert_incomplete(self.download(), reason)
+
+    def test_without_the_count_german_alone_is_not_taken_either(self):
+        self.configure(export={'app_de.arb': dict(GERMAN, later='Später')}, held=0)
+        self.assert_incomplete(self.download(), 'The download brought no file of a language but German')
 
     def test_an_export_that_lacks_a_language_of_the_checkout_is_not_taken(self):
-        self.configure(others={'app_nl.arb': {'done': 'Klaar'}}, german={'app_de.arb': GERMAN})
-        result = self.download()
-        self.assertEqual(result.returncode, 1)
-        (line,) = [line for line in result.stdout.splitlines() if line.startswith('::error')]
-        self.assertIn('::error title=Crowdin export incomplete::The download of every language but German lacks '
-                      'app_fr.arb, which the checkout has:', line)
-        self.assertNotIn('app_sr.arb', line)
-        self.assertEqual(self.taken(), {})
-        self.assertNotIn('changed=true', self.outputs())
+        cases = {'app_fr.arb': {'app_de.arb': GERMAN, 'app_nl.arb': {'done': 'Klaar'}},
+                 'app_de.arb': {'app_fr.arb': FRENCH, 'app_nl.arb': {'done': 'Klaar'}}}
+        for lacking, export in cases.items():
+            with self.subTest(lacking):
+                self.reset()
+                self.configure(export=export)
+                result = self.download()
+                self.assert_incomplete(result, f'The download lacks {lacking}, which the checkout has')
+                self.assertNotIn('app_sr.arb', result.stdout)
 
-    def test_the_german_download_must_bring_german(self):
-        self.configure(others={'app_fr.arb': FRENCH}, german={})
+    def test_the_cli_must_name_the_languages_it_builds(self):
+        self.configure(export={'app_fr.arb': FRENCH, 'app_de.arb': GERMAN}, unnamed=True)
         result = self.download()
         self.assertEqual(result.returncode, 1)
-        self.assertIn('::error title=Crowdin export incomplete::The download of German alone brought no app_de.arb',
-                      result.stdout)
-        self.assertNotIn('changed=true', self.outputs())
-
-    def test_swiss_german_of_the_first_download_does_not_count_as_german(self):
-        self.configure(others={'app_fr.arb': FRENCH, 'app_de.arb': SWISS}, german={})
-        result = self.download()
-        self.assertEqual(result.returncode, 1)
-        self.assertIn('::error title=Crowdin export incomplete::The download of German alone brought no app_de.arb',
-                      result.stdout)
-        self.assertNotIn('changed=true', self.outputs())
-
-    def test_the_german_download_must_hold_german_alone(self):
-        self.configure(others={'app_fr.arb': FRENCH}, german={'app_de.arb': SWISS},
-                       german_out=OMITTED + '\t- app/app_en.arb (35)\n')
-        result = self.download()
-        self.assertEqual(result.returncode, 1)
-        self.assertIn('::error title=Crowdin export incomplete::The download of German alone held other languages of '
-                      'app/app_en.arb, so its app_de.arb may be one of them', result.stdout)
+        self.assertIn('the CLI did not name once the languages it builds', result.stderr)
         self.assertEqual(self.taken(), {})
         self.assertNotIn('changed=true', self.outputs())
 
     def test_refuses_what_is_no_json_object(self):
         for content in ('{"done": ', '["Terminé"]'):
             with self.subTest(content=content):
-                git(self.repo, 'checkout', '-q', '--', ARB)
-                self.configure(others={'app_fr.arb': content}, german={'app_de.arb': GERMAN})
+                self.reset()
+                self.configure(export={'app_fr.arb': content, 'app_de.arb': GERMAN})
                 result = self.download()
                 self.assertEqual(result.returncode, 1)
                 self.assertNotIn('changed=true', self.outputs())
@@ -441,12 +451,10 @@ class DownloadTest(Fixture):
         target = os.path.join(self.tmp, 'event.json')
         with open(target, 'w', encoding='utf-8') as f:
             json.dump({'token': 'from the runner'}, f)
-        for config in ({'other_links': {'app_it.arb': target}}, {'german_links': {'app_it.arb': target}},
-                       {'other_links': {'app_de.arb': target}}):
-            with self.subTest(config=config):
-                git(self.repo, 'checkout', '-q', '--', ARB)
-                git(self.repo, 'clean', '-q', '-f', '--', ARB)
-                self.configure(others={'app_fr.arb': FRENCH}, german={'app_de.arb': GERMAN}, **config)
+        for name in ('app_it.arb', 'app_de.arb'):
+            with self.subTest(name):
+                self.reset()
+                self.configure(export={'app_fr.arb': FRENCH, 'app_de.arb': GERMAN}, links={name: target})
                 result = self.download()
                 self.assertEqual(result.returncode, 1)
                 self.assertIn('the download wrote a symbolic link into app/lib/l10n/arb', result.stderr)

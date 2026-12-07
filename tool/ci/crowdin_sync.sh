@@ -164,14 +164,6 @@ run_cli() {
   CROWDIN_PERSONAL_TOKEN="$crowdin_token" "$cli" "$@"
 }
 
-# Each file of the ARB folder but app_de.arb, with its SHA-256.
-arb_state() {
-  local file
-  find "$ARB_DIR" -type f ! -path "${ARB_DIR}/app_de.arb" | LC_ALL=C sort | while IFS= read -r file; do
-    printf '%s %s\n' "$(sha256_of "$file")" "$file"
-  done
-}
-
 # A symlink from the export would make cp and the JSON check read its target,
 # any file on the runner.
 no_symlinks() {
@@ -195,9 +187,9 @@ restore() {
 }
 
 incomplete() {
-  echo "::error title=Crowdin export incomplete::$*: Crowdin likely handed back an older build, of other languages," \
-    "instead of building the ones asked for. Nothing is taken, so the pull request stays as it is; the next run" \
-    "asks again."
+  echo "::error title=Crowdin export incomplete::$*: Crowdin likely handed back an earlier build of other languages," \
+    "as nothing changed there since. Nothing is taken, so the pull request stays as it is. Crowdin builds anew once" \
+    "a translation or an approval changes there; to sync sooner, change one and run the workflow again."
   exit 1
 }
 
@@ -215,14 +207,23 @@ if [[ "$step" == upload ]]; then
 fi
 
 download_flags=(--export-only-approved --skip-untranslated-strings)
+# Vikunja's custom Swiss German has the two-letter code de, so without the
+# project's mapping to gsw (docs/beta.md) Crowdin exports it as app_de.arb,
+# over German. The run refuses any other language whose id starts with de-,
+# unless the project maps it to a code of its own and mapped_languages names
+# it.
+excluded_languages=(de-swiss)
+mapped_languages=()
+for language in ${excluded_languages[@]+"${excluded_languages[@]}"}; do
+  download_flags+=(--exclude-language "$language")
+done
 
 if [[ "$step" == download ]]; then
   if ((dry_run)); then
-    echo "Would download the approved translations of the file crowdin.yml names:"
-    echo "  crowdin download translations ${download_flags[*]} --exclude-language de"
-    echo "  crowdin download translations ${download_flags[*]} --language de"
-    echo "German comes only from its own download: a file of the other download named app_de.arb or app_en.arb," \
-      "or not app_<code>.arb, is not taken. The changed files would go into ${WORK_DIR}/arb."
+    echo "Would download the approved translations of the file crowdin.yml names in one build:"
+    echo "  crowdin download translations ${download_flags[*]}"
+    echo "A file named app_en.arb, or not app_<code>.arb, is not taken. The changed files would go into" \
+      "${WORK_DIR}/arb."
     exit 0
   fi
   require_token
@@ -236,17 +237,59 @@ if [[ "$step" == download ]]; then
   : >"${WORK_DIR}/dropped.txt"
   scratch="$(mktemp -d)"
   trap 'rm -rf "$scratch"' EXIT
-  # Crowdin may answer a build request with an older build of other languages,
-  # which the CLI takes as it comes. The CLI writes each file of the archive,
-  # unchanged ones too, so a file newer than the marker is one it held.
+  # Crowdin answers a build request with its last build while nothing changed
+  # there since, whatever languages that build holds, and the CLI takes it as
+  # it comes. One build per run, always of the same languages, makes that the
+  # export of the run before (decision log: Languages). The CLI writes each
+  # file of the archive, unchanged ones too, so a file newer than the marker
+  # is one it held.
   touch -t 200001020000 "${scratch}/marker"
   find "$ARB_DIR" -type f -exec touch -t 200001010000 {} +
-
-  # Every language but German first. Swiss German without its project-level
-  # mapping, or any other language whose two-letter code is de or en, would
-  # be written over app_de.arb or app_en.arb here (decision log: Languages).
-  run_cli download translations "${download_flags[@]}" --exclude-language de
+  run_cli download translations "${download_flags[@]}" 2>&1 | tee "${scratch}/download.log"
   no_symlinks
+
+  verdict="$(python3 -I - "${scratch}/download.log" ${mapped_languages[@]+"${mapped_languages[@]}"} <<'PYTHON'
+import re
+import sys
+
+
+def languages(count):
+    return f'{count} language' if count == 1 else f'{count} languages'
+
+
+def verdict(path, mapped):
+    with open(path, encoding='utf-8', errors='replace') as f:
+        text = re.sub(r'\x1b\[[0-9;?]*[ -/]*[@-~]', '', f.read())
+    asked = re.findall(r'Building translations for languages: (.*)', text)
+    if len(asked) != 1:
+        return 'fail:the CLI did not name once the languages it builds, which the run compares with its archive'
+    codes = [code.strip() for code in asked[0].split(',') if code.strip()]
+    over_german = [code for code in codes if code.startswith('de-') and code not in mapped]
+    if over_german:
+        return (f'fail:Crowdin builds {", ".join(over_german)}, which it may export as app_de.arb over German: add '
+                'it to excluded_languages in tool/ci/crowdin_sync.sh or, once the Crowdin project maps it to a code '
+                'of its own, to mapped_languages there')
+    # Per file of the project that crowdin.yml does not name, such as the
+    # web's, the CLI counts the archive's files it leaves out: one per language.
+    held = {source.lstrip('/'): int(count)
+            for source, count in re.findall(r'^\s*- (.+) \(([0-9]+)\)\s*$', text, re.MULTILINE)}
+    if 'app/app_en.arb' in held:
+        return f'incomplete:The archive held app/app_en.arb in {languages(held["app/app_en.arb"])} not asked for'
+    if held and max(held.values()) != len(codes):
+        return f'incomplete:The archive held {languages(max(held.values()))}, not the {len(codes)} asked for'
+    return ''
+
+
+print(verdict(sys.argv[1], sys.argv[2:]))
+PYTHON
+)" || fail "the check of the CLI's output failed"
+  case "$verdict" in
+    '') ;;
+    incomplete:*) incomplete "${verdict#incomplete:}" ;;
+    fail:*) fail "${verdict#fail:}" ;;
+    *) fail "the check of the CLI's output gave: ${verdict}" ;;
+  esac
+
   written="$(find "$ARB_DIR" -type f -newer "${scratch}/marker" | sed "s|^${ARB_DIR}/||")"
   others=0
   while IFS= read -r name; do
@@ -255,14 +298,13 @@ if [[ "$step" == download ]]; then
     fi
   done <<<"$written"
   if ((others == 0)); then
-    incomplete "The download of every language but German brought no file of another language"
+    incomplete "The download brought no file of a language but German"
   fi
   git ls-files -z -- "$ARB_DIR" >"${scratch}/tracked"
   missing=()
   while IFS= read -r -d '' path; do
     name="${path#"${ARB_DIR}/"}"
-    if [[ "$name" =~ $ARB_NAME && "$name" != app_de.arb && "$name" != app_en.arb ]] &&
-      ! grep -qxF -- "$name" <<<"$written"; then
+    if [[ "$name" =~ $ARB_NAME && "$name" != app_en.arb ]] && ! grep -qxF -- "$name" <<<"$written"; then
       count="$(git show "HEAD:${path}" | message_count 2>/dev/null)" || count=-1
       if [[ "$count" != 0 ]]; then
         missing+=("$name")
@@ -270,33 +312,10 @@ if [[ "$step" == download ]]; then
     fi
   done <"${scratch}/tracked"
   if ((${#missing[@]})); then
-    incomplete "The download of every language but German lacks ${missing[*]}, which the checkout has"
+    incomplete "The download lacks ${missing[*]}, which the checkout has"
   fi
+
   dropped=()
-  for name in app_de.arb app_en.arb; do
-    if [[ -n "$(git status --porcelain -- "${ARB_DIR}/${name}")" ]]; then
-      restore "${ARB_DIR}/${name}"
-      dropped+=("$name")
-    fi
-  done
-
-  before="$(arb_state)"
-  touch -c -t 200001010000 "${ARB_DIR}/app_de.arb"
-  run_cli download translations "${download_flags[@]}" --language de 2>&1 | tee "${scratch}/german.log"
-  no_symlinks
-  if [[ "$(arb_state)" != "$before" ]]; then
-    fail "the download of German alone changed other files than ${ARB_DIR}/app_de.arb"
-  fi
-  if [[ ! "${ARB_DIR}/app_de.arb" -nt "${scratch}/marker" ]]; then
-    incomplete "The download of German alone brought no app_de.arb"
-  fi
-  # The CLI counts, per Crowdin file, the archive's files of languages it did
-  # not ask for; Swiss German among them would have been written as app_de.arb.
-  if grep -Eq '(^|[[:space:]])- /?app/app_en\.arb \([0-9]+\)' "${scratch}/german.log"; then
-    incomplete "The download of German alone held other languages of app/app_en.arb, so its app_de.arb may be one" \
-      "of them"
-  fi
-
   listing="${scratch}/listing"
   git ls-files -z --modified --others --exclude-standard -- "$ARB_DIR" >"$listing"
   taken=()
@@ -339,7 +358,6 @@ PYTHON
   for name in ${dropped[@]+"${dropped[@]}"}; do
     echo "$name" >>"${WORK_DIR}/dropped.txt"
     case "$name" in
-      app_de.arb) reason="a language other than German was exported as app_de.arb, likely Vikunja's Swiss German without its mapping to gsw (decision log: Languages); German comes from its own download" ;;
       app_en.arb) reason="a language was exported as app_en.arb, the English source" ;;
       *) reason="not a name gen-l10n reads (app_<code>.arb)" ;;
     esac
@@ -419,7 +437,7 @@ The approved translations of Vikunja's Crowdin project, exported by the workflow
 
 **The checks wait for a maintainer.** This pull request comes from the workflow's own token, so GitHub holds its workflow runs until someone with write access approves them: in "Files changed", click "Awaiting approval" at the top right, then "Approve workflows to run" (or use the button in the merge box). Each push of the branch needs it again; runs left waiting for 30 days fail.
 
-Read the diff of `app_de.arb` before merging: its texts must stay the German that Crowdin's proofreaders approved. German comes from a download of its own, so no other language is written into `app_de.arb`.
+Read the diff of `app_de.arb` before merging: its texts must stay the German that Crowdin's proofreaders approved. The download leaves out Vikunja's Swiss German, whose two-letter code is `de` too, so no other language is written into `app_de.arb`.
 BODY
   if ((${#dropped[@]})); then
     printf '\n%s\n' "Not taken from the export (the run's warnings say why):"
