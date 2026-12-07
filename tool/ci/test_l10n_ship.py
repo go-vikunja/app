@@ -46,6 +46,14 @@ class L10nShipTest(unittest.TestCase):
                 write(self.root, path, read(ROOT, path))
         self.arb('en', 10)
         self.arb('de', 10)
+        # The lists start as main has them, which may ship more than en and de.
+        self.shipped = l10n_ship.l10n_progress.shipped_locales(read(self.root, l10n_ship.SHIPPED_DART))
+        self.assertFalse({'fr', 'nb'} & set(self.shipped), 'these tests ship fr and nb: pick two languages main lacks')
+
+    def sentence(self, locale, *added):
+        label, conjunction, index, _ = l10n_ship.DESCRIPTIONS[locale]
+        names = sorted(l10n_ship.NAMES[code][index] for code in [*self.shipped, *added])
+        return f"• {label}: {', '.join(names[:-1])} {conjunction} {names[-1]}."
 
     def arb(self, locale, translated):
         write(self.root, f'{ARB_DIR}/app_{locale}.arb',
@@ -84,7 +92,8 @@ class L10nShipTest(unittest.TestCase):
         self.assertIn("Locale('fr')", files[l10n_ship.SHIPPED_DART])
         self.assertIn('android:name="fr"', files[l10n_ship.ANDROID_CONFIG])
         self.assertIn('<string>fr</string>', files[l10n_ship.IOS_PLISTS[0]])
-        self.assertIn('setOf("en", "de", "fr")', files[l10n_ship.PREVIOUS_APP])
+        self.assertIn('setOf(' + ', '.join(f'"{code}"' for code in [*self.shipped, 'fr']) + ')',
+                      files[l10n_ship.PREVIOUS_APP])
         picker = files[l10n_ship.PICKER]
         self.assertIn("'fr': _FrLocalizations.new,", picker)
         self.assertIn('extends MaterialLocalizationFr', picker)
@@ -97,9 +106,8 @@ class L10nShipTest(unittest.TestCase):
         for locale, (label, _, _, paths) in l10n_ship.DESCRIPTIONS.items():
             for path in paths:
                 line = re.search(rf'^• {label}: (.*)\.$', files[path], re.MULTILINE).group(1)
-                self.assertEqual(len(re.split(', | und | and ', line)), 3, path)
-        self.assertIn('• Languages: English, French and German.', files[l10n_ship.DESCRIPTIONS['en-US'][3][0]])
-        self.assertIn('• Sprachen: Deutsch, Englisch und Französisch.', files[l10n_ship.DESCRIPTIONS['de-DE'][3][0]])
+                self.assertEqual(len(re.split(', | und | and ', line)), len(self.shipped) + 1, path)
+                self.assertIn(self.sentence(locale, 'fr'), files[path])
 
     def test_a_description_over_its_limit_is_named_and_the_language_still_ships(self):
         path = 'fastlane/metadata/android/de-DE/full_description.txt'
@@ -111,7 +119,7 @@ class L10nShipTest(unittest.TestCase):
         self.assertIn(f'Too long: {path} has 4008 characters, the store takes 4000: shorten it on main, then run the '
                       'workflow "Crowdin" again.', out)
         self.assertEqual(out.count('Too long:'), 1)
-        self.assertIn('• Sprachen: Deutsch, Englisch und Französisch.', read(self.root, path))
+        self.assertIn(self.sentence('de-DE', 'fr'), read(self.root, path))
 
     def test_the_listings_have_room_for_the_three_longest_names_not_shipped(self):
         shipped = l10n_ship.l10n_progress.shipped_locales(read(self.root, l10n_ship.SHIPPED_DART))
@@ -174,7 +182,7 @@ class L10nShipTest(unittest.TestCase):
         self.ship()
         files = self.snapshot()
         codes = re.findall(r"Locale\('([a-z]+)'\)", files[l10n_ship.SHIPPED_DART])
-        self.assertEqual(codes, ['en', 'de', 'fr', 'nb'])
+        self.assertEqual(codes, [*self.shipped, 'fr', 'nb'])
         self.assertEqual(re.findall(r'android:name="([^"]+)"', files[l10n_ship.ANDROID_CONFIG]), codes)
         self.assertEqual(re.findall(r'"([^"]+)"', re.search(r'setOf\(([^)]*)\)', files[l10n_ship.PREVIOUS_APP]).group(1)),
                          codes)

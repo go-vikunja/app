@@ -184,7 +184,10 @@ class CrowdinExportTest(unittest.TestCase):
         result = run([sys.executable, '-I', PROGRESS, '--arb-dir', self.arb(self.project)], ROOT)
         self.assertEqual(result.returncode, 0, result.stderr)
         rows = {line.split()[0]: line for line in result.stdout.splitlines()}
-        self.assertEqual(set(rows), {'en', 'de', 'sr', *self.export})
+        committed = {name[len('app_'):-len('.arb')] for name in os.listdir(os.path.join(APP, self.arb_dir))
+                     if name.startswith('app_') and name.endswith('.arb')}
+        self.assertLessEqual({'en', 'de', 'sr'}, committed)
+        self.assertEqual(set(rows), committed | set(self.export))
         self.assertRegex(rows['sr'], rf'^sr +0 of {self.total} +0\.0 %$')
         for locale in self.export:
             with self.subTest(locale):
