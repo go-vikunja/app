@@ -534,6 +534,55 @@ void main() {
       expect(data.projects.moves.single.projectId, 2);
     });
 
+    testWidgets('over the New project button nothing shows and nothing '
+        'drops; beside it the same row takes the project', (tester) async {
+      data.projects.all = [
+        for (var id = 1; id <= 20; id++)
+          sampleProject(id: id, title: 'P$id', position: id * 10.0),
+      ];
+      usePhoneSurface(tester);
+      await pumpSignedInApp(tester, sync: data, now: now);
+      await openTab(tester, en.tabProjects);
+      final button = tester.getRect(
+        find.widgetWithText(FloatingActionButton, en.projectNew),
+      );
+
+      Future<void> holdP1Over(Offset to) async {
+        final from = tester.getCenter(rowOf('P1'));
+        final gesture = await tester.startGesture(from);
+        await tester.pump(const Duration(milliseconds: 600));
+        for (var step = 1; step <= 6; step++) {
+          await gesture.moveTo(Offset.lerp(from, to, step / 6)!);
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        final shown = tester
+            .widgetList<ReorderSlot<int>>(find.byType(ReorderSlot<int>))
+            .where(
+              (slot) =>
+                  slot.dropsInto ||
+                  slot.lineAbove != null ||
+                  slot.lineBelow != null,
+            );
+        if (to.dx >= button.left) {
+          expect(shown, isEmpty);
+          expect(find.byType(DropLine), findsNothing);
+        } else {
+          expect(shown.map((slot) => slot.id), [9]);
+        }
+        await gesture.up();
+        await tester.pumpAndSettle();
+      }
+
+      await holdP1Over(Offset(button.center.dx, button.top + 6));
+      expect(data.projects.moves, isEmpty);
+      expect(find.byType(SnackBar), findsNothing);
+
+      await holdP1Over(Offset(60, button.top + 6));
+      expect(data.projects.moves, [
+        (projectId: 1, position: 65536.0, parentProjectId: 9),
+      ]);
+    });
+
     testWidgets('the favourites stay as they are', (tester) async {
       data.projects.all = [
         sampleProject(id: 2, title: 'Home', position: 100, favorite: true),

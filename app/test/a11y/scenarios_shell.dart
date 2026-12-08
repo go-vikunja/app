@@ -87,13 +87,19 @@ final List<SweepScenario> shellRouteScenarios = [
 
 /// The tab screens and a project list when empty, failing, offline and on
 /// the frame before their data arrives; the Overview after the session
-/// ended.
+/// ended. The Projects tab would list the empty lists' project, so its
+/// empty state has none.
 final List<SweepScenario> shellStateScenarios = [
   for (final (route, screen) in [
     ..._tabs,
     ('${AppRoutes.projects}/:id', ProjectTasksScreen),
   ]) ...[
-    _state(route, screen, 'empty', data: _emptyData),
+    _state(
+      route,
+      screen,
+      'empty',
+      data: route == AppRoutes.projects ? _noProjectsData : _emptyData,
+    ),
     _state(
       route,
       screen,
@@ -130,6 +136,8 @@ SyncFakes _offlineData() {
     ),
   )..engine.onRefresh = () async => throw unreachable;
 }
+
+SyncFakes _noProjectsData() => SyncFakes(now: sweepNow);
 
 SyncFakes _emptyData() => SyncFakes(now: sweepNow)
   ..projects.all = [

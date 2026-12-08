@@ -4658,7 +4658,7 @@
   "deepLinkSwitchAccountBody": "This task is in another of your accounts. Choose it to switch and open the task.",
   "projectNew": "New project",
   "@projectNew": {
-    "description": "Add button in the Projects tab's app bar and empty state, and the title of the sheet that creates a project."
+    "description": "Floating button of the Projects tab that creates a project; at large text and in the navigation rail only its icon shows, with this as its tooltip. Also the title of the sheet that creates a project."
   },
   "projectCreate": "Create",
   "@projectCreate": {
@@ -4874,6 +4874,9 @@
     "description": "Snackbar after Undo brought a deleted project back; also announced on the trash page after Restore."
   },
   "projectChangeNeedsConnection": "Managing projects needs a connection to the server.",
+  "@projectChangeNeedsConnection": {
+    "description": "Error when a change to a project, such as creating, editing, favoriting, archiving, deleting or duplicating it or changing its views, failed without a connection to the server; also the tooltip of the dimmed New project button while offline."
+  },
   "projectChangeUnconfirmed": "Couldn't confirm the change. Check your connection and pull down to refresh.",
   "@projectChangeUnconfirmed": {
     "description": "The request timed out or lost its connection before the answer arrived; the server may have made the change."

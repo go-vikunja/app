@@ -639,6 +639,9 @@ class _HomeShellState extends ConsumerState<HomeShell>
           data: _branchThemeOf(Theme.of(context)),
           child: _resettingTabs
               ? const SizedBox.expand()
+              // Only the tabs: the tree's column keeps its own New project
+              // button, whose claim would compete with the open list's by
+              // claim order.
               : RailMainActions.scope(
                   actions: rail ? _railActions : null,
                   child: widget.navigationShell,

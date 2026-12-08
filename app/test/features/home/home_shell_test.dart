@@ -19,6 +19,7 @@ import 'package:vikunja_mobile/features/home/presentation/home_shell.dart';
 import 'package:vikunja_mobile/features/inbox/application/inbox_providers.dart';
 import 'package:vikunja_mobile/features/onboarding/presentation/connect/connect_server_screen.dart';
 import 'package:vikunja_mobile/features/overview/presentation/overview_screen.dart';
+import 'package:vikunja_mobile/features/projects/presentation/manage/new_project_sheet.dart';
 import 'package:vikunja_mobile/features/projects/presentation/project_tasks_screen.dart';
 import 'package:vikunja_mobile/features/projects/presentation/projects_screen.dart';
 import 'package:vikunja_mobile/features/sync/application/quiet_sync_indicator.dart';
@@ -458,7 +459,7 @@ void main() {
     expect(find.text(de.tabAccount), findsOneWidget);
   });
 
-  group('New task beside the rail', () {
+  group('The main action beside the rail', () {
     const wide = Size(800, 600);
 
     Finder railButton() => find.descendant(
@@ -492,23 +493,68 @@ void main() {
       expect(railButton(), findsOneWidget);
       expect(find.byType(FloatingActionButton), findsOneWidget);
 
-      // The Account tab and the project list offer none; the destinations
-      // stay where they were.
+      // The Account tab offers none; the destinations stay where they were.
       final upcoming = tester.getRect(find.text(en.tabUpcoming).first);
       await openTab(tester, en.tabAccount);
       expect(railButton(), findsNothing);
       expect(tester.getRect(find.text(en.tabUpcoming).first), upcoming);
       await openTab(tester, en.tabProjects);
-      expect(railButton(), findsNothing);
+      expect(railButton(), findsOneWidget);
+      expect(find.byTooltip(en.projectNew), findsOneWidget);
+      await tester.tap(railButton());
+      await tester.pumpAndSettle();
+      expect(find.byType(NewProjectSheet), findsOneWidget);
+      Navigator.of(tester.element(find.byType(NewProjectSheet))).pop();
+      await tester.pumpAndSettle();
 
       await tester.tap(find.text('Work'));
       await tester.pumpAndSettle();
       expect(screenButton(), findsNothing);
+      expect(find.byTooltip(en.projectNew), findsNothing);
       expect((await openFromRail(tester)).projectId, 1);
 
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(railButton(), findsNothing);
+      expect(find.byTooltip(en.projectNew), findsOneWidget);
+    });
+
+    testWidgets("offline the rail's New project is dimmed with the reason and "
+        'keeps its name', (tester) async {
+      final semantics = tester.ensureSemantics();
+      usePhoneSurface(tester, logicalSize: wide);
+      await pumpSignedInApp(tester, sync: data, now: now);
+      await openTab(tester, en.tabProjects);
+      FloatingActionButton button() => tester.widget(railButton());
+
+      data.engine.emit(
+        SyncFailed(
+          failure: const NetworkFailure(NetworkProblem.unreachable),
+          lastSyncedAt: now,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(button().onPressed, isNull);
+      expect(button().tooltip, en.projectChangeNeedsConnection);
+      expect(
+        tester.getSemantics(
+          find.descendant(
+            of: railButton(),
+            matching: find.bySemanticsLabel(en.projectNew),
+          ),
+        ),
+        matchesSemantics(
+          label: en.projectNew,
+          tooltip: en.projectChangeNeedsConnection,
+          isButton: true,
+          hasEnabledState: true,
+        ),
+      );
+
+      data.engine.emit(SyncIdle(lastSyncedAt: now));
+      await tester.pumpAndSettle();
+      expect(button().onPressed, isNotNull);
+      expect(button().tooltip, en.projectNew);
+      semantics.dispose();
     });
 
     testWidgets("a phone keeps each screen's extended floating button", (
@@ -521,6 +567,11 @@ void main() {
       expect(screenButton(), findsOneWidget);
       await openTab(tester, en.tabUpcoming);
       expect(screenButton(), findsOneWidget);
+      await openTab(tester, en.tabProjects);
+      expect(
+        find.widgetWithText(FloatingActionButton, en.projectNew),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a phone turned to landscape moves it into the rail and '

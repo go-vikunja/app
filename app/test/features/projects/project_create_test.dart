@@ -36,6 +36,11 @@ void main() {
     expect(find.byType(NewProjectSheet), findsOneWidget);
   }
 
+  final sheetTitle = find.descendant(
+    of: find.byType(NewProjectSheet),
+    matching: find.text(en.projectNew),
+  );
+
   Finder titleField() => find.descendant(
     of: find.byType(NewProjectSheet),
     matching: find.byType(TextField),
@@ -45,8 +50,8 @@ void main() {
     find.widgetWithText(TextButton, en.projectCreate),
   );
 
-  testWidgets('New project in the app bar creates one with its title, parent '
-      'and colour, then opens it', (tester) async {
+  testWidgets('New project creates one with its title, parent and colour, '
+      'then opens it', (tester) async {
     await pumpProjects(tester);
     await openSheet(tester);
     expect(createButton(tester).onPressed, isNull);
@@ -128,11 +133,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text(en.projectCreate));
     await tester.pump();
-    await tester.fling(
-      find.text(en.projectNew).last,
-      const Offset(0, 500),
-      2000,
-    );
+    await tester.fling(sheetTitle, const Offset(0, 500), 2000);
     await tester.pumpAndSettle();
     expect(find.byType(NewProjectSheet), findsNothing);
 
@@ -160,7 +161,7 @@ void main() {
     await tester.pump();
     // Past half its height closes it, with the closing still to run.
     final height = tester.getSize(find.byType(NewProjectSheet)).height;
-    await tester.drag(find.text(en.projectNew).last, Offset(0, height * .7));
+    await tester.drag(sheetTitle, Offset(0, height * .7));
     await tester.pump();
     expect(find.byType(NewProjectSheet), findsOneWidget);
 
@@ -209,14 +210,16 @@ void main() {
     expect(find.text(en.projectParentArchived), findsNothing);
   });
 
-  testWidgets('without projects the empty state offers a new one', (
+  testWidgets('without projects the floating button still creates one', (
     tester,
   ) async {
+    usePhoneSurface(tester);
     data.projects.all = [];
     await pumpProjects(tester);
 
     expect(find.text(en.projectsEmptyBody), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, en.projectNew));
+    expect(find.widgetWithText(FilledButton, en.projectNew), findsNothing);
+    await tester.tap(find.widgetWithText(FloatingActionButton, en.projectNew));
     await tester.pumpAndSettle();
     expect(find.byType(NewProjectSheet), findsOneWidget);
     expect(find.text(en.projectParentTopLevel), findsOneWidget);

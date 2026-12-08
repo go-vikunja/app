@@ -11,6 +11,7 @@ import 'package:vikunja_mobile/app/router/app_router.dart';
 import 'package:vikunja_mobile/features/common/presentation/loading_placeholder.dart';
 import 'package:vikunja_mobile/features/common/presentation/menu_items.dart';
 import 'package:vikunja_mobile/features/projects/presentation/board/project_board.dart';
+import 'package:vikunja_mobile/features/projects/presentation/manage/new_project_sheet.dart';
 import 'package:vikunja_mobile/features/projects/presentation/project_list_body.dart';
 import 'package:vikunja_mobile/features/projects/presentation/project_row.dart';
 import 'package:vikunja_mobile/features/projects/presentation/project_table_body.dart';
@@ -335,6 +336,91 @@ void main() {
       expect(find.byType(NoProjectOpen), findsNothing);
       expect(tester.state(find.byType(ProjectsScreen)), same(tree));
     });
+  });
+
+  group('New project beside the column', () {
+    final columnButton = _inColumn(
+      find.widgetWithText(FloatingActionButton, en.projectNew),
+    );
+    final railButton = find.descendant(
+      of: find.byType(NavigationRail),
+      matching: find.byType(FloatingActionButton),
+    );
+
+    Finder railOffers(String label) =>
+        find.descendant(of: railButton, matching: find.byTooltip(label));
+
+    testWidgets("is the column's own floating button; the rail offers the "
+        "open list's New task", (tester) async {
+      useWindow(tester, androidTabletLandscape);
+      await pumpSweepApp(tester);
+      await _goTo(tester, AppRoutes.projects);
+
+      expect(columnButton, findsOneWidget);
+      final column = treeColumnRect(tester)!;
+      final button = tester.getRect(columnButton);
+      expect(column.contains(button.topLeft), isTrue);
+      expect(column.contains(button.bottomRight), isTrue);
+      expect(railButton, findsNothing);
+
+      await _goTo(tester, AppRoutes.project(workProjectId));
+      expect(railOffers(en.newTask), findsOneWidget);
+      expect(columnButton, findsOneWidget);
+      await tester.tap(columnButton);
+      await tester.pumpAndSettle();
+      expect(find.byType(NewProjectSheet), findsOneWidget);
+    }, variant: _android);
+
+    testWidgets("on an iPad beside the project's own New task", (tester) async {
+      useWindow(tester, iPad11Landscape);
+      await pumpSweepApp(tester);
+      await _goTo(tester, AppRoutes.project(workProjectId));
+
+      expect(columnButton, findsOneWidget);
+      final newTask = find.widgetWithText(FloatingActionButton, en.newTask);
+      expect(newTask, findsOneWidget);
+      expect(
+        tester.getRect(newTask).left,
+        greaterThanOrEqualTo(treeColumnRect(tester)!.right),
+      );
+    }, variant: iOSOnly);
+
+    testWidgets('a resize across the gate moves it between the column and '
+        'the rail', (tester) async {
+      useWindow(tester, androidTabletLandscape);
+      await pumpSweepApp(tester);
+      await _goTo(tester, AppRoutes.projects);
+      expect(columnButton, findsOneWidget);
+
+      useWindow(tester, const Size(1000, 800));
+      await tester.pumpAndSettle();
+      expect(_column, findsNothing);
+      expect(
+        find.widgetWithText(FloatingActionButton, en.projectNew),
+        findsNothing,
+      );
+      expect(railOffers(en.projectNew), findsOneWidget);
+
+      useWindow(tester, androidTabletLandscape);
+      await tester.pumpAndSettle();
+      expect(columnButton, findsOneWidget);
+      expect(railButton, findsNothing);
+    }, variant: _android);
+
+    testWidgets('widened with a project open, the rail keeps its New task', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(1000, 800));
+      await pumpSweepApp(tester);
+      await _goTo(tester, AppRoutes.project(workProjectId));
+      expect(railOffers(en.newTask), findsOneWidget);
+
+      useWindow(tester, androidTabletLandscape);
+      await tester.pumpAndSettle();
+      expect(columnButton, findsOneWidget);
+      expect(railOffers(en.newTask), findsOneWidget);
+      expect(railOffers(en.projectNew), findsNothing);
+    }, variant: _android);
   });
 
   group('the open list in the column', () {
@@ -898,6 +984,10 @@ void main() {
       expect(columnNodes.intersection(tabsNodes), isEmpty);
       expect(columnNodes.intersection(paneNodes), isEmpty);
       expect(tabsNodes.intersection(paneNodes), isEmpty);
+      bool named(Iterable<SemanticsNode> nodes, String label) =>
+          nodes.any((node) => node.getSemanticsData().label == label);
+      expect(named(columnNodes, en.projectNew), isTrue);
+      expect(named(tabsNodes, en.projectNew), isFalse);
 
       List<String> headingsIn(Iterable<SemanticsNode> nodes) => [
         for (final node in nodes)

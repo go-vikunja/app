@@ -9,6 +9,7 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
+import 'package:vikunja_mobile/app/layout/main_action.dart';
 import 'package:vikunja_mobile/app/layout/readable_app_bar.dart';
 import 'package:vikunja_mobile/app/layout/readable_width.dart';
 import 'package:vikunja_mobile/app/router/app_router.dart';
@@ -38,6 +39,7 @@ import 'package:vikunja_mobile/features/projects/presentation/reorder_slot.dart'
 import 'package:vikunja_mobile/features/search/presentation/search_button.dart';
 import 'package:vikunja_mobile/features/smart_lists/application/smart_list_providers.dart';
 import 'package:vikunja_mobile/features/smart_lists/presentation/smart_list_row.dart';
+import 'package:vikunja_mobile/features/sync/application/offline_state.dart';
 import 'package:vikunja_mobile/features/sync/presentation/sync_progress_bar.dart';
 
 final _log = Logger('Projects');
@@ -52,9 +54,10 @@ const _menuRouteName = 'project-tree-menu';
 /// tree a long press lifts a project with its subprojects, to drop it
 /// between other projects or onto one, and screen readers move it with the
 /// row's actions; each move goes to the server at once. New projects start
-/// from the app bar or the empty state, new saved filters from the menu,
-/// the end of their section or the empty state. In the project tree's
-/// column it marks the rows of [selectedId].
+/// from its floating button, in the shell's tabs beside the navigation rail
+/// from the rail's; new saved filters from the menu and the end of their
+/// section. In the project tree's column, outside the tabs, it keeps its
+/// own floating button and marks the rows of [selectedId].
 class ProjectsScreen extends ConsumerStatefulWidget {
   const new({this.selectedId, super.key});
 
@@ -143,6 +146,15 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen>
     final openTaskCounts = ref.watch(openTaskCountsProvider);
     // A link-share guest has its one project and no saved filters.
     final guest = ref.watch(activeAccountIsGuestProvider);
+    final offline = ref.watch(offlineProvider.select((state) => state != null));
+    final newProject = guest
+        ? null
+        : MainAction(
+            icon: Icons.create_new_folder_outlined,
+            label: l10n.projectNew,
+            offlineReason: offline ? l10n.projectChangeNeedsConnection : null,
+            onPressed: _createProject,
+          );
     // The tree would otherwise show expanded for a moment, then collapse,
     // and be pushed down by the favourites above it and its rows' counts as
     // they arrive; an account with saved filters only would show the empty
@@ -154,89 +166,89 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen>
             savedFiltersValue.hasError) &&
         favoritesLoaded &&
         (openTaskCounts.hasValue || openTaskCounts.hasError);
-    return Scaffold(
-      appBar: ReadableAppBar(
-        maxWidth: ReadableWidth.list,
-        title: ScreenTitle(l10n.tabProjects),
-        actions: [
-          const SearchButton(),
-          if (!guest)
-            IconButton(
-              onPressed: _createProject,
-              tooltip: l10n.projectNew,
-              icon: const Icon(Icons.add),
-            ),
-          // Refresh is in the menu, where it leaves the title room on a
-          // narrow phone; pulling the list refreshes too.
-          PopupMenuButton<_Action>(
-            tooltip: l10n.moreActions,
-            routeSettings: const RouteSettings(name: _menuRouteName),
-            onOpened: () => _menuNavigator = Navigator.of(context),
-            onCanceled: () => _menuNavigator = null,
-            onSelected: (action) {
-              _menuNavigator = null;
-              switch (action) {
-                case _Action.refresh:
-                  unawaited(refresh());
-                case _Action.newSavedFilter:
-                  _createSavedFilter();
-                case _Action.toggleSavedFilters:
-                  _save(
-                    preferences.copyWith(showSavedFilters: !showSavedFilters),
-                  );
-                case _Action.toggleArchived:
-                  _save(
-                    preferences.copyWith(
-                      showArchived: !preferences.showArchived,
-                    ),
-                  );
-              }
-            },
-            itemBuilder: (context) => [
-              menuItem(
-                _Action.refresh,
-                label: l10n.refresh,
-                enabled: !refreshing,
-              ),
-              if (!guest) ...[
-                menuItem(_Action.newSavedFilter, label: l10n.savedFilterNew),
+    return MainActionClaim(
+      action: newProject,
+      child: Scaffold(
+        appBar: ReadableAppBar(
+          maxWidth: ReadableWidth.list,
+          title: ScreenTitle(l10n.tabProjects),
+          actions: [
+            const SearchButton(),
+            // Refresh is in the menu, where it leaves the title room on a
+            // narrow phone; pulling the list refreshes too.
+            PopupMenuButton<_Action>(
+              tooltip: l10n.moreActions,
+              routeSettings: const RouteSettings(name: _menuRouteName),
+              onOpened: () => _menuNavigator = Navigator.of(context),
+              onCanceled: () => _menuNavigator = null,
+              onSelected: (action) {
+                _menuNavigator = null;
+                switch (action) {
+                  case _Action.refresh:
+                    unawaited(refresh());
+                  case _Action.newSavedFilter:
+                    _createSavedFilter();
+                  case _Action.toggleSavedFilters:
+                    _save(
+                      preferences.copyWith(showSavedFilters: !showSavedFilters),
+                    );
+                  case _Action.toggleArchived:
+                    _save(
+                      preferences.copyWith(
+                        showArchived: !preferences.showArchived,
+                      ),
+                    );
+                }
+              },
+              itemBuilder: (context) => [
+                menuItem(
+                  _Action.refresh,
+                  label: l10n.refresh,
+                  enabled: !refreshing,
+                ),
+                if (!guest) ...[
+                  menuItem(_Action.newSavedFilter, label: l10n.savedFilterNew),
+                  CheckedMenuItem(
+                    value: _Action.toggleSavedFilters,
+                    checked: showSavedFilters,
+                    label: l10n.projectsShowSavedFilters,
+                  ),
+                ],
                 CheckedMenuItem(
-                  value: _Action.toggleSavedFilters,
-                  checked: showSavedFilters,
-                  label: l10n.projectsShowSavedFilters,
+                  value: _Action.toggleArchived,
+                  checked: preferences.showArchived,
+                  label: l10n.projectsShowArchived,
                 ),
               ],
-              CheckedMenuItem(
-                value: _Action.toggleArchived,
-                checked: preferences.showArchived,
-                label: l10n.projectsShowArchived,
-              ),
-            ],
+            ),
+            const AccountSwitcherButton(),
+          ],
+          bottom: const SyncProgressBar(),
+        ),
+        floatingActionButton: MainActionButton.unlessBesideRail(
+          context,
+          newProject,
+        ),
+        body: buildRefreshable(
+          ready ? projects : const AsyncLoading<List<Project>>(),
+          loadingLabel: l10n.projectsLoading,
+          maxWidth: ReadableWidth.list,
+          builder: (projects, notice) => _Sections(
+            projects: projects,
+            preferences: preferences,
+            savedFilters: savedFilters,
+            favoriteTaskCount: favoriteTaskCount,
+            openTaskCounts: openTaskCounts.value ?? const {},
+            notice: notice,
+            selectedId: widget.selectedId,
+            onOpen: _open,
+            // Hidden filters leave it to the menu.
+            onCreateSavedFilter: guest || !showSavedFilters
+                ? null
+                : _createSavedFilter,
+            onToggle: (projectId) => _toggle(preferences, projectId),
+            onExpand: _expand,
           ),
-          const AccountSwitcherButton(),
-        ],
-        bottom: const SyncProgressBar(),
-      ),
-      body: buildRefreshable(
-        ready ? projects : const AsyncLoading<List<Project>>(),
-        loadingLabel: l10n.projectsLoading,
-        maxWidth: ReadableWidth.list,
-        builder: (projects, notice) => _Sections(
-          projects: projects,
-          preferences: preferences,
-          savedFilters: savedFilters,
-          favoriteTaskCount: favoriteTaskCount,
-          openTaskCounts: openTaskCounts.value ?? const {},
-          notice: notice,
-          selectedId: widget.selectedId,
-          onOpen: _open,
-          onCreate: guest ? null : _createProject,
-          // Hidden filters leave it to the menu.
-          onCreateSavedFilter: guest || !showSavedFilters
-              ? null
-              : _createSavedFilter,
-          onToggle: (projectId) => _toggle(preferences, projectId),
-          onExpand: _expand,
         ),
       ),
     );
@@ -310,7 +322,6 @@ class _Sections extends ConsumerStatefulWidget {
     required this.notice,
     required this.selectedId,
     required this.onOpen,
-    required this.onCreate,
     required this.onCreateSavedFilter,
     required this.onToggle,
     required this.onExpand,
@@ -328,7 +339,6 @@ class _Sections extends ConsumerStatefulWidget {
   final Widget? notice;
   final int? selectedId;
   final ValueChanged<int> onOpen;
-  final VoidCallback? onCreate;
   final VoidCallback? onCreateSavedFilter;
   final ValueChanged<int> onToggle;
   final ValueChanged<int> onExpand;
@@ -364,6 +374,7 @@ class _SectionsState extends ConsumerState<_Sections> {
   /// The held project and the parent it showed under when lifted.
   ({int projectId, int parentId})? _held;
   Offset? _pointer;
+  var _overTree = false;
   ({_TreeDrop drop, ProjectMovePlan plan})? _target;
   MoveProject? _sending;
   var _landed = false;
@@ -601,6 +612,12 @@ class _SectionsState extends ConsumerState<_Sections> {
       return;
     }
     _edgeScroller.follow(inside, pointer);
+    // The floating button over the tree's end takes the pointer, and letting
+    // go there drops nothing.
+    if (!_overTree) {
+      _setTarget(null);
+      return;
+    }
     final drop = switch (_dropAt(pointer, held)) {
       // Let go on or right around its own row, the project stays without a
       // refusal.
@@ -848,35 +865,20 @@ class _SectionsState extends ConsumerState<_Sections> {
         favouriteFilters.isNotEmpty ||
         favourites.isNotEmpty;
     if (rows.isEmpty && !hasFavourites && savedFilters.isEmpty) {
-      final onCreate = widget.onCreate;
-      final onCreateSavedFilter = widget.onCreateSavedFilter;
       return CenteredScrollView(
         header: widget.notice,
         maxWidth: ReadableWidth.list,
-        child: EmptyState(
-          icon: Icons.folder_open,
-          title: l10n.projectsEmptyTitle,
-          body: l10n.projectsEmptyBody,
-          action: onCreate == null && onCreateSavedFilter == null
-              ? null
-              : Column(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 8,
-                  children: [
-                    if (onCreate != null)
-                      FilledButton.tonalIcon(
-                        onPressed: onCreate,
-                        icon: const Icon(Icons.add),
-                        label: Text(l10n.projectNew),
-                      ),
-                    if (onCreateSavedFilter != null)
-                      FilledButton.tonalIcon(
-                        onPressed: onCreateSavedFilter,
-                        icon: const Icon(Icons.filter_list),
-                        label: Text(l10n.savedFilterNew),
-                      ),
-                  ],
-                ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            EmptyState(
+              icon: Icons.folder_open,
+              title: l10n.projectsEmptyTitle,
+              body: l10n.projectsEmptyBody,
+            ),
+            // Clear of the floating button.
+            const SizedBox(height: 88),
+          ],
         ),
       );
     }
@@ -932,7 +934,11 @@ class _SectionsState extends ConsumerState<_Sections> {
       maxWidth: ReadableWidth.list,
       builder: (context, contentWidth, inset) => DragTarget<_ProjectDrag>(
         onAcceptWithDetails: (_) => _drop(),
-        onLeave: (_) => _setTarget(null),
+        onMove: (_) => _overTree = true,
+        onLeave: (_) {
+          _overTree = false;
+          _setTarget(null);
+        },
         builder: (context, _, _) => CustomScrollView(
           key: PageStorageKey<(String, String?)>(('project tree', accountId)),
           physics: const AlwaysScrollableScrollPhysics(),
@@ -1002,9 +1008,10 @@ class _SectionsState extends ConsumerState<_Sections> {
                       itemCount: filterRows.length,
                       itemBuilder: (context, index) => filterRows[index],
                     ),
+                  // Room for the floating action button below the last row.
                   const SliverSafeArea(
                     top: false,
-                    sliver: SliverToBoxAdapter(child: SizedBox(height: 16)),
+                    sliver: SliverToBoxAdapter(child: SizedBox(height: 88)),
                   ),
                 ],
               ),

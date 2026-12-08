@@ -7,12 +7,15 @@ import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/core/repositories/list_preferences.dart';
 import 'package:vikunja_mobile/core/repositories/task_lists.dart';
+import 'package:vikunja_mobile/core/sync/sync_status.dart';
 import 'package:vikunja_mobile/features/common/presentation/data_failure_card.dart';
 import 'package:vikunja_mobile/features/common/presentation/empty_state.dart';
 import 'package:vikunja_mobile/features/common/presentation/list_section_header.dart';
 import 'package:vikunja_mobile/features/common/presentation/menu_items.dart';
+import 'package:vikunja_mobile/features/projects/presentation/manage/new_project_sheet.dart';
 import 'package:vikunja_mobile/features/projects/presentation/project_row.dart';
 import 'package:vikunja_mobile/features/projects/presentation/project_tasks_screen.dart';
+import 'package:vikunja_mobile/features/projects/presentation/projects_screen.dart';
 import 'package:vikunja_mobile/features/smart_lists/application/smart_list_providers.dart';
 import 'package:vikunja_mobile/features/smart_lists/presentation/smart_list_row.dart';
 import 'package:vikunja_mobile/features/smart_lists/presentation/smart_list_screen.dart';
@@ -269,31 +272,163 @@ void main() {
     expect(find.widgetWithText(AppBar, 'Reports'), findsOneWidget);
   });
 
-  testWidgets('without projects shows the empty state, whose two actions '
-      'are its own, in one button style', (tester) async {
-    data.projects.all = [];
-    await pumpProjects(tester);
+  group('New project', () {
+    final button = find.widgetWithText(FloatingActionButton, en.projectNew);
 
-    expect(find.text(en.projectsEmptyTitle), findsOneWidget);
-    final buttons = [
-      for (final label in [en.projectNew, en.savedFilterNew])
+    FloatingActionButton fab(WidgetTester tester) =>
+        tester.widget(find.byType(FloatingActionButton));
+
+    Future<void> scrollToEnd(WidgetTester tester) async {
+      final list = tester.state<ScrollableState>(
+        find
+            .descendant(
+              of: find.byType(ProjectsScreen),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      list.position.jumpTo(list.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('is a labelled floating button, not in the app bar', (
+      tester,
+    ) async {
+      usePhoneSurface(tester);
+      await pumpProjects(tester);
+
+      expect(button, findsOneWidget);
+      expect(
+        find.descendant(
+          of: button,
+          matching: find.byIcon(Icons.create_new_folder_outlined),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byTooltip(en.projectNew),
+        ),
+        findsNothing,
+      );
+
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.byType(NewProjectSheet), findsOneWidget);
+    });
+
+    testWidgets('from 1.5 times the text only its icon, named New project', (
+      tester,
+    ) async {
+      usePhoneSurface(tester);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpProjects(tester);
+
+      expect(button, findsNothing);
+      expect(
+        tester.getSize(find.byType(FloatingActionButton)),
+        const Size.square(56),
+      );
+      await tester.tap(find.byTooltip(en.projectNew));
+      await tester.pumpAndSettle();
+      expect(find.byType(NewProjectSheet), findsOneWidget);
+    });
+
+    testWidgets('offline it stays, dimmed, with the reason; back online it '
+        'opens the sheet', (tester) async {
+      usePhoneSurface(tester);
+      await pumpProjects(tester);
+
+      data.engine.emit(
+        SyncFailed(
+          failure: const NetworkFailure(NetworkProblem.unreachable),
+          lastSyncedAt: now,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(button, findsOneWidget);
+      expect(fab(tester).onPressed, isNull);
+      expect(fab(tester).tooltip, en.projectChangeNeedsConnection);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.byType(NewProjectSheet), findsNothing);
+
+      data.engine.emit(SyncIdle(lastSyncedAt: now));
+      await tester.pumpAndSettle();
+      expect(fab(tester).tooltip, isNull);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.byType(NewProjectSheet), findsOneWidget);
+    });
+
+    testWidgets('the end of the tree scrolls clear of it', (tester) async {
+      usePhoneSurface(tester);
+      data.projects.all = [
+        for (var id = 1; id <= 20; id++)
+          sampleProject(id: id, title: 'Project $id', position: id * 10.0),
+      ];
+      data.projects.savedFilters = const [
+        SavedFilterRef(projectId: -2, title: 'Urgent'),
+      ];
+      await pumpProjects(tester);
+      await scrollToEnd(tester);
+
+      final lastRow = find.byKey(const ValueKey('new saved filter'));
+      expect(lastRow, findsOneWidget);
+      expect(
+        tester.getRect(lastRow).bottom,
+        lessThanOrEqualTo(tester.getRect(button).top),
+      );
+    });
+
+    testWidgets('beside the rail the tree has no floating button of its own, '
+        "and the rail's offers it", (tester) async {
+      await pumpProjects(tester);
+
+      final rail = find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.byType(FloatingActionButton),
+      );
+      expect(find.byType(FloatingActionButton), findsOneWidget);
+      expect(rail, findsOneWidget);
+      expect(
+        find.descendant(of: rail, matching: find.byTooltip(en.projectNew)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: rail,
+          matching: find.byIcon(Icons.create_new_folder_outlined),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('without projects the empty state offers no button of its '
+        'own and stays clear of the floating one', (tester) async {
+      usePhoneSurface(tester);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      data.projects.all = [];
+      await pumpProjects(tester);
+
+      expect(find.text(en.projectsEmptyTitle), findsOneWidget);
+      expect(
         find.descendant(
           of: find.byType(EmptyState),
-          matching: find.ancestor(
-            of: find.text(label),
-            matching: find.byWidgetPredicate((w) => w is FilledButton),
-          ),
+          matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
         ),
-    ];
-    for (final button in buttons) {
-      expect(button, findsOneWidget);
-    }
-    expect(find.byType(OutlinedButton), findsNothing);
-    final first = tester.getRect(buttons[0]);
-    final second = tester.getRect(buttons[1]);
-    expect(first.height, second.height);
-    expect(first.center.dx, moreOrLessEquals(second.center.dx));
-    expect(second.top, greaterThan(first.bottom));
+        findsNothing,
+      );
+      expect(find.text(en.savedFilterNew), findsNothing);
+      await scrollToEnd(tester);
+      expect(
+        tester.getRect(find.byType(EmptyState)).bottom,
+        lessThanOrEqualTo(tester.getRect(find.byTooltip(en.projectNew)).top),
+      );
+    });
   });
 
   testWidgets("the menu's labels start at one line, the checked ones' too, "
@@ -674,7 +809,14 @@ void main() {
       await pumpProjects(tester);
 
       expect(find.text(en.projectsEmptyTitle), findsOneWidget);
-      expect(find.text(en.projectNew), findsOneWidget);
+      expect(find.byTooltip(en.projectNew), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(EmptyState),
+          matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+        ),
+        findsNothing,
+      );
       expect(find.text(en.savedFilterNew), findsNothing);
 
       await tester.tap(find.byTooltip(en.moreActions));

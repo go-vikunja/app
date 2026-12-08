@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vikunja_mobile/app/layout/main_action.dart';
 import 'package:vikunja_mobile/features/common/presentation/online_only_fab.dart';
 
 void main() {
@@ -63,8 +64,13 @@ void main() {
     final semantics = tester.ensureSemantics();
     await pumpButton(tester, offline: true);
 
+    final dimmed = offlineFabColors(
+      Theme.of(tester.element(find.byType(FloatingActionButton))).colorScheme,
+    );
     expect(button(tester).onPressed, isNull);
     expect(button(tester).tooltip, 'Needs a connection');
+    expect(button(tester).backgroundColor, dimmed.background);
+    expect(button(tester).foregroundColor, dimmed.foreground);
     expect(find.text('New team'), findsOneWidget);
 
     await pumpButton(tester, scale: 2, offline: true);
@@ -78,6 +84,15 @@ void main() {
         hasEnabledState: true,
       ),
     );
+    semantics.dispose();
+  });
+
+  testWidgets("offline, its dimmed label passes Flutter's text contrast "
+      'check as an inactive control', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pumpButton(tester, offline: true);
+
+    await expectLater(tester, meetsGuideline(textContrastGuideline));
     semantics.dispose();
   });
 

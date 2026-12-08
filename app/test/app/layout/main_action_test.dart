@@ -21,9 +21,10 @@ final class _Android14At150 extends TextScaler {
 void main() {
   final pressed = <String>[];
 
-  MainAction action(String name) => MainAction(
+  MainAction action(String name, {String? offlineReason}) => MainAction(
     icon: Icons.add,
     label: name,
+    offlineReason: offlineReason,
     onPressed: () => pressed.add(name),
   );
 
@@ -55,17 +56,31 @@ void main() {
   });
 
   group("a screen's floating button", () {
-    Future<void> pumpButton(WidgetTester tester, TextScaler scaler) =>
-        tester.pumpWidget(
-          MaterialApp(
-            builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(textScaler: scaler),
-              child: child!,
-            ),
-            home: Scaffold(
-              floatingActionButton: MainActionButton(action: action('New')),
-            ),
+    Future<void> pumpButton(
+      WidgetTester tester,
+      TextScaler scaler, {
+      String? offlineReason,
+    }) => tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: scaler),
+          child: child!,
+        ),
+        home: Scaffold(
+          floatingActionButton: MainActionButton(
+            action: action('New', offlineReason: offlineReason),
           ),
+        ),
+      ),
+    );
+
+    FloatingActionButton button(WidgetTester tester) =>
+        tester.widget(find.byType(FloatingActionButton));
+
+    ({Color background, Color foreground}) dimmed(WidgetTester tester) =>
+        offlineFabColors(
+          Theme.of(tester.element(find.byType(FloatingActionButton)))
+              .colorScheme,
         );
 
     testWidgets('is extended with its label', (tester) async {
@@ -73,6 +88,8 @@ void main() {
 
       expect(find.text('New'), findsOneWidget);
       expect(find.byTooltip('New'), findsNothing);
+      expect(button(tester).backgroundColor, isNull);
+      expect(button(tester).foregroundColor, isNull);
     });
 
     testWidgets('from 1.5 times the text only its icon, its label the '
@@ -86,6 +103,61 @@ void main() {
       );
       await tester.tap(find.byTooltip('New'));
       expect(pressed, ['New']);
+    });
+
+    testWidgets('offline, dimmed with the reason, also as its icon alone, '
+        'which keeps the name', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpButton(
+        tester,
+        const TextScaler.linear(1.3),
+        offlineReason: 'Needs a connection',
+      );
+
+      expect(button(tester).onPressed, isNull);
+      expect(button(tester).tooltip, 'Needs a connection');
+      expect(button(tester).elevation, 0);
+      expect(button(tester).backgroundColor, dimmed(tester).background);
+      expect(button(tester).foregroundColor, dimmed(tester).foreground);
+      expect(find.text('New'), findsOneWidget);
+      await tester.tap(find.byType(FloatingActionButton));
+
+      await pumpButton(
+        tester,
+        const TextScaler.linear(2),
+        offlineReason: 'Needs a connection',
+      );
+      expect(find.text('New'), findsNothing);
+      expect(button(tester).onPressed, isNull);
+      expect(button(tester).tooltip, 'Needs a connection');
+      expect(button(tester).elevation, 0);
+      expect(button(tester).backgroundColor, dimmed(tester).background);
+      expect(button(tester).foregroundColor, dimmed(tester).foreground);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('New')),
+        matchesSemantics(
+          label: 'New',
+          tooltip: 'Needs a connection',
+          isButton: true,
+          hasEnabledState: true,
+        ),
+      );
+      await tester.tap(find.byType(FloatingActionButton));
+      expect(pressed, isEmpty);
+      semantics.dispose();
+    });
+
+    testWidgets("offline, its dimmed label passes Flutter's text contrast "
+        'check as an inactive control', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpButton(
+        tester,
+        const TextScaler.linear(1.3),
+        offlineReason: 'Needs a connection',
+      );
+
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      semantics.dispose();
     });
   });
 
@@ -113,9 +185,15 @@ void main() {
       ),
     );
 
-    Widget screen(String name, {bool hasAction = true}) => Builder(
+    Widget screen(
+      String name, {
+      bool hasAction = true,
+      String? offlineReason,
+    }) => Builder(
       builder: (context) {
-        final offered = hasAction ? action(name) : null;
+        final offered = hasAction
+            ? action(name, offlineReason: offlineReason)
+            : null;
         return MainActionClaim(
           action: offered,
           child: Scaffold(
@@ -230,6 +308,65 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(railButton());
       expect(pressed, ['Project', 'List']);
+    });
+
+    testWidgets('offline the rail keeps the button, dimmed with the reason '
+        'and the name; back online it presses again', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final offline = ValueNotifier(false);
+      addTearDown(offline.dispose);
+      await tester.pumpWidget(
+        shell(
+          ValueListenableBuilder(
+            valueListenable: offline,
+            builder: (_, offline, _) => screen(
+              'Projects',
+              offlineReason: offline ? 'Needs a connection' : null,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      FloatingActionButton button() => tester.widget(railButton());
+
+      offline.value = true;
+      await tester.pumpAndSettle();
+      final dimmed = offlineFabColors(
+        Theme.of(tester.element(railButton())).colorScheme,
+      );
+      expect(button().onPressed, isNull);
+      expect(button().tooltip, 'Needs a connection');
+      expect(button().backgroundColor, dimmed.background);
+      expect(button().foregroundColor, dimmed.foreground);
+      expect(
+        tester.getSemantics(
+          find.descendant(
+            of: railButton(),
+            matching: find.bySemanticsLabel('Projects'),
+          ),
+        ),
+        matchesSemantics(
+          label: 'Projects',
+          tooltip: 'Needs a connection',
+          isButton: true,
+          hasEnabledState: true,
+        ),
+      );
+      actions.press();
+      expect(pressed, isEmpty);
+      expect(
+        tester.getSize(find.byType(RailMainActionButton)),
+        const Size.square(RailMainActionButton.size),
+      );
+
+      offline.value = false;
+      await tester.pumpAndSettle();
+      expect(button().tooltip, 'Projects');
+      expect(button().backgroundColor, isNull);
+      expect(button().foregroundColor, isNull);
+      await tester.tap(railButton());
+      expect(pressed, ['Projects']);
+      semantics.dispose();
     });
 
     testWidgets('a menu or a sheet over the screen keeps its action in the '

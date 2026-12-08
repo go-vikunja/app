@@ -262,18 +262,22 @@ void main() {
     expect(find.text(en.activityButton(0)), findsNothing);
   });
 
-  testWidgets('the Projects tab offers a guest no new project or saved '
-      'filter', (tester) async {
-    await pumpGuestApp(tester, auth: auth, data: data);
-    await openTab(tester, en.tabProjects);
+  for (final phone in [false, true]) {
+    testWidgets('the Projects tab offers a guest no new project or saved '
+        'filter${phone ? ' on a phone' : ' beside the rail'}', (tester) async {
+      if (phone) usePhoneSurface(tester);
+      await pumpGuestApp(tester, auth: auth, data: data);
+      await openTab(tester, en.tabProjects);
 
-    expect(find.text('Garden'), findsOneWidget);
-    expect(find.byTooltip(en.projectNew), findsNothing);
-    await openMenu(tester);
-    expect(find.text(en.projectsShowArchived), findsOneWidget);
-    expect(find.text(en.savedFilterNew), findsNothing);
-    expect(find.text(en.projectsShowSavedFilters), findsNothing);
-  });
+      expect(find.text('Garden'), findsOneWidget);
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(find.byTooltip(en.projectNew), findsNothing);
+      await openMenu(tester);
+      expect(find.text(en.projectsShowArchived), findsOneWidget);
+      expect(find.text(en.savedFilterNew), findsNothing);
+      expect(find.text(en.projectsShowSavedFilters), findsNothing);
+    });
+  }
 
   testWidgets('the New task sheet tells a read-only guest why it cannot '
       'add, not to create a project', (tester) async {
@@ -332,6 +336,7 @@ void main() {
     await openTab(tester, en.tabProjects);
 
     expect(find.text(en.projectsEmptyTitle), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsNothing);
     expect(find.text(en.projectNew), findsNothing);
     expect(find.text(en.savedFilterNew), findsNothing);
   });

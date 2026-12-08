@@ -79,7 +79,7 @@ On the tablet emulator in landscape (1280 × 800), with TalkBack and Switch Acce
 - [ ] **Marked rows:** the open project's rows in the tree's column read "ausgewählt", for a favourite project both its row under "Favoriten" and its row in the tree; so do "Favorisierte Aufgaben" and a saved filter's rows while they are open. No other row does.
 - [ ] **Another project:** activate another project in the tree's column. Record where TalkBack's focus lands and what is read; the middle shows the new project, the pane is closed, and the new project's rows read "ausgewählt".
 - [ ] **Back:** with a task in the pane, back closes the pane, then leaves the project for "Kein Projekt geöffnet", then goes to "Überblick". Beside the tree's column the project has no back arrow.
-- [ ] **Switch Access** reaches the rows of the tree's column, their expand buttons and its app bar (search, "Neues Projekt", the menu, the account switcher), then the project's controls.
+- [ ] **Switch Access** reaches the rows of the tree's column, their expand buttons, its app bar (search, the menu, the account switcher) and its floating button "Neues Projekt", then the project's controls.
 - [ ] **A guest:** signed in through a link share, the tree gets no column; the shared project takes the room and has its back arrow.
 
 ### 2.6 Task rows, labels, reminders and moving

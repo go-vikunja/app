@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_mobile/app/layout/large_text.dart';
+import 'package:vikunja_mobile/app/layout/main_action.dart';
 
 /// The floating button of a page over the shell for a change that needs
 /// the server: offline it stays visible but dimmed, with [offlineReason]
@@ -28,7 +29,6 @@ class OnlineOnlyFab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final iconOnly = largeTextOf(context);
     final glyph = busy
         ? SizedBox.square(
@@ -48,33 +48,33 @@ class OnlineOnlyFab extends StatelessWidget {
         : Icon(icon, semanticLabel: iconOnly && offline ? label : null);
     final tooltip = offline ? offlineReason : (iconOnly ? label : null);
     final onPressed = offline || busy ? null : this.onPressed;
-    final backgroundColor = offline
-        ? colors.onSurface.withValues(alpha: 0.12)
-        : null;
-    final foregroundColor = offline
-        ? colors.onSurface.withValues(alpha: 0.38)
+    final dimmed = offline
+        ? offlineFabColors(Theme.of(context).colorScheme)
         : null;
     final elevation = offline ? 0.0 : null;
-    // Every tab's top route stays below this page with its own button.
-    return iconOnly
-        ? FloatingActionButton(
-            heroTag: null,
-            tooltip: tooltip,
-            onPressed: onPressed,
-            backgroundColor: backgroundColor,
-            foregroundColor: foregroundColor,
-            elevation: elevation,
-            child: glyph,
-          )
-        : FloatingActionButton.extended(
-            heroTag: null,
-            tooltip: tooltip,
-            onPressed: onPressed,
-            backgroundColor: backgroundColor,
-            foregroundColor: foregroundColor,
-            elevation: elevation,
-            icon: glyph,
-            label: Text(label),
-          );
+    return fabSemantics(
+      dimmed: offline,
+      // Every tab's top route stays below this page with its own button.
+      child: iconOnly
+          ? FloatingActionButton(
+              heroTag: null,
+              tooltip: tooltip,
+              onPressed: onPressed,
+              backgroundColor: dimmed?.background,
+              foregroundColor: dimmed?.foreground,
+              elevation: elevation,
+              child: glyph,
+            )
+          : FloatingActionButton.extended(
+              heroTag: null,
+              tooltip: tooltip,
+              onPressed: onPressed,
+              backgroundColor: dimmed?.background,
+              foregroundColor: dimmed?.foreground,
+              elevation: elevation,
+              icon: glyph,
+              label: Text(label),
+            ),
+    );
   }
 }

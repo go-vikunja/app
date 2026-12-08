@@ -5,12 +5,37 @@ import 'package:vikunja_mobile/app/layout/large_text.dart';
 /// What a screen offers as its main action, such as New task.
 @immutable
 final class MainAction {
-  const new({required this.icon, required this.label, required this.onPressed});
+  const new({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.offlineReason,
+  });
 
   final IconData icon;
   final String label;
   final VoidCallback onPressed;
+
+  /// While set, the action needs the server and the app is offline: its
+  /// buttons stay, dimmed, with this as their tooltip, and do nothing.
+  final String? offlineReason;
 }
+
+/// Material's floating buttons have no disabled look of their own.
+({Color background, Color foreground}) offlineFabColors(ColorScheme colors) => (
+  background: colors.onSurface.withValues(alpha: 0.12),
+  foreground: colors.onSurface.withValues(alpha: 0.38),
+);
+
+/// Around a floating button that is dimmed while [dimmed]. The button
+/// merges its state into a node above it, and Flutter's text contrast
+/// check, which skips inactive controls as 1.4.3 does, reads the state of
+/// the node with the text only. Always in the tree, so going offline keeps
+/// the button rather than swapping it.
+Widget fabSemantics({required bool dimmed, required Widget child}) =>
+    MergeSemantics(
+      child: Semantics(enabled: dimmed ? false : null, child: child),
+    );
 
 /// The main actions of the screens in the shell's tabs while the navigation
 /// rail shows: the rail offers [action], the one of the screen in front, and
@@ -24,7 +49,11 @@ class RailMainActions extends ChangeNotifier {
   MainAction? get action => _claims.values.lastOrNull;
 
   /// The action of the screen in front when the rail's button is tapped.
-  void press() => action?.onPressed();
+  void press() {
+    final action = this.action;
+    // The rail's button follows a new claim a frame later.
+    if (action != null && action.offlineReason == null) action.onPressed();
+  }
 
   /// Null where the screens keep their floating buttons.
   static RailMainActions? maybeOf(BuildContext context) => context
@@ -46,7 +75,9 @@ class RailMainActions extends ChangeNotifier {
       _claims[screen] = action;
     }
     final after = this.action;
-    if (before?.icon != after?.icon || before?.label != after?.label) {
+    if (before?.icon != after?.icon ||
+        before?.label != after?.label ||
+        before?.offlineReason != after?.offlineReason) {
       _notifyAfterFrame();
     }
   }
@@ -133,7 +164,8 @@ class _MainActionClaimState extends State<MainActionClaim> {
 
 /// A screen's floating button for [action]: extended with its label, and
 /// from 1.5 times the text size only its icon, as the label would then
-/// cover a good part of the rows the user reads.
+/// cover a good part of the rows the user reads; dimmed while the action
+/// has an offline reason.
 class MainActionButton extends StatelessWidget {
   const new({required this.action, super.key});
 
@@ -147,25 +179,52 @@ class MainActionButton extends StatelessWidget {
       : MainActionButton(action: action);
 
   @override
-  Widget build(BuildContext context) => largeTextOf(context)
-      ? FloatingActionButton(
-          // A page over the shell finds the heroes of every tab's top route.
-          heroTag: null,
-          tooltip: action.label,
-          onPressed: action.onPressed,
-          child: Icon(action.icon),
-        )
-      : FloatingActionButton.extended(
-          heroTag: null,
-          onPressed: action.onPressed,
-          icon: Icon(action.icon),
-          label: Text(action.label),
-        );
+  Widget build(BuildContext context) {
+    final iconOnly = largeTextOf(context);
+    final offlineReason = action.offlineReason;
+    final offline = offlineReason != null;
+    final dimmed = offline
+        ? offlineFabColors(Theme.of(context).colorScheme)
+        : null;
+    // Offline the tooltip gives the reason, so the icon keeps the name.
+    final icon = Icon(
+      action.icon,
+      semanticLabel: iconOnly && offline ? action.label : null,
+    );
+    final onPressed = offline ? null : action.onPressed;
+    final elevation = offline ? 0.0 : null;
+    return fabSemantics(
+      dimmed: offline,
+      child: iconOnly
+          ? FloatingActionButton(
+              // A page over the shell finds the heroes of every tab's top
+              // route.
+              heroTag: null,
+              tooltip: offlineReason ?? action.label,
+              onPressed: onPressed,
+              backgroundColor: dimmed?.background,
+              foregroundColor: dimmed?.foreground,
+              elevation: elevation,
+              child: icon,
+            )
+          : FloatingActionButton.extended(
+              heroTag: null,
+              tooltip: offlineReason,
+              onPressed: onPressed,
+              backgroundColor: dimmed?.background,
+              foregroundColor: dimmed?.foreground,
+              elevation: elevation,
+              icon: icon,
+              label: Text(action.label),
+            ),
+    );
+  }
 }
 
 /// The navigation rail's button for the main action of the screen in
 /// front, in a slot that keeps its size without one, so the destinations
-/// below it stay where they are.
+/// below it stay where they are; dimmed while the action has an offline
+/// reason.
 class RailMainActionButton extends StatelessWidget {
   const new({required this.actions, super.key});
 
@@ -179,15 +238,31 @@ class RailMainActionButton extends StatelessWidget {
     child: ListenableBuilder(
       listenable: actions,
       builder: (context, _) => switch (actions.action) {
-        final action? => FloatingActionButton(
-          heroTag: null,
-          elevation: 0,
-          tooltip: action.label,
-          onPressed: actions.press,
-          child: Icon(action.icon),
-        ),
+        final action? => _railButton(context, action),
         null => const SizedBox.shrink(),
       },
     ),
   );
+
+  Widget _railButton(BuildContext context, MainAction action) {
+    final offlineReason = action.offlineReason;
+    final dimmed = offlineReason == null
+        ? null
+        : offlineFabColors(Theme.of(context).colorScheme);
+    return fabSemantics(
+      dimmed: dimmed != null,
+      child: FloatingActionButton(
+        heroTag: null,
+        elevation: 0,
+        tooltip: offlineReason ?? action.label,
+        onPressed: offlineReason == null ? actions.press : null,
+        backgroundColor: dimmed?.background,
+        foregroundColor: dimmed?.foreground,
+        child: Icon(
+          action.icon,
+          semanticLabel: offlineReason == null ? null : action.label,
+        ),
+      ),
+    );
+  }
 }
