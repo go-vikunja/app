@@ -334,6 +334,49 @@ void main() {
       expect(data.tasks.positions.single.$1, 2);
     });
 
+    testWidgets('over the New task button nothing shows and nothing drops; '
+        'beside it the same row moves', (tester) async {
+      data.tasks.all = [
+        for (var id = 1; id <= 30; id++) sampleTask(id: id, title: 'Task $id'),
+      ];
+      data.tasks.setSnapshot(
+        'view:11',
+        ListSnapshot(
+          positions: {for (var id = 1; id <= 30; id++) id: id * 100.0},
+          loadedAt: now,
+        ),
+      );
+      await pumpProject(tester);
+      tester.view.physicalSize = const Size(400, 700) * 3;
+      await tester.pumpAndSettle();
+      final button = tester.getRect(
+        find.widgetWithText(FloatingActionButton, en.newTask),
+      );
+
+      Future<void> holdTask2Over(Offset to) async {
+        final from = tester.getCenter(rowOf('Task 2'));
+        final gesture = await tester.startGesture(from);
+        await tester.pump(const Duration(milliseconds: 600));
+        for (var step = 1; step <= 6; step++) {
+          await gesture.moveTo(Offset.lerp(from, to, step / 6)!);
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        expect(
+          find.byType(DropLine),
+          to.dx >= button.left ? findsNothing : findsOne,
+        );
+        await gesture.up();
+        await tester.pumpAndSettle();
+      }
+
+      await holdTask2Over(Offset(button.center.dx, button.top + 6));
+      expect(data.tasks.positions, isEmpty);
+      expect(find.byType(TaskSelectionActionBar), findsNothing);
+
+      await holdTask2Over(Offset(button.left - 40, button.top + 6));
+      expect(data.tasks.positions.single.$1, 2);
+    });
+
     testWidgets('a row a sync takes out of the list while held ends the '
         'drag, also let go beside the list', (tester) async {
       await pumpProject(tester);

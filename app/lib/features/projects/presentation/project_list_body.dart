@@ -116,6 +116,7 @@ class _ProjectListBodyState extends State<ProjectListBody> {
   ({ProjectListModel model, ProjectListSource source})? _groupedFrom;
   int? _held;
   Offset? _pointer;
+  var _overList = false;
   int? _dropIndex;
 
   /// How far the held row has moved since it was lifted.
@@ -216,6 +217,8 @@ class _ProjectListBodyState extends State<ProjectListBody> {
   void _endDrag() {
     _edgeScroller.stop();
     _pointer = null;
+    // An accepted drop never calls the target's onLeave.
+    _overList = false;
     if (!mounted || (_held == null && _dropIndex == null)) return;
     setState(() {
       _held = null;
@@ -246,6 +249,12 @@ class _ProjectListBodyState extends State<ProjectListBody> {
       return;
     }
     _edgeScroller.follow(inside, pointer);
+    // The floating button over the list's end takes the pointer, and letting
+    // go there drops nothing.
+    if (!_overList) {
+      _setDropIndex(null);
+      return;
+    }
     _setDropIndex(_insertionIndexAt(pointer));
   }
 
@@ -327,7 +336,12 @@ class _ProjectListBodyState extends State<ProjectListBody> {
       builder: (context, contentWidth, inset) => DragTarget<_RowDrag>(
         onWillAcceptWithDetails: (_) => widget.onReorder != null,
         onAcceptWithDetails: (_) => _drop(),
-        onLeave: (_) => _setDropIndex(null),
+        // Also called where the target refuses the row.
+        onMove: (_) => _overList = widget.onReorder != null,
+        onLeave: (_) {
+          _overList = false;
+          _setDropIndex(null);
+        },
         builder: (context, _, _) => CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [

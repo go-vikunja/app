@@ -583,6 +583,8 @@ class _SectionsState extends ConsumerState<_Sections> {
   void _endDrag() {
     _edgeScroller.stop();
     _pointer = null;
+    // An accepted drop never calls the target's onLeave.
+    _overTree = false;
     if (!mounted || (_held == null && _target == null)) return;
     setState(() {
       _held = null;
