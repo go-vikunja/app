@@ -156,7 +156,10 @@
   "failureUnexpectedTitle": "Etwas ist schiefgelaufen",
   "failureUnexpectedExplanation": "Beim Verbinden ist ein unerwarteter Fehler aufgetreten.",
   "failureUnexpectedSuggestion": "Versuche es gleich noch einmal.",
-  "insecureDialogTitle": "Unverschlüsselte Verbindung",
+  "insecureDialogTitle": "Ohne Verschlüsselung verbinden?",
+  "@insecureDialogTitle": {
+    "description": "Title of the question before connecting to a server over plain http, whose confirm button is insecureDialogContinue."
+  },
   "insecureDialogBody": "{host} nutzt http:// statt https://. Dein Passwort und deine Aufgaben würden unverschlüsselt übertragen, und alle im selben Netzwerk könnten sie mitlesen oder verändern.\n\nFahre nur fort, wenn du dem Netzwerk vertraust, etwa deinem Heimnetz oder einem VPN.",
   "@insecureDialogBody": {
     "description": "Body of the warning before connecting to a server over plain http; host is the server's address, for example 192.168.1.20:3456.",
@@ -168,10 +171,17 @@
     }
   },
   "insecureDialogCancel": "Abbrechen",
-  "insecureDialogContinue": "Trotzdem fortfahren",
-  "insecureFallbackDialogTitle": "Keine verschlüsselte Verbindung",
+  "insecureDialogContinue": "Verbinden",
+  "@insecureDialogContinue": {
+    "description": "Confirm button of the question insecureDialogTitle; allows unencrypted connections to this server address."
+  },
+  "insecureFallbackDialogContinue": "http:// verwenden",
+  "@insecureFallbackDialogContinue": {
+    "description": "Confirm button of the question insecureFallbackDialogTitle; connects over plain http this time. Keep http:// as it is."
+  },
+  "insecureFallbackDialogTitle": "Stattdessen unverschlüsselte http:// verwenden?",
   "@insecureFallbackDialogTitle": {
-    "description": "Title of the warning when an address typed without http:// or https:// could not be reached over https and the server answered over plain http instead."
+    "description": "Title of the question when an address typed without http:// or https:// could not be reached over https and the server answered over plain http instead, whose confirm button is insecureFallbackDialogContinue. Keep http:// as it is."
   },
   "insecureFallbackDialogBody": "{host} hat nicht über https:// geantwortet, nur über unverschlüsseltes http://. Wenn der Server sonst https:// nutzt, blockiert vielleicht jemand in diesem Netzwerk die verschlüsselte Verbindung.\n\nFahre nur fort, wenn du weißt, dass der Server http:// nutzt, und du diesem Netzwerk vertraust: Dein Passwort und deine Aufgaben würden unverschlüsselt übertragen.",
   "@insecureFallbackDialogBody": {
@@ -1160,6 +1170,9 @@
   "taskDetailAssignees": "Zugewiesen an",
   "taskDetailReminders": "Erinnerungen",
   "taskDetailRepeat": "Wiederholung",
+  "@taskDetailRepeat": {
+    "description": "Name of the task sheet's row that shows how the task repeats, such as Every week; a tap on the row opens the edit page at its repeat field. The same word as that field's heading there and in the new-task sheet (taskEditRepeat)."
+  },
   "taskDetailDescription": "Beschreibung",
   "taskDetailNoDescription": "Keine Beschreibung",
   "taskDetailClose": "Details schließen",
@@ -1966,6 +1979,9 @@
   "taskEditLoading": "Aufgabe wird geladen …",
   "taskEditGoneTitle": "Aufgabe nicht gefunden",
   "taskEditGoneBody": "Diese Aufgabe gibt es auf diesem Gerät nicht mehr.",
+  "@taskEditGoneBody": {
+    "description": "A task that is no longer on this device, as a sync removed it (deleted elsewhere): below taskEditGoneTitle on the edit page and in the description editor, as a snackbar when the description editor could not save, and in the task sheet when Delete task was confirmed but the task had gone meanwhile (nothing was deleted then), in the share sheet when the task chosen to add to had gone, and as a snackbar after tapping a reminder notification or a home-screen widget row whose task is not on this device."
+  },
   "taskEditTitleLabel": "Titel",
   "taskEditTitleRequired": "Gib einen Titel ein.",
   "taskEditProject": "Projekt",
@@ -2597,6 +2613,13 @@
   },
   "inboxEmptyBody": "Kommentare, Zuweisungen und Erwähnungen von deinem Vikunja-Server erscheinen hier.",
   "inboxMarkAllRead": "Alle als gelesen markieren",
+  "@inboxMarkAllRead": {
+    "description": "Tooltip of the double check mark button in Activity's app bar that marks every notification read."
+  },
+  "inboxMarkedAllRead": "Alle Aktivitäten als gelesen markiert",
+  "@inboxMarkedAllRead": {
+    "description": "Screen reader: said after Mark all as read (inboxMarkAllRead) in Activity marked every notification read."
+  },
   "inboxToday": "Heute",
   "inboxYesterday": "Gestern",
   "inboxEarlier": "Früher",
@@ -2605,6 +2628,9 @@
     "description": "Screen reader label of the dot on an unread notification."
   },
   "inboxProjectNotLocal": "Dieses Projekt ist nicht auf diesem Gerät",
+  "@inboxProjectNotLocal": {
+    "description": "Snackbar after tapping an Activity row about a new project that is not on this device: not synced yet, or removed since."
+  },
   "inboxSomeone": "Jemand",
   "@inboxSomeone": {
     "description": "Stands in for the person who did something when the server did not say who."
@@ -3350,7 +3376,11 @@
   "upcomingShowOverdue": "Überfällige Aufgaben anzeigen",
   "upcomingShowWithoutDate": "Aufgaben ohne Datum anzeigen",
   "@upcomingShowWithoutDate": {
-    "description": "Checkable item in Upcoming's menu that also lists tasks without a due date, and tooltip of the Show undated chip of a Gantt view."
+    "description": "Tooltip of the Show undated chip of a Gantt view, which also shows the tasks without dates."
+  },
+  "upcomingShowWithoutDueDate": "Aufgaben ohne Fälligkeitsdatum anzeigen",
+  "@upcomingShowWithoutDueDate": {
+    "description": "Checkable item in Upcoming's menu that also lists the tasks without a due date, in a section of their own (sectionNoDueDate)."
   },
   "upcomingSelectRange": "Zeitraum wählen",
   "upcomingRangeCustom": "Eigener Zeitraum",
@@ -3907,9 +3937,23 @@
   "@boardColumnLimitBelowCount": {
     "description": "Under the limit field of a kanban column when the limit typed is below the tasks in it, which the server accepts."
   },
+  "boardDeleteColumnTitle": "„{column}“ löschen?",
+  "@boardDeleteColumnTitle": {
+    "description": "Title of the confirmation for deleting a kanban column; column is the column's title, for example Doing.",
+    "placeholders": {
+      "column": {
+        "type": "String",
+        "example": "Doing"
+      }
+    }
+  },
+  "boardDeleteColumnBody": "Das lässt sich nicht rückgängig machen.",
+  "@boardDeleteColumnBody": {
+    "description": "Last paragraph of the confirmation for deleting a kanban column, after the ones that say where its tasks go."
+  },
   "boardDeleteColumnTasksMove": "Die Aufgaben darin werden nicht gelöscht, sondern kommen nach „{column}“.",
   "@boardDeleteColumnTasksMove": {
-    "description": "Second line of the confirmation before deleting a kanban column that holds tasks; names the column the server moves them to.",
+    "description": "First paragraph of the confirmation before deleting a kanban column that holds tasks, whose title names the column; names the column the server moves the tasks to.",
     "placeholders": {
       "column": {
         "type": "String",
@@ -4239,10 +4283,16 @@
     }
   },
   "attachmentDeleteConfirm": "Löschen",
-  "attachmentDeleted": "Der Anhang wurde gelöscht.",
+  "attachmentDeleted": "Anhang gelöscht",
+  "@attachmentDeleted": {
+    "description": "Message at the bottom of the task sheet once an attachment of the task was deleted."
+  },
   "attachmentCoverSet": "Das Titelbild wurde geändert.",
   "attachmentCoverRemoved": "Das Titelbild wurde entfernt.",
   "attachmentSaved": "Gespeichert.",
+  "@attachmentSaved": {
+    "description": "Message once a file was saved by Save to device: an attachment in the task sheet, or the copy of a queued upload under Sync problems."
+  },
   "attachmentPreparing": "Dateien werden vorbereitet…",
   "@attachmentPreparing": {
     "description": "Shown on Android with a progress bar and a Cancel button below a task's attachments while the files picked under Add attachment › Files are made ready for upload: copied into the app, which takes a while for a large file another app keeps online, and their location removed. Announced to screen readers."
@@ -4559,7 +4609,10 @@
   "@taskDetailOpenProjectHint": {
     "description": "Screen reader hint on a project in the task's project path."
   },
-  "taskOpenNotFound": "Diese Aufgabe wurde nicht gefunden",
+  "taskOpenNotFound": "Diese Aufgabe existiert nicht mehr.",
+  "@taskOpenNotFound": {
+    "description": "Snackbar when a task opened from a link, a notification, an Activity row or a task link in a description or comment is not on the server any more (deleted, or never there), after tapping an Activity row saying someone deleted a task, and when a comment could not be written because its task or project is gone."
+  },
   "taskOpenInTrash": "Diese Aufgabe ist im Papierkorb",
   "@taskOpenInTrash": {
     "description": "Snackbar when a task opened from a link, a notification or the inbox's deleted entry is in the server's trash."
@@ -4573,8 +4626,14 @@
     "description": "Action of the snackbar saying a task opened from a link or notification is in the trash."
   },
   "taskOpenForbidden": "Du hast keinen Zugriff auf diese Aufgabe",
+  "@taskOpenForbidden": {
+    "description": "Snackbar when the server refused to show a task opened from a link, a notification, an Activity row or a task link in a description or comment."
+  },
   "taskOpenOffline": "Diese Aufgabe ist nicht auf diesem Gerät. Verbinde dich, um sie zu öffnen.",
-  "taskOpenFailed": "Diese Aufgabe konnte nicht geöffnet werden",
+  "taskOpenFailed": "Diese Aufgabe konnte nicht geöffnet werden.",
+  "@taskOpenFailed": {
+    "description": "Snackbar when a task opened from a link, a notification, an Activity row or a task link in a description or comment could not be read for another reason."
+  },
   "deepLinkPickAccountTitle": "In welchem Account öffnen?",
   "deepLinkPickAccountBody": "Diese Aufgabe ist in mehreren deiner Accounts.",
   "richTextImageOffline": "Das Bild braucht eine Verbindung",
@@ -4599,7 +4658,7 @@
   "deepLinkSwitchAccountBody": "Diese Aufgabe ist in einem anderen deiner Accounts. Wähl ihn aus, um zu wechseln und die Aufgabe zu öffnen.",
   "projectNew": "Neues Projekt",
   "@projectNew": {
-    "description": "Add button in the Projects tab's app bar and empty state, and the title of the sheet that creates a project."
+    "description": "Floating button of the Projects tab that creates a project; at large text and in the navigation rail only its icon shows, with this as its tooltip. Also the title of the sheet that creates a project."
   },
   "projectCreate": "Erstellen",
   "@projectCreate": {
@@ -4671,6 +4730,26 @@
   "projectDuplicated": "Projekt dupliziert",
   "projectArchive": "Archivieren",
   "projectUnarchive": "Archivierung aufheben",
+  "projectArchiveTitle": "„{project}“ archivieren?",
+  "@projectArchiveTitle": {
+    "description": "Title of the confirmation for archiving a project; project is the project's title, for example Work.",
+    "placeholders": {
+      "project": {
+        "type": "String",
+        "example": "Work"
+      }
+    }
+  },
+  "projectUnarchiveTitle": "Archivierung von „{project}“ aufheben?",
+  "@projectUnarchiveTitle": {
+    "description": "Title of the confirmation for unarchiving a project; project is the project's title, for example Work.",
+    "placeholders": {
+      "project": {
+        "type": "String",
+        "example": "Work"
+      }
+    }
+  },
   "projectArchiveBody": "Es ist dann schreibgeschützt: keine Änderungen und keine neuen Aufgaben, solange es archiviert ist. Seine Unterprojekte werden ebenfalls archiviert.",
   "projectUnarchiveBody": "Du kannst es wieder bearbeiten und Aufgaben darin erstellen. Auch bei seinen Unterprojekten wird die Archivierung aufgehoben.",
   "@projectUnarchiveBody": {
@@ -4680,8 +4759,18 @@
   "projectUnarchivedDone": "Archivierung aufgehoben",
   "projectArchiveDefaultHint": "Dein Standardprojekt lässt sich nicht archivieren.",
   "projectNewSubproject": "Neues Unterprojekt",
+  "projectFavouriteLabel": "Favorisiertes Projekt",
+  "@projectFavouriteLabel": {
+    "description": "Screen reader: the name of the star in a project's app bar, read as a switch with its state, on while the project is among the favorites. Unlike favouriteLabel it names the project, as a task's star may show on the same screen."
+  },
   "projectAddToFavourites": "Zu Favoriten hinzufügen",
+  "@projectAddToFavourites": {
+    "description": "Tooltip of the star in the app bar of a project or saved filter that is not among the favorites; screen readers hear the star as the switch projectFavouriteLabel or savedFilterFavouriteLabel instead."
+  },
   "projectRemoveFromFavourites": "Aus Favoriten entfernen",
+  "@projectRemoveFromFavourites": {
+    "description": "Tooltip of the star in the app bar of a project or saved filter that is among the favorites; screen readers hear the star as the switch projectFavouriteLabel or savedFilterFavouriteLabel instead."
+  },
   "projectFavourited": "Zu Favoriten hinzugefügt",
   "projectUnfavourited": "Aus Favoriten entfernt",
   "projectDelete": "Löschen",
@@ -4785,6 +4874,9 @@
     "description": "Snackbar after Undo brought a deleted project back; also announced on the trash page after Restore."
   },
   "projectChangeNeedsConnection": "Zum Verwalten von Projekten brauchst du eine Verbindung zum Server.",
+  "@projectChangeNeedsConnection": {
+    "description": "Error when a change to a project, such as creating, editing, favoriting, archiving, deleting or duplicating it or changing its views, failed without a connection to the server; also the tooltip of the dimmed New project button while offline."
+  },
   "projectChangeUnconfirmed": "Die Änderung ließ sich nicht bestätigen. Prüf deine Verbindung und zieh nach unten, um neu zu laden.",
   "@projectChangeUnconfirmed": {
     "description": "The request timed out or lost its connection before the answer arrived; the server may have made the change."
@@ -5008,6 +5100,10 @@
   "@savedFilterFavouriteHint": {
     "description": "Subtitle of the Favorite switch on the saved filter form."
   },
+  "savedFilterFavouriteLabel": "Favorit gespeicherter Filter",
+  "@savedFilterFavouriteLabel": {
+    "description": "Screen reader: the name of the star in a saved filter's app bar, read as a switch with its state, on while the saved filter is among the favorites. Unlike favouriteLabel it names the saved filter, as a task's star may show on the same screen."
+  },
   "savedFilterFilterRequired": "Filter angeben.",
   "@savedFilterFilterRequired": {
     "description": "Error under the filter field of the saved filter form when it is empty."
@@ -5103,7 +5199,7 @@
   "descriptionEditorTitle": "Beschreibung",
   "descriptionImagesOnly": "Nur Bilder",
   "@descriptionImagesOnly": {
-    "description": "Subtitle of the Description row in Edit task and Edit project when the description holds one or more images but no text."
+    "description": "Subtitle of the Description row in Edit task when the description holds one or more images but no text."
   },
   "descriptionEditorPlaceholder": "Beschreibung schreiben …",
   "@descriptionEditorPlaceholder": {
@@ -5206,6 +5302,14 @@
     "description": "Announced after a checkbox in a description was unticked."
   },
   "projectEditDescription": "Beschreibung",
+  "projectDescriptionEdit": "Beschreibung bearbeiten",
+  "@projectDescriptionEdit": {
+    "description": "Button under the description on the Edit project page that opens it in the rich-text editor, which saves it on its own. Shown when the project has a description."
+  },
+  "projectDescriptionAdd": "Beschreibung hinzufügen",
+  "@projectDescriptionAdd": {
+    "description": "Button on the Edit project page that opens the rich-text editor to write the project's description, which saves it on its own. Shown when the project has no description yet."
+  },
   "syncProblemDescriptionConflict": "Die Beschreibung wurde auch im Web geändert.",
   "syncProblemRecurringScheduleKept": "Diese Wiederholungsaufgabe ist auf den nächsten Vorfall verschoben. Einige Änderungen konnten nicht wieder sicher angewendet werden, sodass die Serverversion für sie erhalten wurde.",
   "@syncProblemRecurringScheduleKept": {
@@ -5697,6 +5801,9 @@
     "description": "Closes the dialog under accountDeletionNotAllowedTitle."
   },
   "accountSecurityNeedsConnection": "Dafür ist eine Verbindung zum Server nötig.",
+  "@accountSecurityNeedsConnection": {
+    "description": "Error when ending a session or creating or deleting a token failed without a connection to the server, and tooltip of the dimmed New token and New CalDAV token buttons while offline."
+  },
   "accountSecurityUnconfirmed": "Die Antwort des Servers kam nicht an. Aktualisiere, um zu sehen, ob es geklappt hat.",
   "accountSecuritySignInAgain": "Melde dich zuerst erneut an.",
   "accountSecurityNotOffered": "Dieser Server bietet das nicht an.",
@@ -5779,6 +5886,10 @@
         "example": "Firefox on Linux"
       }
     }
+  },
+  "sessionsEndConfirm": "Beenden",
+  "@sessionsEndConfirm": {
+    "description": "Confirm button of the dialogs that end a session or all other sessions."
   },
   "sessionsEnded": "Sitzung beendet. Es kann bis zu 10 Minuten dauern, bis das wirkt.",
   "sessionsEndOthers": "Alle anderen Sitzungen beenden",
@@ -5879,6 +5990,10 @@
     }
   },
   "apiTokensDeleteBody": "Apps und Skripte, die es nutzen, funktionieren dann nicht mehr. Das lässt sich nicht rückgängig machen.",
+  "apiTokensDeleteConfirm": "Löschen",
+  "@apiTokensDeleteConfirm": {
+    "description": "Confirm button of the dialog that deletes an API token."
+  },
   "apiTokensDeleted": "Token gelöscht",
   "apiTokenFormTitle": "Neues API-Token",
   "apiTokenFormCreate": "Erstellen",
@@ -6012,6 +6127,14 @@
   "caldavDocs": "Mehr über CalDAV in Vikunja",
   "caldavTokens": "CalDAV-Tokens",
   "caldavTokensLoading": "CalDAV-Tokens werden geladen …",
+  "caldavTokensEmptyTitle": "Keine CalDAV Token",
+  "@caldavTokensEmptyTitle": {
+    "description": "Title of the empty state under CalDAV tokens on the CalDAV page."
+  },
+  "caldavTokensEmptyBody": "Erstellen Sie ein Passwort für einen Kalender oder eine Task-App.",
+  "@caldavTokensEmptyBody": {
+    "description": "Body of the empty state under CalDAV tokens on the CalDAV page (caldavTokensEmptyTitle); the page's floating button New CalDAV token creates one."
+  },
   "caldavTokenName": "Token {id}",
   "@caldavTokenName": {
     "description": "Name of a CalDAV token on the CalDAV page; id is its number, for example 3.",
@@ -7034,8 +7157,14 @@
   "teamLeft": "Du hast das Team verlassen",
   "teamOnlyAdminTitle": "Mach zuerst jemand anderen zum Admin",
   "teamOnlyAdminBody": "Außer dir ist niemand Admin in diesem Team. Ohne Admin könnte niemand es mehr ändern.",
-  "teamLastMemberTitle": "Du bist das letzte Mitglied",
-  "teamLastMemberBody": "Das letzte Mitglied kann ein Team nicht verlassen. Stattdessen das Team löschen?",
+  "teamLastMemberTitle": "Team stattdessen löschen?",
+  "@teamLastMemberTitle": {
+    "description": "Title of the dialog after Leave team when the user is the team's last member, who can't leave; its button (teamDeleteConfirm) leads to the confirmation for deleting the team."
+  },
+  "teamLastMemberBody": "Du bist das letzte Mitglied dieses Teams, und das letzte Mitglied kann nicht gehen.",
+  "@teamLastMemberBody": {
+    "description": "Body of the dialog after Leave team when the user is the team's last member (teamLastMemberTitle)."
+  },
   "teamDelete": "Team löschen",
   "teamDeleteTitle": "„{team}“ löschen?",
   "@teamDeleteTitle": {
@@ -7048,6 +7177,10 @@
     }
   },
   "teamDeleteBody": "Alle Mitglieder verlieren den Zugriff auf alle Projekte, die mit diesem Team geteilt sind. Das lässt sich nicht rückgängig machen.",
+  "teamDeleteConfirm": "Löschen",
+  "@teamDeleteConfirm": {
+    "description": "Confirm button of the dialog that deletes a team, and of the dialog that offers its last member to delete it instead of leaving (teamLastMemberTitle)."
+  },
   "teamDeleted": "Team gelöscht",
   "teamAddMemberOffline": "Zum Hinzufügen von Mitgliedern brauchst du eine Verbindung zum Server.",
   "@teamAddMemberOffline": {
@@ -8650,7 +8783,7 @@
   },
   "privacySaveFailed": "Die Einstellung ließ sich nicht speichern. Versuch es noch einmal.",
   "@privacySaveFailed": {
-    "description": "Note on the privacy page when a changed setting could not be stored on the device."
+    "description": "Error under a setting of the privacy page, crash reports included, when its change could not be stored on the device."
   },
   "appLockTitle": "Vikunja ist gesperrt",
   "@appLockTitle": {
@@ -8878,7 +9011,7 @@
   },
   "connectionOptions": "Verbindungsoptionen",
   "@connectionOptions": {
-    "description": "Text button under the server address field on the connect screen: certificate, client certificate and access headers for the typed address."
+    "description": "Text button under the server address field on the connect screen that opens the connection settings (certificate, client certificate and access headers) of the typed address; the same name as the page's title (connectionTitle)."
   },
   "connectionOptionsFor": "Einstellungen für {origin}",
   "@connectionOptionsFor": {
@@ -8892,11 +9025,15 @@
   },
   "connectionOptionsSaved": "Gespeicherte Einstellungen",
   "@connectionOptionsSaved": {
-    "description": "Indicator next to Connection options when settings are stored for the typed address."
+    "description": "Indicator next to Connection settings (connectionOptions) on the connect screen when settings are stored for the typed address."
   },
-  "connectionTitle": "Verbindung",
+  "connectionTitle": "Verbindungsoptionen",
   "@connectionTitle": {
-    "description": "Title of the connection settings screen of a server address, and the Account tab entry to it."
+    "description": "Title of the connection settings page of a server address, and the Account tab's row that opens it; the same name as the connect screen's button (connectionOptions)."
+  },
+  "connectionLoading": "Lade Verbindungseinstellungen…",
+  "@connectionLoading": {
+    "description": "Caption under the spinner while the connection settings page reads the stored settings of a server address."
   },
   "connectionIntro": "Diese Einstellungen nutzt die App für alle Accounts unter dieser Adresse. Der Browser, der die Anmeldeseite öffnet, nutzt sie nicht.",
   "@connectionIntro": {
@@ -9090,19 +9227,19 @@
   },
   "connectionStatusPinMismatch": "Zertifikat geändert",
   "@connectionStatusPinMismatch": {
-    "description": "Subtitle of the Account tab's Connection entry after the server presented another certificate."
+    "description": "Subtitle of the Account tab's Connection settings row (connectionTitle) after the server presented another certificate."
   },
   "connectionStatusNeedsReentry": "Neu eingeben",
   "@connectionStatusNeedsReentry": {
-    "description": "Subtitle of the Account tab's Connection entry when stored headers or the client certificate are missing."
+    "description": "Subtitle of the Account tab's Connection settings row (connectionTitle) when stored headers or the client certificate are missing."
   },
   "connectionStatusUnavailable": "Noch nicht verfügbar",
   "@connectionStatusUnavailable": {
-    "description": "Subtitle of the Account tab's Connection entry while secure storage cannot be read yet."
+    "description": "Subtitle of the Account tab's Connection settings row (connectionTitle) while secure storage cannot be read yet."
   },
   "connectionStatusDamaged": "Einstellungen nicht lesbar",
   "@connectionStatusDamaged": {
-    "description": "Subtitle of the Account tab's Connection entry when the stored settings are unreadable."
+    "description": "Subtitle of the Account tab's Connection settings row (connectionTitle) when the stored settings are unreadable."
   },
   "connectionNeedsReentryTitle": "Einige Einstellungen müssen neu eingegeben werden",
   "@connectionNeedsReentryTitle": {
@@ -9798,7 +9935,7 @@
   },
   "actionFailureConnectionSettings": "Die Verbindungseinstellungen dieses Servers haben die Anfrage gestoppt. Prüfe sie im Tab „Account“ unter „Verbindung“.",
   "@actionFailureConnectionSettings": {
-    "description": "Snackbar or inline note after a change, a search or a read failed because the server's stored connection settings stopped the request: a client certificate the server refused or that is missing, unencrypted connections not allowed, or settings not available yet, incomplete or unreadable. Not a missing connection; trying again at once does not help. After a read (a task's attachments, reactions or comments, an image, the assignee search) it follows on a line of its own the note that says what could not be loaded; on the account settings and avatar pages it stands alone above the settings. Connection (connectionTitle) is the Account tab's entry to the settings."
+    "description": "Snackbar or inline note after a change, a search or a read failed because the server's stored connection settings stopped the request: a client certificate the server refused or that is missing, unencrypted connections not allowed, or settings not available yet, incomplete or unreadable. Not a missing connection; trying again at once does not help. After a read (a task's attachments, reactions or comments, an image, the assignee search) it follows on a line of its own the note that says what could not be loaded; on the account settings and avatar pages it stands alone above the settings. Connection settings (connectionTitle) is the Account tab's entry to the settings."
   },
   "attachmentFileMissing": "Die Datei fehlt auf dem Server.",
   "@attachmentFileMissing": {
@@ -10420,11 +10557,11 @@
   },
   "connectionCleartextTrustedNetwork": "Verbinde dich nur in einem Netzwerk, dem du vertraust, etwa deinem Heimnetz oder einem VPN.",
   "@connectionCleartextTrustedNetwork": {
-    "description": "On the Connection page of a plain http address, under connectionCleartextAllowedSince: the advice of the question that allowed unencrypted connections (insecureDialogBody), as everything at this address travels unencrypted."
+    "description": "On the Connection settings page of a plain http address, under connectionCleartextAllowedSince: the advice of the question that allowed unencrypted connections (insecureDialogBody), as everything at this address travels unencrypted."
   },
   "connectionOptionsNeedAddress": "Gib zuerst die Serveradresse ein.",
   "@connectionOptionsNeedAddress": {
-    "description": "Under Connection options (connectionOptions) on the connect screen while the address field holds no server address; the button is disabled until it does."
+    "description": "Under Connection settings (connectionOptions) on the connect screen while the address field holds no server address; the button is disabled until it does."
   },
   "aboutPrivacyPolicySummary": "Die App hat keinen eigenen Server: Bis auf Absturzberichte, die du erlaubst, spricht sie nur mit den Servern, die du hinzufügst.",
   "@aboutPrivacyPolicySummary": {
@@ -10608,7 +10745,7 @@
   },
   "taskDetailChangeRepeat": "Wiederholung ändern",
   "@taskDetailChangeRepeat": {
-    "description": "Screen reader: the tap hint of the Repeats row in the task sheet, which opens the edit page at the repeat. Screen readers say it after 'Double tap to'."
+    "description": "Screen reader: the tap hint of the Repeat row in the task sheet, which opens the edit page at the repeat. Screen readers say it after 'Double tap to'."
   },
   "taskDetailChangeAssignees": "Zuweisungen ändern",
   "@taskDetailChangeAssignees": {
@@ -10634,7 +10771,7 @@
       }
     }
   },
-  "quickAddHintRepeatTooLong": "Der Server nimmt eine Wiederholung von höchstens 10 Jahren an, so dass “{repeat}” im Titel bleibt.",
+  "quickAddHintRepeatTooLong": "Der Server nimmt eine Wiederholung von höchstens 10 Jahren an, sodass „{repeat}“ im Titel bleibt.",
   "@quickAddHintRepeatTooLong": {
     "description": "Hint under the New task sheet's title field when a line of the title has a repeat longer than the server takes, 10 years, so Quick Add Magic leaves it in that task's title and the task gets no repeat. Of several lines, it names the first such repeat. repeat is the repeat as typed, in Quick Add syntax, which stays English, for example every 11 years.",
     "placeholders": {
@@ -10672,7 +10809,7 @@
   },
   "connectionOptionsHttpsFirst": "Die App versucht zuerst https://",
   "@connectionOptionsHttpsFirst": {
-    "description": "Under Connection options (connectionOptions) on the connect screen, after connectionOptionsFor, while the address was typed without http:// or https://: the settings are those of the https:// address, which the app tries before http://."
+    "description": "Under Connection settings (connectionOptions) on the connect screen, after connectionOptionsFor, while the address was typed without http:// or https://: the settings are those of the https:// address, which the app tries before http://."
   },
   "newTaskSetInTitle": "Im Titel festgelegt",
   "@newTaskSetInTitle": {
