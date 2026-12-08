@@ -9,10 +9,10 @@ import 'package:vikunja_mobile/l10n/generated/app_localizations_uk.dart';
 
 export 'package:vikunja_mobile/l10n/generated/app_localizations.dart';
 
-// The generated AppLocalizations.localizationsDelegates still points at the
-// legacy flutter_localizations Material delegates, whose types do not match
-// material_ui's, so the list is composed here instead. Of each type the
-// first delegate that supports the locale serves it.
+// Composed here rather than AppLocalizations.localizationsDelegates, whose
+// delegate drops the locale's region and which lacks the app's Material
+// texts for the pickers. Of each type the first delegate that supports the
+// locale serves it.
 const List<LocalizationsDelegate<Object?>> appLocalizationsDelegates = [
   _AppLocalizationsDelegate(),
   appMaterialLocalizationsDelegate,

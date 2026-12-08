@@ -142,9 +142,6 @@ class _CertificatePageState extends ConsumerState<CertificatePage> {
     }
   }
 
-  // Not inlined after the switch above: Dart 3.14.0's AOT compiler crashes
-  // on a final assigned in a pattern switch and captured by a closure
-  // (dart-lang/sdk#64917).
   Future<void> _verifyCa(AppLocalizations l10n, String name, String pem) async {
     setState(() => _busy = true);
     final check = await ref

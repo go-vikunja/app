@@ -42,7 +42,7 @@ The repository is a Dart [pub workspace](https://dart.dev/tools/pub/workspaces).
 
 ## Prerequisites
 
-- **Flutter 3.50.1 (Dart 3.14.0)**, exactly. CI pins this version (`tool/ci/pins.sh`).
+- **Flutter 3.50.2 (Dart 3.14.2)**, exactly. CI pins this version (`tool/ci/pins.sh`).
 - **Android:** the Android SDK (`flutter doctor` shows what is missing), an emulator or a device, and JDK 17 or newer. CI uses the JDK 21 of GitHub's runner image.
 - **iOS (macOS only):** Xcode with an iOS simulator runtime. `xcode-select` must point at Xcode, not at the Command Line Tools:
 
