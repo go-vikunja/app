@@ -1807,10 +1807,6 @@
   },
   "taskDeleteDialogCancel": "Скасувати",
   "taskDeleteDialogConfirm": "Видалити",
-  "taskDeleteGone": "Цього завдання більше немає на цьому пристрої.",
-  "@taskDeleteGone": {
-    "description": "Snackbar in the task sheet when Delete task was confirmed but the task had gone meanwhile: a sync removed it (deleted elsewhere) or its delete was already queued. Nothing was deleted."
-  },
   "taskDeleted": "Завдання видалено",
   "@taskDeleted": {
     "description": "Snackbar after a task was deleted: on servers that don't support the trash, and on servers that support it for a task whose create never reached the server or was refused. There it comes with Undo while the delete is still queued."
@@ -2594,7 +2590,6 @@
   "@inboxUnread": {
     "description": "Screen reader label of the dot on an unread notification."
   },
-  "inboxTaskNotLocal": "Цього завдання немає на цьому пристрої",
   "inboxProjectNotLocal": "Цього проєкту немає на цьому пристрої",
   "inboxSomeone": "Хтось",
   "@inboxSomeone": {
@@ -2770,10 +2765,6 @@
       }
     }
   },
-  "inboxTaskWasDeleted": "Це завдання було видалено",
-  "@inboxTaskWasDeleted": {
-    "description": "Snackbar after tapping an inbox row that says someone deleted a task."
-  },
   "inboxReminder": "Нагадування: {task}",
   "@inboxReminder": {
     "description": "The server's own reminder notification.",
@@ -2847,7 +2838,6 @@
   "@notificationTestBody": {
     "description": "Body of the test notification sent by Send a test notification in the Notifications section of the Account tab."
   },
-  "notificationTaskGone": "Цього завдання більше немає",
   "notificationTestReceived": "Сповіщення працюють",
   "@notificationTestReceived": {
     "description": "Snackbar after tapping the test notification while the Account tab, which sent it, is already open."
@@ -3903,20 +3893,6 @@
   "@boardColumnLimitBelowCount": {
     "description": "Under the limit field of a kanban column when the limit typed is below the tasks in it, which the server accepts."
   },
-  "boardDeleteColumnTitle": "Видалити колонку?",
-  "@boardDeleteColumnTitle": {
-    "description": "Title of the confirmation for deleting a kanban column."
-  },
-  "boardDeleteColumnBody": "“{column}” буде видалено з цієї дошки.",
-  "@boardDeleteColumnBody": {
-    "description": "Body of the confirmation for deleting a kanban column; column is the column's title, for example Doing.",
-    "placeholders": {
-      "column": {
-        "type": "String",
-        "example": "Doing"
-      }
-    }
-  },
   "boardDeleteColumnTasksMove": "Її завдання не видаляються, а переміщуються до “{column}”.",
   "@boardDeleteColumnTasksMove": {
     "description": "Second line of the confirmation before deleting a kanban column that holds tasks; names the column the server moves them to.",
@@ -4681,8 +4657,6 @@
   "projectDuplicated": "Проєкт продубльовано",
   "projectArchive": "Архівувати",
   "projectUnarchive": "Розархівувати",
-  "projectArchiveTitle": "Архівувати цей проєкт?",
-  "projectUnarchiveTitle": "Розархівувати цей проєкт?",
   "projectArchiveBody": "Він стане доступним лише для читання: поки він в архіві, редагування та нові завдання недоступні. Його підпроєкти також буде архівовано.",
   "projectUnarchiveBody": "Ви знову зможете редагувати його та додавати до нього завдання. Його підпроєкти також буде розархівовано.",
   "@projectUnarchiveBody": {
@@ -5218,7 +5192,6 @@
     "description": "Announced after a checkbox in a description was unticked."
   },
   "projectEditDescription": "Опис",
-  "projectEditNoDescription": "Без опису",
   "syncProblemDescriptionConflict": "Опис змінили також у веб-версії.",
   "syncProblemRecurringScheduleKept": "Це завдання з повторенням перейшло до наступного повторення. Деякі зміни не вдалося безпечно застосувати повторно, тому для них залишено версію сервера.",
   "@syncProblemRecurringScheduleKept": {
@@ -6025,7 +5998,6 @@
   "caldavDocs": "Докладніше про CalDAV у Vikunja",
   "caldavTokens": "Токени CalDAV",
   "caldavTokensLoading": "Завантаження токенів CalDAV…",
-  "caldavTokensEmpty": "Токенів CalDAV ще немає.",
   "caldavTokenName": "Токен {id}",
   "@caldavTokenName": {
     "description": "Name of a CalDAV token on the CalDAV page; id is its number, for example 3.",
@@ -6808,7 +6780,6 @@
   },
   "labelsCustomColourInvalid": "Введіть три або шість шістнадцяткових цифр.",
   "labelsDescription": "Опис",
-  "labelsNoDescription": "Немає опису",
   "labelsEditDescription": "Редагувати опис",
   "labelsAddDescription": "Додати опис",
   "labelsDescriptionAfterCreate": "Опис можна додати після створення позначки.",
