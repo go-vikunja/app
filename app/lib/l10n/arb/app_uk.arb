@@ -156,7 +156,6 @@
   "failureUnexpectedTitle": "Щось пішло не так",
   "failureUnexpectedExplanation": "Під час підключення сталася неочікувана помилка.",
   "failureUnexpectedSuggestion": "Спробуйте ще раз за мить.",
-  "insecureDialogTitle": "Незашифроване з’єднання",
   "insecureDialogBody": "{host} використовує http:// замість https://. Ваш пароль і завдання передаватимуться без шифрування, і будь-хто в тій самій мережі зможе їх прочитати або змінити.\n\nПродовжуйте лише в мережі, якій ви довіряєте, наприклад у домашній мережі або через VPN.",
   "@insecureDialogBody": {
     "description": "Body of the warning before connecting to a server over plain http; host is the server's address, for example 192.168.1.20:3456.",
@@ -168,11 +167,6 @@
     }
   },
   "insecureDialogCancel": "Скасувати",
-  "insecureDialogContinue": "Усе одно продовжити",
-  "insecureFallbackDialogTitle": "Немає зашифрованого з’єднання",
-  "@insecureFallbackDialogTitle": {
-    "description": "Title of the warning when an address typed without http:// or https:// could not be reached over https and the server answered over plain http instead."
-  },
   "insecureFallbackDialogBody": "{host} не відповів через https://, лише через незашифрований http://. Якщо зазвичай він використовує https://, хтось у цій мережі, можливо, блокує його.\n\nПродовжуйте, лише якщо ви знаєте, що сервер використовує http:// і довіряєте цій мережі: ваш пароль і завдання передаватимуться без шифрування.",
   "@insecureFallbackDialogBody": {
     "description": "Body of the warning when https could not be reached and the server answered over plain http instead, which is also what blocking https on the network looks like; host is the server's address, for example 192.168.1.20:3456.",
@@ -1159,7 +1153,6 @@
   "taskDetailLabels": "Позначки",
   "taskDetailAssignees": "Виконавці",
   "taskDetailReminders": "Нагадування",
-  "taskDetailRepeat": "Повторення",
   "taskDetailDescription": "Опис",
   "taskDetailNoDescription": "Немає опису",
   "taskDetailClose": "Закрити деталі",
@@ -1952,6 +1945,9 @@
   "taskEditLoading": "Завантаження завдання…",
   "taskEditGoneTitle": "Завдання не знайдено",
   "taskEditGoneBody": "Цього завдання більше немає на цьому пристрої.",
+  "@taskEditGoneBody": {
+    "description": "A task that is no longer on this device, as a sync removed it (deleted elsewhere): below taskEditGoneTitle on the edit page and in the description editor, as a snackbar when the description editor could not save, and in the task sheet when Delete task was confirmed but the task had gone meanwhile (nothing was deleted then), in the share sheet when the task chosen to add to had gone, and as a snackbar after tapping a reminder notification or a home-screen widget row whose task is not on this device."
+  },
   "taskEditTitleLabel": "Назва",
   "taskEditTitleRequired": "Введіть назву.",
   "taskEditProject": "Проєкт",
@@ -2583,6 +2579,9 @@
   },
   "inboxEmptyBody": "Тут з’являтимуться коментарі, призначення та згадки з вашого сервера Vikunja.",
   "inboxMarkAllRead": "Позначити всі як прочитані",
+  "@inboxMarkAllRead": {
+    "description": "Tooltip of the double check mark button in Activity's app bar that marks every notification read."
+  },
   "inboxToday": "Сьогодні",
   "inboxYesterday": "Учора",
   "inboxEarlier": "Раніше",
@@ -2590,7 +2589,6 @@
   "@inboxUnread": {
     "description": "Screen reader label of the dot on an unread notification."
   },
-  "inboxProjectNotLocal": "Цього проєкту немає на цьому пристрої",
   "inboxSomeone": "Хтось",
   "@inboxSomeone": {
     "description": "Stands in for the person who did something when the server did not say who."
@@ -3336,7 +3334,7 @@
   "upcomingShowOverdue": "Показувати прострочені завдання",
   "upcomingShowWithoutDate": "Показувати завдання без дати",
   "@upcomingShowWithoutDate": {
-    "description": "Checkable item in Upcoming's menu that also lists tasks without a due date, and tooltip of the Show undated chip of a Gantt view."
+    "description": "Tooltip of the Show undated chip of a Gantt view, which also shows the tasks without dates."
   },
   "upcomingSelectRange": "Виберіть діапазон дат",
   "upcomingRangeCustom": "Власний",
@@ -3895,7 +3893,7 @@
   },
   "boardDeleteColumnTasksMove": "Її завдання не видаляються, а переміщуються до “{column}”.",
   "@boardDeleteColumnTasksMove": {
-    "description": "Second line of the confirmation before deleting a kanban column that holds tasks; names the column the server moves them to.",
+    "description": "First paragraph of the confirmation before deleting a kanban column that holds tasks, whose title names the column; names the column the server moves the tasks to.",
     "placeholders": {
       "column": {
         "type": "String",
@@ -4225,10 +4223,8 @@
     }
   },
   "attachmentDeleteConfirm": "Видалити",
-  "attachmentDeleted": "Вкладення видалено.",
   "attachmentCoverSet": "Зображення обкладинки змінено.",
   "attachmentCoverRemoved": "Зображення обкладинки вилучено.",
-  "attachmentSaved": "Збережено.",
   "attachmentPreparing": "Підготовка файлів…",
   "@attachmentPreparing": {
     "description": "Shown on Android with a progress bar and a Cancel button below a task's attachments while the files picked under Add attachment › Files are made ready for upload: copied into the app, which takes a while for a large file another app keeps online, and their location removed. Announced to screen readers."
@@ -4545,22 +4541,11 @@
   "@taskDetailOpenProjectHint": {
     "description": "Screen reader hint on a project in the task's project path."
   },
-  "taskOpenNotFound": "Це завдання не знайдено",
-  "taskOpenInTrash": "Це завдання в кошику",
-  "@taskOpenInTrash": {
-    "description": "Snackbar when a task opened from a link, a notification or the inbox's deleted entry is in the server's trash."
-  },
-  "taskOpenProjectInTrash": "Проєкт цього завдання в кошику",
-  "@taskOpenProjectInTrash": {
-    "description": "Snackbar when the project of a task opened from a link or notification is in the server's trash."
-  },
   "trashRestore": "Відновити",
   "@trashRestore": {
     "description": "Action of the snackbar saying a task opened from a link or notification is in the trash."
   },
-  "taskOpenForbidden": "У вас немає доступу до цього завдання",
   "taskOpenOffline": "Цього завдання немає на цьому пристрої. Підключіться, щоб відкрити його.",
-  "taskOpenFailed": "Не вдалося відкрити це завдання",
   "deepLinkPickAccountTitle": "Відкрити в якому обліковому записі?",
   "deepLinkPickAccountBody": "Це завдання є в кількох ваших облікових записах.",
   "richTextImageOffline": "Для зображення потрібне з’єднання",
@@ -4585,7 +4570,7 @@
   "deepLinkSwitchAccountBody": "Це завдання є в іншому вашому обліковому записі. Виберіть його, щоб перемкнутися та відкрити завдання.",
   "projectNew": "Новий проєкт",
   "@projectNew": {
-    "description": "Add button in the Projects tab's app bar and empty state, and the title of the sheet that creates a project."
+    "description": "Floating button of the Projects tab that creates a project; at large text and in the navigation rail only its icon shows, with this as its tooltip. Also the title of the sheet that creates a project."
   },
   "projectCreate": "Створити",
   "@projectCreate": {
@@ -4667,7 +4652,13 @@
   "projectArchiveDefaultHint": "Ваш типовий проєкт не можна архівувати.",
   "projectNewSubproject": "Новий підпроєкт",
   "projectAddToFavourites": "Додати до обраного",
+  "@projectAddToFavourites": {
+    "description": "Tooltip of the star in the app bar of a project or saved filter that is not among the favorites; screen readers hear the star as the switch projectFavouriteLabel or savedFilterFavouriteLabel instead."
+  },
   "projectRemoveFromFavourites": "Вилучити з обраного",
+  "@projectRemoveFromFavourites": {
+    "description": "Tooltip of the star in the app bar of a project or saved filter that is among the favorites; screen readers hear the star as the switch projectFavouriteLabel or savedFilterFavouriteLabel instead."
+  },
   "projectFavourited": "Додано до обраного",
   "projectUnfavourited": "Вилучено з обраного",
   "projectDelete": "Видалити",
@@ -4771,6 +4762,9 @@
     "description": "Snackbar after Undo brought a deleted project back; also announced on the trash page after Restore."
   },
   "projectChangeNeedsConnection": "Для керування проєктами потрібне з’єднання із сервером.",
+  "@projectChangeNeedsConnection": {
+    "description": "Error when a change to a project, such as creating, editing, favoriting, archiving, deleting or duplicating it or changing its views, failed without a connection to the server; also the tooltip of the dimmed New project button while offline."
+  },
   "projectChangeUnconfirmed": "Не вдалося підтвердити зміну. Перевірте з’єднання та потягніть вниз, щоб оновити.",
   "@projectChangeUnconfirmed": {
     "description": "The request timed out or lost its connection before the answer arrived; the server may have made the change."
@@ -5089,7 +5083,7 @@
   "descriptionEditorTitle": "Опис",
   "descriptionImagesOnly": "Лише зображення",
   "@descriptionImagesOnly": {
-    "description": "Subtitle of the Description row in Edit task and Edit project when the description holds one or more images but no text."
+    "description": "Subtitle of the Description row in Edit task when the description holds one or more images but no text."
   },
   "descriptionEditorPlaceholder": "Напишіть опис…",
   "@descriptionEditorPlaceholder": {
@@ -5683,6 +5677,9 @@
     "description": "Closes the dialog under accountDeletionNotAllowedTitle."
   },
   "accountSecurityNeedsConnection": "Для цього потрібне з’єднання із сервером.",
+  "@accountSecurityNeedsConnection": {
+    "description": "Error when ending a session or creating or deleting a token failed without a connection to the server, and tooltip of the dimmed New token and New CalDAV token buttons while offline."
+  },
   "accountSecurityUnconfirmed": "Відповідь сервера не надійшла. Оновіть, щоб перевірити, чи вдалося.",
   "accountSecuritySignInAgain": "Спочатку увійдіть знову.",
   "accountSecurityNotOffered": "Цей сервер цього не підтримує.",
@@ -7020,8 +7017,6 @@
   "teamLeft": "Ви вийшли з команди",
   "teamOnlyAdminTitle": "Спершу призначте адміністратором когось іншого",
   "teamOnlyAdminBody": "Окрім вас, адміністраторів у цій команді немає. Без адміністратора ніхто більше не зможе її змінювати.",
-  "teamLastMemberTitle": "Ви останній учасник",
-  "teamLastMemberBody": "Останній учасник не може вийти з команди. Видалити команду натомість?",
   "teamDelete": "Видалити команду",
   "teamDeleteTitle": "Видалити «{team}»?",
   "@teamDeleteTitle": {
@@ -8636,7 +8631,7 @@
   },
   "privacySaveFailed": "Не вдалося зберегти налаштування. Спробуйте ще раз.",
   "@privacySaveFailed": {
-    "description": "Note on the privacy page when a changed setting could not be stored on the device."
+    "description": "Error under a setting of the privacy page, crash reports included, when its change could not be stored on the device."
   },
   "appLockTitle": "Vikunja заблоковано",
   "@appLockTitle": {
@@ -8862,10 +8857,6 @@
   "@connectionSaveFailed": {
     "description": "Snackbar when writing the connection settings failed."
   },
-  "connectionOptions": "Параметри підключення",
-  "@connectionOptions": {
-    "description": "Text button under the server address field on the connect screen: certificate, client certificate and access headers for the typed address."
-  },
   "connectionOptionsFor": "Налаштування для {origin}",
   "@connectionOptionsFor": {
     "description": "Which address the connection settings are for; the origin is scheme, host and port.",
@@ -8878,11 +8869,7 @@
   },
   "connectionOptionsSaved": "Налаштування збережено",
   "@connectionOptionsSaved": {
-    "description": "Indicator next to Connection options when settings are stored for the typed address."
-  },
-  "connectionTitle": "Підключення",
-  "@connectionTitle": {
-    "description": "Title of the connection settings screen of a server address, and the Account tab entry to it."
+    "description": "Indicator next to Connection settings (connectionOptions) on the connect screen when settings are stored for the typed address."
   },
   "connectionIntro": "Використовуються цим застосунком для кожного облікового запису за цією адресою. Браузер, що відкриває сторінку входу, їх не використовує.",
   "@connectionIntro": {
@@ -9076,19 +9063,19 @@
   },
   "connectionStatusPinMismatch": "Сертифікат змінився",
   "@connectionStatusPinMismatch": {
-    "description": "Subtitle of the Account tab's Connection entry after the server presented another certificate."
+    "description": "Subtitle of the Account tab's Connection settings row (connectionTitle) after the server presented another certificate."
   },
   "connectionStatusNeedsReentry": "Потрібно ввести знову",
   "@connectionStatusNeedsReentry": {
-    "description": "Subtitle of the Account tab's Connection entry when stored headers or the client certificate are missing."
+    "description": "Subtitle of the Account tab's Connection settings row (connectionTitle) when stored headers or the client certificate are missing."
   },
   "connectionStatusUnavailable": "Поки недоступно",
   "@connectionStatusUnavailable": {
-    "description": "Subtitle of the Account tab's Connection entry while secure storage cannot be read yet."
+    "description": "Subtitle of the Account tab's Connection settings row (connectionTitle) while secure storage cannot be read yet."
   },
   "connectionStatusDamaged": "Не вдалося прочитати налаштування",
   "@connectionStatusDamaged": {
-    "description": "Subtitle of the Account tab's Connection entry when the stored settings are unreadable."
+    "description": "Subtitle of the Account tab's Connection settings row (connectionTitle) when the stored settings are unreadable."
   },
   "connectionNeedsReentryTitle": "Деякі налаштування потрібно ввести знову",
   "@connectionNeedsReentryTitle": {
@@ -9782,10 +9769,6 @@
   "@actionFailureRenewalDeferred": {
     "description": "Snackbar or inline error after an action, download or search failed because the app's renewal of the sign-in had to wait for another part of the app (a background sync) that was renewing it at the same time, so the request was never sent; this is not a missing connection and the server changed nothing. The app adds failureRenewalDeferredSuggestion after it. Like failureRenewalDeferredExplanation without the server name."
   },
-  "actionFailureConnectionSettings": "Налаштування з’єднання з цим сервером зупинили запит. Перевірте їх у розділі «З’єднання» на вкладці «Обліковий запис».",
-  "@actionFailureConnectionSettings": {
-    "description": "Snackbar or inline note after a change, a search or a read failed because the server's stored connection settings stopped the request: a client certificate the server refused or that is missing, unencrypted connections not allowed, or settings not available yet, incomplete or unreadable. Not a missing connection; trying again at once does not help. After a read (a task's attachments, reactions or comments, an image, the assignee search) it follows on a line of its own the note that says what could not be loaded; on the account settings and avatar pages it stands alone above the settings. Connection (connectionTitle) is the Account tab's entry to the settings."
-  },
   "attachmentFileMissing": "Файлу немає на сервері.",
   "@attachmentFileMissing": {
     "description": "Snackbar after an attachment action (mostly a download) failed: the server still lists the attachment, but its file is gone from the server's storage."
@@ -10406,11 +10389,11 @@
   },
   "connectionCleartextTrustedNetwork": "Підключайтеся лише до мережі, якій довіряєте, наприклад домашньої мережі чи VPN.",
   "@connectionCleartextTrustedNetwork": {
-    "description": "On the Connection page of a plain http address, under connectionCleartextAllowedSince: the advice of the question that allowed unencrypted connections (insecureDialogBody), as everything at this address travels unencrypted."
+    "description": "On the Connection settings page of a plain http address, under connectionCleartextAllowedSince: the advice of the question that allowed unencrypted connections (insecureDialogBody), as everything at this address travels unencrypted."
   },
   "connectionOptionsNeedAddress": "Спершу введіть адресу сервера.",
   "@connectionOptionsNeedAddress": {
-    "description": "Under Connection options (connectionOptions) on the connect screen while the address field holds no server address; the button is disabled until it does."
+    "description": "Under Connection settings (connectionOptions) on the connect screen while the address field holds no server address; the button is disabled until it does."
   },
   "aboutPrivacyPolicySummary": "Застосунок не має власного сервера: окрім звітів про збої, які ви дозволяєте, він спілкується лише з доданими вами серверами.",
   "@aboutPrivacyPolicySummary": {
@@ -10594,7 +10577,7 @@
   },
   "taskDetailChangeRepeat": "Змінити повторення",
   "@taskDetailChangeRepeat": {
-    "description": "Screen reader: the tap hint of the Repeats row in the task sheet, which opens the edit page at the repeat. Screen readers say it after 'Double tap to'."
+    "description": "Screen reader: the tap hint of the Repeat row in the task sheet, which opens the edit page at the repeat. Screen readers say it after 'Double tap to'."
   },
   "taskDetailChangeAssignees": "Змінити виконавців",
   "@taskDetailChangeAssignees": {
@@ -10658,7 +10641,7 @@
   },
   "connectionOptionsHttpsFirst": "Застосунок спершу пробує https://",
   "@connectionOptionsHttpsFirst": {
-    "description": "Under Connection options (connectionOptions) on the connect screen, after connectionOptionsFor, while the address was typed without http:// or https://: the settings are those of the https:// address, which the app tries before http://."
+    "description": "Under Connection settings (connectionOptions) on the connect screen, after connectionOptionsFor, while the address was typed without http:// or https://: the settings are those of the https:// address, which the app tries before http://."
   },
   "newTaskSetInTitle": "Задано в назві",
   "@newTaskSetInTitle": {
