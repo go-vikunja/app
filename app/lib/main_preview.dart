@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:vikunja_mobile/bootstrap/bootstrap.dart';
 import 'package:vikunja_mobile/core/auth/auth_providers.dart';
@@ -6,6 +7,9 @@ import 'package:vikunja_mobile/core/auth/web_authenticator.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized().ensureSemantics();
+  final font = FontLoader('Roboto')
+    ..addFont(rootBundle.load('preview/Roboto-Regular.ttf'));
+  await font.load();
   await bootstrap(
     overrides: [
       webAuthenticatorProvider.overrideWithValue(const _PreviewSignIn()),

@@ -13,7 +13,7 @@
     source tool/ci/lib.sh
     install_flutter
     "$(flutter_sdk_dir)/bin/flutter" precache --web
-    tool/preview/build.sh
+    tool/preview/prepare.sh
     docker compose -f test_servers/docker-compose.yaml pull vikunja
   '';
 

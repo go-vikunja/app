@@ -29,6 +29,7 @@ __pycache__/
 devenv.local.nix
 devenv.local.yaml
 
-# Generated browser database assets
+# Generated browser preview assets
 /app/web/drift_worker.js
 /app/web/sqlite3.wasm
+/app/web/assets/preview/

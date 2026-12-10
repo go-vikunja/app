@@ -3,7 +3,6 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 source tool/ci/lib.sh
-source test_servers/seed/e2e-user.env
 export PATH="$(flutter_sdk_dir)/bin:$PATH"
 cache="$repo_root/.cache/web-preview"
 mkdir -p "$cache"
@@ -32,12 +31,5 @@ if [[ ! -f "$wasm" ]] || ! verify_sha256 "$wasm" "$wasm_sha"; then
 fi
 cp "$wasm" web/sqlite3.wasm
 
-preview_args=(--no-pub --no-web-resources-cdn
-  --target lib/main_preview.dart --dart-define=VIKUNJA_WEB_PREVIEW=true
-  --dart-define="PREVIEW_USER=$E2E_USERNAME" --dart-define="PREVIEW_PASSWORD=$E2E_PASSWORD")
-
-if [[ ${1:-} == --serve ]]; then
-  exec 9>&-
-  exec flutter run -d web-server --release --web-hostname=127.0.0.1 --web-port=8080 "${preview_args[@]}"
-fi
-flutter build web --no-wasm-dry-run "${preview_args[@]}"
+mkdir -p web/assets/preview
+cp "$(flutter_sdk_dir)/engine/src/flutter/txt/third_party/fonts/Roboto-Regular.ttf" web/assets/preview/
