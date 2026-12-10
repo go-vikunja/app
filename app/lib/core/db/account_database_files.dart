@@ -1,7 +1,11 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+
+import 'package:vikunja_mobile/core/db/delete_web_database_stub.dart'
+    if (dart.library.js_interop) 'package:vikunja_mobile/core/db/delete_web_database.dart';
 
 /// Where each account's SQLite file and the stored copies of its queued
 /// uploads live, and how they are removed on sign-out.
@@ -48,6 +52,7 @@ final class PathProviderAccountDatabaseFiles implements AccountDatabaseFiles {
 
   @override
   Future<void> deleteFor(String accountId) async {
+    if (kIsWeb) return await deleteWebDatabase('account_$accountId');
     final directory = await _directoryFor(accountId);
     final uploads = Directory(p.join(directory.path, uploadsFolder));
     if (uploads.existsSync()) await uploads.delete(recursive: true);

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:vikunja_mobile/core/activity/activity_notifier.dart';
@@ -156,25 +157,27 @@ AccountDataWiper accountDataWiper(Ref ref) => (accountId) async {
     await ref.read(accountDatabaseFilesProvider).deleteFor(accountId);
   });
   ref.invalidate(accountUploadFilesProvider(accountId));
-  await attempt(
-    'Downloaded attachments',
-    () => ref.read(attachmentDownloadsProvider).purgeAccount(accountId),
-  );
-  await attempt('Images on disk', () async {
-    // The closed instance goes either way: a sign-in again would find it
-    // closed.
-    try {
-      await ref.read(accountImageDiskCacheProvider(accountId)).deleteAll();
-    } finally {
-      ref.invalidate(accountImageDiskCacheProvider(accountId));
-    }
-  });
-  await attempt('Shared copy', () async {
-    // Nothing else deletes it before the next share; it holds only the last
-    // share's files, which may be another account's.
-    final folder = await ref.read(shareCopiesFolderProvider)();
-    if (folder.existsSync()) await folder.delete(recursive: true);
-  });
+  if (!kIsWeb) {
+    await attempt(
+      'Downloaded attachments',
+      () => ref.read(attachmentDownloadsProvider).purgeAccount(accountId),
+    );
+    await attempt('Images on disk', () async {
+      // The closed instance goes either way: a sign-in again would find it
+      // closed.
+      try {
+        await ref.read(accountImageDiskCacheProvider(accountId)).deleteAll();
+      } finally {
+        ref.invalidate(accountImageDiskCacheProvider(accountId));
+      }
+    });
+    await attempt('Shared copy', () async {
+      // Nothing else deletes it before the next share; it holds only the last
+      // share's files, which may be another account's.
+      final folder = await ref.read(shareCopiesFolderProvider)();
+      if (folder.existsSync()) await folder.delete(recursive: true);
+    });
+  }
   if (failed case (final error, final stackTrace)?) {
     Error.throwWithStackTrace(error, stackTrace);
   }
@@ -215,8 +218,10 @@ AccountDeletions accountDeletions(Ref ref) => AccountDeletions(
         ref.read(accountRegistryProvider),
       );
     } finally {
-      final root = await ref.read(imageDiskCacheRootProvider)();
-      await ImageDiskCache.deleteOtherAccounts(root, knownAccountIds);
+      if (!kIsWeb) {
+        final root = await ref.read(imageDiskCacheRootProvider)();
+        await ImageDiskCache.deleteOtherAccounts(root, knownAccountIds);
+      }
     }
   },
 );

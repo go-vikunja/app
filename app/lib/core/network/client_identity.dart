@@ -1,9 +1,8 @@
-import 'dart:io';
-
 import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:vikunja_mobile/core/platform/device_channel.dart';
+import 'package:vikunja_mobile/core/platform/device_platform.dart';
 import 'package:vikunja_mobile/core/storage/preferences_store.dart';
 
 final _log = Logger('ClientIdentity');
@@ -21,20 +20,20 @@ final class ClientIdentity {
     return ClientIdentity(
       appVersion: packageInfo.version,
       buildNumber: packageInfo.buildNumber,
-      platform: Platform.operatingSystem,
+      platform: DevicePlatform.operatingSystem,
       osVersion: await _loadOsVersion(preferences ?? SharedPreferencesStore()),
     );
   }
 
   static Future<String> _loadOsVersion(PreferencesStore preferences) async {
-    if (Platform.isAndroid) {
+    if (DevicePlatform.isAndroid) {
       // dart:io reports the Linux kernel version on Android.
       return await loadAndroidVersion(
         fromChannel: () => deviceChannel.invokeMethod<String>('osVersion'),
         preferences: preferences,
       );
     }
-    return extractOsVersion(Platform.operatingSystemVersion);
+    return extractOsVersion(DevicePlatform.operatingSystemVersion);
   }
 
   final String appVersion;

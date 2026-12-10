@@ -21,3 +21,15 @@ test_servers/tls/generated/
 
 # Python bytecode from tool/ scripts
 __pycache__/
+
+# Local devenv state
+.devenv/
+.devenv.flake.nix
+.direnv/
+devenv.local.nix
+devenv.local.yaml
+
+# Generated browser preview assets
+/app/web/drift_worker.js
+/app/web/sqlite3.wasm
+/app/web/assets/preview/

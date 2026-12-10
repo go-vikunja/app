@@ -79,13 +79,25 @@ x-vikunja-env: &vikunja-env
 # API base URL. localhost works for the host, the iOS simulator (shares the
 # host's network) and the Android emulator with `adb reverse`.
 services:
-  vikunja:
+  vikunja: &vikunja
     image: ${VIKUNJA_APP_TEST_VIKUNJA_IMAGE:-vikunja/vikunja:2.8.0@sha256:35d937baf3b5d5803bed6b9e11d007448b7b536df9e4346dc35551e1072636c3}
     environment:
       <<: *vikunja-env
       VIKUNJA_SERVICE_PUBLICURL: http://localhost:34527/
     tmpfs: ["/tmp:mode=1777"]
     ports: ["127.0.0.1:34527:3456"]
+
+  preview:
+    <<: *vikunja
+    profiles: [preview]
+    user: "${PREVIEW_USER_ID:-1000:1000}"
+    ports: ["127.0.0.1:34526:3456"]
+    volumes: ["${DEVENV_STATE:-.}/preview-api:/data"]
+    environment:
+      <<: *vikunja-env
+      VIKUNJA_SERVICE_PUBLICURL: "${PREVIEW_ORIGIN:-http://localhost:8080}/"
+      VIKUNJA_DATABASE_PATH: "/data/vikunja.db?_txlock=immediate&_busy_timeout=30000&_x="
+      VIKUNJA_FILES_BASEPATH: /data/files
 
   # Opt-in TLS servers for the connection-profile checks (test_servers/tls/
   # README.md). They start only with `--profile tls`, so CI, a plain `up -d`

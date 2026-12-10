@@ -61,7 +61,7 @@ final class ShareIntentSourceProvider
   }
 }
 
-String _$shareIntentSourceHash() => r'd96bb24d2de4bbae3bd5887203e736916afdcd59';
+String _$shareIntentSourceHash() => r'd8fcc7bde84a873e6d5fff63a97270e1cc57e24e';
 
 /// Takes the location out of shared photos and videos; only Android takes
 /// shares so far.

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <base href="$FLUTTER_BASE_HREF">
+  <link rel="icon" href="assets/assets/branding/logo.png">
+  <title>Vikunja</title>
+</head>
+<body>
+  <script>
+    // Keep debug module downloads within the preview port's connection limit.
+    document.addEventListener('load', function limitDebugRequests(event) {
+      if (!(event.target instanceof HTMLScriptElement)) return;
+      const config = window.$dartLoader?.loadConfig;
+      if (config) {
+        config.maxRequestPoolSize = 8;
+        document.removeEventListener('load', limitDebugRequests, true);
+      }
+    }, true);
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

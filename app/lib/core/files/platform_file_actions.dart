@@ -5,6 +5,7 @@ import 'package:logging/logging.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:vikunja_mobile/core/files/file_actions.dart';
 import 'package:vikunja_mobile/core/platform/app_round_trips.dart';
+import 'package:vikunja_mobile/core/platform/device_platform.dart';
 import 'package:vikunja_mobile/core/security/app_excursions.dart';
 
 final _log = Logger('FileActions');
@@ -19,7 +20,7 @@ final class PlatformFileActions implements FileActions {
     bool? android,
     Future<ShareResult> Function(ShareParams params)? share,
     this._excursions,
-  }) : _android = android ?? Platform.isAndroid,
+  }) : _android = android ?? DevicePlatform.isAndroid,
        _share = share ?? SharePlus.instance.share;
 
   static const channelName = 'io.vikunja.app/files';

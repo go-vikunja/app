@@ -55,7 +55,7 @@ final class WidgetsSupportedProvider
   }
 }
 
-String _$widgetsSupportedHash() => r'b8191f75fbb53da69d539809f95e8f15b8f09709';
+String _$widgetsSupportedHash() => r'77a28e23d08c58d099e3e2f23b013ef23f6df148';
 
 @ProviderFor(widgetHost)
 final widgetHostProvider = WidgetHostProvider._();

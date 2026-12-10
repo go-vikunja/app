@@ -69,6 +69,14 @@ tool/check_format.sh                  # format check as in CI; --fix formats in 
 tool/check_pure_dart_packages.sh      # packages/*/lib must not depend on Flutter (needs jq)
 ```
 
+### Zweigwerk web preview
+
+Start the workspace processes with `devenv up -d` and open port **8080** in Zweigwerk’s preview browser. On the first visit, choose **Continue** with the prefilled server address, then **Continue to sign-in**. The preview signs in to the workspace’s test account and syncs its sample projects and tasks.
+
+The `web-preview` process runs Flutter’s web server in debug mode on port 8080 and forwards `/api/` requests to the local Vikunja server. With the preview open, saving Dart files in the app, package, or plugin `lib/` directories triggers a hot reload and preserves widget state. Restart `web-preview` from the Processes panel and reload the page for changes to startup code, dependencies, or the database worker. The `preview-api` process keeps demo data under `$DEVENV_STATE/preview-api` across restarts. Device integrations such as biometric unlock, the WebView description editor, home-screen widgets, and background notifications require a mobile build.
+
+`devenv tasks run factory:setup` prepares the pinned Flutter SDK, locked packages, browser database assets, and server image. To refresh snapshots when the preview tooling changes, add `tool/preview/**`, `tool/ci/lib.sh`, `tool/ci/pins.sh`, `app/tool/drift_worker.dart`, and `test_servers/seed/**` to the project’s additional watch patterns.
+
 ### Generated code
 
 The generated `*.g.dart` files are committed. CI regenerates them and fails when they differ from the committed ones. After you change annotated providers or Drift tables and DAOs, run:

@@ -1,11 +1,11 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:vikunja_mobile/core/platform/device_channel.dart';
+import 'package:vikunja_mobile/core/platform/device_platform.dart';
 
 part 'boot_clock.g.dart';
 
@@ -23,7 +23,8 @@ abstract interface class BootClock {
 
 final class PlatformBootClock implements BootClock {
   new({this._channel = deviceChannel, bool? supported})
-    : _supported = supported ?? (Platform.isAndroid || Platform.isIOS);
+    : _supported =
+          supported ?? (DevicePlatform.isAndroid || DevicePlatform.isIOS);
 
   /// The app lock keeps the app covered while it waits.
   static const timeLimit = Duration(seconds: 2);

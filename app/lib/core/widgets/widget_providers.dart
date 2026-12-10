@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart'
@@ -12,6 +11,7 @@ import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/core/links/widget_link_key.dart';
 import 'package:vikunja_mobile/core/network/client_identity.dart';
 import 'package:vikunja_mobile/core/notifications/local_notification_gateway_provider.dart';
+import 'package:vikunja_mobile/core/platform/device_platform.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/security/privacy_providers.dart';
 import 'package:vikunja_mobile/core/settings/appearance_settings.dart';
@@ -37,9 +37,11 @@ final _log = Logger('Widgets');
 /// app then offers no widgets and writes no widget files.
 @Riverpod(keepAlive: true)
 bool widgetsSupported(Ref ref) =>
-    !Platform.isIOS || widgetsSupportedOn(Platform.operatingSystemVersion);
+    !kIsWeb &&
+    (!DevicePlatform.isIOS ||
+        widgetsSupportedOn(DevicePlatform.operatingSystemVersion));
 
-/// [iosVersion] as `Platform.operatingSystemVersion` reports it; one that
+/// [iosVersion] as `DevicePlatform.operatingSystemVersion` reports it; one that
 /// cannot be read counts as supported.
 @visibleForTesting
 bool widgetsSupportedOn(String iosVersion) {

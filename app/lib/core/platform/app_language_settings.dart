@@ -1,10 +1,9 @@
-import 'dart:io';
-
 import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:vikunja_mobile/core/platform/app_round_trips.dart';
 import 'package:vikunja_mobile/core/platform/device_channel.dart';
+import 'package:vikunja_mobile/core/platform/device_platform.dart';
 import 'package:vikunja_mobile/core/security/app_excursions.dart';
 
 part 'app_language_settings.g.dart';
@@ -28,8 +27,8 @@ final class PlatformAppLanguageSettings implements AppLanguageSettings {
     this._channel = deviceChannel,
     bool? android,
     bool? ios,
-  }) : _android = android ?? Platform.isAndroid,
-       _ios = ios ?? Platform.isIOS;
+  }) : _android = android ?? DevicePlatform.isAndroid,
+       _ios = ios ?? DevicePlatform.isIOS;
 
   final AppExcursions _excursions;
   final MethodChannel _channel;
