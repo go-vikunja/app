@@ -18,7 +18,7 @@ final class ProcessLock {
 
   Future<T> run<T>(Future<T> Function() action) async {
     final abort = web.AbortController();
-    final timer = Timer(giveUpAfter, abort.abort);
+    final timer = Timer(giveUpAfter, () => abort.abort());
     late Future<T> result;
     try {
       await web.window.navigator.locks
@@ -28,7 +28,7 @@ final class ProcessLock {
             ((web.Lock _) {
               timer.cancel();
               result = Future.sync(action);
-              // Keep the lock until the write settles, preserving its Dart error.
+              // Release after the write, preserving its Dart error.
               return result
                   .then<JSAny?>((_) => null, onError: (Object _) => null)
                   .toJS;
