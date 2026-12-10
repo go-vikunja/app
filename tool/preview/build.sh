@@ -13,9 +13,6 @@ flock 9
 
 flutter pub get --enforce-lockfile
 cd app
-flutter build web --no-pub --no-wasm-dry-run --no-web-resources-cdn \
-  --target lib/main_preview.dart --dart-define=VIKUNJA_WEB_PREVIEW=true \
-  --dart-define="PREVIEW_USER=$E2E_USERNAME" --dart-define="PREVIEW_PASSWORD=$E2E_PASSWORD"
 worker_key=$(cat "$repo_root/pubspec.lock" tool/drift_worker.dart "$repo_root/tool/ci/pins.sh" | sha256sum | cut -d' ' -f1)
 worker="$cache/drift_worker-$worker_key.js"
 if [[ ! -f "$worker" ]]; then
@@ -23,7 +20,7 @@ if [[ ! -f "$worker" ]]; then
     tool/drift_worker.dart -o "$worker.tmp.js"
   mv "$worker.tmp.js" "$worker"
 fi
-cp "$worker" build/web/drift_worker.js
+cp "$worker" web/drift_worker.js
 
 # Match the sqlite3 package in pubspec.lock.
 wasm_sha=fbcd2e8214f9231ea961e1b7706a22dd1194cfbfe6f26f13841b5aa7a0be1a1f
@@ -33,4 +30,14 @@ if [[ ! -f "$wasm" ]] || ! verify_sha256 "$wasm" "$wasm_sha"; then
   verify_sha256 "$wasm.tmp" "$wasm_sha"
   mv "$wasm.tmp" "$wasm"
 fi
-cp "$wasm" build/web/sqlite3.wasm
+cp "$wasm" web/sqlite3.wasm
+
+preview_args=(--no-pub --no-web-resources-cdn
+  --target lib/main_preview.dart --dart-define=VIKUNJA_WEB_PREVIEW=true
+  --dart-define="PREVIEW_USER=$E2E_USERNAME" --dart-define="PREVIEW_PASSWORD=$E2E_PASSWORD")
+
+if [[ ${1:-} == --serve ]]; then
+  exec 9>&-
+  exec flutter run -d web-server --release --web-hostname=127.0.0.1 --web-port=8080 "${preview_args[@]}"
+fi
+flutter build web --no-wasm-dry-run "${preview_args[@]}"

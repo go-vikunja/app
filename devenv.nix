@@ -1,6 +1,6 @@
 { pkgs, ... }:
 {
-  packages = with pkgs; [ caddy flock jq python3 ];
+  packages = with pkgs; [ flock jq python3 ];
 
   enterShell = ''
     source "$DEVENV_ROOT/tool/ci/lib.sh"
