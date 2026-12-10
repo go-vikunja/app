@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:vikunja_mobile/core/db/account_database_files.dart';
 import 'package:vikunja_mobile/core/platform/device_channel.dart';
+import 'package:vikunja_mobile/core/platform/device_platform.dart';
 import 'package:vikunja_widgets/vikunja_widgets.dart';
 
 final _log = Logger('BackupExclusion');
@@ -19,7 +20,7 @@ abstract interface class BackupExclusion {
 
 final class PlatformBackupExclusion implements BackupExclusion {
   new({this._channel = deviceChannel, bool? ios})
-    : _ios = ios ?? Platform.isIOS;
+    : _ios = ios ?? DevicePlatform.isIOS;
 
   final MethodChannel _channel;
   final bool _ios;

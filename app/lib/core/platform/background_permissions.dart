@@ -1,10 +1,9 @@
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:vikunja_mobile/core/platform/device_channel.dart';
+import 'package:vikunja_mobile/core/platform/device_platform.dart';
 
 part 'background_permissions.g.dart';
 
@@ -88,7 +87,7 @@ abstract interface class BackgroundPermissions {
 /// Android and iOS apps has.
 final class PlatformBackgroundPermissions implements BackgroundPermissions {
   new({this._channel = deviceChannel, bool? mobile})
-    : _mobile = mobile ?? (Platform.isAndroid || Platform.isIOS);
+    : _mobile = mobile ?? (DevicePlatform.isAndroid || DevicePlatform.isIOS);
 
   final MethodChannel _channel;
   final bool _mobile;

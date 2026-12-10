@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +6,7 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:vikunja_mobile/core/platform/device_channel.dart';
+import 'package:vikunja_mobile/core/platform/device_platform.dart';
 import 'package:vikunja_mobile/core/settings/appearance_settings.dart';
 
 part 'launch_theme.g.dart';
@@ -22,7 +22,7 @@ abstract interface class LaunchTheme {
 
 final class PlatformLaunchTheme implements LaunchTheme {
   new({this._channel = deviceChannel, bool? android})
-    : _android = android ?? Platform.isAndroid;
+    : _android = android ?? DevicePlatform.isAndroid;
 
   final MethodChannel _channel;
   final bool _android;

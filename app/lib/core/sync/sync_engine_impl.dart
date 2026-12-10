@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io' show pid;
 import 'dart:math';
 
 import 'package:logging/logging.dart';
@@ -7,6 +6,7 @@ import 'package:vikunja_api/vikunja_api.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/core/db/app_database.dart';
 import 'package:vikunja_mobile/core/db/chunks.dart';
+import 'package:vikunja_mobile/core/platform/device_platform.dart';
 import 'package:vikunja_mobile/core/repositories/local/local_list_preferences.dart';
 import 'package:vikunja_mobile/core/settings/current_user_store.dart';
 import 'package:vikunja_mobile/core/sync/archived_projects.dart';
@@ -83,7 +83,7 @@ final class DefaultSyncEngine implements SyncEngine {
        _currentUser = _currentUserOf(currentUserWithProfile, currentUser),
        _now = now ?? DateTime.now,
        _delay = delay ?? Future<void>.delayed,
-       _process = processId ?? pid {
+       _process = processId ?? DevicePlatform.processId {
     if (perPage < 1) throw ArgumentError.value(perPage, 'perPage');
     _ready = _restore();
   }

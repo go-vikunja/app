@@ -1,8 +1,7 @@
-import 'dart:io';
-
 import 'package:flutter/services.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:vikunja_mobile/core/platform/device_channel.dart';
+import 'package:vikunja_mobile/core/platform/device_platform.dart';
 
 part 'app_backgrounding.g.dart';
 
@@ -20,7 +19,7 @@ abstract interface class AppBackgrounding {
 
 final class PlatformAppBackgrounding implements AppBackgrounding {
   new({this._channel = deviceChannel, bool? android})
-    : _android = android ?? Platform.isAndroid;
+    : _android = android ?? DevicePlatform.isAndroid;
 
   final MethodChannel _channel;
   final bool _android;

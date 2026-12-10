@@ -1,7 +1,6 @@
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:vikunja_mobile/core/platform/device_platform.dart';
 import 'package:vikunja_mobile/core/platform/location_removal.dart';
 import 'package:vikunja_mobile/core/share/channel_share_intent_source.dart';
 import 'package:vikunja_mobile/core/share/share_intent_source.dart';
@@ -12,7 +11,7 @@ part 'share_providers.g.dart';
 /// and has none until then.
 @Riverpod(keepAlive: true)
 ShareIntentSource shareIntentSource(Ref ref) {
-  if (!Platform.isAndroid) return const NoShareIntentSource();
+  if (!DevicePlatform.isAndroid) return const NoShareIntentSource();
   final source = ChannelShareIntentSource();
   ref.onDispose(source.dispose);
   return source;

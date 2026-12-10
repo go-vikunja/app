@@ -1,9 +1,9 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:logging/logging.dart';
 import 'package:vikunja_mobile/core/network/client_identity.dart';
 import 'package:vikunja_mobile/core/notifications/local_notification_gateway_provider.dart';
+import 'package:vikunja_mobile/core/platform/device_platform.dart';
 import 'package:vikunja_mobile/core/storage/preferences_store.dart';
 import 'package:vikunja_mobile/l10n/generated/app_localizations.dart';
 
@@ -43,7 +43,7 @@ Future<StartValues> loadStartValues({
       () => ClientIdentity(
         appVersion: '',
         buildNumber: '',
-        platform: Platform.operatingSystem,
+        platform: DevicePlatform.operatingSystem,
         osVersion: '',
       ),
     ),

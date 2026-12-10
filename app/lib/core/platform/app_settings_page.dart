@@ -1,10 +1,9 @@
-import 'dart:io';
-
 import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:vikunja_mobile/core/platform/app_round_trips.dart';
 import 'package:vikunja_mobile/core/platform/device_channel.dart';
+import 'package:vikunja_mobile/core/platform/device_platform.dart';
 import 'package:vikunja_mobile/core/security/app_excursions.dart';
 
 part 'app_settings_page.g.dart';
@@ -22,7 +21,7 @@ abstract interface class AppSettingsPage {
 
 final class PlatformAppSettingsPage implements AppSettingsPage {
   new({required this._excursions, this._channel = deviceChannel, bool? mobile})
-    : _mobile = mobile ?? (Platform.isAndroid || Platform.isIOS);
+    : _mobile = mobile ?? (DevicePlatform.isAndroid || DevicePlatform.isIOS);
 
   final AppExcursions _excursions;
   final MethodChannel _channel;

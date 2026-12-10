@@ -1,9 +1,8 @@
-import 'dart:io' show Platform;
-
 import 'package:flutter/foundation.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:vikunja_logic/vikunja_logic.dart' show filterLocation;
 import 'package:vikunja_mobile/core/filters/filter_zone.dart';
+import 'package:vikunja_mobile/core/platform/device_platform.dart';
 
 @immutable
 final class TimeZoneChoice {
@@ -58,7 +57,8 @@ List<String> deviceTimeZoneSuggestions(String current) {
   return suggestedTimeZones(
     current: current,
     sameAsDevice: zonesWithDeviceOffsets(),
-    envZone: filterLocation(Platform.environment['TZ']?.trim() ?? '')?.name,
+    envZone: filterLocation(DevicePlatform.environment['TZ']?.trim() ?? '')
+        ?.name,
   );
 }
 
