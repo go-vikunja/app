@@ -63,4 +63,4 @@ final class DraftStoreProvider
   }
 }
 
-String _$draftStoreHash() => r'68cd6049f425806d7b4d7c2eede3f14f6d53dd34';
+String _$draftStoreHash() => r'6a5ba6199495a3fe02ced3cda9b1194278bb90ef';

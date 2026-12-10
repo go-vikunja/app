@@ -40,7 +40,7 @@ final class NotificationsOnboardingProvider
 }
 
 String _$notificationsOnboardingHash() =>
-    r'905ee2ef38d26dd90d111b8fd6fc89303bb68438';
+    r'e17620c4a7830999656576051b9478dfb6d55827';
 
 /// Whether the permission setup has been shown on this device. The router
 /// sends a signed-in, synced account to it until [markDone].
