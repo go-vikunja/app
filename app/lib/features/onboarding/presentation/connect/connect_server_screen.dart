@@ -58,6 +58,8 @@ class _ConnectServerScreenState extends ConsumerState<ConnectServerScreen> {
   final GlobalKey _keepingKey = GlobalKey();
   ConnectServerState? _revealedState;
   final _address = TextEditingController();
+  static const _workspacePreview = bool.fromEnvironment('VIKUNJA_WEB_PREVIEW');
+
   final _addressFocus = FocusNode();
   Timer? _tapHold;
   var _holdingTaps = false;
@@ -73,7 +75,7 @@ class _ConnectServerScreenState extends ConsumerState<ConnectServerScreen> {
   @override
   void initState() {
     super.initState();
-    if (!widget.adding) _fillInPreviousServer();
+    if (!widget.adding) _fillInInitialServer();
     _address.addListener(_onAddressEdited);
     // The shell keeps the sign-in state, so a failure of the active
     // account's "Sign in again" would otherwise show on the new server's
@@ -94,8 +96,10 @@ class _ConnectServerScreenState extends ConsumerState<ConnectServerScreen> {
 
   /// Before the address listener is added, as initState allows no
   /// setState.
-  void _fillInPreviousServer() {
-    final server = ref.read(previousAppProvider).value?.record?.server;
+  void _fillInInitialServer() {
+    final server = _workspacePreview
+        ? Uri.parse(Uri.base.origin)
+        : ref.read(previousAppProvider).value?.record?.server;
     if (server == null || _address.text.isNotEmpty) return;
     _address.text = '$server';
     _typedWithoutScheme = typedWithoutScheme(_address.text);
@@ -272,9 +276,7 @@ class _ConnectServerScreenState extends ConsumerState<ConnectServerScreen> {
   }
 
   void _tryDemo() {
-    _address.text = const bool.fromEnvironment('VIKUNJA_WEB_PREVIEW')
-        ? Uri.base.origin
-        : publicDemoAddress;
+    _address.text = publicDemoAddress;
     _submit(forPendingShare: false);
   }
 
@@ -684,10 +686,11 @@ class _ConnectServerScreenState extends ConsumerState<ConnectServerScreen> {
                               .cancelKeepingSession,
                         ),
                       const SizedBox(height: 8),
-                      TextButton(
-                        onPressed: busy ? null : _tryDemo,
-                        child: Text(l10n.connectTryDemo),
-                      ),
+                      if (!_workspacePreview)
+                        TextButton(
+                          onPressed: busy ? null : _tryDemo,
+                          child: Text(l10n.connectTryDemo),
+                        ),
                       TextButton.icon(
                         onPressed: busy
                             ? null
