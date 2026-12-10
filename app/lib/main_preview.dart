@@ -31,8 +31,8 @@ final class _PreviewSignIn implements WebAuthenticator {
       final login = await dio.post<Map<String, dynamic>>(
         '/api/v1/login',
         data: {
-          'username': const String.fromEnvironment('PREVIEW_USER'),
-          'password': const String.fromEnvironment('PREVIEW_PASSWORD'),
+          'username': const String.fromEnvironment('E2E_USERNAME'),
+          'password': const String.fromEnvironment('E2E_PASSWORD'),
         },
       );
       final token = login.data!['token'] as String;
