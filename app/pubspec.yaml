@@ -70,6 +70,7 @@ dependencies:
     path: ../plugins/vikunja_storage_flush
   vikunja_widgets:
     path: ../plugins/vikunja_widgets
+  web: ^1.1.1
   webview_flutter: ^4.14.1
   webview_flutter_android: ^4.14.1
   # Held at the version the iOS build was tested with; the newer ones, reviewed
