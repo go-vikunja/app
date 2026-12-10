@@ -3,7 +3,8 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 source tool/ci/lib.sh
-export PATH="$(flutter_sdk_dir)/bin:$PATH"
+sdk=$(flutter_sdk_dir)
+export PATH="$sdk/bin:$PATH"
 cache="$repo_root/.cache/web-preview"
 mkdir -p "$cache"
 # A manual snapshot run can overlap a preview restart.
@@ -32,4 +33,4 @@ fi
 cp "$wasm" web/sqlite3.wasm
 
 mkdir -p web/assets/preview
-cp "$(flutter_sdk_dir)/engine/src/flutter/txt/third_party/fonts/Roboto-Regular.ttf" web/assets/preview/
+cp "$sdk/engine/src/flutter/txt/third_party/fonts/Roboto-Regular.ttf" web/assets/preview/
