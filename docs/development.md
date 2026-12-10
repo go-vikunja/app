@@ -73,7 +73,7 @@ tool/check_pure_dart_packages.sh      # packages/*/lib must not depend on Flutte
 
 Start the workspace processes with `devenv up -d` and open port **8080** in Zweigwerk’s preview browser. On the first visit, choose **Continue** with the prefilled server address, then **Continue to sign-in**. The preview signs in to the workspace’s test account and syncs its sample projects and tasks.
 
-The `web-preview` process compiles the Flutter client and serves it alongside the local API at the same origin. Restart it with `devenv processes restart web-preview` after editing Dart code. The `preview-api` process keeps demo data under `$DEVENV_STATE/preview-api` across restarts. Device integrations such as biometric unlock, the WebView description editor, home-screen widgets, and background notifications require a mobile build.
+The `web-preview` process runs Flutter’s built-in web server. It serves the release build on port 8080 and forwards `/api/` requests to the local Vikunja server. Restart it with `devenv processes restart web-preview` after editing Dart code. The `preview-api` process keeps demo data under `$DEVENV_STATE/preview-api` across restarts. Device integrations such as biometric unlock, the WebView description editor, home-screen widgets, and background notifications require a mobile build.
 
 `devenv tasks run factory:setup` prepares the pinned Flutter SDK, locked packages, browser build, and server image. To refresh snapshots when the preview tooling changes, add `tool/preview/**`, `tool/ci/lib.sh`, `tool/ci/pins.sh`, `app/tool/drift_worker.dart`, and `test_servers/seed/**` to the project’s additional watch patterns.
 
