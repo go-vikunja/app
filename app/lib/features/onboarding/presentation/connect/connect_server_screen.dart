@@ -272,7 +272,9 @@ class _ConnectServerScreenState extends ConsumerState<ConnectServerScreen> {
   }
 
   void _tryDemo() {
-    _address.text = publicDemoAddress;
+    _address.text = const bool.fromEnvironment('VIKUNJA_WEB_PREVIEW')
+        ? Uri.base.origin
+        : publicDemoAddress;
     _submit(forPendingShare: false);
   }
 

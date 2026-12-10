@@ -1,6 +1,7 @@
 import 'dart:isolate';
 import 'dart:ui' show IsolateNameServer;
 
+import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 
 final _log = Logger('BackgroundRunnerChannel');
@@ -41,6 +42,7 @@ final class BackgroundRunnerChannel {
 
   /// Sign-out, before the account's database is closed for deletion.
   static void release(String accountId) {
+    if (kIsWeb) return;
     for (var index = 0; index < _slots; index++) {
       IsolateNameServer.lookupPortByName(_slot(index))?.send(accountId);
     }
