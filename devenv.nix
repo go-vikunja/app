@@ -46,7 +46,7 @@ in
       cd app
       exec dart ../tool/preview/hot_reload.dart run -d web-server --debug --machine --no-dds --no-devtools \
         --web-hostname=127.0.0.1 --web-port=8080 --no-pub --no-web-resources-cdn \
-        --target lib/main_preview.dart --dart-define=VIKUNJA_WEB_PREVIEW=true \
+        --target lib/bootstrap/main_preview.dart --dart-define=VIKUNJA_WEB_PREVIEW=true \
         --dart-define-from-file=../test_servers/seed/e2e-user.env
     '';
     ready.http.get.port = 8080;
