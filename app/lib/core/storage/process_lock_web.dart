@@ -18,7 +18,7 @@ final class ProcessLock {
 
   Future<T> run<T>(Future<T> Function() action) async {
     final abort = web.AbortController();
-    final timer = Timer(giveUpAfter, () => abort.abort());
+    final timer = Timer(giveUpAfter, () => abort.abort('Lock timeout'.toJS));
     late Future<T> result;
     try {
       await web.window.navigator.locks
