@@ -8,8 +8,8 @@ import 'package:vikunja_mobile/core/network/platform_http_native.dart'
     if (dart.library.js_interop) 'package:vikunja_mobile/core/network/platform_http_web.dart';
 import 'package:vikunja_mobile/core/network/request_log_interceptor.dart';
 
-export 'platform_http_native.dart'
-    if (dart.library.js_interop) 'platform_http_web.dart';
+export 'package:vikunja_mobile/core/network/platform_http_native.dart'
+    if (dart.library.js_interop) 'package:vikunja_mobile/core/network/platform_http_web.dart';
 
 const defaultConnectTimeout = Duration(seconds: 10);
 
