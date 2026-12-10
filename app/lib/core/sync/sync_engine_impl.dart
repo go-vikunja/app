@@ -1001,7 +1001,7 @@ final class DefaultSyncEngine implements SyncEngine {
 
   String _newRunId() {
     final time = _now().toUtc().millisecondsSinceEpoch.toRadixString(36);
-    final nonce = _random.nextInt(1 << 32).toRadixString(36);
+    final nonce = _random.nextInt(0x100000000).toRadixString(36);
     return '$time-$nonce';
   }
 }
