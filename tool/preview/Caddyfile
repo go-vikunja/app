@@ -1,0 +1,20 @@
+{
+	admin off
+	auto_https off
+}
+
+:8080 {
+	bind 127.0.0.1
+	handle /api/* {
+		reverse_proxy 127.0.0.1:34526 {
+			header_up -Cookie
+			header_down -Set-Cookie
+		}
+	}
+	handle {
+		root * app/build/web
+		header Cache-Control "no-cache"
+		header Content-Security-Policy "connect-src 'self' blob:"
+		file_server
+	}
+}
