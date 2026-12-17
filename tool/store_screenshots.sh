@@ -17,7 +17,7 @@
 # --no-wait takes the named motifs at once, for a device that already shows
 # them. Only emulators and booted simulators, never a physical device.
 # --automated waits for app/test/store_screenshots.dart on a fresh device.
-# Needs adb or xcrun simctl, and ImageMagick to drop the alpha channel.
+# Manual capture needs ImageMagick 7. Automated runs use tool/ci/store_png.dart.
 # Must run on macOS's bash 3.2.
 set -euo pipefail
 

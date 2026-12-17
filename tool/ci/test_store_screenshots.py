@@ -196,6 +196,39 @@ class StoreScreenshotsTest(unittest.TestCase):
         self.assertEqual(result.stdout.count('3/8 kanban: open the project Work (Arbeit) in its Kanban view'), 2)
         self.assertEqual(sorted(os.listdir(os.path.join(self.repo, SHOTS))), ['02-project-list.png'])
 
+    def test_automated_ios_acknowledges_only_a_saved_frame(self):
+        udid = '00000000-0000-0000-0000-000000000001'
+        bindir = os.path.join(self.tmp, 'bin')
+        support = os.path.join(self.state, 'Library/Application Support')
+        os.makedirs(support)
+        for name, body in [('xcrun', """
+case "$2 $3" in
+  'list devices') echo 'iPhone (00000000-0000-0000-0000-000000000001) (Booted)' ;;
+  'get_app_container '*) echo "$FAKE_STATE" ;;
+  'status_bar '*) echo "$*" >>"$FAKE_STATE/status" ;;
+  'io '*) echo frame >"$7" ;;
+esac
+"""), ('store-png', """
+cp "$1" "$2"
+echo '1320x2868 same'
+"""), ('sleep', 'exit 0')]:
+            path = os.path.join(bindir, name)
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write('#!/bin/sh\n' + body)
+            os.chmod(path, 0o755)
+        self.env.update(STORE_PNG='store-png', STORE_SCREENSHOT_ROOT=self.tmp)
+        for motif in ('overview', 'project-list'):
+            open(os.path.join(support, f'en-US-{motif}'), 'w').close()
+        result = self.run_script('--automated', 'ios', udid, 'en-US', 'phone', 'overview', 'project-list')
+        self.assertIn('duplicate screen', result.stderr)
+        self.assertEqual(os.listdir(support), ['en-US-project-list'])
+        self.assertEqual(os.listdir(os.path.join(self.tmp, 'fastlane/screenshots/en-US')),
+                         ['01-overview-1320x2868.png'])
+        with open(os.path.join(self.state, 'status'), encoding='utf-8') as f:
+            status = f.read()
+        self.assertIn('--time 9:41', status)
+        self.assertTrue(status.endswith(' clear\n'))
+
     def test_the_list_names_the_motifs(self):
         result = self.run_script('--list')
         self.assertEqual(result.returncode, 0, result.stderr)

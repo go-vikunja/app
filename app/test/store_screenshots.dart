@@ -121,6 +121,8 @@ Future<void> _session(WidgetTester tester, String locale, bool live) async {
   final tablet = WindowLayout(size).twoPane;
   if (live) await tester.binding.setSurfaceSize(size);
   useLocale(tester, language);
+  tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+  addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
   useDevice24HourClock(tester);
   final auth = AuthFakes();
   await auth.seedAccount(
@@ -227,7 +229,6 @@ Future<void> _session(WidgetTester tester, String locale, bool live) async {
     await capture('upcoming');
     await go(AppRoutes.overview);
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
-    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     await tester.pumpAndSettle();
     final context = tester.element(taskRowOf(dishwasher).first);
     expect(Theme.of(context).brightness, Brightness.dark);
