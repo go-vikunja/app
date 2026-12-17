@@ -235,7 +235,7 @@ jobs:
 
   contract:
     needs: changes
-    if: github.event_name != 'schedule' && needs.changes.outputs.contract == 'true'
+    if: github.event_name != 'schedule' && needs.changes.outputs.contract != 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -271,7 +271,7 @@ jobs:
 
   android:
     needs: changes
-    if: github.event_name != 'schedule' && needs.changes.outputs.android == 'true'
+    if: github.event_name != 'schedule' && needs.changes.outputs.android != 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
@@ -328,7 +328,7 @@ jobs:
   # The image of Xcode 27, the Xcode of the iOS releases (decision log: Releases).
   ios:
     needs: changes
-    if: github.event_name != 'schedule' && needs.changes.outputs.ios == 'true' && (github.repository == 'go-vikunja/app' || vars.VIKUNJA_APP_IOS_JOB == 'true')
+    if: github.event_name != 'schedule' && needs.changes.outputs.ios != 'false' && (github.repository == 'go-vikunja/app' || vars.VIKUNJA_APP_IOS_JOB == 'true')
     runs-on: xcode-27
     timeout-minutes: 45
     permissions:

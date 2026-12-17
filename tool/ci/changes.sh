@@ -9,15 +9,13 @@ select_checks() {
         android=true ;;
       app/ios/* | plugins/*/ios/* | tool/ci/ios.sh | tool/ci/ios_notices.py | tool/ci/required_reason_apis.py)
         ios=true ;;
-      app/test/contract/* | test_servers/* | tool/ci/contract.sh | tool/wait_for_test_servers.sh)
-        contract=true ;;
-      pubspec.* | */pubspec.* | tool/ci/lib.sh | tool/ci/pins.sh)
+      pubspec.* | */pubspec.* | tool/ci/lib.sh | tool/ci/pins.sh | app/lib/core/* | app/l10n.yaml)
         android=true ios=true contract=true ;;
-      app/assets/* | app/l10n.yaml | app/lib/main.dart | app/lib/bootstrap/* | app/lib/core/* | plugins/*)
+      LICENSE | NOTICE.md | app/assets/* | app/lib/main.dart | app/lib/bootstrap/* | plugins/*)
         android=true ios=true ;;
-    esac
-    case "$path" in
-      packages/* | app/lib/core/* | app/lib/features/*/application/* | app/lib/features/*/data/* | app/lib/features/*/domain/* | app/test/helpers/*)
+      app/test/contract/* | test_servers/* | tool/ci/contract.sh | tool/wait_for_test_servers.sh | \
+      packages/* | app/test/helpers/* | app/lib/l10n/arb/app_en.arb | \
+      app/lib/features/*/application/* | app/lib/features/*/data/* | app/lib/features/*/domain/*)
         contract=true ;;
     esac
   done

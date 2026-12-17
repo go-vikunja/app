@@ -383,7 +383,7 @@ class GitHubWorkflowsTest(unittest.TestCase):
                     self.assertNotIn('if', job)
                 elif name in ('ios', 'android', 'contract'):
                     self.assertEqual(job['needs'], 'changes')
-                    expected = f"{NOT_SCHEDULED} && needs.changes.outputs.{name} == 'true'"
+                    expected = f"{NOT_SCHEDULED} && needs.changes.outputs.{name} != 'false'"
                     if name == 'ios':
                         expected += f" && ({OFFICIAL} || vars.VIKUNJA_APP_IOS_JOB == 'true')"
                     self.assertEqual(job['if'], expected)
