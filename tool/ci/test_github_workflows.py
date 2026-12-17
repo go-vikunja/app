@@ -500,7 +500,7 @@ class GitHubWorkflowsTest(unittest.TestCase):
         shards = job['strategy']['matrix']['shard']
         self.assertGreater(len(shards), 1)
         self.assertEqual(shards, list(range(1, len(shards) + 1)))
-        run = 'tool/ci/test.sh app "$APP_SHARD" "$APP_SHARDS" 5'
+        run = 'tool/ci/test.sh app "$APP_SHARD" "$APP_SHARDS" 8'
         self.assertEqual(runs(job), [run])
         self.assertEqual(step_running(job, run)['env'],
                          {'APP_SHARD': '${{ matrix.shard }}', 'APP_SHARDS': '${{ strategy.job-total }}'})
