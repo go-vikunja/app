@@ -17,7 +17,7 @@ SERVER_CAPABILITIES = os.path.join(ROOT, 'packages', 'vikunja_domain', 'lib', 's
                                    'server_capabilities.dart')
 
 WORKFLOW_FILES = {'ci.yaml', 'release.yaml', 'upstream.yaml', 'website.yaml', 'server-release.yaml',
-                  'contract-matrix.yaml', 'crowdin.yaml', 'store-listing.yaml'}
+                  'contract-matrix.yaml', 'crowdin.yaml', 'store-listing.yaml', 'store-screenshots.yaml'}
 ALLOWED_ACTIONS = {'actions/checkout', 'actions/cache', 'actions/setup-node', 'actions/upload-artifact',
                    'actions/download-artifact'}
 RUNNERS = {'ubuntu-24.04', 'xcode-27'}
@@ -57,6 +57,7 @@ OUTSIDE_RELEASE_ENVIRONMENT = '${{ ' + ' || '.join(f"secrets.{name} != ''" for n
 # Each job's token: write access only to publish a release and to push the
 # Crowdin branch with its pull request.
 JOB_PERMISSIONS = {'release.yaml: publish': {'contents': 'write'},
+                   'store-screenshots.yaml: pull-request': {'contents': 'write', 'pull-requests': 'write'},
                    'crowdin.yaml: pull-request': {'contents': 'write', 'pull-requests': 'write'}}
 ENVIRONMENTS = {'release.yaml: publish': 'release', 'release.yaml: publish-ios': 'release',
                 'crowdin.yaml: translations': 'crowdin', 'store-listing.yaml: google-play': 'store-listing',
@@ -352,7 +353,12 @@ class GitHubWorkflowsTest(unittest.TestCase):
             if 'uses' in job:
                 continue
             with self.subTest(label):
-                self.assertIn(job.get('runs-on'), RUNNERS)
+                if label == 'store-screenshots.yaml: capture':
+                    self.assertEqual(job['runs-on'], '${{ matrix.runner }}')
+                    self.assertEqual(job['strategy']['matrix'], {'include': [
+                        {'platform': 'ios', 'runner': 'xcode-27'}, {'platform': 'android', 'runner': 'ubuntu-24.04'}]})
+                else:
+                    self.assertIn(job.get('runs-on'), RUNNERS)
                 self.assertIs(type(job.get('timeout-minutes')), int)
                 self.assertGreater(job['timeout-minutes'], 0)
 
@@ -834,6 +840,22 @@ class GitHubWorkflowsTest(unittest.TestCase):
         self.assertEqual(step_running(pull_request, 'tool/ci/crowdin_sync.sh pull-request')['env'],
                          {'GH_TOKEN': '${{ github.token }}'})
         self.assertEqual(self.texts['crowdin.yaml'].count('github.token'), 1)
+
+    def test_screenshot_capture_has_no_write_access(self):
+        workflow = self.workflows['store-screenshots.yaml']
+        self.assertEqual(triggers(workflow), {'workflow_dispatch': None})
+        jobs = workflow['jobs']
+        self.assertEqual(list(jobs), ['capture', 'pull-request'])
+        for job in jobs.values():
+            self.assertEqual(job['if'], OFFICIAL_MAIN)
+            self.assertNotIn('environment', job)
+        capture, pr = jobs.values()
+        self.assertNotIn('github.token', json.dumps(capture))
+        self.assertEqual(kinds(capture), ['actions/checkout', 'run', 'actions/upload-artifact'])
+        self.assertEqual(runs(capture), ['tool/ci/store_capture.sh "$PLATFORM"'])
+        self.assertEqual(pr['needs'], 'capture')
+        self.assertEqual(kinds(pr), ['actions/checkout', 'actions/download-artifact', 'run'])
+        self.assertEqual(step_running(pr, 'tool/ci/store_images.sh')['env'], {'GH_TOKEN': '${{ github.token }}'})
 
     def test_the_store_listing_jobs(self):
         self.assertEqual(self.listing['name'], 'Store listing')
