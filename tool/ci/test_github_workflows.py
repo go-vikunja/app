@@ -39,7 +39,7 @@ REQUIRED_CHECKS = {'checks': {'changes', 'static-checks', 'app-tests', 'package-
                    'android': set(), 'osv': set(), 'ios': set()}
 GATE_RUN = 'tool/ci/needs_succeeded.sh'
 RELEASE_JOBS = ('build', 'build-ios', 'secret-scope', 'publish', 'publish-ios', 'dry-run', 'dry-run-ios')
-# The one cache outside .cache/: the sqlite3 build hook keeps its downloads
+# The sqlite3 build hook keeps its downloads
 # there and takes one again only when it matches its package's SHA-256.
 SQLITE_CACHE_PATH = ['.dart_tool/hooks_runner/shared/sqlite3/build/download-*',
                      '!.dart_tool/hooks_runner/shared/sqlite3/build/download-*/*.tmp']
@@ -536,6 +536,11 @@ class GitHubWorkflowsTest(unittest.TestCase):
                     for path in files:
                         self.assertTrue(os.path.isfile(os.path.join(ROOT, path)), path)
                 paths = [path.strip() for path in step['with']['path'].split('\n') if path.strip()]
+                if paths == ['app/.dart_tool/build/entrypoint']:
+                    self.assertTrue(label.startswith('ci.yaml: static-checks step '))
+                    self.assertEqual(step['if'], "matrix.part == 'generate'")
+                    self.assertNotIn('restore-keys', step['with'])
+                    continue
                 if paths == SQLITE_CACHE_PATH:
                     continue
                 for path in paths:

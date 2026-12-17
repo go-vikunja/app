@@ -101,6 +101,13 @@ jobs:
             !.dart_tool/hooks_runner/shared/sqlite3/build/download-*/*.tmp
           key: sqlite3-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('pubspec.lock') }}
           restore-keys: sqlite3-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-
+      # Keep build_runner's dependency digests, never its generated outputs.
+      - name: Cache compiled builders
+        if: matrix.part == 'generate'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: app/.dart_tool/build/entrypoint
+          key: builders-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tool/ci/pins.sh', 'pubspec.lock', 'app/pubspec.yaml') }}
       - env:
           PART: ${{ matrix.part }}
         run: tool/ci/checks.sh "$PART"
@@ -287,7 +294,7 @@ jobs:
           path: |
             .cache/gradle/caches
             .cache/gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('app/android/app/gradle.lockfile', 'app/android/gradle/wrapper/gradle-wrapper.properties') }}
+          key: gradle-${{ runner.os }}-${{ hashFiles('app/android/app/gradle.lockfile', 'app/android/gradle/wrapper/gradle-wrapper.properties', 'app/android/settings.gradle.kts', 'app/android/app/build.gradle.kts', 'app/android/build.gradle.kts', 'app/android/gradle.properties', 'app/android/gradle/verification-metadata.xml') }}
           restore-keys: gradle-${{ runner.os }}-
       - run: tool/ci/android.sh
 
