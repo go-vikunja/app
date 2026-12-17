@@ -111,7 +111,15 @@ PYTHON
 # that for the few files too slow to fit on one runner.
 app_shard() {
   local files=() file
-  local sweeps=(test/a11y/*_sweep_test.dart test/app/accessibility_smoke_test.dart)
+  # Start the two longest suites together.
+  local sweeps=(test/a11y/{overlays,shell}_sweep_test.dart) suite
+  for suite in test/a11y/*_sweep_test.dart; do
+    if [[ "$suite" == "${sweeps[0]}" || "$suite" == "${sweeps[1]}" ]]; then
+      continue
+    fi
+    sweeps+=("$suite")
+  done
+  sweeps+=(test/app/accessibility_smoke_test.dart)
   if ((shard <= sweep_shards)); then
     flutter_test "$concurrency" --total-shards="$sweep_shards" --shard-index="$((shard - 1))" \
       "${sweeps[@]}"

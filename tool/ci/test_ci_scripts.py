@@ -254,7 +254,8 @@ class TestShTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             ((_, _, args),) = self.recorded()
             if shard <= 2:
-                self.assertEqual(args[1:], ['--total-shards=2', f'--shard-index={shard - 1}', *sweeps])
+                self.assertEqual(args[1:3], ['--total-shards=2', f'--shard-index={shard - 1}'])
+                self.assertCountEqual(args[3:], sweeps)
             else:
                 counts = []
                 for path in args[1:]:

@@ -136,7 +136,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -169,8 +169,8 @@ jobs:
       - env:
           APP_SHARD: ${{ matrix.shard }}
           APP_SHARDS: ${{ strategy.job-total }}
-        # Split the long accessibility suites across the first eight runners.
-        run: tool/ci/test.sh app "$APP_SHARD" "$APP_SHARDS" 8
+        # Split the long accessibility suites across the first twelve runners.
+        run: tool/ci/test.sh app "$APP_SHARD" "$APP_SHARDS" 12
 
   package-tests:
     if: github.event_name != 'schedule'
