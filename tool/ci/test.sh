@@ -89,16 +89,19 @@ run_again_in_berlin() {
 # that for the few files too slow to fit on one runner.
 app_shard() {
   local files=() file
+  local sweeps=(test/a11y/*_sweep_test.dart test/app/accessibility_smoke_test.dart) sweep
   if ((shard <= sweep_shards)); then
     flutter_test "$concurrency" --total-shards="$sweep_shards" --shard-index="$((shard - 1))" \
-      test/a11y/*_sweep_test.dart test/app/accessibility_smoke_test.dart
+      "${sweeps[@]}"
     return
   fi
   while IFS= read -r file; do
     if ((sweep_shards)); then
-      case "$file" in
-        test/a11y/*_sweep_test.dart | test/app/accessibility_smoke_test.dart) continue ;;
-      esac
+      for sweep in "${sweeps[@]}"; do
+        if [[ "$file" == "$sweep" ]]; then
+          continue 2
+        fi
+      done
     fi
     files+=("$file")
   done < <(test_files_of_shard test "$((shard - sweep_shards))" "$((shards - sweep_shards))")

@@ -246,7 +246,7 @@ class TestShTest(unittest.TestCase):
 
     def test_dedicated_sweep_shards(self):
         sweeps = sorted(path for path in self.app_test_files()
-                        if path.startswith('test/a11y/') and path.endswith('_sweep_test.dart'))
+                        if os.path.dirname(path) == 'test/a11y' and path.endswith('_sweep_test.dart'))
         sweeps.append('test/app/accessibility_smoke_test.dart')
         seen = list(sweeps)
         for shard in range(1, 7):
@@ -315,7 +315,8 @@ class TestShTest(unittest.TestCase):
 
     def test_wrong_arguments(self):
         for args in (('app',), ('app', '1'), ('app', '0', '4'), ('app', '5', '4'), ('app', '1', 'x'),
-                     ('app', '01', '4'), ('app', '1', '4', '5'), ('packages', 'x'), ('all',), ('--app',),
+                     ('app', '01', '4'), ('app', '1', '4', '5'), ('app', '1', '4', '4'), ('app', '1', '4', '0'),
+                     ('packages', 'x'), ('all',), ('--app',),
                      ('--parallel', 'x'), ('parallel',)):
             with self.subTest(args):
                 result = self.run_test_sh(*args)
