@@ -59,7 +59,8 @@ OUTSIDE_RELEASE_ENVIRONMENT = '${{ ' + ' || '.join(f"secrets.{name} != ''" for n
 JOB_PERMISSIONS = {'release.yaml: publish': {'contents': 'write'},
                    'crowdin.yaml: pull-request': {'contents': 'write', 'pull-requests': 'write'}}
 ENVIRONMENTS = {'release.yaml: publish': 'release', 'release.yaml: publish-ios': 'release',
-                'crowdin.yaml: translations': 'crowdin', 'store-listing.yaml: listing': 'store-listing'}
+                'crowdin.yaml: translations': 'crowdin', 'store-listing.yaml: google-play': 'store-listing',
+                'store-listing.yaml: app-store': 'store-listing'}
 CROWDIN_TOKEN = {'CROWDIN_PERSONAL_TOKEN': '${{ secrets.CROWDIN_PERSONAL_TOKEN }}'}
 # The Crowdin job outside the environment sees only a repository or
 # organisation copy of the token.
@@ -68,9 +69,14 @@ CROWDIN_ARTIFACT = 'crowdin-translations'
 LISTING_SECRET = 'VIKUNJA_APP_PLAY_LISTING_SERVICE_ACCOUNT_JSON'
 LISTING_UPLOAD = 'tool/ci/play_listing.sh upload'
 OUTSIDE_STORE_LISTING_ENVIRONMENT = {'OUTSIDE_STORE_LISTING_ENVIRONMENT': f"${{{{ secrets.{LISTING_SECRET} != '' }}}}"}
+ASC_LISTING_SECRETS = ('VIKUNJA_APP_ASC_LISTING_KEY_ID', 'VIKUNJA_APP_ASC_LISTING_ISSUER_ID',
+                       'VIKUNJA_APP_ASC_LISTING_KEY_P8')
+ASC_LISTING_UPLOAD = 'tool/ci/asc_listing.sh upload'
+OUTSIDE_STORE_LISTING_ENVIRONMENT_ASC = {
+    'OUTSIDE_STORE_LISTING_ENVIRONMENT': "${{ secrets.VIKUNJA_APP_ASC_LISTING_KEY_P8 != '' }}"}
 # The secrets each workflow names; the others name none.
 WORKFLOW_SECRETS = {'release.yaml': set(SECRETS + IOS_SECRETS), 'crowdin.yaml': {'CROWDIN_PERSONAL_TOKEN'},
-                    'store-listing.yaml': {LISTING_SECRET}}
+                    'store-listing.yaml': {LISTING_SECRET, *ASC_LISTING_SECRETS}}
 BANNED = ('pull_request_target', 'workflow_run', 'self-hosted', 'fetch-depth', 'ACTIONS_STEP_DEBUG',
           'ACTIONS_RUNNER_DEBUG', 'secrets: inherit')
 
@@ -279,7 +285,9 @@ class GitHubWorkflowsTest(unittest.TestCase):
         self.assertEqual(set(crowdin), {'schedule', 'workflow_dispatch'})
         self.assertEqual(len(crowdin['schedule']), 1)
         self.assertIsNone(crowdin['workflow_dispatch'])
-        self.assertEqual(triggers(self.listing), {'workflow_dispatch': None})
+        self.assertEqual(triggers(self.listing), {'workflow_dispatch': {'inputs': {'store': {
+            'description': 'The store whose listing goes up', 'type': 'choice',
+            'options': ['both', 'google-play', 'app-store'], 'default': 'both'}}}})
         for file, workflow in self.workflows.items():
             with self.subTest(file):
                 self.assertNotIn('pull_request_target', triggers(workflow))
@@ -369,7 +377,10 @@ class GitHubWorkflowsTest(unittest.TestCase):
         # edit on Google Play.
         self.assertNotIn('concurrency', self.listing)
         self.assertNotIn('concurrency', self.listing['jobs']['secret-scope'])
-        self.assertEqual(self.listing['jobs']['listing']['concurrency'], self.release['jobs']['publish']['concurrency'])
+        self.assertEqual(self.listing['jobs']['google-play']['concurrency'],
+                         self.release['jobs']['publish']['concurrency'])
+        self.assertEqual(self.listing['jobs']['app-store']['concurrency'],
+                         {'group': 'app-store-listing', 'cancel-in-progress': False})
 
     def test_the_schedule_runs_osv_only(self):
         for name, job in self.ci['jobs'].items():
@@ -827,40 +838,50 @@ class GitHubWorkflowsTest(unittest.TestCase):
     def test_the_store_listing_jobs(self):
         self.assertEqual(self.listing['name'], 'Store listing')
         jobs = self.listing['jobs']
-        self.assertEqual(list(jobs), ['secret-scope', 'listing'])
+        self.assertEqual(list(jobs), ['secret-scope', 'google-play', 'app-store'])
 
         scope = jobs['secret-scope']
         self.assertEqual(scope['if'], OFFICIAL_MAIN)
         self.assertNotIn('needs', scope)
         self.assertNotIn('environment', scope)
-        self.assertEqual(kinds(scope), ['actions/checkout', 'run'])
-        self.assertEqual(runs(scope), ['tool/ci/play_listing.sh scope'])
+        self.assertEqual(kinds(scope), ['actions/checkout', 'run', 'run'])
+        self.assertEqual(runs(scope), ['tool/ci/play_listing.sh scope', 'tool/ci/asc_listing.sh scope'])
 
-        listing = jobs['listing']
-        self.assertEqual(listing['if'], OFFICIAL_MAIN)
-        self.assertEqual(listing['needs'], 'secret-scope')
-        self.assertEqual(listing['environment'], 'store-listing')
-        self.assertEqual(kinds(listing), ['actions/checkout', 'run'])
-        self.assertEqual(runs(listing), [LISTING_UPLOAD])
+        for name, other, upload in (('google-play', 'app-store', LISTING_UPLOAD),
+                                    ('app-store', 'google-play', ASC_LISTING_UPLOAD)):
+            with self.subTest(name):
+                listing = jobs[name]
+                self.assertEqual(listing['if'], f"{OFFICIAL_MAIN} && inputs.store != '{other}'")
+                self.assertEqual(listing['needs'], 'secret-scope')
+                self.assertEqual(listing['environment'], 'store-listing')
+                self.assertEqual(kinds(listing), ['actions/checkout', 'run'])
+                self.assertEqual(runs(listing), [upload])
 
     def test_the_listing_key_only_where_the_listing_is_uploaded(self):
         self.assertNotIn('env', self.listing)
         for label, job in self.listing['jobs'].items():
             with self.subTest(label):
                 self.assertNotIn('env', job)
-        listing = self.listing['jobs']['listing']
+        listing = self.listing['jobs']['google-play']
         self.assertEqual(step_running(listing, LISTING_UPLOAD)['env'],
                          {LISTING_SECRET: f'${{{{ secrets.{LISTING_SECRET} }}}}',
                           'VIKUNJA_APP_PLAY_CHANGES_NOT_SENT_FOR_REVIEW':
                               '${{ vars.VIKUNJA_APP_PLAY_CHANGES_NOT_SENT_FOR_REVIEW }}'})
-        for step in steps(listing):
+        app_store = self.listing['jobs']['app-store']
+        self.assertEqual(step_running(app_store, ASC_LISTING_UPLOAD)['env'],
+                         {name: f'${{{{ secrets.{name} }}}}' for name in ASC_LISTING_SECRETS})
+        self.assertEqual(set(re.findall(r'secrets\.(\w+)', json.dumps(listing))), {LISTING_SECRET})
+        self.assertEqual(set(re.findall(r'secrets\.(\w+)', json.dumps(app_store))), set(ASC_LISTING_SECRETS))
+        for step in steps(listing) + steps(app_store):
             if 'uses' in step:
                 self.assertNotRegex(json.dumps(step), SECRETS_REFERENCE)
         self.assertNotIn('github.token', self.texts['store-listing.yaml'])
         scope = self.listing['jobs']['secret-scope']
-        check = step_running(scope, 'tool/ci/play_listing.sh scope')
-        self.assertEqual(check['env'], OUTSIDE_STORE_LISTING_ENVIRONMENT)
-        without = dict(scope, steps=[dict(step, env={}) if step is check else step for step in steps(scope)])
+        checks = [step_running(scope, f'tool/ci/{script}.sh scope') for script in ('play_listing', 'asc_listing')]
+        self.assertEqual(checks[0]['env'], OUTSIDE_STORE_LISTING_ENVIRONMENT)
+        self.assertEqual(checks[1]['env'], OUTSIDE_STORE_LISTING_ENVIRONMENT_ASC)
+        without = dict(scope, steps=[dict(step, env={}) if any(step is check for check in checks) else step
+                                     for step in steps(scope)])
         self.assertNotRegex(json.dumps(without), SECRETS_REFERENCE)
 
     def test_bans(self):

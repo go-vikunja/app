@@ -1,12 +1,19 @@
 name: Store listing
 
-# The Play store listing of fastlane/metadata/android and branding/png up to
-# Google Play, by hand after a change to it is merged, from main of
+# The store listings up to Google Play (fastlane/metadata/android and
+# branding/png) and App Store Connect (fastlane/metadata and
+# fastlane/screenshots), by hand after a change to them is merged, from main of
 # go-vikunja/app only: the listing on main is the reviewed one (decision log:
-# Releases). Only what differs from Play is sent, and a commit never cancels
-# changes in review. The App Store listing stays by hand.
+# Releases). Only what differs from the store is sent, and a Play commit never
+# cancels changes in review.
 on:
   workflow_dispatch:
+    inputs:
+      store:
+        description: The store whose listing goes up
+        type: choice
+        options: [both, google-play, app-store]
+        default: both
 
 permissions: {}
 
@@ -27,14 +34,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Check that the listing key is not readable outside the environment store-listing
+      - name: Check that the Play listing key is not readable outside the environment store-listing
         env:
           OUTSIDE_STORE_LISTING_ENVIRONMENT: ${{ secrets.VIKUNJA_APP_PLAY_LISTING_SERVICE_ACCOUNT_JSON != '' }}
         run: tool/ci/play_listing.sh scope
+      - name: Check that the App Store listing key is not readable outside the environment store-listing
+        env:
+          OUTSIDE_STORE_LISTING_ENVIRONMENT: ${{ secrets.VIKUNJA_APP_ASC_LISTING_KEY_P8 != '' }}
+        run: tool/ci/asc_listing.sh scope
 
-  listing:
+  google-play:
     needs: secret-scope
-    if: github.repository == 'go-vikunja/app' && github.ref == 'refs/heads/main'
+    if: github.repository == 'go-vikunja/app' && github.ref == 'refs/heads/main' && inputs.store != 'app-store'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     # Its key, of a service account that may only manage the store presence,
@@ -57,3 +68,27 @@ jobs:
           VIKUNJA_APP_PLAY_LISTING_SERVICE_ACCOUNT_JSON: ${{ secrets.VIKUNJA_APP_PLAY_LISTING_SERVICE_ACCOUNT_JSON }}
           VIKUNJA_APP_PLAY_CHANGES_NOT_SENT_FOR_REVIEW: ${{ vars.VIKUNJA_APP_PLAY_CHANGES_NOT_SENT_FOR_REVIEW }}
         run: tool/ci/play_listing.sh upload
+
+  app-store:
+    needs: secret-scope
+    if: github.repository == 'go-vikunja/app' && github.ref == 'refs/heads/main' && inputs.store != 'google-play'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    # Its key, of the role App Manager, is a secret of the environment,
+    # limited to main (docs/releasing.md).
+    environment: store-listing
+    permissions:
+      contents: read
+    concurrency:
+      group: app-store-listing
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Upload the listing to App Store Connect
+        env:
+          VIKUNJA_APP_ASC_LISTING_KEY_ID: ${{ secrets.VIKUNJA_APP_ASC_LISTING_KEY_ID }}
+          VIKUNJA_APP_ASC_LISTING_ISSUER_ID: ${{ secrets.VIKUNJA_APP_ASC_LISTING_ISSUER_ID }}
+          VIKUNJA_APP_ASC_LISTING_KEY_P8: ${{ secrets.VIKUNJA_APP_ASC_LISTING_KEY_P8 }}
+        run: tool/ci/asc_listing.sh upload
