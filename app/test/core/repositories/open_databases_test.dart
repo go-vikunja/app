@@ -74,6 +74,26 @@ void main() {
     await databases.closeForDeletion(accountId);
   });
 
+  test('a watch cancelled just before the sign-out, beside a paused one, '
+      'does not keep the database isolate running', () async {
+    final db = databases.open(accountId);
+    // Watches made before the connection is up take another path in drift.
+    await db.syncStateDao.readAll();
+    final cancelled = db.customSelect('SELECT 1 AS one').watch().listen((_) {});
+    // Riverpod pauses the watch of a provider nobody listens to.
+    final paused = db.customSelect('SELECT 2 AS two').watch().listen((_) {});
+    await pumpEventQueue();
+    paused.pause();
+    await cancelled.cancel();
+
+    final closing = databases.closeForDeletion(accountId);
+    await pumpEventQueue();
+    await paused.cancel();
+    await closing;
+
+    expect(isolatePort(), isNull);
+  });
+
   group('signed out while another isolate holds the database', () {
     const otherAccountId = 'fedcba9876543210fedcba9876543210';
     const poll = Duration(milliseconds: 10);

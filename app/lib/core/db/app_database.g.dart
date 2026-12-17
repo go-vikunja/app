@@ -12064,10 +12064,11 @@ class $$ProjectsTableTableManager
               getPrefetchedDataCallback: (items) async {
                 return [
                   if (projectViewsRefs)
-                    await $_getPrefetchedData<
+                    await $_getPrefetchedDataByColumns<
                       ProjectRow,
                       $ProjectsTable,
-                      ProjectViewRow
+                      ProjectViewRow,
+                      $ProjectViewsTable
                     >(
                       currentTable: table,
                       referencedTable: $$ProjectsTableReferences
@@ -12077,8 +12078,8 @@ class $$ProjectsTableTableManager
                         table,
                         p0,
                       ).projectViewsRefs,
-                      referencedItemsForCurrentItem: (item, referencedItems) =>
-                          referencedItems.where((e) => e.projectId == item.id),
+                      currentColumn: 'id',
+                      referencedColumn: 'project_id',
                       typedResults: items,
                     ),
                 ];
@@ -12793,18 +12794,19 @@ class $$LabelsTableTableManager
               getPrefetchedDataCallback: (items) async {
                 return [
                   if (taskLabelsRefs)
-                    await $_getPrefetchedData<
+                    await $_getPrefetchedDataByColumns<
                       LabelRow,
                       $LabelsTable,
-                      TaskLabelRow
+                      TaskLabelRow,
+                      $TaskLabelsTable
                     >(
                       currentTable: table,
                       referencedTable: $$LabelsTableReferences
                           ._taskLabelsRefsTable(db),
                       managerFromTypedResult: (p0) =>
                           $$LabelsTableReferences(db, table, p0).taskLabelsRefs,
-                      referencedItemsForCurrentItem: (item, referencedItems) =>
-                          referencedItems.where((e) => e.labelId == item.id),
+                      currentColumn: 'id',
+                      referencedColumn: 'label_id',
                       typedResults: items,
                     ),
                 ];
@@ -13035,10 +13037,11 @@ class $$UsersTableTableManager
               getPrefetchedDataCallback: (items) async {
                 return [
                   if (taskAssigneesRefs)
-                    await $_getPrefetchedData<
+                    await $_getPrefetchedDataByColumns<
                       UserRow,
                       $UsersTable,
-                      TaskAssigneeRow
+                      TaskAssigneeRow,
+                      $TaskAssigneesTable
                     >(
                       currentTable: table,
                       referencedTable: $$UsersTableReferences
@@ -13048,8 +13051,8 @@ class $$UsersTableTableManager
                         table,
                         p0,
                       ).taskAssigneesRefs,
-                      referencedItemsForCurrentItem: (item, referencedItems) =>
-                          referencedItems.where((e) => e.userId == item.id),
+                      currentColumn: 'id',
+                      referencedColumn: 'user_id',
                       typedResults: items,
                     ),
                 ];
@@ -14378,10 +14381,11 @@ class $$TasksTableTableManager
                   getPrefetchedDataCallback: (items) async {
                     return [
                       if (taskLabelsRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           TaskRow,
                           $TasksTable,
-                          TaskLabelRow
+                          TaskLabelRow,
+                          $TaskLabelsTable
                         >(
                           currentTable: table,
                           referencedTable: $$TasksTableReferences
@@ -14392,17 +14396,16 @@ class $$TasksTableTableManager
                                 table,
                                 p0,
                               ).taskLabelsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.taskId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'task_id',
                           typedResults: items,
                         ),
                       if (taskAssigneesRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           TaskRow,
                           $TasksTable,
-                          TaskAssigneeRow
+                          TaskAssigneeRow,
+                          $TaskAssigneesTable
                         >(
                           currentTable: table,
                           referencedTable: $$TasksTableReferences
@@ -14413,17 +14416,16 @@ class $$TasksTableTableManager
                                 table,
                                 p0,
                               ).taskAssigneesRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.taskId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'task_id',
                           typedResults: items,
                         ),
                       if (taskRemindersRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           TaskRow,
                           $TasksTable,
-                          TaskReminderRow
+                          TaskReminderRow,
+                          $TaskRemindersTable
                         >(
                           currentTable: table,
                           referencedTable: $$TasksTableReferences
@@ -14434,17 +14436,16 @@ class $$TasksTableTableManager
                                 table,
                                 p0,
                               ).taskRemindersRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.taskId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'task_id',
                           typedResults: items,
                         ),
                       if (taskRelationsRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           TaskRow,
                           $TasksTable,
-                          TaskRelationRow
+                          TaskRelationRow,
+                          $TaskRelationsTable
                         >(
                           currentTable: table,
                           referencedTable: $$TasksTableReferences
@@ -14455,17 +14456,16 @@ class $$TasksTableTableManager
                                 table,
                                 p0,
                               ).taskRelationsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.taskId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'task_id',
                           typedResults: items,
                         ),
                       if (taskDetailLoadsRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           TaskRow,
                           $TasksTable,
-                          TaskDetailLoadRow
+                          TaskDetailLoadRow,
+                          $TaskDetailLoadsTable
                         >(
                           currentTable: table,
                           referencedTable: $$TasksTableReferences
@@ -14476,17 +14476,16 @@ class $$TasksTableTableManager
                                 table,
                                 p0,
                               ).taskDetailLoadsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.taskId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'task_id',
                           typedResults: items,
                         ),
                       if (taskAttachmentsRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           TaskRow,
                           $TasksTable,
-                          TaskAttachmentRow
+                          TaskAttachmentRow,
+                          $TaskAttachmentsTable
                         >(
                           currentTable: table,
                           referencedTable: $$TasksTableReferences
@@ -14497,17 +14496,16 @@ class $$TasksTableTableManager
                                 table,
                                 p0,
                               ).taskAttachmentsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.taskId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'task_id',
                           typedResults: items,
                         ),
                       if (taskReactionsRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           TaskRow,
                           $TasksTable,
-                          TaskReactionRow
+                          TaskReactionRow,
+                          $TaskReactionsTable
                         >(
                           currentTable: table,
                           referencedTable: $$TasksTableReferences
@@ -14518,17 +14516,16 @@ class $$TasksTableTableManager
                                 table,
                                 p0,
                               ).taskReactionsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.taskId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'task_id',
                           typedResults: items,
                         ),
                       if (taskCommentsRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           TaskRow,
                           $TasksTable,
-                          TaskCommentRow
+                          TaskCommentRow,
+                          $TaskCommentsTable
                         >(
                           currentTable: table,
                           referencedTable: $$TasksTableReferences
@@ -14539,17 +14536,16 @@ class $$TasksTableTableManager
                                 table,
                                 p0,
                               ).taskCommentsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.taskId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'task_id',
                           typedResults: items,
                         ),
                       if (taskCommentReactionsRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           TaskRow,
                           $TasksTable,
-                          TaskCommentReactionRow
+                          TaskCommentReactionRow,
+                          $TaskCommentReactionsTable
                         >(
                           currentTable: table,
                           referencedTable: $$TasksTableReferences
@@ -14560,10 +14556,8 @@ class $$TasksTableTableManager
                                 table,
                                 p0,
                               ).taskCommentReactionsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.taskId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'task_id',
                           typedResults: items,
                         ),
                     ];
