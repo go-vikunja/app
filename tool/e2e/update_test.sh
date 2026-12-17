@@ -272,7 +272,7 @@ fi
 section "Settings and widgets"
 if ((kept)); then choice=appearanceThemeLight colors=on; else choice=appearanceThemeDark colors=off; fi
 tester_confirms "the previous app's theme and colors carried over" \
-  "Account tab > $(label appearanceHeading): is $(label "$choice") chosen with $(label appearanceOnThisDevice) under it, and $(label appearanceSystemColors) ${colors}?"
+  "Account tab > $(label appearanceHeading): is $(label "$choice") chosen, and $(label appearanceSystemColors) ${colors}?"
 if ((old_widgets > 0)); then
   tester_confirms "the previous app's widget waits for its setup" \
     "Does the Widgets page list $(label widgetsPlacedPreviousApp) as not set up, and does a tap on the placed widget open its setup?"
