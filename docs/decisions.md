@@ -959,7 +959,7 @@ How the code carries this out: [architecture 8](architecture.md#8-cross-cutting)
 ### Signing and publishing
 
 - **Vikunja's upload key signs the bundle and, without a separate APK key, the APK** (why: installs of the old app's APKs keep updating); the secrets keep the old app's names, so the maintainers need no new ones. No distributed Android build is signed by Gradle or on a laptop.
-- **Each certificate must match `tool/ci/release_certificates.txt`,** the Apple Distribution certificate as `ios=` too (why: a swapped secret would otherwise sign the public APK or the TestFlight build with a stranger's key), and the APK's key is RSA (why: a re-run must reproduce the APK already published).
+- **Android uses the upload key from the release environment.** The signing job verifies each artifact against the keystore used to sign it. Only a separate APK key and the Apple Distribution certificate require fingerprints in `tool/ci/release_certificates.txt`. The APK key must be RSA so a rerun can reproduce the published APK.
 - **The build refuses** unless the source link at the tag is public, German is complete ([Languages](#languages)) and every vikunja.io page the app and listings link opens signed out (why: Play's Data safety, account deletion and the App Store's support URL need them live).
 - **Play first** (the strictest check of bundle and key), through a standard-library uploader (why: no third-party code sees Vikunja's service account key), then dl.vikunja.io, then the GitHub release with `SHA256SUMS` and the desugar_jdk_libs source. A newer `cronet-bundled` is looked for before each release ([Connections](#connections)).
 
