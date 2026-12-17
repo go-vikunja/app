@@ -334,7 +334,7 @@ class GuardTest(Fixture):
 
     def test_not_a_tag_run_named_once(self):
         built = 'not a tag run of go-vikunja/app on GitHub Actions'
-        signed = f'{built}; throwaway keys; no committed certificate fingerprints (tool/ci/release_certificates.txt)'
+        signed = f'{built}; throwaway keys'
         edit_env(os.path.join(self.root, 'unsigned', 'release.env'), NOT_RELEASABLE=built)
         edit_env(os.path.join(self.signed, 'release.env'), SIGNING='throwaway', NOT_RELEASABLE=signed)
         env = self.official(GITHUB_REPOSITORY='someone/app')

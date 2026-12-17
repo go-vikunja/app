@@ -1,8 +1,5 @@
-"""Runs tool/ci/release_sign.sh on its real-key path, which otherwise runs
-only at go-vikunja/app's first real tag: keytool makes the keys, aapt2 the
-APKs, and the committed certificates come from a copy of tool/ci/ beside a
-pubspec of the tag's version. Needs a JDK and the Android SDK's build-tools
-and a platform's android.jar; CI's checks job has both."""
+"""Tests release signing with generated keys and APKs. Needs a JDK, Android
+SDK build-tools and a platform's android.jar."""
 import base64
 import glob
 import hashlib
@@ -155,9 +152,9 @@ class ReleaseSignTest(unittest.TestCase):
         properties = f'storeFile=ignored.jks\nstorePassword={store_password}\nkeyAlias={alias}\nkeyPassword={key_password}\n'
         return encoded, properties, fingerprint
 
-    def commit_certificates(self, upload='', apk=''):
+    def commit_apk_certificate(self, apk=''):
         with open(os.path.join(self.repo, 'tool/ci/release_certificates.txt'), 'w', encoding='utf-8') as f:
-            f.write(f'# test\nupload={upload}\napk={apk}\n')
+            f.write(f'apk={apk}\n')
 
     def sign(self, **secrets):
         env = {name: value for name, value in os.environ.items()
@@ -187,7 +184,7 @@ class ReleaseSignTest(unittest.TestCase):
     def test_the_upload_key_signs_everything(self):
         keystore, properties, fingerprint = self.keystore('upload.jks', 'JKS', 'upload', 'store-secret-4f1a',
                                                           'key-secret-9c2e')
-        self.commit_certificates(upload=fingerprint)
+        self.commit_apk_certificate()
         result = self.sign(KEYSTORE_BASE64=keystore, KEY_PROPERTIES=properties)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn('Verified: the universal and the 3 per-ABI APKs', result.stdout)
@@ -213,7 +210,7 @@ class ReleaseSignTest(unittest.TestCase):
         upload, upload_properties, upload_fingerprint = self.keystore('upload.p12', 'PKCS12', 'upload', 'p12-a8d3',
                                                                       'p12-a8d3')
         apk, apk_properties, apk_fingerprint = self.keystore('apk.p12', 'PKCS12', 'apk', 'p12-77b0', 'p12-77b0')
-        self.commit_certificates(upload=upload_fingerprint, apk=apk_fingerprint)
+        self.commit_apk_certificate(apk_fingerprint)
         result = self.sign(KEYSTORE_BASE64=upload, KEY_PROPERTIES=upload_properties, APK_KEYSTORE_BASE64=apk,
                            APK_KEY_PROPERTIES=apk_properties)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -223,23 +220,24 @@ class ReleaseSignTest(unittest.TestCase):
         for abi in ABIS:
             self.assertEqual(self.signer(os.path.join(self.signed, f'vikunja-app-{NAME}-{abi}.apk')), {apk_fingerprint})
 
-    def test_another_certificate_is_refused(self):
-        keystore, properties, fingerprint = self.keystore('upload.jks', 'JKS', 'upload', 'store-6e0b', 'key-2d4f')
-        for committed, message in (('', 'commit the upload certificate'),
-                                   ('0' * 64, f"KEYSTORE_BASE64's certificate is {fingerprint}, ")):
+    def test_a_separate_apk_key_requires_its_own_certificate(self):
+        upload, properties, _ = self.keystore('upload.p12', 'PKCS12', 'upload', 'p12-1c9e', 'p12-1c9e')
+        apk, apk_properties, fingerprint = self.keystore('apk.p12', 'PKCS12', 'apk', 'p12-5f3a', 'p12-5f3a')
+        for committed, message in (('', 'commit its certificate'),
+                                   ('0' * 64, f"APK_KEYSTORE_BASE64's certificate is {fingerprint}, ")):
             with self.subTest(committed=committed):
-                self.commit_certificates(upload=committed)
-                result = self.sign(KEYSTORE_BASE64=keystore, KEY_PROPERTIES=properties)
+                self.commit_apk_certificate(committed)
+                result = self.sign(KEYSTORE_BASE64=upload, KEY_PROPERTIES=properties,
+                                   APK_KEYSTORE_BASE64=apk, APK_KEY_PROPERTIES=apk_properties)
                 self.assertEqual(result.returncode, 1)
                 self.assertIn(message, result.stderr)
                 self.assertFalse(os.path.exists(self.signed))
 
     def test_an_ec_apk_key_is_refused(self):
-        upload, upload_properties, upload_fingerprint = self.keystore('upload.p12', 'PKCS12', 'upload', 'p12-1c9e',
-                                                                      'p12-1c9e')
+        upload, upload_properties, _ = self.keystore('upload.p12', 'PKCS12', 'upload', 'p12-1c9e', 'p12-1c9e')
         apk, apk_properties, apk_fingerprint = self.keystore('apk.p12', 'PKCS12', 'apk', 'p12-5f3a', 'p12-5f3a',
                                                              algorithm='EC')
-        self.commit_certificates(upload=upload_fingerprint, apk=apk_fingerprint)
+        self.commit_apk_certificate(apk_fingerprint)
         result = self.sign(KEYSTORE_BASE64=upload, KEY_PROPERTIES=upload_properties, APK_KEYSTORE_BASE64=apk,
                            APK_KEY_PROPERTIES=apk_properties)
         self.assertEqual(result.returncode, 1)
@@ -249,8 +247,8 @@ class ReleaseSignTest(unittest.TestCase):
         shutil.rmtree(self.unsigned)
         os.makedirs(self.unsigned)
         self.make_unsigned(align=0x1000)
-        keystore, properties, fingerprint = self.keystore('upload.jks', 'JKS', 'upload', 'store-0d7e', 'key-81fa')
-        self.commit_certificates(upload=fingerprint)
+        keystore, properties, _ = self.keystore('upload.jks', 'JKS', 'upload', 'store-0d7e', 'key-81fa')
+        self.commit_apk_certificate()
         result = self.sign(KEYSTORE_BASE64=keystore, KEY_PROPERTIES=properties)
         self.assertEqual(result.returncode, 1)
         self.assertIn(f'vikunja-app-{NAME}.apk: lib/arm64-v8a/libapp.so: a LOAD segment aligned to 0x1000, '

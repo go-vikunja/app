@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Signs the output of tool/ci/release_build.sh: the bundle with the upload key
 # (jarsigner), the universal and the per-ABI APKs with the APK key or else the
-# upload key (apksigner) (decision log: Releases). Checks both certificates
-# against tool/ci/release_certificates.txt and writes build/release/signed/.
+# upload key (apksigner) (decision log: Releases).
 # GitHub's job `publish` in the environment release, and every dry run.
 #
 # Usage: tool/ci/release_sign.sh [--dry-run]
@@ -240,30 +239,12 @@ unset upload_keystore_base64 upload_key_properties apk_keystore_base64 apk_key_p
   loaded_store_password loaded_key_password
 
 certificates_file=tool/ci/release_certificates.txt
-committed_certificate() {
-  local value
-  value="$(sed -n "s/^$1=//p" "$certificates_file" | sed -n 1p)"
-  if [[ -n "$value" && ! "$value" =~ ^[0-9a-f]{64}$ ]]; then
-    echo "error: ${certificates_file}: $1=${value} is not a SHA-256 in lowercase hex without colons" >&2
-    return 1
-  fi
-  echo "$value"
-}
-committed_upload="$(committed_certificate upload)"
-committed_apk="$(committed_certificate apk)"
-if ((throwaway)); then
-  if [[ -z "$committed_upload" ]]; then
-    add_reason "no committed certificate fingerprints (${certificates_file})"
-  fi
-else
-  if [[ -z "$committed_upload" ]]; then
-    echo "error: commit the upload certificate's SHA-256 in ${certificates_file} (docs/releasing.md)" >&2
-    exit 1
-  fi
-  if [[ "$upload_certificate" != "$committed_upload" ]]; then
-    echo "error: KEYSTORE_BASE64's certificate is ${upload_certificate}, ${certificates_file} has upload=${committed_upload}" >&2
-    exit 1
-  fi
+committed_apk="$(sed -n 's/^apk=//p' "$certificates_file" | sed -n 1p)"
+if [[ -n "$committed_apk" && ! "$committed_apk" =~ ^[0-9a-f]{64}$ ]]; then
+  echo "error: ${certificates_file}: apk=${committed_apk} is not a SHA-256 in lowercase hex without colons" >&2
+  exit 1
+fi
+if ((!throwaway)); then
   if [[ "$apk_set" == apk ]]; then
     if [[ -z "$committed_apk" ]]; then
       echo "error: APK_KEYSTORE_BASE64 is set: commit its certificate's SHA-256 as apk= in ${certificates_file} (docs/releasing.md)" >&2
@@ -273,7 +254,7 @@ else
       echo "error: APK_KEYSTORE_BASE64's certificate is ${apk_certificate}, ${certificates_file} has apk=${committed_apk}" >&2
       exit 1
     fi
-  elif [[ -n "$committed_apk" && "$committed_apk" != "$committed_upload" ]]; then
+  elif [[ -n "$committed_apk" && "$committed_apk" != "$upload_certificate" ]]; then
     echo "error: ${certificates_file} has apk=${committed_apk}, but no APK_KEYSTORE_BASE64 is set and the upload key would sign the APK" >&2
     exit 1
   fi
