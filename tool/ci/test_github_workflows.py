@@ -22,6 +22,7 @@ ALLOWED_ACTIONS = {'actions/checkout', 'actions/cache', 'actions/setup-node', 'a
                    'actions/download-artifact'}
 RUNNERS = {'ubuntu-24.04', 'xcode-27'}
 CI_JOB_SCRIPTS = {
+    'changes': {'tool/ci/changes.sh'},
     'checks': {'tool/ci/needs_succeeded.sh'},
     'static-checks': {'tool/ci/checks.sh', 'tool/ci/outdated.sh'},
     'app-tests': {'tool/ci/test.sh'},
@@ -34,7 +35,7 @@ CI_JOB_SCRIPTS = {
 }
 # The checks "main protect" requires (docs/releasing.md), and the jobs each
 # gathers: a job of ci.yaml not named here is no required check.
-REQUIRED_CHECKS = {'checks': {'static-checks', 'app-tests', 'package-tests'}, 'editor': set(), 'contract': set(),
+REQUIRED_CHECKS = {'checks': {'changes', 'static-checks', 'app-tests', 'package-tests'}, 'editor': set(), 'contract': set(),
                    'android': set(), 'osv': set(), 'ios': set()}
 GATE_RUN = 'tool/ci/needs_succeeded.sh'
 RELEASE_JOBS = ('build', 'build-ios', 'secret-scope', 'publish', 'publish-ios', 'dry-run', 'dry-run-ios')
@@ -71,7 +72,7 @@ OUTSIDE_STORE_LISTING_ENVIRONMENT = {'OUTSIDE_STORE_LISTING_ENVIRONMENT': f"${{{
 # The secrets each workflow names; the others name none.
 WORKFLOW_SECRETS = {'release.yaml': set(SECRETS + IOS_SECRETS), 'crowdin.yaml': {'CROWDIN_PERSONAL_TOKEN'},
                     'store-listing.yaml': {LISTING_SECRET}}
-BANNED = ('pull_request_target', 'workflow_run', 'self-hosted', 'fetch-depth', 'ACTIONS_STEP_DEBUG',
+BANNED = ('pull_request_target', 'workflow_run', 'self-hosted', 'ACTIONS_STEP_DEBUG',
           'ACTIONS_RUNNER_DEBUG', 'secrets: inherit')
 
 NOT_SCHEDULED = "github.event_name != 'schedule'"
@@ -331,7 +332,10 @@ class GitHubWorkflowsTest(unittest.TestCase):
                 with self.subTest(label):
                     # Nothing else: a repository or ref of the checkout's own choosing would run code the job's
                     # secrets meet.
-                    self.assertEqual(step.get('with'), {'persist-credentials': False})
+                    expected = {'persist-credentials': False}
+                    if label == 'ci.yaml: changes step 1':
+                        expected['fetch-depth'] = 2
+                    self.assertEqual(step.get('with'), expected)
 
     def test_no_expressions_in_run(self):
         for label, step in self.all_steps():
@@ -376,9 +380,14 @@ class GitHubWorkflowsTest(unittest.TestCase):
             with self.subTest(name):
                 if name == 'osv':
                     self.assertNotIn('if', job)
-                elif name == 'ios':
-                    self.assertEqual(job['if'],
-                                     f"{NOT_SCHEDULED} && ({OFFICIAL} || vars.VIKUNJA_APP_IOS_JOB == 'true')")
+                elif name in ('ios', 'android', 'contract'):
+                    self.assertEqual(job['needs'], 'changes')
+                    expected = f"{NOT_SCHEDULED} && needs.changes.outputs.{name} == 'true'"
+                    if name == 'ios':
+                        expected += f" && ({OFFICIAL} || vars.VIKUNJA_APP_IOS_JOB == 'true')"
+                    self.assertEqual(job['if'], expected)
+                    self.assertEqual(self.ci['jobs']['changes']['outputs'][name],
+                                     '${{ steps.select.outputs.' + name + ' }}')
                 elif REQUIRED_CHECKS.get(name):
                     self.assertEqual(job['if'], f'always() && {NOT_SCHEDULED}')
                 else:
