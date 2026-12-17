@@ -1,10 +1,5 @@
-# SHA-256 of the signing certificates tool/ci/release_sign.sh accepts in a real
-# release, lowercase hex without colons (decision log: Releases). upload: Play
-# Console > Test and release > App integrity > Upload key certificate. apk: only
-# with a separate APK key (APK_KEYSTORE_BASE64); empty, the upload key signs the
-# APK. ios: the Apple Distribution certificate that tool/ci/ios_publish.sh
-# signs with, shasum -a 256 of its .cer from the developer account. Change
-# only in a reviewed commit.
-upload=fe249e50d77b6932bce33f994ac7592ca61e3d3a9aa0a9fd41780f6aa16bba5d
+# Certificate SHA-256, lowercase hex without colons.
+# apk: only for a separate APK key (APK_KEYSTORE_BASE64).
+# ios: shasum -a 256 of the Apple Distribution .cer from the developer account.
 apk=
 ios=911ce67f827f4f5c7b2a6d3fe7ac62c707cfe86848637e386aff814030af0362
