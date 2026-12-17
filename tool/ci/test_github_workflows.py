@@ -490,12 +490,17 @@ class GitHubWorkflowsTest(unittest.TestCase):
         shards = job['strategy']['matrix']['shard']
         self.assertGreater(len(shards), 1)
         self.assertEqual(shards, list(range(1, len(shards) + 1)))
-        run = 'tool/ci/test.sh app "$APP_SHARD" "$APP_SHARDS"'
+        run = 'tool/ci/test.sh app "$APP_SHARD" "$APP_SHARDS" 5'
         self.assertEqual(runs(job), [run])
         self.assertEqual(step_running(job, run)['env'],
                          {'APP_SHARD': '${{ matrix.shard }}', 'APP_SHARDS': '${{ strategy.job-total }}'})
-        self.assertEqual(runs(self.ci['jobs']['package-tests']), ['tool/ci/test.sh packages'])
-        self.assertEqual(runs(self.ci['jobs']['static-checks']), ['tool/ci/checks.sh', 'tool/ci/outdated.sh'])
+        for name, parts, command in [
+            ('package-tests', ['libraries', 'plugins'], 'tool/ci/test.sh packages "$PART"'),
+            ('static-checks', ['generate', 'analyze', 'tools', 'release-tools'], 'tool/ci/checks.sh "$PART"'),
+        ]:
+            job = self.ci['jobs'][name]
+            self.assertEqual(job['strategy'], {'fail-fast': False, 'matrix': {'part': parts}})
+            self.assertEqual(step_running(job, command)['env'], {'PART': '${{ matrix.part }}'})
 
     def test_the_scripts_exist_and_are_executable(self):
         named = set()
@@ -882,7 +887,8 @@ class GitHubWorkflowsTest(unittest.TestCase):
         self.assertEqual(len(allowed), 1)
         label, step = allowed[0]
         self.assertEqual(label, 'ci.yaml: static-checks')
-        self.assertEqual(step, {'if': '${{ !cancelled() }}', 'continue-on-error': True, 'run': 'tool/ci/outdated.sh'})
+        self.assertEqual(step, {'if': "${{ !cancelled() && matrix.part == 'analyze' }}",
+                                'continue-on-error': True, 'run': 'tool/ci/outdated.sh'})
         self.assertEqual(sum(text.count('continue-on-error') for text in self.texts.values()), 1)
 
 

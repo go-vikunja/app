@@ -50,16 +50,22 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [generate, analyze, tools, release-tools]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Cache Flutter
+        if: matrix.part != 'release-tools'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/flutter
           key: flutter-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tool/ci/pins.sh') }}
       - name: Cache pub
+        if: matrix.part != 'release-tools'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/pub
@@ -70,6 +76,7 @@ jobs:
       # otherwise. One cache per job: a key is saved once, by the first job
       # to finish, and the jobs download different files.
       - name: Cache SQLite
+        if: matrix.part == 'tools'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -77,14 +84,14 @@ jobs:
             !.dart_tool/hooks_runner/shared/sqlite3/build/download-*/*.tmp
           key: sqlite3-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('pubspec.lock') }}
           restore-keys: sqlite3-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-
-      - run: tool/ci/checks.sh
+      - env:
+          PART: ${{ matrix.part }}
+        run: tool/ci/checks.sh "$PART"
       # For information only: upgrades are a decision of their own.
-      - if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() && matrix.part == 'analyze' }}
         continue-on-error: true
         run: tool/ci/outdated.sh
 
-  # tool/ci/test.sh splits the app's test files into as many shards as the
-  # matrix has, each file into exactly one.
   app-tests:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
@@ -94,7 +101,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -125,7 +132,8 @@ jobs:
       - env:
           APP_SHARD: ${{ matrix.shard }}
           APP_SHARDS: ${{ strategy.job-total }}
-        run: tool/ci/test.sh app "$APP_SHARD" "$APP_SHARDS"
+        # Split the long accessibility suites across the first five runners.
+        run: tool/ci/test.sh app "$APP_SHARD" "$APP_SHARDS" 5
 
   package-tests:
     if: github.event_name != 'schedule'
@@ -133,6 +141,10 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [libraries, plugins]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -160,7 +172,9 @@ jobs:
             !.dart_tool/hooks_runner/shared/sqlite3/build/download-*/*.tmp
           key: sqlite3-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('pubspec.lock') }}
           restore-keys: sqlite3-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-
-      - run: tool/ci/test.sh packages
+      - env:
+          PART: ${{ matrix.part }}
+        run: tool/ci/test.sh packages "$PART"
 
   editor:
     if: github.event_name != 'schedule'

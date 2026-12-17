@@ -109,6 +109,11 @@ class StoreScreenshotsTest(unittest.TestCase):
         for directory in (os.path.join(self.repo, 'tool'), self.state, bin_dir):
             os.makedirs(directory)
         shutil.copy2(os.path.join(ROOT, 'tool/store_screenshots.sh'), os.path.join(self.repo, 'tool'))
+        # The fake device applies settings immediately.
+        sleep = os.path.join(bin_dir, 'sleep')
+        with open(sleep, 'w', encoding='utf-8') as f:
+            f.write('#!/bin/sh\nexit 0\n')
+        os.chmod(sleep, 0o755)
         for name, source in (('adb', FAKE_ADB), ('magick', FAKE_MAGICK)):
             fake = os.path.join(self.tmp, f'fake_{name}.py')
             with open(fake, 'w', encoding='utf-8') as f:
