@@ -18,13 +18,14 @@ SERVER_CAPABILITIES = os.path.join(ROOT, 'packages', 'vikunja_domain', 'lib', 's
 
 WORKFLOW_FILES = {'ci.yaml', 'release.yaml', 'upstream.yaml', 'website.yaml', 'server-release.yaml',
                   'contract-matrix.yaml', 'crowdin.yaml', 'store-listing.yaml'}
-ALLOWED_ACTIONS = {'actions/checkout', 'actions/cache', 'actions/setup-node', 'actions/upload-artifact',
+CACHE_ACTIONS = {'actions/cache', 'actions/cache/restore', 'actions/cache/save'}
+ALLOWED_ACTIONS = {*CACHE_ACTIONS, 'actions/checkout', 'actions/setup-node', 'actions/upload-artifact',
                    'actions/download-artifact'}
 RUNNERS = {'ubuntu-24.04', 'xcode-27'}
 CI_JOB_SCRIPTS = {
     'changes': {'tool/ci/changes.sh'},
     'checks': {'tool/ci/needs_succeeded.sh'},
-    'static-checks': {'tool/ci/checks.sh', 'tool/ci/outdated.sh'},
+    'static-checks': {'tool/ci/checks.sh', 'tool/ci/outdated.sh', 'tool/ci/trim_flutter.sh'},
     'app-tests': {'tool/ci/test.sh'},
     'package-tests': {'tool/ci/test.sh'},
     'editor': {'tool/ci/editor.sh'},
@@ -316,7 +317,7 @@ class GitHubWorkflowsTest(unittest.TestCase):
                         written.append(f'{name}@{sha}')
                         self.assertIn(name, ALLOWED_ACTIONS)
                         self.assertEqual(name.split('/')[0], 'actions')
-                        pins.setdefault(name, set()).add((sha, version))
+                        pins.setdefault('/'.join(name.split('/')[:2]), set()).add((sha, version))
         self.assertEqual(sorted(written), parsed)
         for name, versions in pins.items():
             with self.subTest(name):
@@ -527,7 +528,7 @@ class GitHubWorkflowsTest(unittest.TestCase):
 
     def test_caches(self):
         for label, step in self.all_steps():
-            if action(step) != 'actions/cache':
+            if action(step) not in CACHE_ACTIONS:
                 continue
             with self.subTest(label):
                 for arguments in re.findall(r'hashFiles\(([^)]*)\)', step['with']['key']):
@@ -549,11 +550,27 @@ class GitHubWorkflowsTest(unittest.TestCase):
         for label, job in [*((name, self.release['jobs'][name]) for name in RELEASE_JOBS),
                            *self.crowdin['jobs'].items(), *self.listing['jobs'].items()]:
             with self.subTest(label):
-                self.assertEqual(steps_using(job, 'actions/cache'), [])
+                self.assertFalse(CACHE_ACTIONS.intersection(kinds(job)))
                 for step in steps(job):
                     if action(step).startswith('actions/setup-'):
                         self.assertNotIn('cache', step.get('with', {}))
                 self.assertNotIn('restore-keys', json.dumps(job))
+
+    def test_linux_tests_share_one_trimmed_sdk(self):
+        jobs = self.ci['jobs']
+        static = jobs['static-checks']
+        (save,) = steps_using(static, 'actions/cache/save')
+        trim = step_running(static, 'tool/ci/trim_flutter.sh')
+        self.assertEqual(trim['if'], "matrix.part == 'generate' && steps.flutter.outputs.cache-hit != 'true'")
+        self.assertEqual(save['if'], trim['if'])
+        self.assertLess(steps(static).index(trim), steps(static).index(save))
+        self.assertEqual(save['with'], {'path': '.cache/flutter', 'key': '${{ steps.flutter.outputs.cache-primary-key }}'})
+        full = steps_using(jobs['android'], 'actions/cache')[0]['with']
+        for name in ('static-checks', 'app-tests', 'package-tests'):
+            (restore,) = steps_using(jobs[name], 'actions/cache/restore')
+            self.assertEqual(restore['id'], 'flutter')
+            self.assertEqual(restore['with'], {'path': full['path'], 'key': 'test-' + full['key'],
+                                               'restore-keys': full['key']})
 
     def test_the_sqlite_cache(self):
         def sqlite_caches(job):
