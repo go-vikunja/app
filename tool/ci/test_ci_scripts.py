@@ -256,6 +256,11 @@ class TestShTest(unittest.TestCase):
             if shard <= 2:
                 self.assertEqual(args[1:], ['--total-shards=2', f'--shard-index={shard - 1}', *sweeps])
             else:
+                counts = []
+                for path in args[1:]:
+                    with open(os.path.join(ROOT, 'app', path), 'rb') as f:
+                        counts.append(f.read().count(b'testWidgets('))
+                self.assertEqual(counts, sorted(counts, reverse=True))
                 seen.extend(args[1:])
         self.assertCountEqual(seen, self.app_test_files())
 

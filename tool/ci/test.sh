@@ -85,26 +85,41 @@ run_again_in_berlin() {
   TZ=Europe/Berlin flutter_test "$concurrency" "${files[@]}"
 }
 
+# Start large widget suites first and spread them across runners.
+app_files() {
+  if ((sweep_shards == 0)); then
+    test_files_of_shard test "$shard" "$shards"
+    return
+  fi
+  python3 -I - "$((shard - sweep_shards))" "$((shards - sweep_shards))" "$@" <<'PYTHON'
+from pathlib import Path
+import sys
+
+def weight(path):
+    source = path.read_bytes()
+    return source.count(b'testWidgets('), len(source), path
+
+shard, count = map(int, sys.argv[1:3])
+sweeps = set(map(Path, sys.argv[3:]))
+files = (p for p in Path('test').rglob('*_test.dart') if p.is_file() and p not in sweeps)
+for path in sorted(files, key=weight, reverse=True)[shard - 1::count]:
+    print(path)
+PYTHON
+}
+
 # Flutter starts every file on every shard with --total-shards. Reserve
 # that for the few files too slow to fit on one runner.
 app_shard() {
   local files=() file
-  local sweeps=(test/a11y/*_sweep_test.dart test/app/accessibility_smoke_test.dart) sweep
+  local sweeps=(test/a11y/*_sweep_test.dart test/app/accessibility_smoke_test.dart)
   if ((shard <= sweep_shards)); then
     flutter_test "$concurrency" --total-shards="$sweep_shards" --shard-index="$((shard - 1))" \
       "${sweeps[@]}"
     return
   fi
   while IFS= read -r file; do
-    if ((sweep_shards)); then
-      for sweep in "${sweeps[@]}"; do
-        if [[ "$file" == "$sweep" ]]; then
-          continue 2
-        fi
-      done
-    fi
     files+=("$file")
-  done < <(test_files_of_shard test "$((shard - sweep_shards))" "$((shards - sweep_shards))")
+  done < <(app_files "${sweeps[@]}")
   if [[ ${#files[@]} -eq 0 ]]; then
     echo "error: shard ${shard} of ${shards} has no test file" >&2
     return 1
