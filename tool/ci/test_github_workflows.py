@@ -25,7 +25,7 @@ CI_JOB_SCRIPTS = {
     'checks': {'tool/ci/needs_succeeded.sh'},
     'static-checks': {'tool/ci/checks.sh', 'tool/ci/outdated.sh'},
     'app-tests': {'tool/ci/test.sh'},
-    'package-tests': {'tool/ci/test.sh'},
+    'package-tests': {'tool/ci/test.sh', 'tool/ci/store_capture.sh'},
     'editor': {'tool/ci/editor.sh'},
     'contract': {'tool/ci/contract.sh'},
     'android': {'tool/ci/android.sh'},
@@ -510,7 +510,8 @@ class GitHubWorkflowsTest(unittest.TestCase):
         self.assertEqual(runs(job), [run])
         self.assertEqual(step_running(job, run)['env'],
                          {'APP_SHARD': '${{ matrix.shard }}', 'APP_SHARDS': '${{ strategy.job-total }}'})
-        self.assertEqual(runs(self.ci['jobs']['package-tests']), ['tool/ci/test.sh packages'])
+        self.assertEqual(runs(self.ci['jobs']['package-tests']),
+                         ['tool/ci/test.sh packages', 'tool/ci/store_capture.sh test'])
         self.assertEqual(runs(self.ci['jobs']['static-checks']), ['tool/ci/checks.sh', 'tool/ci/outdated.sh'])
 
     def test_the_scripts_exist_and_are_executable(self):

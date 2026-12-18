@@ -102,7 +102,7 @@ Run **Actions → Generate store screenshots → Run workflow** on `main` before
 
 The workflow checks 36 iOS and 22 Android PNGs and opens a pull request if any changed. Review both languages for overlays, text clipping, dates and the correct screens. Approve workflow runs on the PR if GitHub asks. The job preserves existing widget images. To refresh them, use the manual session below with just `widget`. Once the images are merged, [Store listing](releasing.md#the-workflow-store-listing) handles publication separately.
 
-Run `tool/ci/store_capture.sh test` to check navigation without devices. On a Mac with the pinned Flutter SDK and the simulators below, `tool/ci/store_capture.sh ios` saves the new tree in `build/screens/ios/`. Move aside an earlier run first. The Android job needs a disposable Linux runner with KVM.
+The `package-tests` CI job runs `tool/ci/store_capture.sh test` to check navigation in both languages at all five sizes without devices. Run the same command locally. On a Mac with the pinned Flutter SDK and the simulators below, `tool/ci/store_capture.sh ios` saves the new tree in `build/screens/ios/`. Move aside an earlier run first. The Android job needs a disposable Linux runner with KVM.
 
 **Motifs** (`tool/store_screenshots.sh --list`), each in English and German:
 
