@@ -140,6 +140,15 @@ List<String> presentationViolations(Directory lib) => [
 ];
 
 void main() {
+  test('device platform and process id are read through DevicePlatform', () {
+    final sites = scanSourceSites(
+      Directory('lib'),
+      RegExp(r'\b(Platform(?=\s*(?:\.|$))|pid)\b'),
+      include: (path) => path != 'core/platform/device_platform.dart',
+    );
+    expect(sites.map((site) => site.location), isEmpty);
+  });
+
   test('core imports only core, l10n and app/l10n, main.dart and '
       "conditional imports' alternatives included, beyond the listed "
       'exceptions', () {
