@@ -41,7 +41,14 @@ in
       for user in test_servers/seed/e2e-user{,-2}.env; do
         E2E_USER_ENV="$user" tool/seed_e2e_user.sh 34526
       done
-      python3 -I tool/seed_demo_data.py --lang en http://127.0.0.1:34526
+      seeded="$DEVENV_STATE/preview-api/.demo-seeded"
+      if [[ ! -e "$seeded" ]]; then
+        if python3 -I tool/seed_demo_data.py --lang en http://127.0.0.1:34526; then
+          touch "$seeded"
+        else
+          echo "Demo data setup was incomplete. Starting the preview with the existing data." >&2
+        fi
+      fi
       tool/preview/prepare.sh
       cd app
       exec dart ../tool/preview/hot_reload.dart run -d web-server --debug --machine --no-dds --no-devtools \
