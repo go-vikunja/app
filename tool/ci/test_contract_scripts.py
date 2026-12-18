@@ -104,6 +104,8 @@ class ContractScriptsTest(unittest.TestCase):
                               [call['argv'][2:] for call in self.calls('docker-compose')])
 
     def test_shards_cover_both_suites_once(self):
+        reminders = 'test/contract/subscription_reminders_contract_test.dart'
+        open(os.path.join(self.repo, 'app', reminders), 'w').close()
         for folder in ('app', 'packages/vikunja_api'):
             for i in range(7):
                 path = os.path.join(self.repo, folder, 'test/contract', f'{i}_test.dart')
@@ -116,7 +118,8 @@ class ContractScriptsTest(unittest.TestCase):
             self.assertEqual(len(calls), 3)
             for i, args in enumerate(calls):
                 flags = ['--concurrency=1'] if folder == 'app' else []
-                paths = [f'test/contract/{j}_test.dart' for j in range(i, 7, 3)]
+                count = 2 if folder == 'app' else 3
+                paths = [f'test/contract/{j}_test.dart' for j in range(i, 7, count)] if i < count else [reminders]
                 self.assertEqual(args, ['test', '--no-pub', '--tags', 'contract', *flags, *paths])
 
     def test_invalid_or_empty_shards_fail(self):

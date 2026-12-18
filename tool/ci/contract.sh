@@ -12,6 +12,20 @@ if (($# != 0)) && { (($# != 2)) || ! valid_shard "$1" "$2"; }; then
   exit 2
 fi
 
+contract_files() {
+  local reminders=test/contract/subscription_reminders_contract_test.dart
+  # This suite waits for the real server cron. Give it the last app shard.
+  if (( $2 > 1 )) && [[ -f "$reminders" ]]; then
+    if (( $1 == $2 )); then
+      echo "$reminders"
+    else
+      test_files_of_shard test/contract "$1" "$(($2 - 1))" "$reminders"
+    fi
+  else
+    test_files_of_shard test/contract "$1" "$2"
+  fi
+}
+
 contract_test() {
   local files=() file
   if (($# == 0)); then
@@ -19,7 +33,7 @@ contract_test() {
   else
     while IFS= read -r file; do
       files+=("$file")
-    done < <(test_files_of_shard test/contract "$1" "$2")
+    done < <(contract_files "$1" "$2")
     if ((${#files[@]} == 0)); then
       echo "error: empty contract shard $1 of $2 in $PWD" >&2
       return 1
