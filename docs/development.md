@@ -187,7 +187,11 @@ python3 -I tool/build_android_notices.py --refresh-cronet
 
 ### CI scripts
 
-CI runs on GitHub Actions ([Releases](decisions.md#releases)). `.github/workflows/` only says when each job runs; each job runs one script of `tool/ci/`, and every script runs the same way on a Mac, with the Flutter on PATH (a version other than the pinned one is only a warning there):
+CI runs on GitHub Actions ([Releases](decisions.md#releases)). Every pull request runs both native release builds alongside the native tests. Pass `build` or `test` to `tool/ci/android.sh` or `tool/ci/ios.sh` to run one part locally. Without arguments each script runs both parts.
+
+The Android and iOS builds cache Flutter intermediates in `app/.dart_tool/flutter_build` separately. Only APK assembly uses the Gradle task cache. The iOS jobs share Swift packages in `app/build/ios/SourcePackages` and keep separate Xcode compiler caches for devices and simulators. CI runs the tests on every build and never restores test results. The jobs that produce store releases use none of these caches.
+
+On a Mac the scripts use Flutter on PATH and warn if the version differs from the pin.
 
 ```sh
 tool/ci/checks.sh                   # generated code, format, pure-Dart packages, the Android notices, analyze, the Python tests of tool/ci/, ShellCheck (required on CI, skipped locally when missing), the self-test of tool/e2e/ui.py
