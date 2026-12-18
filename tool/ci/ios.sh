@@ -23,13 +23,12 @@ sys.exit("error: no iPhone simulator available")
 }
 
 part="${1:-all}"
-use_selected_xcode
 case "$part" in
-  boot) xcrun simctl boot "$(ios_simulator)"; exit 0 ;;
   all | build | test) ;;
   *) exit 2 ;;
 esac
 
+use_selected_xcode
 setup_flutter
 if [[ "$part" == test ]]; then
   # Hostless RunnerTests only needs the generated Swift package.
@@ -42,6 +41,9 @@ fi
 
 if [[ "$part" != build ]]; then
   simulator="$(ios_simulator)"
+  if [[ "$part" == test ]] && on_ci_runner; then
+    xcrun simctl boot "$simulator"
+  fi
   xcodebuild test -project "${repo_root}/app/ios/Runner.xcodeproj" -scheme RunnerTests \
     -destination "id=${simulator}" CODE_SIGNING_ALLOWED=NO
 fi
