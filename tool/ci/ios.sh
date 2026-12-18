@@ -6,20 +6,11 @@ set -euo pipefail
 # shellcheck source=tool/ci/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-watch_boot() {
-  # Let Xcode start the device so the probe doesn't change the boot sequence.
-  until xcrun simctl list devices | grep -F "($1)" | grep -Eq '\((Booting|Booted)\)'; do
-    sleep 3
-  done
-  exec xcrun simctl bootstatus "$1"
-}
-
-watch_runner() {
+watch_memory() {
   sysctl hw.logicalcpu hw.memsize || true
   while true; do
     sysctl kern.memorystatus_vm_pressure_level vm.swapusage || true
     vm_stat | grep -E 'page size|Pages occupied by compressor|Pageouts|Swapins|Swapouts' || true
-    ps -A -r -c -o %cpu=,comm= | head -5 || true
     sleep 10 &
     sleeper=$!
     trap 'kill "$sleeper" 2>/dev/null || true; exit' TERM
@@ -28,8 +19,8 @@ watch_runner() {
 }
 
 stop_monitors() {
-  kill "$cpu_pid" "$memory_pid" "$boot_pid" 2>/dev/null || true
-  wait "$cpu_pid" "$memory_pid" "$boot_pid" 2>/dev/null || true
+  kill "$cpu_pid" "$memory_pid" 2>/dev/null || true
+  wait "$cpu_pid" "$memory_pid" 2>/dev/null || true
 }
 
 part="${1:-all}"
@@ -66,16 +57,20 @@ fi
 if [[ "$part" != build ]]; then
   sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
   simulator="$(xcrun simctl list devices available --json | python3 -I "${repo_root}/tool/ci/ios_simulator.py" "$sdk")"
+  args=(-project "${repo_root}/app/ios/Runner.xcodeproj" -scheme RunnerTests
+    -clonedSourcePackagesDirPath "${repo_root}/app/build/ios/SourcePackages"
+    -destination "id=${simulator}" CODE_SIGNING_ALLOWED=NO)
   if on_ci_runner; then
     iostat -n 1 -w 10 &
     cpu_pid=$!
-    watch_runner &
+    watch_memory &
     memory_pid=$!
-    watch_boot "$simulator" &
-    boot_pid=$!
     trap stop_monitors EXIT
+    # Keep simulator boot separate from compilation and XCTest startup.
+    xcodebuild build-for-testing "${args[@]}"
+    time xcrun simctl bootstatus "$simulator" -b
+    xcodebuild test-without-building "${args[@]}"
+  else
+    xcodebuild test "${args[@]}"
   fi
-  xcodebuild test -project "${repo_root}/app/ios/Runner.xcodeproj" -scheme RunnerTests \
-    -clonedSourcePackagesDirPath "${repo_root}/app/build/ios/SourcePackages" \
-    -destination "id=${simulator}" CODE_SIGNING_ALLOWED=NO
 fi
