@@ -75,6 +75,8 @@ Start the workspace processes with `devenv up -d` and open port **8080** in Zwei
 
 The `web-preview` process runs Flutter’s web server in debug mode on port 8080 and forwards `/api/` requests to the local Vikunja server. With the preview open, saving Dart files in the app, package, or plugin `lib/` directories triggers a hot reload and preserves widget state. Restart `web-preview` from the Processes panel and reload the page for changes to startup code, dependencies, or the database worker. The `preview-api` process keeps demo data under `$DEVENV_STATE/preview-api` across restarts. Device integrations such as biometric unlock, the WebView description editor, home-screen widgets, and background notifications require a mobile build.
 
+[Screenshot of the signed-in preview](images/zweigwerk-preview.png)
+
 Use one browser tab per workspace. A second tab can hold the account database open during sign-out. Reloading during a sync can delay the next sync by up to three minutes while the old lease expires.
 
 `devenv tasks run factory:setup` prepares the pinned Flutter SDK, locked packages, browser database assets, and server image. To refresh snapshots when the preview tooling changes, add `tool/preview/**`, `tool/ci/lib.sh`, `tool/ci/pins.sh`, `app/tool/drift_worker.dart`, and `test_servers/seed/**` to the project’s additional watch patterns.
