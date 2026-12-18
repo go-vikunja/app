@@ -399,6 +399,18 @@ jobs:
           path: .cache/pub
           key: pub-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
           restore-keys: pub-${{ runner.os }}-
+      - id: xcode
+        run: tool/ci/ios.sh cache-key
+      - name: Cache Swift packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: app/build/ios/SourcePackages
+          key: swiftpm-${{ steps.xcode.outputs.build }}-${{ hashFiles('app/ios/Runner.xcworkspace/xcshareddata/swiftpm/Package.resolved', 'app/ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+      - name: Cache Xcode compilations
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/xcode
+          key: xcode-${{ steps.xcode.outputs.build }}-${{ runner.arch }}-${{ matrix.part }}-${{ hashFiles('tool/ci/pins.sh', 'pubspec.lock', 'app/ios/Runner.xcodeproj/project.pbxproj') }}
       - env:
           PART: ${{ matrix.part }}
         run: tool/ci/ios.sh "$PART"

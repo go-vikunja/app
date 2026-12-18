@@ -500,6 +500,20 @@ class GitHubWorkflowsTest(unittest.TestCase):
         (tasks,) = [step for step in caches if step['with']['path'] == '.cache/gradle/apk-tasks']
         self.assertEqual(tasks['if'], "matrix.part == 'build'")
 
+    def test_ios_caches_match_the_toolchain_and_target(self):
+        job = self.ci['jobs']['ios-checks']
+        version = step_running(job, 'tool/ci/ios.sh cache-key')
+        self.assertEqual(version['id'], 'xcode')
+        caches = {s['with']['path']: s for s in steps_using(job, 'actions/cache')}
+        compiler = caches['.cache/xcode']
+        packages = caches['app/build/ios/SourcePackages']
+        for step in (compiler, packages):
+            self.assertLess(steps(job).index(version), steps(job).index(step))
+            self.assertIn('${{ steps.xcode.outputs.build }}', step['with']['key'])
+            self.assertNotIn('restore-keys', step['with'])
+        self.assertIn('${{ matrix.part }}', compiler['with']['key'])
+        self.assertEqual(packages['with']['key'].count('Package.resolved'), 2)
+
     def test_every_contract_shard_runs(self):
         job = self.ci['jobs']['contract-tests']
         shards = job['strategy']['matrix']['shard']
@@ -560,6 +574,9 @@ class GitHubWorkflowsTest(unittest.TestCase):
                     self.assertNotIn('restore-keys', step['with'])
                     continue
                 if paths == SQLITE_CACHE_PATH:
+                    continue
+                if paths == ['app/build/ios/SourcePackages']:
+                    self.assertTrue(label.startswith('ci.yaml: ios-checks step '))
                     continue
                 for path in paths:
                     self.assertTrue(path.startswith('.cache/'), path)
