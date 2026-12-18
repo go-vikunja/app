@@ -176,8 +176,12 @@ ci_gradle_setup() {
   cat >"${home}/gradle.properties" <<'PROPERTIES'
 org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError
 kotlin.daemon.jvmargs=-Xmx1g
-org.gradle.workers.max=2
 PROPERTIES
+  if [[ "${1:-}" == parallel ]]; then
+    printf '%s\n' org.gradle.parallel=true org.gradle.workers.max=4 >>"${home}/gradle.properties"
+  else
+    echo org.gradle.workers.max=2 >>"${home}/gradle.properties"
+  fi
 }
 
 # Fails unless xcode-select points into an Xcode app, then prints its version.
