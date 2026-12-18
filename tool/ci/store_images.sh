@@ -8,9 +8,18 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 source "${repo_root}/tool/ci/release_lib.sh"
 cd "$repo_root"
 
-[[ "${GITHUB_ACTIONS:-}" == true && "${GITHUB_REPOSITORY:-}" == "$OFFICIAL_REPOSITORY" &&
-  "${GITHUB_REPOSITORY_ID:-}" == "$OFFICIAL_REPOSITORY_ID" && "${GITHUB_REF:-}" == refs/heads/main &&
-  -n "$token" && -z "$(git status --porcelain)" ]] || exit 1
+fail() {
+  echo "error: $*" >&2
+  exit 1
+}
+
+[[ "${GITHUB_ACTIONS:-}" == true ]] || fail "Run this script in GitHub Actions."
+[[ "${GITHUB_REPOSITORY:-}" == "$OFFICIAL_REPOSITORY" && "${GITHUB_REPOSITORY_ID:-}" == "$OFFICIAL_REPOSITORY_ID" ]] ||
+  fail "Expected repository $OFFICIAL_REPOSITORY (id $OFFICIAL_REPOSITORY_ID)."
+[[ "${GITHUB_REF:-}" == refs/heads/main ]] || fail "Run the screenshot workflow on main."
+[[ -n "$token" ]] || fail "GH_TOKEN is required to open the screenshot pull request."
+status="$(git status --porcelain)" || fail "Could not read the Git working tree status."
+[[ -z "$status" ]] || fail "The working tree must be clean before staging screenshots."
 
 python3 -I tool/ci/store_images.py
 python3 -I tool/check_store_metadata.py --strict
