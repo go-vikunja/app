@@ -1,6 +1,7 @@
 """Checks .github/workflows: triggers, permissions, pins, secrets and the
 scripts each job runs (decision log: Releases). Parsed with Ruby's YAML,
 because Python has no YAML parser without third-party packages."""
+import glob
 import json
 import os
 import re
@@ -500,6 +501,19 @@ class GitHubWorkflowsTest(unittest.TestCase):
         (tasks,) = [step for step in caches if step['with']['path'] == '.cache/gradle/apk-tasks']
         self.assertEqual(tasks['if'], "matrix.part == 'build'")
 
+    def test_flutter_intermediates_are_scoped_to_native_builds(self):
+        for platform in ('android', 'ios'):
+            job = self.ci['jobs'][platform + '-checks']
+            (cache,) = [s for s in steps_using(job, 'actions/cache')
+                        if s['with']['path'] == 'app/.dart_tool/flutter_build']
+            self.assertEqual(cache['if'], "matrix.part == 'build'")
+            prefix = cache['with']['restore-keys']
+            self.assertTrue(prefix.startswith(f'flutter-build-{platform}-'))
+            for path in ('tool/ci/pins.sh', 'pubspec.lock', 'app/pubspec.yaml'):
+                self.assertIn(path, prefix)
+            self.assertEqual(cache['with']['key'], prefix +
+                             "${{ hashFiles('app/lib/**', 'packages/*/lib/**', 'plugins/*/lib/**') }}")
+
     def test_ios_caches_match_the_toolchain_and_target(self):
         job = self.ci['jobs']['ios-checks']
         version = step_running(job, 'tool/ci/ios.sh cache-key')
@@ -566,7 +580,8 @@ class GitHubWorkflowsTest(unittest.TestCase):
                     files = re.findall(r"'([^']*)'", arguments)
                     self.assertTrue(files)
                     for path in files:
-                        self.assertTrue(os.path.isfile(os.path.join(ROOT, path)), path)
+                        self.assertTrue(any(os.path.isfile(p) for p in glob.iglob(os.path.join(ROOT, path),
+                                                                                 recursive=True)), path)
                 paths = [path.strip() for path in step['with']['path'].split('\n') if path.strip()]
                 if paths == ['app/.dart_tool/build/entrypoint']:
                     self.assertTrue(label.startswith('ci.yaml: static-checks step '))
@@ -574,6 +589,9 @@ class GitHubWorkflowsTest(unittest.TestCase):
                     self.assertNotIn('restore-keys', step['with'])
                     continue
                 if paths == SQLITE_CACHE_PATH:
+                    continue
+                if paths == ['app/.dart_tool/flutter_build']:
+                    self.assertRegex(label, r'^ci.yaml: (android|ios)-checks step ')
                     continue
                 if paths == ['app/build/ios/SourcePackages']:
                     self.assertTrue(label.startswith('ci.yaml: ios-checks step '))

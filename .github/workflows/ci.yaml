@@ -342,6 +342,13 @@ jobs:
         with:
           path: .cache/gradle/apk-tasks
           key: apk-tasks-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('app/android/gradle/verification-metadata.xml', 'app/android/gradle/wrapper/gradle-wrapper.properties', 'tool/ci/pins.sh') }}
+      - name: Cache Flutter build intermediates
+        if: matrix.part == 'build'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: app/.dart_tool/flutter_build
+          key: flutter-build-android-${{ runner.arch }}-${{ hashFiles('tool/ci/pins.sh', 'pubspec.lock', 'app/pubspec.yaml') }}-${{ hashFiles('app/lib/**', 'packages/*/lib/**', 'plugins/*/lib/**') }}
+          restore-keys: flutter-build-android-${{ runner.arch }}-${{ hashFiles('tool/ci/pins.sh', 'pubspec.lock', 'app/pubspec.yaml') }}-
       - env:
           PART: ${{ matrix.part }}
         run: tool/ci/android.sh "$PART"
@@ -411,6 +418,13 @@ jobs:
         with:
           path: .cache/xcode
           key: xcode-${{ steps.xcode.outputs.build }}-${{ runner.arch }}-${{ matrix.part }}-${{ hashFiles('tool/ci/pins.sh', 'pubspec.lock', 'app/ios/Runner.xcodeproj/project.pbxproj') }}
+      - name: Cache Flutter build intermediates
+        if: matrix.part == 'build'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: app/.dart_tool/flutter_build
+          key: flutter-build-ios-${{ steps.xcode.outputs.build }}-${{ runner.arch }}-${{ hashFiles('tool/ci/pins.sh', 'pubspec.lock', 'app/pubspec.yaml') }}-${{ hashFiles('app/lib/**', 'packages/*/lib/**', 'plugins/*/lib/**') }}
+          restore-keys: flutter-build-ios-${{ steps.xcode.outputs.build }}-${{ runner.arch }}-${{ hashFiles('tool/ci/pins.sh', 'pubspec.lock', 'app/pubspec.yaml') }}-
       - env:
           PART: ${{ matrix.part }}
         run: tool/ci/ios.sh "$PART"
