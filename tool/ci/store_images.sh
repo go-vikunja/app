@@ -35,4 +35,4 @@ git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bo
 GH_TOKEN="$token" git -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
   push origin "HEAD:refs/heads/$branch"
 GH_TOKEN="$token" gh pr create --base main --head "$branch" --title "$title" --body \
-  'Review the English and German phone and tablet images for clipped text, overlays, dates and correct screens. The home-screen widgets are still captured manually. Approve the workflow runs if prompted. After merging, run Store listing on main.'
+  'Review the English and German phone and tablet images for clipped text, tap markers, other overlays, dates and correct screens. The home-screen widgets are still captured manually. Approve the workflow runs if prompted. After merging, run Store listing on main.'
