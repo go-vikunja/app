@@ -6,22 +6,6 @@ set -euo pipefail
 # shellcheck source=tool/ci/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-# Prefer a standard iPhone on the newest runtime.
-ios_simulator() {
-  xcrun simctl list devices available --json | python3 -I -c '
-import json, re, sys
-devices = json.load(sys.stdin)["devices"]
-runtimes = [r for r in devices if ".SimRuntime.iOS-" in r]
-runtimes.sort(key=lambda r: [int(n) for n in re.findall(r"\d+", r.rsplit(".", 1)[-1])], reverse=True)
-for runtime in runtimes:
-    for device in sorted(devices[runtime], key=lambda d: not re.fullmatch(r"iPhone \d+", d["name"])):
-        if device["name"].startswith("iPhone"):
-            print(device["udid"])
-            sys.exit()
-sys.exit("error: no iPhone simulator available")
-'
-}
-
 part="${1:-all}"
 case "$part" in
   cache-key)
@@ -54,7 +38,7 @@ else
 fi
 
 if [[ "$part" != build ]]; then
-  simulator="$(ios_simulator)"
+  simulator="$(xcrun simctl list devices available --json | python3 -I "${repo_root}/tool/ci/ios_simulator.py")"
   xcodebuild test -project "${repo_root}/app/ios/Runner.xcodeproj" -scheme RunnerTests \
     -clonedSourcePackagesDirPath "${repo_root}/app/build/ios/SourcePackages" \
     -destination "id=${simulator}" CODE_SIGNING_ALLOWED=NO
