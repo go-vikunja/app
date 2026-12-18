@@ -27,7 +27,7 @@ AppDatabase openAccountDatabase({
   if (kIsWeb) {
     return AppDatabase(
       driftDatabase(
-        name: _databaseName(accountId),
+        name: accountDatabaseName(accountId),
         web: DriftWebOptions(
           sqlite3Wasm: Uri.base.resolve('sqlite3.wasm'),
           driftWorker: Uri.base.resolve('drift_worker.js'),
@@ -38,7 +38,7 @@ AppDatabase openAccountDatabase({
   final errors = _isolateErrorPort(accountId);
   return AppDatabase(
     driftDatabase(
-      name: _databaseName(accountId),
+      name: accountDatabaseName(accountId),
       native: DriftNativeOptions(
         databasePath: () => files.pathFor(accountId),
         shareAcrossIsolates: true,
@@ -253,9 +253,9 @@ Future<bool> _awaitIsolateGone(
 
 /// Where drift_flutter registers the database isolate.
 String accountDatabasePortName(String accountId) =>
-    'drift-db/${_databaseName(accountId)}';
+    'drift-db/${accountDatabaseName(accountId)}';
 
-String _databaseName(String accountId) => 'account_$accountId';
+String accountDatabaseName(String accountId) => 'account_$accountId';
 
 // Sent to the database isolate, so it must be a top-level function.
 void _enableWriteAheadLog(CommonDatabase database) {

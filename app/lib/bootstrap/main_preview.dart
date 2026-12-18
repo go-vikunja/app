@@ -1,10 +1,16 @@
+import 'dart:io' show Directory;
+
 import 'package:dio/dio.dart';
+import 'package:drift/wasm.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:vikunja_mobile/bootstrap/bootstrap.dart';
 import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/core/auth/web_authenticator.dart';
+import 'package:vikunja_mobile/core/db/account_database_files.dart';
+import 'package:vikunja_mobile/core/db/open_account_database.dart';
 import 'package:vikunja_mobile/core/previous_app/previous_app_record.dart';
+import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/storage/draft_files.dart';
 import 'package:vikunja_mobile/core/storage/preferences_store.dart';
 import 'package:vikunja_mobile/core/widgets/widget_providers.dart';
@@ -18,6 +24,9 @@ Future<void> main() async {
   await font.load();
   await bootstrap(
     overrides: [
+      accountDatabaseFilesProvider.overrideWithValue(
+        const _BrowserDatabaseFiles(),
+      ),
       draftStoreProvider.overrideWithValue(SharedPreferencesStore()),
       widgetsSupportedProvider.overrideWithValue(false),
       notificationsOnboardingProvider.overrideWithBuild((_, _) => true),
@@ -69,6 +78,31 @@ final class _PreviewSignIn implements WebAuthenticator {
       );
     } finally {
       dio.close();
+    }
+  }
+}
+
+final class _BrowserDatabaseFiles implements AccountDatabaseFiles {
+  const new();
+
+  @override
+  Future<String> pathFor(String accountId) =>
+      throw UnsupportedError('Browser databases have no filesystem path');
+
+  @override
+  Future<Directory> uploadsDirectoryFor(String accountId) =>
+      throw UnsupportedError('Queued uploads require a device filesystem');
+
+  @override
+  Future<void> deleteFor(String accountId) async {
+    final name = accountDatabaseName(accountId);
+    final storage = await WasmDatabase.probe(
+      databaseName: name,
+      sqlite3Uri: Uri.base.resolve('sqlite3.wasm'),
+      driftWorkerUri: Uri.base.resolve('drift_worker.js'),
+    );
+    for (final database in storage.existingDatabases) {
+      if (database.$2 == name) await storage.deleteDatabase(database);
     }
   }
 }
