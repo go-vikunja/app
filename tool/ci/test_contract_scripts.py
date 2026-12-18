@@ -103,19 +103,42 @@ class ContractScriptsTest(unittest.TestCase):
                 self.assertIn(['logs', '--no-color', '--timestamps'],
                               [call['argv'][2:] for call in self.calls('docker-compose')])
 
+    def test_shards_cover_both_suites_once(self):
+        reminders = 'test/contract/subscription_reminders_contract_test.dart'
+        open(os.path.join(self.repo, 'app', reminders), 'w').close()
+        for folder in ('app', 'packages/vikunja_api'):
+            for i in range(7):
+                path = os.path.join(self.repo, folder, 'test/contract', f'{i}_test.dart')
+                open(path, 'w').close()
+        for shard in range(1, 4):
+            result = self.run_script('tool/ci/contract.sh', str(shard), '3')
+            self.assertEqual(result.returncode, 0, result.stderr)
+        for folder in ('app', 'vikunja_api'):
+            calls = [c['argv'] for c in self.calls('flutter') if c['cwd'] == folder and c['argv'][0] == 'test']
+            self.assertEqual(len(calls), 3)
+            for i, args in enumerate(calls):
+                flags = ['--concurrency=1'] if folder == 'app' else []
+                count = 2 if folder == 'app' else 3
+                paths = [f'test/contract/{j}_test.dart' for j in range(i, 7, count)] if i < count else [reminders]
+                self.assertEqual(args, ['test', '--no-pub', '--tags', 'contract', *flags, *paths])
+
+    def test_invalid_or_empty_shards_fail(self):
+        for args in [('1',), ('0', '2'), ('3', '2'), ('1', '2')]:
+            self.assertNotEqual(self.run_script('tool/ci/contract.sh', *args).returncode, 0)
+
     def test_contract_passes(self):
         result = self.run_script('tool/ci/contract.sh')
         self.assertEqual(result.returncode, 0, result.stderr)
         compose = [call['argv'][2:] for call in self.calls('docker-compose')]
         self.assertEqual(compose, [['up', '-d', '--quiet-pull']])
         api = [call['argv'] for call in self.calls('flutter') if call['cwd'] == 'vikunja_api']
-        self.assertEqual(api, [['test', '--tags', 'contract', 'test/contract']])
+        self.assertEqual(api, [['test', '--no-pub', '--tags', 'contract', 'test/contract']])
 
     def test_contract_runs_api_files_one_at_a_time_without_immediate_transactions(self):
         result = self.run_script('tool/ci/contract.sh', VIKUNJA_APP_TEST_DATABASE_PATH='/tmp/vikunja.db?_x=')
         self.assertEqual(result.returncode, 0, result.stderr)
         api = [call['argv'] for call in self.calls('flutter') if call['cwd'] == 'vikunja_api']
-        self.assertEqual(api, [['test', '--tags', 'contract', '--concurrency=1', 'test/contract']])
+        self.assertEqual(api, [['test', '--no-pub', '--tags', 'contract', '--concurrency=1', 'test/contract']])
 
 
 if __name__ == '__main__':

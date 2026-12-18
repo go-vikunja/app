@@ -152,11 +152,11 @@ valid_shard() {
   [[ "$1" =~ ^[1-9][0-9]*$ && "$2" =~ ^[1-9][0-9]*$ ]] && (($1 <= $2))
 }
 
-# test directory, shard, shards: the files `flutter test` finds there, every
+# test directory, shard, shards, optional excluded file: every
 # <shards>-th from the <shard>-th on, in an order that is the same on macOS
 # and Linux.
 test_files_of_shard() {
-  find "$1" -name '*_test.dart' -type f | LC_ALL=C sort |
+  find "$1" -name '*_test.dart' -type f ! -path "${4:-}" | LC_ALL=C sort |
     awk -v shard="$2" -v shards="$3" '(NR - 1) % shards == shard - 1'
 }
 
@@ -176,8 +176,12 @@ ci_gradle_setup() {
   cat >"${home}/gradle.properties" <<'PROPERTIES'
 org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError
 kotlin.daemon.jvmargs=-Xmx1g
-org.gradle.workers.max=2
 PROPERTIES
+  case "$1" in
+    parallel) printf '%s\n' org.gradle.parallel=true org.gradle.workers.max=4 ;;
+    release) echo org.gradle.workers.max=2 ;;
+    *) return 2 ;;
+  esac >>"${home}/gradle.properties"
 }
 
 # Fails unless xcode-select points into an Xcode app, then prints its version.

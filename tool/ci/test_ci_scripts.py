@@ -66,8 +66,8 @@ class CiScriptsTest(unittest.TestCase):
         committed = subprocess.run(['git', '-C', ROOT, 'ls-files', '*.sh'], check=True, capture_output=True,
                                    text=True).stdout.split()
         self.assertEqual(linted, sorted(committed))
-        self.assertIn('elif [[ "${CI:-}" == true ]]; then\n  echo "error: shellcheck is not installed, and CI needs it" '
-                      '>&2\n  exit 1\n', text)
+        self.assertIn('elif [[ "${CI:-}" == true ]]; then\n    echo "error: shellcheck is not installed, and CI needs it" '
+                      '>&2\n    exit 1\n', text)
 
     def test_the_api_level_lint_covers_the_app_and_every_in_repo_plugin(self):
         with open(os.path.join(ROOT, 'tool/ci/android.sh'), encoding='utf-8') as f:
@@ -166,7 +166,8 @@ class TestShTest(unittest.TestCase):
             f.write('#!/bin/sh\n'
                     f'if [ "$1" = --version ]; then echo \'{{"frameworkVersion": "{version}"}}\'; exit 0; fi\n'
                     'if [ "$1" != test ]; then exit 0; fi\n'
-                    'shift\n'
+                    'if [ "$2" != --no-pub ]; then exit 2; fi\n'
+                    'shift 2\n'
                     f'printf \'%s\\t%s\\t%s\\n\' "$PWD" "$TZ" "$*" >>"{self.calls}"\n'
                     'if [ -n "$FAKE_NATIVE_ASSETS_FAIL_ONCE" ] && [ ! -e "$FAKE_NATIVE_ASSETS_FAIL_ONCE" ]; then\n'
                     '  : >"$FAKE_NATIVE_ASSETS_FAIL_ONCE"\n'
@@ -243,6 +244,36 @@ class TestShTest(unittest.TestCase):
         self.assertEqual(len(seen), len(set(seen)))
         self.assertEqual(set(seen), self.app_test_files())
 
+    def test_dedicated_sweep_shards(self):
+        sweeps = sorted(path for path in self.app_test_files()
+                        if os.path.dirname(path) == 'test/a11y' and path.endswith('_sweep_test.dart'))
+        sweeps.append('test/app/accessibility_smoke_test.dart')
+        seen = list(sweeps)
+        for shard in range(1, 7):
+            result = self.run_test_sh('app', str(shard), '6', '2')
+            self.assertEqual(result.returncode, 0, result.stderr)
+            ((_, _, args),) = self.recorded()
+            if shard <= 2:
+                self.assertEqual(args[1:3], ['--total-shards=2', f'--shard-index={shard - 1}'])
+                self.assertCountEqual(args[3:], sweeps)
+            else:
+                counts = []
+                for path in args[1:]:
+                    with open(os.path.join(ROOT, 'app', path), 'rb') as f:
+                        counts.append(f.read().count(b'testWidgets('))
+                self.assertEqual(counts, sorted(counts, reverse=True))
+                seen.extend(args[1:])
+        self.assertCountEqual(seen, self.app_test_files())
+
+    def test_libraries_and_plugins_cover_packages(self):
+        calls = []
+        for part in ('libraries', 'plugins'):
+            result = self.run_test_sh('packages', part)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            calls.extend(self.recorded())
+        self.run_test_sh('packages')
+        self.assertCountEqual(calls, self.recorded())
+
     def test_a_failure_fails_the_part(self):
         for args in ((), ('packages',), ('app', '2', '3')):
             with self.subTest(args):
@@ -290,7 +321,8 @@ class TestShTest(unittest.TestCase):
 
     def test_wrong_arguments(self):
         for args in (('app',), ('app', '1'), ('app', '0', '4'), ('app', '5', '4'), ('app', '1', 'x'),
-                     ('app', '01', '4'), ('app', '1', '4', '5'), ('packages', 'x'), ('all',), ('--app',),
+                     ('app', '01', '4'), ('app', '1', '4', '5'), ('app', '1', '4', '4'), ('app', '1', '4', '0'),
+                     ('packages', 'x'), ('all',), ('--app',),
                      ('--parallel', 'x'), ('parallel',)):
             with self.subTest(args):
                 result = self.run_test_sh(*args)

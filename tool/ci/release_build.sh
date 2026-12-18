@@ -174,7 +174,7 @@ done
 rm -f "$apk_built" "$aab_built" "${abi_apks[@]}"
 
 setup_flutter
-ci_gradle_setup
+ci_gradle_setup release
 jarsigner="$(jdk_tool jarsigner)"
 apksigner="$(build_tool apksigner)"
 aapt2="$(build_tool aapt2)"
