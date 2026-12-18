@@ -80,8 +80,9 @@ const _accountNames = <String, String>{
       'preferences, filled by fill',
   'core/db/open_account_database.dart accountDatabasePortName':
       "stores nothing: the database isolate's port, gone with the isolate",
-  'core/db/open_account_database.dart _databaseName':
-      "stores nothing: drift's name; the file is under accounts/<id>/",
+  'core/db/open_account_database.dart accountDatabaseName':
+      'native file under accounts/<id>/, filled by fill; '
+      'browser database deleted by name on sign-out',
   'core/notifications/notification_preferences_store.dart keyFor':
       'preferences, filled by fill',
   'core/notifications/session_reminders.dart key':

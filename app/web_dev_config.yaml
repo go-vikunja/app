@@ -1,0 +1,9 @@
+server:
+  headers:
+    - name: Cache-Control
+      value: no-cache
+    - name: Content-Security-Policy
+      value: "connect-src 'self' blob:"
+  proxy:
+    - prefix: /api/
+      target: http://127.0.0.1:34526

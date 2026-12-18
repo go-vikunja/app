@@ -1,8 +1,7 @@
-import 'dart:io' show Platform;
-
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:vikunja_logic/vikunja_logic.dart' show filterLocation;
+import 'package:vikunja_mobile/core/platform/device_platform.dart';
 
 var _databaseLoaded = false;
 
@@ -38,7 +37,7 @@ tz.Location deviceLocation() {
     return location;
   }
   final location =
-      filterLocation(Platform.environment['TZ'] ?? '') ??
+      filterLocation(DevicePlatform.environment['TZ'] ?? '') ??
       _matchingDeviceOffsets(now);
   _device = (key: key, location: location);
   return location;

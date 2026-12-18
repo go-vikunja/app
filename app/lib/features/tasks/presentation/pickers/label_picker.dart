@@ -40,7 +40,7 @@ Future<List<Label>?> pickLabels(
 /// and no colour.
 bool isLabelToCreate(Label label) => label.id <= _firstIdToCreate;
 
-const int _firstIdToCreate = -(1 << 40);
+const int _firstIdToCreate = -0x10000000000;
 
 class LabelPicker extends ConsumerStatefulWidget {
   const new({
