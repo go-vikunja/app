@@ -27,27 +27,10 @@ env:
   GRADLE_USER_HOME: ${{ github.workspace }}/.cache/gradle
 
 jobs:
-  changes:
-    if: github.event_name != 'schedule'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    outputs:
-      android: ${{ steps.select.outputs.android }}
-      ios: ${{ steps.select.outputs.ios }}
-      contract: ${{ steps.select.outputs.contract }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 2
-      - id: select
-        run: tool/ci/changes.sh
-
-  # Fail the required gate if change detection failed.
+  # The required check `checks` ("main protect"): the jobs static-checks,
+  # app-tests and package-tests, which run side by side.
   checks:
-    needs: [changes, static-checks, app-tests, package-tests]
+    needs: [static-checks, app-tests, package-tests]
     if: always() && github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -234,8 +217,7 @@ jobs:
       - run: tool/ci/editor.sh
 
   contract:
-    needs: changes
-    if: github.event_name != 'schedule' && needs.changes.outputs.contract != 'false'
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -270,8 +252,7 @@ jobs:
       - run: tool/ci/contract.sh
 
   android:
-    needs: changes
-    if: github.event_name != 'schedule' && needs.changes.outputs.android != 'false'
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
@@ -327,8 +308,7 @@ jobs:
   # macOS minutes are free only in public repositories: elsewhere the job is opt-in.
   # The image of Xcode 27, the Xcode of the iOS releases (decision log: Releases).
   ios:
-    needs: changes
-    if: github.event_name != 'schedule' && needs.changes.outputs.ios != 'false' && (github.repository == 'go-vikunja/app' || vars.VIKUNJA_APP_IOS_JOB == 'true')
+    if: github.event_name != 'schedule' && (github.repository == 'go-vikunja/app' || vars.VIKUNJA_APP_IOS_JOB == 'true')
     runs-on: xcode-27
     timeout-minutes: 45
     permissions:

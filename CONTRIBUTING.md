@@ -31,7 +31,7 @@ AI tools are allowed. If an AI wrote a meaningful part of your change, say so in
 
 Set up the Flutter version that CI pins and the other [prerequisites](docs/development.md#prerequisites), then run `flutter pub get` at the repository root. The [developer guide](docs/development.md#common-commands) has every command.
 
-Pull requests run `checks`, `editor` and `osv` in [CI](.github/workflows/ci.yaml). The `checks` gate requires change detection, static checks, app tests and package tests. [Changed paths](tool/ci/changes.sh) select `android`, `ios` and `contract` for platform, shared code, dependency and server changes. Pushes to main, manual runs and releases run the full suite. Each job runs a script of `tool/ci/` that runs the same way on your machine (`tool/ci/checks.sh`, `tool/ci/test.sh` and so on). The usual ones, from the repository root:
+A pull request runs `.github/workflows/ci.yaml` on GitHub Actions ([Releases](docs/decisions.md#releases)): the checks `checks`, `editor`, `contract`, `android`, `osv` and `ios` must pass; `checks` passes once its jobs `static-checks`, `app-tests` (the app's test files in 32 shards) and `package-tests` have. Each job runs a script of `tool/ci/` that runs the same way on your machine (`tool/ci/checks.sh`, `tool/ci/test.sh` and so on). The usual ones, from the repository root:
 
 ```sh
 tool/check_format.sh                  # --fix formats in place
