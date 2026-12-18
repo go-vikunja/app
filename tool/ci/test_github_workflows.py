@@ -28,15 +28,18 @@ CI_JOB_SCRIPTS = {
     'app-tests': {'tool/ci/test.sh'},
     'package-tests': {'tool/ci/test.sh'},
     'editor': {'tool/ci/editor.sh'},
-    'contract': {'tool/ci/contract.sh'},
-    'android': {'tool/ci/android.sh'},
+    'contract': {'tool/ci/needs_succeeded.sh'},
+    'contract-tests': {'tool/ci/contract.sh'},
+    'android': {'tool/ci/needs_succeeded.sh'},
+    'android-checks': {'tool/ci/android.sh'},
     'osv': {'tool/ci/osv.sh'},
-    'ios': {'tool/ci/ios.sh'},
+    'ios': {'tool/ci/needs_succeeded.sh'},
+    'ios-checks': {'tool/ci/ios.sh'},
 }
 # The checks "main protect" requires (docs/releasing.md), and the jobs each
 # gathers: a job of ci.yaml not named here is no required check.
-REQUIRED_CHECKS = {'checks': {'static-checks', 'app-tests', 'package-tests'}, 'editor': set(), 'contract': set(),
-                   'android': set(), 'osv': set(), 'ios': set()}
+REQUIRED_CHECKS = {'checks': {'static-checks', 'app-tests', 'package-tests'}, 'editor': set(), 'contract': {'contract-tests'},
+                   'android': {'android-checks'}, 'osv': set(), 'ios': {'ios-checks'}}
 GATE_RUN = 'tool/ci/needs_succeeded.sh'
 RELEASE_JOBS = ('build', 'build-ios', 'secret-scope', 'publish', 'publish-ios', 'dry-run', 'dry-run-ios')
 # The sqlite3 build hook keeps its downloads
@@ -377,16 +380,16 @@ class GitHubWorkflowsTest(unittest.TestCase):
             with self.subTest(name):
                 if name == 'osv':
                     self.assertNotIn('if', job)
-                elif name == 'ios':
-                    self.assertEqual(job['if'],
-                                     f"{NOT_SCHEDULED} && ({OFFICIAL} || vars.VIKUNJA_APP_IOS_JOB == 'true')")
+                elif name in ('ios', 'ios-checks'):
+                    prefix = 'always() && ' if name == 'ios' else ''
+                    self.assertEqual(job['if'], f"{prefix}{NOT_SCHEDULED} && ({OFFICIAL} || {IOS_JOB_VARIABLE})")
                 elif REQUIRED_CHECKS.get(name):
                     self.assertEqual(job['if'], f'always() && {NOT_SCHEDULED}')
                 else:
                     self.assertEqual(job['if'], NOT_SCHEDULED)
 
     def test_ios_builds_with_the_xcode_of_the_releases(self):
-        self.assertEqual(self.ci['jobs']['ios']['runs-on'], 'xcode-27')
+        self.assertEqual(self.ci['jobs']['ios-checks']['runs-on'], 'xcode-27')
         for name in ('build-ios', 'publish-ios', 'dry-run-ios'):
             with self.subTest(name):
                 self.assertEqual(self.release['jobs'][name]['runs-on'], 'xcode-27')
@@ -484,6 +487,24 @@ class GitHubWorkflowsTest(unittest.TestCase):
                     self.assertNotIn('needs', jobs[part])
         self.assertEqual(set(REQUIRED_CHECKS) & gathered, set())
 
+    def test_every_native_build_and_test_runs(self):
+        for platform in ('ios', 'android'):
+            job = self.ci['jobs'][platform + '-checks']
+            self.assertEqual(job['strategy'], {'fail-fast': False, 'matrix': {'part': ['build', 'test']}})
+            step = step_running(job, f'tool/ci/{platform}.sh "$PART"')
+            self.assertNotIn('if', step)
+            self.assertEqual(step['env'], {'PART': '${{ matrix.part }}'})
+
+    def test_every_contract_shard_runs(self):
+        job = self.ci['jobs']['contract-tests']
+        shards = job['strategy']['matrix']['shard']
+        self.assertIs(job['strategy']['fail-fast'], False)
+        self.assertGreater(len(shards), 1)
+        self.assertEqual(shards, list(range(1, len(shards) + 1)))
+        step = step_running(job, 'tool/ci/contract.sh "$SHARD" "$SHARDS"')
+        self.assertNotIn('if', step)
+        self.assertEqual(step['env'], {'SHARD': '${{ matrix.shard }}', 'SHARDS': '${{ strategy.job-total }}'})
+
     def test_the_app_tests_run_every_shard(self):
         job = self.ci['jobs']['app-tests']
         self.assertIs(job['strategy']['fail-fast'], False)
@@ -556,8 +577,8 @@ class GitHubWorkflowsTest(unittest.TestCase):
         self.assertEqual(save['if'], trim['if'])
         self.assertLess(steps(static).index(trim), steps(static).index(save))
         self.assertEqual(save['with'], {'path': '.cache/flutter', 'key': '${{ steps.flutter.outputs.cache-primary-key }}'})
-        full = steps_using(jobs['android'], 'actions/cache')[0]['with']
-        for name in ('static-checks', 'app-tests', 'package-tests'):
+        full = steps_using(jobs['android-checks'], 'actions/cache')[0]['with']
+        for name in ('static-checks', 'app-tests', 'package-tests', 'contract-tests'):
             (restore,) = steps_using(jobs[name], 'actions/cache/restore')
             self.assertEqual(restore['id'], 'flutter')
             self.assertEqual(restore['with'], {'path': full['path'], 'key': 'test-' + full['key'],
@@ -572,7 +593,7 @@ class GitHubWorkflowsTest(unittest.TestCase):
         building = {'ci.yaml: static-checks': self.ci['jobs']['static-checks'],
                     'ci.yaml: app-tests': self.ci['jobs']['app-tests'],
                     'ci.yaml: package-tests': self.ci['jobs']['package-tests'],
-                    'ci.yaml: contract': self.ci['jobs']['contract'], 'ci.yaml: android': self.ci['jobs']['android'],
+                    'ci.yaml: contract-tests': self.ci['jobs']['contract-tests'], 'ci.yaml: android-checks': self.ci['jobs']['android-checks'],
                     'contract-matrix.yaml: contract': self.matrix['jobs']['contract']}
         for label, job in building.items():
             with self.subTest(label):
@@ -582,7 +603,7 @@ class GitHubWorkflowsTest(unittest.TestCase):
                 self.assertEqual(step['with']['restore-keys'], 'sqlite3-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-')
                 self.assertLess(steps(job).index(step), kinds(job).index('run'), 'restored before the first script')
         # iOS links the system's SQLite, and a release builds without caches.
-        others = [('ci.yaml: ios', self.ci['jobs']['ios']),
+        others = [('ci.yaml: ios-checks', self.ci['jobs']['ios-checks']),
                   *((f'release.yaml: {name}', self.release['jobs'][name]) for name in RELEASE_JOBS)]
         for label, job in others:
             with self.subTest(label):

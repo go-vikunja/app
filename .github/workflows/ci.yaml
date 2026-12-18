@@ -217,20 +217,41 @@ jobs:
       - run: tool/ci/editor.sh
 
   contract:
-    if: github.event_name != 'schedule'
+    needs: [contract-tests]
+    if: always() && github.event_name != 'schedule'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 5
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Cache Flutter
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: tool/ci/needs_succeeded.sh
+
+  contract-tests:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Restore Flutter
+        id: flutter
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/flutter
-          key: flutter-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tool/ci/pins.sh') }}
+          key: test-flutter-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tool/ci/pins.sh') }}
+          restore-keys: flutter-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tool/ci/pins.sh') }}
       - name: Cache pub
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -249,14 +270,36 @@ jobs:
             !.dart_tool/hooks_runner/shared/sqlite3/build/download-*/*.tmp
           key: sqlite3-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('pubspec.lock') }}
           restore-keys: sqlite3-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-
-      - run: tool/ci/contract.sh
+      - env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
+        run: tool/ci/contract.sh "$SHARD" "$SHARDS"
 
   android:
+    needs: [android-checks]
+    if: always() && github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: tool/ci/needs_succeeded.sh
+
+  android-checks:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [build, test]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -277,6 +320,7 @@ jobs:
       # otherwise. One cache per job: a key is saved once, by the first job
       # to finish, and the jobs download different files.
       - name: Cache SQLite
+        if: matrix.part == 'build'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -290,9 +334,11 @@ jobs:
           path: |
             .cache/gradle/caches
             .cache/gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('app/android/app/gradle.lockfile', 'app/android/gradle/wrapper/gradle-wrapper.properties', 'app/android/settings.gradle.kts', 'app/android/app/build.gradle.kts', 'app/android/build.gradle.kts', 'app/android/gradle.properties', 'app/android/gradle/verification-metadata.xml') }}
+          key: gradle-${{ runner.os }}-${{ hashFiles('app/android/app/gradle.lockfile', 'app/android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: gradle-${{ runner.os }}-
-      - run: tool/ci/android.sh
+      - env:
+          PART: ${{ matrix.part }}
+        run: tool/ci/android.sh "$PART"
 
   osv:
     runs-on: ubuntu-24.04
@@ -308,15 +354,36 @@ jobs:
   # macOS minutes are free only in public repositories: elsewhere the job is opt-in.
   # The image of Xcode 27, the Xcode of the iOS releases (decision log: Releases).
   ios:
-    if: github.event_name != 'schedule' && (github.repository == 'go-vikunja/app' || vars.VIKUNJA_APP_IOS_JOB == 'true')
-    runs-on: xcode-27
-    timeout-minutes: 45
+    needs: [ios-checks]
+    if: always() && github.event_name != 'schedule' && (github.repository == 'go-vikunja/app' || vars.VIKUNJA_APP_IOS_JOB == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: tool/ci/needs_succeeded.sh
+
+  ios-checks:
+    if: github.event_name != 'schedule' && (github.repository == 'go-vikunja/app' || vars.VIKUNJA_APP_IOS_JOB == 'true')
+    runs-on: xcode-27
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [build, test]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: matrix.part == 'test'
+        run: tool/ci/ios.sh boot
       - name: Cache Flutter
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -328,4 +395,6 @@ jobs:
           path: .cache/pub
           key: pub-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
           restore-keys: pub-${{ runner.os }}-
-      - run: tool/ci/ios.sh
+      - env:
+          PART: ${{ matrix.part }}
+        run: tool/ci/ios.sh "$PART"
