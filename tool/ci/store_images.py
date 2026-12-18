@@ -7,9 +7,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.append(str(ROOT / 'tool'))
 from check_store_metadata import LOCALES, PLAY_MOTIFS, png_or_jpeg_size
 
-# App Store Connect keeps the API names of the original display classes.
-DISPLAYS = {(1320, 2868): 'APP_IPHONE_67', (1206, 2622): 'APP_IPHONE_61',
-            (2064, 2752): 'APP_IPAD_PRO_3GEN_129'}
+DISPLAYS = ((1320, 2868), (1206, 2622), (2064, 2752))
 PLAY = {(1080, 1920): 'phoneScreenshots', (2560, 1440): 'tenInchScreenshots'}
 
 

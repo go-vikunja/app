@@ -54,8 +54,7 @@ IOS_SECRETS = IOS_CREDENTIALS + ('VIKUNJA_APP_IOS_APP_PROFILE_BASE64', 'VIKUNJA_
 # hold: the job secret-scope sees only those.
 CREDENTIALS = SIGNING_SECRETS + (PLAY_SECRET, 'S3_ACCESS_KEY', 'S3_SECRET_KEY') + IOS_CREDENTIALS
 OUTSIDE_RELEASE_ENVIRONMENT = '${{ ' + ' || '.join(f"secrets.{name} != ''" for name in CREDENTIALS) + ' }}'
-# Each job's token: write access only to publish a release and to push the
-# Crowdin branch with its pull request.
+# Write access is limited to releases and the translation and screenshot PRs.
 JOB_PERMISSIONS = {'release.yaml: publish': {'contents': 'write'},
                    'store-screenshots.yaml: pull-request': {'contents': 'write', 'pull-requests': 'write'},
                    'crowdin.yaml: pull-request': {'contents': 'write', 'pull-requests': 'write'}}
