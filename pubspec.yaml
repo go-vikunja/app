@@ -14,6 +14,8 @@ workspace:
   - plugins/vikunja_widgets
 
 dev_dependencies:
+  crypto: ^3.0.7
+  image: ^4.10.1
   very_good_analysis: ^11.0.0
 
 # Flutter reads hook options from the workspace root only. iOS uses the

@@ -16,11 +16,13 @@
 # Without motifs it goes through all of the form factor's motifs in order.
 # --no-wait takes the named motifs at once, for a device that already shows
 # them. Only emulators and booted simulators, never a physical device.
-# Needs adb or xcrun simctl, and ImageMagick 7 to drop the alpha channel.
+# --automated waits for app/test/store_screenshots.dart on a fresh device.
+# Manual capture needs ImageMagick 7. Automated runs use tool/ci/store_png.dart.
 # Must run on macOS's bash 3.2.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+repo_root="${STORE_SCREENSHOT_ROOT:-$repo_root}"
 app_id=io.vikunja.app
 phone_motifs="overview project-list kanban task-detail new-task upcoming dark widget"
 tablet_motifs="list-detail kanban upcoming-detail project-detail"
@@ -66,12 +68,17 @@ list_motifs() {
   done
 }
 
+automated=0
 wait_for_enter=1
 if [[ "${1:-}" == "--list" ]]; then
   list_motifs
   exit 0
 fi
-if [[ "${1:-}" == "--no-wait" ]]; then
+if [[ "${1:-}" == "--automated" ]]; then
+  automated=1
+  wait_for_enter=0
+  shift
+elif [[ "${1:-}" == "--no-wait" ]]; then
   wait_for_enter=0
   shift
 fi
@@ -94,9 +101,11 @@ for motif in "$@"; do
     *) die "$motif is not a $form motif ($all_motifs)" ;;
   esac
 done
-((wait_for_enter || $# > 0)) || die "--no-wait needs the motifs to take"
+((automated || wait_for_enter || $# > 0)) || die "--no-wait needs the motifs to take"
 selected="${*:-$all_motifs}"
-command -v magick >/dev/null 2>&1 || die "ImageMagick 7 (magick) is needed"
+if ((!automated)); then
+  command -v magick >/dev/null 2>&1 || die "ImageMagick 7 (magick) is needed"
+fi
 
 tmp="$(mktemp -d)"
 prepared=0
@@ -202,7 +211,9 @@ restore_android() {
 }
 
 capture_android() {
-  demo clock -e hhmm "$(android_value date +%H%M)"
+  local clock=0941
+  if ((!automated)); then clock="$(android_value date +%H%M)"; fi
+  demo clock -e hhmm "$clock"
   sleep 1
   adb_ exec-out screencap -p >"$1"
 }
@@ -240,7 +251,9 @@ restore_ios() {
 }
 
 capture_ios() {
-  xcrun simctl status_bar "$device" override --time "$(date +%-H:%M)"
+  local clock=9:41
+  if ((!automated)); then clock="$(date +%-H:%M)"; fi
+  xcrun simctl status_bar "$device" override --time "$clock"
   sleep 1
   xcrun simctl io "$device" screenshot --type=png --mask=ignored "$1" >/dev/null
 }
@@ -269,8 +282,15 @@ destination() {
 shoot() {
   local number="$1" motif="$2"
   "capture_$platform" "$tmp/raw.png"
-  magick "$tmp/raw.png" -background black -alpha remove -alpha off -strip -define png:color-type=2 "$tmp/shot.png"
-  size="$(magick identify -format '%wx%h' "$tmp/shot.png")"
+  if ((automated)); then
+    signature="$("$STORE_PNG" "$tmp/raw.png" "$tmp/shot.png")"
+    size="${signature%% *}"
+    [[ ! -e "$tmp/$signature" ]] || die "duplicate screen for $locale $motif"
+    touch "$tmp/$signature"
+  else
+    magick "$tmp/raw.png" -background black -alpha remove -alpha off -strip -define png:color-type=2 "$tmp/shot.png"
+    size="$(magick identify -format '%wx%h' "$tmp/shot.png")"
+  fi
   out="$(destination "$number" "$motif" "$size")"
 }
 
@@ -302,6 +322,20 @@ esac
 "prepare_$platform"
 sleep 2
 
+# The Flutter driver holds the frame until the host removes its marker.
+marker() {
+  local name="$locale-$motif"
+  if [[ "$platform" == android ]]; then
+    adb_ shell run-as "$app_id" "$@" "files/$name"
+  else
+    "$@" "$support/$name"
+  fi
+}
+
+if ((automated)) && [[ "$platform" == ios ]]; then
+  support="$(xcrun simctl get_app_container "$device" "$app_id" data)/Library/Application Support"
+fi
+
 index=0
 total="$(echo "$all_motifs" | wc -w | tr -d ' ')"
 for motif in $all_motifs; do
@@ -310,6 +344,14 @@ for motif in $all_motifs; do
     *" $motif "*) ;;
     *) continue ;;
   esac
+  if ((automated)); then
+    if [[ "$motif" == widget ]]; then continue; fi
+    deadline=$((SECONDS + 120))
+    until marker test -f; do
+      ((SECONDS < deadline)) || die "timed out waiting for $locale $motif"
+      sleep 1
+    done
+  fi
   number="$(printf '%02d' "$index")"
   if [[ "$motif" == dark ]]; then
     "appearance_$platform" dark
@@ -324,13 +366,14 @@ for motif in $all_motifs; do
       esac
     fi
     shoot "$number" "$motif"
-    if same="$(same_image)"; then
+    if ((!automated)) && same="$(same_image)"; then
       echo "error: the screen is the same as ${same}, so it is not saved" >&2
       ((wait_for_enter)) || exit 1
       continue
     fi
     mkdir -p "$(dirname "$out")"
     mv "$tmp/shot.png" "$out"
+    if ((automated)); then marker rm; fi
     echo "saved ${out#"$repo_root"/} ($size)"
     break
   done

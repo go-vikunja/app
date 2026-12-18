@@ -98,7 +98,11 @@ The About page's links are in `app/lib/app/legal.dart` (`WebsitePage`, one `addr
 
 ## Screenshots
 
-Each screenshot session uses two emulators made for it (`Vikunja_Screens`, `Vikunja_Tablet`), never a developer's own, the test server with the seeded users, and the maintainer's sign-in once per device; agents never type credentials. The screenshots are taken once more before each submission, as the session below says. The App Store's sets wait for the 1.0.0 submission.
+Run **Actions → Generate store screenshots → Run workflow** on `main` before submission. The workflow starts fresh Android emulators and iOS simulators. `app/test/store_screenshots.dart` drives the app with an in-memory account, localized data from `tool/seed_demo_data.py` and a fixed 09:41 clock. It needs no server, sign-in or store key.
+
+The workflow checks 36 iOS and 22 Android PNGs and opens a pull request if any changed. Review both languages for tap markers, other overlays, text clipping, dates and the correct screens. Approve workflow runs on the PR if GitHub asks. The job preserves existing widget images. To refresh them, use the manual session below with just `widget`. Once the images are merged, [Store listing](releasing.md#the-workflow-store-listing) handles publication separately.
+
+The `package-tests` CI job runs `tool/ci/store_capture.sh test` to check navigation in both languages at all five sizes without devices. Run the same command locally. On a Mac with the pinned Flutter SDK and the simulators below, `tool/ci/store_capture.sh ios` saves the new tree in `build/screens/ios/`. Move aside an earlier run first. The Android job needs a disposable Linux runner with KVM.
 
 **Motifs** (`tool/store_screenshots.sh --list`), each in English and German:
 
@@ -117,7 +121,7 @@ Each screenshot session uses two emulators made for it (`Vikunja_Screens`, `Viku
 | App Store iPhone 6.3" | iPhone 17 Pro simulator | 1206 × 2622 | Apple's page names this size as required in its text and the 6.9" one in its table, so both are uploaded |
 | App Store iPad 13" | iPad Pro 13-inch simulator | 2064 × 2752 | required, because the app runs on iPad |
 
-**The session** (the maintainer signs in once per device; everything else can be scripted):
+**Manual capture** is available for individual retakes and the home-screen widget. Use dedicated devices. The maintainer signs in once per device. Agents never type credentials.
 
 1. Start the local test server and create both test users: `docker-compose -f test_servers/docker-compose.yaml up -d`, `tool/wait_for_test_servers.sh`, `tool/seed_e2e_user.sh`, `E2E_USER_ENV=test_servers/seed/e2e-user-2.env tool/seed_e2e_user.sh`.
 2. Seed the demo data: `python3 -I tool/seed_demo_data.py --lang en`. The English and the German set have the same projects, labels, tasks, saved filter and board; `--reset --lang de` replaces one with the other on the same account, so nobody has to sign in again; on Vikunja 2.8.0, whose deleted projects keep their identifier in the trash, it deletes the demo projects and tasks from the trash for good. Dates are relative to the moment of seeding, at full hours, so seed shortly before.
@@ -279,7 +283,7 @@ In this order; [beta.md](beta.md) puts them among the rest of the beta and 1.0.0
 1. **vikunja.io:** open every address of [The website](#the-website) signed out, each with its anchor, and let kolaente add what the published pages still lack ([upstream-drafts.md](upstream-drafts.md#the-pages-on-vikunjaio)). Before the first beta.
 2. **The contacts:** the address for App Review and the testers is `hello@vikunja.io`; it is in `email_address.txt`, `FIXED` in `tool/check_store_metadata.py`, the table above, TestFlight's test information, the open test's feedback channel and the tester texts.
 3. **Play Console access:** kolaente grants the maintainer the permissions for `io.vikunja.app` that [beta.md](beta.md#what-kolaente-does) lists, or enters the forms in person.
-4. **Screenshots session:** the Play screenshots of [Screenshots](#screenshots) are retaken on emulators made for it before the first beta, with the maintainer's sign-in once per device, and `python3 -I tool/check_store_metadata.py --strict` must pass for Play.
+4. Run [Generate store screenshots](#screenshots) before the first beta, retake the widget on a dedicated emulator and review the images.
 5. **Play Console forms:** everything under [Google Play Console](#google-play-console): the main store listing in both languages with the graphics and the new screenshots, through the workflow "Store listing" once it is set up ([releasing.md](releasing.md#the-workflow-store-listing)), the contact website, the privacy policy, App access, Ads, Content rating, Target audience, News, Data safety with the union and the deletion URL, Government, Financial features, Health, Advertising ID, and a check that App content asks for no foreground-service or exact-alarm declaration. Before the first beta upload.
 6. **App Store Connect forms,** before the first TestFlight build: everything under [App Store Connect](#app-store-connect), the privacy label among them, and the iOS screenshots on the simulators before the 1.0.0 submission.
 

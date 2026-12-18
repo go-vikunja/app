@@ -161,6 +161,7 @@ jobs:
           key: sqlite3-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('pubspec.lock') }}
           restore-keys: sqlite3-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-
       - run: tool/ci/test.sh packages
+      - run: tool/ci/store_capture.sh test
 
   editor:
     if: github.event_name != 'schedule'
