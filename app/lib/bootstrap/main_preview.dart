@@ -6,7 +6,7 @@ import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/core/auth/web_authenticator.dart';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized().ensureSemantics();
+  WidgetsFlutterBinding.ensureInitialized();
   final font = FontLoader('Roboto')
     ..addFont(rootBundle.load('preview/Roboto-Regular.ttf'));
   await font.load();
@@ -23,7 +23,12 @@ final class _PreviewSignIn implements WebAuthenticator {
 
   @override
   Future<Uri> authenticate(Uri url, {required String callbackUrlScheme}) async {
-    if (url.origin != Uri.base.origin) {
+    final origin = Uri.base;
+    // Flutter prints 127.0.0.1 locally; Vikunja advertises localhost.
+    final localAlias =
+        origin.host == '127.0.0.1' &&
+        url.origin == origin.replace(host: 'localhost').origin;
+    if (url.origin != origin.origin && !localAlias) {
       throw const WebAuthenticationFailed(WebAuthenticationProblem.failed);
     }
     final dio = Dio(BaseOptions(baseUrl: Uri.base.origin));
