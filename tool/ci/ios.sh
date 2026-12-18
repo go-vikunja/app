@@ -41,10 +41,6 @@ fi
 
 if [[ "$part" != build ]]; then
   simulator="$(ios_simulator)"
-  if [[ "$part" == test ]] && on_ci_runner; then
-    xcrun simctl boot "$simulator"
-    trap 'xcrun simctl shutdown "$simulator" || true' EXIT
-  fi
   xcodebuild test -project "${repo_root}/app/ios/Runner.xcodeproj" -scheme RunnerTests \
     -destination "id=${simulator}" CODE_SIGNING_ALLOWED=NO
 fi
