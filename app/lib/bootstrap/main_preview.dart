@@ -46,12 +46,10 @@ final class _PreviewSignIn implements WebAuthenticator {
 
   @override
   Future<Uri> authenticate(Uri url, {required String callbackUrlScheme}) async {
-    final origin = Uri.base;
-    // Flutter prints 127.0.0.1 locally; Vikunja advertises localhost.
-    final localAlias =
-        origin.host == '127.0.0.1' &&
-        url.origin == origin.replace(host: 'localhost').origin;
-    if (url.origin != origin.origin && !localAlias) {
+    const loopback = {'http://127.0.0.1:8080', 'http://localhost:8080'};
+    final origin = Uri.base.origin;
+    if (url.origin != origin &&
+        !(loopback.contains(origin) && loopback.contains(url.origin))) {
       throw const WebAuthenticationFailed(WebAuthenticationProblem.failed);
     }
     final dio = Dio(BaseOptions(baseUrl: Uri.base.origin));

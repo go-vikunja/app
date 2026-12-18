@@ -96,7 +96,7 @@ services:
     volumes: ["${DEVENV_STATE:-.}/preview-api:/data"]
     environment:
       <<: *vikunja-env
-      VIKUNJA_SERVICE_PUBLICURL: "${PREVIEW_ORIGIN:-http://localhost:8080}/"
+      VIKUNJA_SERVICE_PUBLICURL: "${PREVIEW_ORIGIN:-http://127.0.0.1:8080}/"
       VIKUNJA_DATABASE_PATH: "/data/vikunja.db?_txlock=immediate&_busy_timeout=30000&_x="
       VIKUNJA_FILES_BASEPATH: /data/files
 
