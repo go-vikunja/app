@@ -38,7 +38,8 @@ else
 fi
 
 if [[ "$part" != build ]]; then
-  simulator="$(xcrun simctl list devices available --json | python3 -I "${repo_root}/tool/ci/ios_simulator.py")"
+  sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
+  simulator="$(xcrun simctl list devices available --json | python3 -I "${repo_root}/tool/ci/ios_simulator.py" "$sdk")"
   xcodebuild test -project "${repo_root}/app/ios/Runner.xcodeproj" -scheme RunnerTests \
     -clonedSourcePackagesDirPath "${repo_root}/app/build/ios/SourcePackages" \
     -destination "id=${simulator}" CODE_SIGNING_ALLOWED=NO
