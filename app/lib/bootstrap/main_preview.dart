@@ -4,6 +4,12 @@ import 'package:flutter/widgets.dart';
 import 'package:vikunja_mobile/bootstrap/bootstrap.dart';
 import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/core/auth/web_authenticator.dart';
+import 'package:vikunja_mobile/core/previous_app/previous_app_record.dart';
+import 'package:vikunja_mobile/core/storage/draft_files.dart';
+import 'package:vikunja_mobile/core/storage/preferences_store.dart';
+import 'package:vikunja_mobile/core/widgets/widget_providers.dart';
+import 'package:vikunja_mobile/features/notifications/application/notifications_onboarding.dart';
+import 'package:vikunja_mobile/features/onboarding/application/previous_app.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -12,6 +18,14 @@ Future<void> main() async {
   await font.load();
   await bootstrap(
     overrides: [
+      draftStoreProvider.overrideWithValue(SharedPreferencesStore()),
+      widgetsSupportedProvider.overrideWithValue(false),
+      notificationsOnboardingProvider.overrideWithBuild((_, _) => true),
+      previousAppProvider.overrideWithBuild(
+        (_, _) => PreviousAppState(
+          record: PreviousAppRecord(server: Uri.parse(Uri.base.origin)),
+        ),
+      ),
       webAuthenticatorProvider.overrideWithValue(const _PreviewSignIn()),
     ],
   );

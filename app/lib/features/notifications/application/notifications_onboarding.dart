@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 
@@ -12,7 +11,6 @@ const notificationsOnboardedKey = 'notifications.onboarded';
 class NotificationsOnboarding extends _$NotificationsOnboarding {
   @override
   Future<bool> build() async {
-    if (kIsWeb) return true;
     final stored = await ref
         .watch(preferencesStoreProvider)
         .getString(notificationsOnboardedKey);

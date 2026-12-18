@@ -37,9 +37,8 @@ final _log = Logger('Widgets');
 /// app then offers no widgets and writes no widget files.
 @Riverpod(keepAlive: true)
 bool widgetsSupported(Ref ref) =>
-    !kIsWeb &&
-    (!DevicePlatform.isIOS ||
-        widgetsSupportedOn(DevicePlatform.operatingSystemVersion));
+    !DevicePlatform.isIOS ||
+    widgetsSupportedOn(DevicePlatform.operatingSystemVersion);
 
 /// [iosVersion] as `DevicePlatform.operatingSystemVersion` reports it; one that
 /// cannot be read counts as supported.
