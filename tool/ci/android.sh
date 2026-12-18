@@ -15,6 +15,16 @@ esac
 
 setup_flutter
 ci_gradle_setup parallel
+if [[ "$part" == build ]] && on_ci_runner; then
+  # Keep task outputs outside the shared Gradle dependency cache.
+  echo org.gradle.caching=true >>"$GRADLE_USER_HOME/gradle.properties"
+  mkdir -p "$GRADLE_USER_HOME/init.d"
+  cat >"$GRADLE_USER_HOME/init.d/apk-cache.gradle" <<'GRADLE'
+settingsEvaluated { settings ->
+    settings.buildCache.local.directory = new File(gradle.gradleUserHomeDir, 'apk-tasks')
+}
+GRADLE
+fi
 
 if [[ "$part" == test ]]; then
   # Generate the wrapper and local.properties without assembling the APK.

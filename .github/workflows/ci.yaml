@@ -336,6 +336,12 @@ jobs:
             .cache/gradle/wrapper
           key: gradle-${{ runner.os }}-${{ hashFiles('app/android/app/gradle.lockfile', 'app/android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: gradle-${{ runner.os }}-
+      - name: Cache APK build tasks
+        if: matrix.part == 'build'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/gradle/apk-tasks
+          key: apk-tasks-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('app/android/gradle/verification-metadata.xml', 'app/android/gradle/wrapper/gradle-wrapper.properties', 'tool/ci/pins.sh') }}
       - env:
           PART: ${{ matrix.part }}
         run: tool/ci/android.sh "$PART"

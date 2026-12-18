@@ -495,6 +495,11 @@ class GitHubWorkflowsTest(unittest.TestCase):
             self.assertNotIn('if', step)
             self.assertEqual(step['env'], {'PART': '${{ matrix.part }}'})
 
+    def test_gradle_task_cache_is_only_for_apk_builds(self):
+        caches = steps_using(self.ci['jobs']['android-checks'], 'actions/cache')
+        (tasks,) = [step for step in caches if step['with']['path'] == '.cache/gradle/apk-tasks']
+        self.assertEqual(tasks['if'], "matrix.part == 'build'")
+
     def test_every_contract_shard_runs(self):
         job = self.ci['jobs']['contract-tests']
         shards = job['strategy']['matrix']['shard']
