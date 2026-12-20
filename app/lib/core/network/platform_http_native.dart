@@ -1,0 +1,34 @@
+import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
+import 'package:logging/logging.dart';
+import 'package:native_dio_adapter/native_dio_adapter.dart';
+
+final _log = Logger('DioFactory');
+
+/// Cronet on Android and NSURLSession on iOS honour system proxies, VPNs and
+/// user-installed CAs, which dart:io does not on Android.
+HttpClientAdapter createPlatformHttpAdapter() {
+  try {
+    return NativeAdapter(
+      // Auth handles cookies explicitly and tokens live only in secure
+      // storage, so NSURLSession must neither store nor replay cookies.
+      createCupertinoConfiguration: () =>
+          URLSessionConfiguration.ephemeralSessionConfiguration()
+            ..httpShouldSetCookies = false
+            ..httpCookieAcceptPolicy =
+                NSHTTPCookieAcceptPolicy.NSHTTPCookieAcceptPolicyNever,
+      createFallbackAdapter: (error, _) {
+        _log.warning(
+          'Cronet unavailable, using dart:io instead: ${error.runtimeType}',
+        );
+        return IOHttpClientAdapter();
+      },
+    );
+  } on Object catch (error) {
+    _log.warning(
+      'Native HTTP adapter failed, using dart:io instead: '
+      '${error.runtimeType}',
+    );
+    return IOHttpClientAdapter();
+  }
+}

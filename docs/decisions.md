@@ -35,6 +35,8 @@ How the code carries this out: [architecture 2](architecture.md#2-the-repository
 
 ### The official app
 
+- Web builds are for the developer preview only. Releases ship on Android and iOS.
+
 - The app is the official Vikunja mobile app, in https://github.com/go-vikunja/app. No file names a maintainer, except the commit authorship.
 - **Ids:** `io.vikunja.app` on Android and iOS, permanent once signing keys or store listings exist. On Android the app ships as an update in the old app's listing in Vikunja's Play account, signed with Vikunja's upload key (why: the old app's installs keep updating; [The previous app](#the-previous-app)).
   - Derived: `io.vikunja.app.widgets` and the App Group `group.io.vikunja.app`. The app scheme and the OAuth `client_id` are one value, `vikunja-io.vikunja.app`, as the maintainer chose ([Accounts and sign-in](#accounts-and-sign-in)).

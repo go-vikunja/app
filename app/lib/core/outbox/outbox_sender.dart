@@ -25,6 +25,7 @@ import 'package:vikunja_mobile/core/outbox/sync_problem.dart';
 import 'package:vikunja_mobile/core/outbox/task_changes_json.dart';
 import 'package:vikunja_mobile/core/outbox/task_deletion.dart';
 import 'package:vikunja_mobile/core/outbox/upload_json.dart';
+import 'package:vikunja_mobile/core/platform/device_platform.dart';
 import 'package:vikunja_mobile/core/sync/sync_checkpoint.dart';
 import 'package:vikunja_mobile/core/sync/sync_engine.dart';
 import 'package:vikunja_mobile/core/sync/sync_status.dart';
@@ -221,7 +222,7 @@ final class OutboxSender {
        _currentUserId = currentUserId ?? _unknownUser,
        _maxUploadBytes = maxUploadBytes ?? _unknownLimit,
        _serverClockOffset = serverClockOffset ?? _unknownOffset,
-       _process = processId ?? pid {
+       _process = processId ?? DevicePlatform.processId {
     _syncStatus = syncStatus.listen(_onSyncStatus);
   }
 

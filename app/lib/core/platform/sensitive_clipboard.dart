@@ -1,9 +1,8 @@
-import 'dart:io';
-
 import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:vikunja_mobile/core/platform/device_channel.dart';
+import 'package:vikunja_mobile/core/platform/device_platform.dart';
 
 part 'sensitive_clipboard.g.dart';
 
@@ -20,8 +19,8 @@ abstract interface class SensitiveClipboard {
 
 final class PlatformSensitiveClipboard implements SensitiveClipboard {
   new({this._channel = deviceChannel, bool? android, bool? ios})
-    : _android = android ?? Platform.isAndroid,
-      _ios = ios ?? Platform.isIOS;
+    : _android = android ?? DevicePlatform.isAndroid,
+      _ios = ios ?? DevicePlatform.isIOS;
 
   final MethodChannel _channel;
   final bool _android;

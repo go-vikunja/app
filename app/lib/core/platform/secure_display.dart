@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +7,7 @@ import 'package:flutter/widgets.dart'
 import 'package:logging/logging.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:vikunja_mobile/core/platform/device_channel.dart';
+import 'package:vikunja_mobile/core/platform/device_platform.dart';
 
 part 'secure_display.g.dart';
 
@@ -29,8 +29,8 @@ abstract interface class SecureWindow {
 
 final class PlatformSecureWindow implements SecureWindow {
   new({this._channel = deviceChannel, bool? android, bool? ios})
-    : _android = android ?? Platform.isAndroid,
-      _ios = ios ?? Platform.isIOS {
+    : _android = android ?? DevicePlatform.isAndroid,
+      _ios = ios ?? DevicePlatform.isIOS {
     if (_ios) _channel.setMethodCallHandler(_onCall);
   }
 

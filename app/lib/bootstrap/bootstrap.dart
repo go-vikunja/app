@@ -39,7 +39,7 @@ import 'package:workmanager/workmanager.dart';
 
 final _log = Logger('Bootstrap');
 
-Future<void> bootstrap() async {
+Future<void> bootstrap({List<Override> overrides = const []}) async {
   configureLogging(part: AppPart.app);
   WidgetsFlutterBinding.ensureInitialized();
   final earlyRoutes = EarlyPushedRoutes();
@@ -48,6 +48,7 @@ Future<void> bootstrap() async {
   final (:clientIdentity, :deviceL10n) = await loadStartValues();
   final container = createAppContainer(
     overrides: [
+      ...overrides,
       clientIdentityProvider.overrideWithValue(clientIdentity),
       notificationBackgroundEntryPointProvider.overrideWithValue(
         onNotificationActionInBackground,
@@ -64,7 +65,7 @@ Future<void> bootstrap() async {
     ..listen(screenProtectionProvider, (_, _) {})
     ..listen(inactiveAttachmentImagesProvider, (_, _) {});
   unawaited(_initializeNotifications(container));
-  unawaited(_initializeBackground(container));
+  if (!kIsWeb) unawaited(_initializeBackground(container));
   unawaited(_finishSignOuts(container));
   if (defaultTargetPlatform == TargetPlatform.iOS) {
     unawaited(_excludeFromBackup());

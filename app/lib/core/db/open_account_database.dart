@@ -3,7 +3,7 @@ import 'dart:isolate';
 import 'dart:ui' show IsolateNameServer;
 
 import 'package:drift_flutter/drift_flutter.dart';
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:logging/logging.dart';
 import 'package:sqlite3/common.dart';
 import 'package:vikunja_mobile/core/db/account_database_files.dart';
@@ -24,10 +24,21 @@ AppDatabase openAccountDatabase({
   Future<String?> Function()? tempDirectoryPath,
   @visibleForTesting void Function()? inDatabaseIsolate,
 }) {
+  if (kIsWeb) {
+    return AppDatabase(
+      driftDatabase(
+        name: accountDatabaseName(accountId),
+        web: DriftWebOptions(
+          sqlite3Wasm: Uri.base.resolve('sqlite3.wasm'),
+          driftWorker: Uri.base.resolve('drift_worker.js'),
+        ),
+      ),
+    );
+  }
   final errors = _isolateErrorPort(accountId);
   return AppDatabase(
     driftDatabase(
-      name: _databaseName(accountId),
+      name: accountDatabaseName(accountId),
       native: DriftNativeOptions(
         databasePath: () => files.pathFor(accountId),
         shareAcrossIsolates: true,
@@ -102,6 +113,7 @@ Future<bool> awaitAccountDatabaseClosed(
   Duration timeout = const Duration(seconds: 5),
   Duration pollInterval = const Duration(milliseconds: 20),
 }) async {
+  if (kIsWeb) return true;
   final closed = await _awaitIsolateGone(
     accountId,
     deadline: DateTime.now().add(timeout),
@@ -241,9 +253,9 @@ Future<bool> _awaitIsolateGone(
 
 /// Where drift_flutter registers the database isolate.
 String accountDatabasePortName(String accountId) =>
-    'drift-db/${_databaseName(accountId)}';
+    'drift-db/${accountDatabaseName(accountId)}';
 
-String _databaseName(String accountId) => 'account_$accountId';
+String accountDatabaseName(String accountId) => 'account_$accountId';
 
 // Sent to the database isolate, so it must be a top-level function.
 void _enableWriteAheadLog(CommonDatabase database) {
