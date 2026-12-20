@@ -203,6 +203,33 @@ describe('dirty', () => {
   })
 })
 
+// The AOSP keyboard deletes a selection by moving the cursor to its end and
+// deleting the characters before it, so the WebView edits the page itself
+// and ProseMirror reads the change from the DOM.
+describe('deleting a whole document that starts with a list, as the WebView does', () => {
+  for (const [kind, input] of [
+    ['bullet list', '<ul><li><p>one</p></li><li><p>two</p></li></ul>'],
+    ['task list', '<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>one</p></li><li data-type="taskItem" data-checked="true"><p>two</p></li></ul>'],
+  ]) {
+    test(`a ${kind} loses its text and gets no new line`, async () => {
+      const editor = await open(input)
+      editor.commands.setTextSelection(editor.state.doc.content.size - 1)
+      // What the WebView leaves: the first item, emptied.
+      const list = editor.view.dom.firstElementChild
+      const item = list.firstElementChild
+      const paragraph = item.querySelector('p')
+      while (item.nextSibling) item.nextSibling.remove()
+      while (list.nextSibling) list.nextSibling.remove()
+      paragraph.replaceChildren(window.document.createElement('br'))
+      window.getSelection().collapse(paragraph, 0)
+      await tick(50)
+
+      assert.equal(editor.state.doc.textContent, '')
+      assert.equal(editor.state.doc.childCount, 2)
+    })
+  }
+})
+
 describe('commands', () => {
   async function applied(html, select, name, args) {
     const editor = await open(html)
