@@ -17,7 +17,12 @@ const confirmedSignInHostsKey = 'auth.confirmed_sign_in_hosts';
 /// and can redeem them there (R1; decision log: Accounts and sign-in).
 @immutable
 final class OtherSignInHost {
-  const new({required this.server, required this.signInPage, this.origin});
+  const new({
+    required this.server,
+    required this.signInPage,
+    this.origin,
+    this.sameHost = false,
+  });
 
   /// For texts: the hosts, with their schemes where they would read alike.
   final String server;
@@ -26,6 +31,10 @@ final class OtherSignInHost {
   /// What a confirmation is remembered as; without one it is asked every
   /// time.
   final OriginKey? origin;
+
+  /// Only the port or the scheme differ: most often a `service.publicurl`
+  /// without the port the server is reached at.
+  final bool sameHost;
 }
 
 /// Where the browser sign-in for [connection] opens, built as the request
@@ -55,6 +64,10 @@ OtherSignInHost? otherSignInHost(ServerConnection connection) {
     server: server,
     signInPage: signInPage,
     origin: pageOrigin,
+    sameHost:
+        pageOrigin != null &&
+        serverOrigin != null &&
+        _undotted(pageOrigin.host) == _undotted(serverOrigin.host),
   );
 }
 

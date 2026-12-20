@@ -102,7 +102,9 @@ ConfirmBrowserLeg browserLegConfirmation(BuildContext context, WidgetRef ref) {
 
 /// The warning for a sign-in page on another host than the server.
 String otherSignInHostWarning(AppLocalizations l10n, OtherSignInHost host) =>
-    l10n.signInOtherHostBody(host.server, host.signInPage);
+    host.sameHost
+    ? l10n.signInOtherAddressBody(host.server, host.signInPage)
+    : l10n.signInOtherHostBody(host.server, host.signInPage);
 
 /// The "Connect without encryption?" question of an http server whose
 /// permission is missing, as when the server was added, before any other

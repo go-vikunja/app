@@ -101,6 +101,40 @@ void main() {
       expect(auth.webAuthenticator.urls.single.host, 'auth.example.org');
     });
 
+    testWidgets('another port of the same host names the public URL '
+        'instead', (tester) async {
+      await pumpServerOverview(
+        tester,
+        accountPagesServer270(
+          root: 'https://tasks.example.org:8443',
+          frontendUrl: Uri.parse('https://tasks.example.org/'),
+        ),
+        auth: auth,
+      );
+
+      await tapContinueToSignIn(tester);
+
+      expect(
+        find.text(en.signInOtherHostTitle('tasks.example.org')),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          en.signInOtherAddressBody(
+            'tasks.example.org:8443',
+            'tasks.example.org',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          en.signInOtherHostBody('tasks.example.org:8443', 'tasks.example.org'),
+        ),
+        findsNothing,
+      );
+    });
+
     testWidgets('is asked in German', (tester) async {
       useLocale(tester, const Locale('de'));
       await pumpServerOverview(tester, _elsewhere(), auth: auth);
