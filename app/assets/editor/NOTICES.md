@@ -139,7 +139,7 @@ THE SOFTWARE.
 - prosemirror-schema-list 1.5.1 (MIT)
 - prosemirror-state 1.4.4 (MIT)
 - prosemirror-transform 1.12.0 (MIT)
-- prosemirror-view 1.42.3 (MIT)
+- prosemirror-view 1.42.9 (MIT)
 
 ```text
 Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
