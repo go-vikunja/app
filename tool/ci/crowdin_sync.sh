@@ -150,7 +150,8 @@ find_cli() {
     mkdir -p "$dir"
     tmp="$(mktemp "${dir}/download.XXXXXX")"
     echo "Downloading the Crowdin CLI ${CROWDIN_CLI_VERSION}"
-    curl --fail --silent --show-error --location --retry 3 --output "$tmp" \
+    curl --fail --silent --show-error --location --retry 3 --connect-timeout 30 --speed-limit 1024 --speed-time 60 \
+      --output "$tmp" \
       "https://github.com/crowdin/crowdin-cli/releases/download/${CROWDIN_CLI_VERSION}/crowdin-linux-x64"
     mv "$tmp" "$cli"
   fi

@@ -45,6 +45,22 @@ class CiScriptsTest(unittest.TestCase):
                     if 'VIKUNJA_APP_SENTRY_DSN' in line and not line.lstrip().startswith('#'):
                         self.assertNotRegex(line, r'\b(echo|printf)\b', line)
 
+    def test_every_network_call_gives_up_on_a_stalled_connection(self):
+        for script in sorted(glob.glob(os.path.join(ROOT, 'tool/ci/*.sh'))):
+            with open(script, encoding='utf-8') as f:
+                commands = re.sub(r'\\\n\s*', ' ', f.read()).splitlines()
+            for command in commands:
+                if command.lstrip().startswith('#') or not re.search(r'\bcurl\s+-', command):
+                    continue
+                with self.subTest(f'{os.path.basename(script)}: {command.strip()}'):
+                    if '--max-time' not in command:
+                        for flag in ('--connect-timeout', '--speed-limit', '--speed-time'):
+                            self.assertIn(flag, command)
+        limits = subprocess.run(['bash', '-c', 'unset GIT_HTTP_LOW_SPEED_LIMIT GIT_HTTP_LOW_SPEED_TIME; '
+                                 'source tool/ci/lib.sh; bash -c "echo $GIT_HTTP_LOW_SPEED_LIMIT $GIT_HTTP_LOW_SPEED_TIME"'],
+                                cwd=ROOT, capture_output=True, text=True, check=True).stdout
+        self.assertEqual(limits, '1000 30\n', "git's requests from the scripts that source lib.sh")
+
     def test_the_scan_covers_the_committed_lockfiles(self):
         with open(os.path.join(ROOT, 'tool/ci/osv.sh'), encoding='utf-8') as f:
             text = f.read()

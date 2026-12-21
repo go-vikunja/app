@@ -30,7 +30,8 @@ else
       ;;
   esac
   scanner="${tmp}/osv-scanner"
-  curl --fail --silent --show-error --location --retry 3 --output "$scanner" \
+  curl --fail --silent --show-error --location --retry 3 --connect-timeout 30 --speed-limit 1024 --speed-time 60 \
+    --output "$scanner" \
     "https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}/osv-scanner_${platform}"
   verify_sha256 "$scanner" "$expected"
   chmod +x "$scanner"

@@ -174,7 +174,7 @@ if ((dry_run && !on_github)); then
   echo "Would check that ${source_url} opens signed out."
   check_website_pages --would
 else
-  status="$(curl --silent --output /dev/null --write-out '%{http_code}' --retry 3 "$source_url" || true)"
+  status="$(curl --silent --max-time 30 --output /dev/null --write-out '%{http_code}' --retry 3 "$source_url" || true)"
   if [[ "$status" != 200 ]]; then
     refuse "${source_url} answered ${status} signed out: the source link must open for everyone" \
       "source not public"

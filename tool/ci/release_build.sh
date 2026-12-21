@@ -130,7 +130,7 @@ if [[ "$source_url" != https://?* ]]; then
   refuse "the source URL ${source_url} is not an https URL" "source URL not https"
 fi
 if ((public)); then
-  status="$(curl --silent --output /dev/null --write-out '%{http_code}' --retry 3 "$source_url" || true)"
+  status="$(curl --silent --max-time 30 --output /dev/null --write-out '%{http_code}' --retry 3 "$source_url" || true)"
   if [[ "$status" != 200 ]]; then
     refuse "${source_url} answered ${status} signed out: the source link of a release must open for everyone" \
       "source URL not public"
