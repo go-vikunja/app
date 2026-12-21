@@ -7,6 +7,12 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # shellcheck source=tool/ci/pins.sh
 source "${repo_root}/tool/ci/pins.sh"
 
+# Git's requests to GitHub fail once they stay below 1 KB/s for 30 seconds,
+# instead of holding a stalled job until its timeout; each curl call sets
+# its own limits.
+export GIT_HTTP_LOW_SPEED_LIMIT="${GIT_HTTP_LOW_SPEED_LIMIT:-1000}"
+export GIT_HTTP_LOW_SPEED_TIME="${GIT_HTTP_LOW_SPEED_TIME:-30}"
+
 # A disposable CI machine: a GitHub-hosted runner, never a developer's machine
 # or a self-hosted runner, whose SDKs and ~/.gradle stay untouched.
 on_ci_runner() {
@@ -59,7 +65,8 @@ install_flutter() {
   esac
   tmp="$(mktemp -d)"
   echo "Downloading Flutter ${FLUTTER_VERSION}"
-  curl --fail --silent --show-error --location --retry 3 --output "${tmp}/${archive}" "$url"
+  curl --fail --silent --show-error --location --retry 3 --connect-timeout 30 --speed-limit 1024 --speed-time 60 \
+    --output "${tmp}/${archive}" "$url"
   verify_sha256 "${tmp}/${archive}" "$expected"
   rm -rf "$(dirname "$sdk")"
   mkdir -p "$(dirname "$sdk")"
