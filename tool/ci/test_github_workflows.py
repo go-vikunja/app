@@ -378,6 +378,8 @@ class GitHubWorkflowsTest(unittest.TestCase):
         self.assertEqual(self.release['jobs']['publish-ios']['concurrency'],
                          {'group': 'release-publish-ios', 'cancel-in-progress': False, 'queue': 'max'})
         self.assertEqual(self.crowdin['concurrency'], {'group': 'crowdin', 'cancel-in-progress': False})
+        self.assertEqual(self.workflows['store-screenshots.yaml']['concurrency'],
+                         {'group': 'store-screenshots', 'cancel-in-progress': False})
         # A commit of the listing or of a release invalidates the other's open
         # edit on Google Play.
         self.assertNotIn('concurrency', self.listing)
