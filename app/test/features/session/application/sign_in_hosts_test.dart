@@ -77,6 +77,7 @@ void main() {
 
       expect(other?.server, 'tasks.example.org');
       expect(other?.signInPage, 'auth.example.org');
+      expect(other?.sameHost, isFalse);
       expect(
         other?.origin,
         OriginKey.of(Uri.parse('https://auth.example.org')),
@@ -113,6 +114,19 @@ void main() {
 
       expect(other?.server, 'tasks.example.org');
       expect(other?.signInPage, 'tasks.example.org:8443');
+      expect(other?.sameHost, isTrue);
+    });
+
+    test('without the port the server is reached at, as a public URL that '
+        'lacks it', () {
+      final other = _other(
+        root: 'https://tasks.example.org:8443',
+        frontend: 'https://tasks.example.org./',
+      );
+
+      expect(other?.server, 'tasks.example.org:8443');
+      expect(other?.signInPage, 'tasks.example.org.');
+      expect(other?.sameHost, isTrue);
     });
 
     test('in another scheme only, which the texts then show', () {
@@ -123,6 +137,7 @@ void main() {
 
       expect(other?.server, 'http://192.168.1.20');
       expect(other?.signInPage, 'https://192.168.1.20');
+      expect(other?.sameHost, isTrue);
     });
 
     test('at an address that is no web page, which has no origin to '
