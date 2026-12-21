@@ -9,6 +9,11 @@ defaults:
   run:
     shell: bash
 
+# Two runs at once would both push the branch store-screenshots: the later one waits.
+concurrency:
+  group: store-screenshots
+  cancel-in-progress: false
+
 jobs:
   capture:
     if: github.repository == 'go-vikunja/app' && github.ref == 'refs/heads/main'
