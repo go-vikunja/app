@@ -156,6 +156,10 @@
   "failureUnexpectedTitle": "Щось пішло не так",
   "failureUnexpectedExplanation": "Під час підключення сталася неочікувана помилка.",
   "failureUnexpectedSuggestion": "Спробуйте ще раз за мить.",
+  "insecureDialogTitle": "Незашифроване з’єднання",
+  "@insecureDialogTitle": {
+    "description": "Title of the question before connecting to a server over plain http, whose confirm button is insecureDialogContinue."
+  },
   "insecureDialogBody": "{host} використовує http:// замість https://. Ваш пароль і завдання передаватимуться без шифрування, і будь-хто в тій самій мережі зможе їх прочитати або змінити.\n\nПродовжуйте лише в мережі, якій ви довіряєте, наприклад у домашній мережі або через VPN.",
   "@insecureDialogBody": {
     "description": "Body of the warning before connecting to a server over plain http; host is the server's address, for example 192.168.1.20:3456.",
@@ -167,6 +171,18 @@
     }
   },
   "insecureDialogCancel": "Скасувати",
+  "insecureDialogContinue": "Усе одно продовжити",
+  "@insecureDialogContinue": {
+    "description": "Confirm button of the question insecureDialogTitle; allows unencrypted connections to this server address."
+  },
+  "insecureFallbackDialogContinue": "Використовувати http://",
+  "@insecureFallbackDialogContinue": {
+    "description": "Confirm button of the question insecureFallbackDialogTitle; connects over plain http this time. Keep http:// as it is."
+  },
+  "insecureFallbackDialogTitle": "Використовувати незашифроване http:// підключення?",
+  "@insecureFallbackDialogTitle": {
+    "description": "Title of the question when an address typed without http:// or https:// could not be reached over https and the server answered over plain http instead, whose confirm button is insecureFallbackDialogContinue. Keep http:// as it is."
+  },
   "insecureFallbackDialogBody": "{host} не відповів через https://, лише через незашифрований http://. Якщо зазвичай він використовує https://, хтось у цій мережі, можливо, блокує його.\n\nПродовжуйте, лише якщо ви знаєте, що сервер використовує http:// і довіряєте цій мережі: ваш пароль і завдання передаватимуться без шифрування.",
   "@insecureFallbackDialogBody": {
     "description": "Body of the warning when https could not be reached and the server answered over plain http instead, which is also what blocking https on the network looks like; host is the server's address, for example 192.168.1.20:3456.",
@@ -1153,6 +1169,10 @@
   "taskDetailLabels": "Позначки",
   "taskDetailAssignees": "Виконавці",
   "taskDetailReminders": "Нагадування",
+  "taskDetailRepeat": "Повторити",
+  "@taskDetailRepeat": {
+    "description": "Name of the task sheet's row that shows how the task repeats, such as Every week; a tap on the row opens the edit page at its repeat field. The same word as that field's heading there and in the new-task sheet (taskEditRepeat)."
+  },
   "taskDetailDescription": "Опис",
   "taskDetailNoDescription": "Немає опису",
   "taskDetailClose": "Закрити деталі",
@@ -1590,6 +1610,20 @@
   "accountBackgroundSyncIdle": "Система не дозволяла фонову синхронізацію понад добу. Іноді відкривайте застосунок або дозвольте фонову роботу в налаштуваннях батареї застосунку.",
   "@accountBackgroundSyncIdle": {
     "description": "In the Account tab's Sync section on Android, when no background run came for over a day (or none since the account was added)."
+  },
+  "accountLastSessionEnd": "Сеанс востаннє завершено {when}.",
+  "@accountLastSessionEnd": {
+    "description": "In the Account tab's Sync section for two weeks after the account's session ended, whatever ended it, but only once the account works again (signed in again, or the stored sign-in was accepted again), so it tells of a problem that is over; its cause (a sessionEndCause… text) and what became of it (a sessionEndResolved… text) follow.",
+    "placeholders": {
+      "when": {
+        "type": "String",
+        "example": "2 days ago"
+      }
+    }
+  },
+  "accountLastSessionEndJustNow": "Сеанс востаннє завершено щойно.",
+  "@accountLastSessionEndJustNow": {
+    "description": "accountLastSessionEnd for an end less than 45 seconds ago."
   },
   "reauthEndedAt": "Завершено {when}.",
   "@reauthEndedAt": {
@@ -2582,12 +2616,20 @@
   "@inboxMarkAllRead": {
     "description": "Tooltip of the double check mark button in Activity's app bar that marks every notification read."
   },
+  "inboxMarkedAllRead": "Усю активність позначено як прочитану",
+  "@inboxMarkedAllRead": {
+    "description": "Screen reader: said after Mark all as read (inboxMarkAllRead) in Activity marked every notification read."
+  },
   "inboxToday": "Сьогодні",
   "inboxYesterday": "Учора",
   "inboxEarlier": "Раніше",
   "inboxUnread": "Непрочитане",
   "@inboxUnread": {
     "description": "Screen reader label of the dot on an unread notification."
+  },
+  "inboxProjectNotLocal": "Цей проєкт відсутній на даному пристрої.",
+  "@inboxProjectNotLocal": {
+    "description": "Snackbar after tapping an Activity row about a new project that is not on this device: not synced yet, or removed since."
   },
   "inboxSomeone": "Хтось",
   "@inboxSomeone": {
@@ -3336,6 +3378,10 @@
   "@upcomingShowWithoutDate": {
     "description": "Tooltip of the Show undated chip of a Gantt view, which also shows the tasks without dates."
   },
+  "upcomingShowWithoutDueDate": "Показувати завдання без терміну виконання",
+  "@upcomingShowWithoutDueDate": {
+    "description": "Checkable item in Upcoming's menu that also lists the tasks without a due date, in a section of their own (sectionNoDueDate)."
+  },
   "upcomingSelectRange": "Виберіть діапазон дат",
   "upcomingRangeCustom": "Власний",
   "upcomingRangeCustomEntry": "Власний…",
@@ -3891,6 +3937,20 @@
   "@boardColumnLimitBelowCount": {
     "description": "Under the limit field of a kanban column when the limit typed is below the tasks in it, which the server accepts."
   },
+  "boardDeleteColumnTitle": "Видалити “{column}”?",
+  "@boardDeleteColumnTitle": {
+    "description": "Title of the confirmation for deleting a kanban column; column is the column's title, for example Doing.",
+    "placeholders": {
+      "column": {
+        "type": "String",
+        "example": "Doing"
+      }
+    }
+  },
+  "boardDeleteColumnBody": "Цю дію неможливо скасувати.",
+  "@boardDeleteColumnBody": {
+    "description": "Last paragraph of the confirmation for deleting a kanban column, after the ones that say where its tasks go."
+  },
   "boardDeleteColumnTasksMove": "Її завдання не видаляються, а переміщуються до “{column}”.",
   "@boardDeleteColumnTasksMove": {
     "description": "First paragraph of the confirmation before deleting a kanban column that holds tasks, whose title names the column; names the column the server moves the tasks to.",
@@ -4223,8 +4283,16 @@
     }
   },
   "attachmentDeleteConfirm": "Видалити",
+  "attachmentDeleted": "Вкладення видалено",
+  "@attachmentDeleted": {
+    "description": "Message at the bottom of the task sheet once an attachment of the task was deleted."
+  },
   "attachmentCoverSet": "Зображення обкладинки змінено.",
   "attachmentCoverRemoved": "Зображення обкладинки вилучено.",
+  "attachmentSaved": "Збережено",
+  "@attachmentSaved": {
+    "description": "Message once a file was saved by Save to device: an attachment in the task sheet, or the copy of a queued upload under Sync problems."
+  },
   "attachmentPreparing": "Підготовка файлів…",
   "@attachmentPreparing": {
     "description": "Shown on Android with a progress bar and a Cancel button below a task's attachments while the files picked under Add attachment › Files are made ready for upload: copied into the app, which takes a while for a large file another app keeps online, and their location removed. Announced to screen readers."
@@ -4541,11 +4609,31 @@
   "@taskDetailOpenProjectHint": {
     "description": "Screen reader hint on a project in the task's project path."
   },
+  "taskOpenNotFound": "Це завдання більше не існує.",
+  "@taskOpenNotFound": {
+    "description": "Snackbar when a task opened from a link, a notification, an Activity row or a task link in a description or comment is not on the server any more (deleted, or never there), after tapping an Activity row saying someone deleted a task, and when a comment could not be written because its task or project is gone."
+  },
+  "taskOpenInTrash": "Це завдання в кошику.",
+  "@taskOpenInTrash": {
+    "description": "Snackbar when a task opened from a link, a notification or the inbox's deleted entry is in the server's trash."
+  },
+  "taskOpenProjectInTrash": "Проєкт цього завдання в кошику.",
+  "@taskOpenProjectInTrash": {
+    "description": "Snackbar when the project of a task opened from a link or notification is in the server's trash."
+  },
   "trashRestore": "Відновити",
   "@trashRestore": {
     "description": "Action of the snackbar saying a task opened from a link or notification is in the trash."
   },
+  "taskOpenForbidden": "У вас немає доступу до цього завдання.",
+  "@taskOpenForbidden": {
+    "description": "Snackbar when the server refused to show a task opened from a link, a notification, an Activity row or a task link in a description or comment."
+  },
   "taskOpenOffline": "Цього завдання немає на цьому пристрої. Підключіться, щоб відкрити його.",
+  "taskOpenFailed": "Не вдалося відкрити це завдання.",
+  "@taskOpenFailed": {
+    "description": "Snackbar when a task opened from a link, a notification, an Activity row or a task link in a description or comment could not be read for another reason."
+  },
   "deepLinkPickAccountTitle": "Відкрити в якому обліковому записі?",
   "deepLinkPickAccountBody": "Це завдання є в кількох ваших облікових записах.",
   "richTextImageOffline": "Для зображення потрібне з’єднання",
@@ -4642,6 +4730,26 @@
   "projectDuplicated": "Проєкт продубльовано",
   "projectArchive": "Архівувати",
   "projectUnarchive": "Розархівувати",
+  "projectArchiveTitle": "Архівувати “{project}”?",
+  "@projectArchiveTitle": {
+    "description": "Title of the confirmation for archiving a project; project is the project's title, for example Work.",
+    "placeholders": {
+      "project": {
+        "type": "String",
+        "example": "Work"
+      }
+    }
+  },
+  "projectUnarchiveTitle": "Розархівувати “{project}”?",
+  "@projectUnarchiveTitle": {
+    "description": "Title of the confirmation for unarchiving a project; project is the project's title, for example Work.",
+    "placeholders": {
+      "project": {
+        "type": "String",
+        "example": "Work"
+      }
+    }
+  },
   "projectArchiveBody": "Він стане доступним лише для читання: поки він в архіві, редагування та нові завдання недоступні. Його підпроєкти також буде архівовано.",
   "projectUnarchiveBody": "Ви знову зможете редагувати його та додавати до нього завдання. Його підпроєкти також буде розархівовано.",
   "@projectUnarchiveBody": {
@@ -4651,6 +4759,10 @@
   "projectUnarchivedDone": "Проєкт розархівовано",
   "projectArchiveDefaultHint": "Ваш типовий проєкт не можна архівувати.",
   "projectNewSubproject": "Новий підпроєкт",
+  "projectFavouriteLabel": "Обраний проєкт",
+  "@projectFavouriteLabel": {
+    "description": "Screen reader: the name of the star in a project's app bar, read as a switch with its state, on while the project is among the favorites. Unlike favouriteLabel it names the project, as a task's star may show on the same screen."
+  },
   "projectAddToFavourites": "Додати до обраного",
   "@projectAddToFavourites": {
     "description": "Tooltip of the star in the app bar of a project or saved filter that is not among the favorites; screen readers hear the star as the switch projectFavouriteLabel or savedFilterFavouriteLabel instead."
@@ -4988,6 +5100,10 @@
   "@savedFilterFavouriteHint": {
     "description": "Subtitle of the Favorite switch on the saved filter form."
   },
+  "savedFilterFavouriteLabel": "Обрана збережена вибірка",
+  "@savedFilterFavouriteLabel": {
+    "description": "Screen reader: the name of the star in a saved filter's app bar, read as a switch with its state, on while the saved filter is among the favorites. Unlike favouriteLabel it names the saved filter, as a task's star may show on the same screen."
+  },
   "savedFilterFilterRequired": "Введіть фільтр.",
   "@savedFilterFilterRequired": {
     "description": "Error under the filter field of the saved filter form when it is empty."
@@ -5186,6 +5302,14 @@
     "description": "Announced after a checkbox in a description was unticked."
   },
   "projectEditDescription": "Опис",
+  "projectDescriptionEdit": "Редагувати опис",
+  "@projectDescriptionEdit": {
+    "description": "Button under the description on the Edit project page that opens it in the rich-text editor, which saves it on its own. Shown when the project has a description."
+  },
+  "projectDescriptionAdd": "Додати опис",
+  "@projectDescriptionAdd": {
+    "description": "Button on the Edit project page that opens the rich-text editor to write the project's description, which saves it on its own. Shown when the project has no description yet."
+  },
   "syncProblemDescriptionConflict": "Опис змінили також у веб-версії.",
   "syncProblemRecurringScheduleKept": "Це завдання з повторенням перейшло до наступного повторення. Деякі зміни не вдалося безпечно застосувати повторно, тому для них залишено версію сервера.",
   "@syncProblemRecurringScheduleKept": {
@@ -5763,6 +5887,10 @@
       }
     }
   },
+  "sessionsEndConfirm": "Завершити",
+  "@sessionsEndConfirm": {
+    "description": "Confirm button of the dialogs that end a session or all other sessions."
+  },
   "sessionsEnded": "Сеанс завершено. Набуття чинності може тривати до 10 хвилин.",
   "sessionsEndOthers": "Завершити всі інші сеанси",
   "sessionsEndOthersTitle": "Завершити всі інші сеанси?",
@@ -5862,6 +5990,10 @@
     }
   },
   "apiTokensDeleteBody": "Застосунки та скрипти, які його використовують, перестануть працювати. Цю дію не можна скасувати.",
+  "apiTokensDeleteConfirm": "Видалити",
+  "@apiTokensDeleteConfirm": {
+    "description": "Confirm button of the dialog that deletes an API token."
+  },
   "apiTokensDeleted": "Токен видалено",
   "apiTokenFormTitle": "Новий API-токен",
   "apiTokenFormCreate": "Створити",
@@ -5995,6 +6127,14 @@
   "caldavDocs": "Докладніше про CalDAV у Vikunja",
   "caldavTokens": "Токени CalDAV",
   "caldavTokensLoading": "Завантаження токенів CalDAV…",
+  "caldavTokensEmptyTitle": "Немає токенів CalDAV",
+  "@caldavTokensEmptyTitle": {
+    "description": "Title of the empty state under CalDAV tokens on the CalDAV page."
+  },
+  "caldavTokensEmptyBody": "Створіть токен, щоб використовувати його як пароль у застосунку календаря або завдань.",
+  "@caldavTokensEmptyBody": {
+    "description": "Body of the empty state under CalDAV tokens on the CalDAV page (caldavTokensEmptyTitle); the page's floating button New CalDAV token creates one."
+  },
   "caldavTokenName": "Токен {id}",
   "@caldavTokenName": {
     "description": "Name of a CalDAV token on the CalDAV page; id is its number, for example 3.",
@@ -7017,6 +7157,14 @@
   "teamLeft": "Ви вийшли з команди",
   "teamOnlyAdminTitle": "Спершу призначте адміністратором когось іншого",
   "teamOnlyAdminBody": "Окрім вас, адміністраторів у цій команді немає. Без адміністратора ніхто більше не зможе її змінювати.",
+  "teamLastMemberTitle": "Натомість видалити команду?",
+  "@teamLastMemberTitle": {
+    "description": "Title of the dialog after Leave team when the user is the team's last member, who can't leave; its button (teamDeleteConfirm) leads to the confirmation for deleting the team."
+  },
+  "teamLastMemberBody": "Ви — останній учасник цієї команди, а останній учасник не може вийти з неї.",
+  "@teamLastMemberBody": {
+    "description": "Body of the dialog after Leave team when the user is the team's last member (teamLastMemberTitle)."
+  },
   "teamDelete": "Видалити команду",
   "teamDeleteTitle": "Видалити «{team}»?",
   "@teamDeleteTitle": {
@@ -7029,6 +7177,10 @@
     }
   },
   "teamDeleteBody": "Усі учасники втратять доступ до всіх проєктів, якими поділилися з цією командою. Цю дію не можна скасувати.",
+  "teamDeleteConfirm": "Видалити",
+  "@teamDeleteConfirm": {
+    "description": "Confirm button of the dialog that deletes a team, and of the dialog that offers its last member to delete it instead of leaving (teamLastMemberTitle)."
+  },
   "teamDeleted": "Команду видалено",
   "teamAddMemberOffline": "Для додавання учасників потрібне з’єднання із сервером.",
   "@teamAddMemberOffline": {
@@ -8857,6 +9009,10 @@
   "@connectionSaveFailed": {
     "description": "Snackbar when writing the connection settings failed."
   },
+  "connectionOptions": "Параметри підключення",
+  "@connectionOptions": {
+    "description": "Text button under the server address field on the connect screen that opens the connection settings (certificate, client certificate and access headers) of the typed address; the same name as the page's title (connectionTitle)."
+  },
   "connectionOptionsFor": "Налаштування для {origin}",
   "@connectionOptionsFor": {
     "description": "Which address the connection settings are for; the origin is scheme, host and port.",
@@ -8870,6 +9026,14 @@
   "connectionOptionsSaved": "Налаштування збережено",
   "@connectionOptionsSaved": {
     "description": "Indicator next to Connection settings (connectionOptions) on the connect screen when settings are stored for the typed address."
+  },
+  "connectionTitle": "Підключення",
+  "@connectionTitle": {
+    "description": "Title of the connection settings page of a server address, and the Account tab's row that opens it; the same name as the connect screen's button (connectionOptions)."
+  },
+  "connectionLoading": "Завантаження налаштувань підключення…",
+  "@connectionLoading": {
+    "description": "Caption under the spinner while the connection settings page reads the stored settings of a server address."
   },
   "connectionIntro": "Використовуються цим застосунком для кожного облікового запису за цією адресою. Браузер, що відкриває сторінку входу, їх не використовує.",
   "@connectionIntro": {
@@ -9768,6 +9932,10 @@
   "actionFailureRenewalDeferred": "Інша частина застосунку водночас оновлювала ваш вхід, тому на сервер нічого не надіслано.",
   "@actionFailureRenewalDeferred": {
     "description": "Snackbar or inline error after an action, download or search failed because the app's renewal of the sign-in had to wait for another part of the app (a background sync) that was renewing it at the same time, so the request was never sent; this is not a missing connection and the server changed nothing. The app adds failureRenewalDeferredSuggestion after it. Like failureRenewalDeferredExplanation without the server name."
+  },
+  "actionFailureConnectionSettings": "Налаштування підключення до цього сервера заблокували запит. Перевірте їх у розділі «Налаштування підключення» на вкладці «Обліковий запис».",
+  "@actionFailureConnectionSettings": {
+    "description": "Snackbar or inline note after a change, a search or a read failed because the server's stored connection settings stopped the request: a client certificate the server refused or that is missing, unencrypted connections not allowed, or settings not available yet, incomplete or unreadable. Not a missing connection; trying again at once does not help. After a read (a task's attachments, reactions or comments, an image, the assignee search) it follows on a line of its own the note that says what could not be loaded; on the account settings and avatar pages it stands alone above the settings. Connection settings (connectionTitle) is the Account tab's entry to the settings."
   },
   "attachmentFileMissing": "Файлу немає на сервері.",
   "@attachmentFileMissing": {

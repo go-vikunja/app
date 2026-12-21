@@ -1,0 +1,67 @@
+{
+  "appTitle": "Vikunja",
+  "@appTitle": {
+    "description": "Name of the app, shown in the task switcher and on the connect screen. A brand name: do not translate."
+  },
+  "connectAddressLabel": "Palvelimen osoite",
+  "connectAddressHint": "vikunja.example.com",
+  "connectAddressEmpty": "Syötä Vikunja palvelimesi osoite.",
+  "connectClearAddress": "Tyhjennä osoite",
+  "connectContinue": "Jatka",
+  "connectCancel": "Peruuta",
+  "connectConnecting": "Yhdistetään…",
+  "connectConnectingTo": "Haetaan Vikunjaa osoitteesta {address}…",
+  "@connectConnectingTo": {
+    "description": "Progress text on the connect screen while the app checks the typed server address; address is the address as typed.",
+    "placeholders": {
+      "address": {
+        "type": "String",
+        "example": "vikunja.example.com"
+      }
+    }
+  },
+  "connectTryDemo": "Kokeile julkista demoa",
+  "failureInvalidAddressTitle": "Tuo ei näytä palvelimen osoitteelta",
+  "@failureInvalidAddressTitle": {
+    "description": "Title of the connect failure when the typed text is not a web address the app can open."
+  },
+  "failureUnreachableTitle": "Palvelimeen ei saatu yhteyttä",
+  "failureTimeoutTitle": "Palvelimella meni liian kauan vastata",
+  "failureTimeoutExplanation": "{host} ei vastannut ajoissa.",
+  "@failureTimeoutExplanation": {
+    "description": "Explanation of the failure when the server did not answer in time, on the connect screen, at sign-in and when loading data; host is the server's address, for example vikunja.example.com.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "vikunja.example.com"
+      }
+    }
+  },
+  "failureSignInUnreadableSuggestion": "Jos ongelma jatkuu, käynnistä laite uudelleen.",
+  "@failureSignInUnreadableSuggestion": {
+    "description": "Suggestion after failureSignInUnreadableExplanation."
+  },
+  "failureRenewalDeferredSuggestion": "Yritä uudelleen hetken päästä.",
+  "@failureRenewalDeferredSuggestion": {
+    "description": "Suggestion after failureRenewalDeferredExplanation."
+  },
+  "failureNotVikunjaTitle": "Vikunja palvelinta ei löytynyt",
+  "failureUnexpectedTitle": "Jokin meni vikaan",
+  "failureUnexpectedSuggestion": "Yritä uudelleen hetken päästä.",
+  "insecureDialogCancel": "Peruuta",
+  "insecureDialogContinue": "Yhdistä",
+  "@insecureDialogContinue": {
+    "description": "Confirm button of the question insecureDialogTitle; allows unencrypted connections to this server address."
+  },
+  "overviewVikunjaVersion": "Vikunja {version}",
+  "@overviewVikunjaVersion": {
+    "description": "The server's Vikunja version, on the server overview screen and the Account tab; version is the version number, for example 2.7.0.",
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "example": "2.7.0"
+      }
+    }
+  },
+  "overviewVikunjaVersionUnknown": "Vikunja, tuntematon versio"
+}

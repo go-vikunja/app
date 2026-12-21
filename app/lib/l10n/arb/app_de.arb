@@ -9625,6 +9625,20 @@
       }
     }
   },
+  "signInOtherAddressBody": "{server} gibt {signInHost} als seine Web-Adresse an, daher öffnet sich dort die Anmeldung. Wenn Vikunja nicht bei {signInHost} ist, ist die öffentliche URL des Servers (service.publicurl) falsch: korrigiere sie auf dem Server und melde dich erneut an.",
+  "@signInOtherAddressBody": {
+    "description": "Instead of signInOtherHostBody when the sign-in page is on the same host as the server but another port or scheme, most often because the server's public URL setting lacks the port. service.publicurl is the server's setting name: keep it as it is.",
+    "placeholders": {
+      "server": {
+        "type": "String",
+        "example": "tasks.example.org:8443"
+      },
+      "signInHost": {
+        "type": "String",
+        "example": "tasks.example.org"
+      }
+    }
+  },
   "connectionForgetCheckbox": "Auch die Verbindungseinstellungen dieses Servers vergessen",
   "@connectionForgetCheckbox": {
     "description": "Checkbox in the sign-out or remove dialog of the last account on a server that has connection settings."
