@@ -187,9 +187,76 @@ class L10nShipTest(unittest.TestCase):
         self.assertEqual(re.findall(r'"([^"]+)"', re.search(r'setOf\(([^)]*)\)', files[l10n_ship.PREVIOUS_APP]).group(1)),
                          codes)
 
+    def test_keeps_a_language_added_by_hand(self):
+        # pt_BR as CONTRIBUTING.md has a maintainer add it: a form of its own
+        # in each list and a name that NAMES does not hold.
+        english, german = 'Portuguese (Brazil)', 'Portugiesisch (Brasilien)'
+        text = read(self.root, l10n_ship.SHIPPED_DART)
+        body = re.search(r'shippedLocales = \[(.*?)\];', text, re.DOTALL).group(1)
+        lines = [f'  {entry},\n' for entry in re.findall(r'Locale\([^()]*\)', body)]
+        lines += ['  // Added by hand.\n', "  Locale('pt', 'BR'), // Brazil (2)\n"]
+        write(self.root, l10n_ship.SHIPPED_DART, text.replace(f'[{body}];', '[\n' + ''.join(lines) + '];'))
+        app = read(self.root, l10n_ship.PREVIOUS_APP)
+        tags = re.search(r'val LANGUAGES = setOf\(([^)]*)\)', app)
+        write(self.root, l10n_ship.PREVIOUS_APP, app.replace(tags.group(0), 'val LANGUAGES = setOf(\n' + ''.join(
+            f'        {tag},\n' for tag in re.findall(r'"[^"]*"', tags.group(1)))
+            + '        "pt-BR", // Portuguese (Brazil), by hand\n    )'))
+        hand = (english, german)
+        for label, conjunction, index, paths in l10n_ship.DESCRIPTIONS.values():
+            for path in paths:
+                write(self.root, path, read(self.root, path).replace(
+                    self.sentence_of(label, conjunction, index, self.shipped), self.sentence_of(
+                        label, conjunction, index, self.shipped, hand[index])))
+        store = read(self.root, l10n_ship.STORE_TEST)
+        for locale, (label, conjunction, index, _) in l10n_ship.DESCRIPTIONS.items():
+            names = rf"(  '{locale}': \(\n    label: '{label}',\n    and: '{conjunction}',\n    names: \{{.*?)(,?\s*\}},)"
+            store = re.sub(names,
+                           lambda m, name=hand[index]: f"{m.group(1)}, 'pt_BR': '{name}'{m.group(2)}", store,
+                           count=1, flags=re.DOTALL)
+        write(self.root, l10n_ship.STORE_TEST, store)
+        self.arb('fr', 10)
+
+        code, out, err = self.ship()
+        self.assertEqual((code, err), (0, ''))
+        self.assertIn('Ships: fr (French)', out)
+        files = self.snapshot()
+        shipped = files[l10n_ship.SHIPPED_DART]
+        self.assertIn("  // Added by hand.\n  Locale('pt', 'BR'), // Brazil (2)\n  Locale('fr'),\n];", shipped)
+        self.assertEqual(l10n_ship.l10n_progress.shipped_locales(shipped), [*self.shipped, 'pt_BR', 'fr'])
+        app = files[l10n_ship.PREVIOUS_APP]
+        self.assertIn('        "pt-BR", "fr", // Portuguese (Brazil), by hand\n    )', app)
+        tags = re.search(r'val LANGUAGES = setOf\((.*?)\n    \)', app, re.DOTALL).group(1)
+        self.assertEqual(re.findall(r'"([^"]+)"', re.sub(r'//[^\n]*', '', tags)), [*self.shipped, 'pt-BR', 'fr'])
+        for label, conjunction, index, paths in l10n_ship.DESCRIPTIONS.values():
+            for path in paths:
+                self.assertIn(self.sentence_of(label, conjunction, index, [*self.shipped, 'fr'], hand[index]),
+                              files[path], path)
+        self.assertIn(f"'pt_BR': '{english}', 'fr': 'French'", re.sub(r',\s+', ', ', files[l10n_ship.STORE_TEST]))
+        self.assertIn(f"'pt_BR': '{german}', 'fr': 'Französisch'", re.sub(r',\s+', ', ', files[l10n_ship.STORE_TEST]))
+        self.assertEqual(self.ship(), (0, '', ''))
+
+    def sentence_of(self, label, conjunction, index, codes, *extra):
+        names = sorted([*(l10n_ship.NAMES[code][index] for code in codes), *extra])
+        return f"• {label}: {', '.join(names[:-1])} {conjunction} {names[-1]}."
+
+    def test_a_last_entry_without_its_comma_gets_one_before_its_comment(self):
+        body = "\n  Locale('en'),\n  Locale('pt', 'BR') // by hand\n"
+        self.assertEqual(l10n_ship.shipped_list(body, ['fr']),
+                         "const List<Locale> shippedLocales = [\n  Locale('en'),\n  Locale('pt', 'BR'), // by hand\n"
+                         "  Locale('fr'),\n];")
+
+    def test_a_names_map_it_cannot_read_is_an_error(self):
+        self.arb('fr', 10)
+        store = read(self.root, l10n_ship.STORE_TEST)
+        write(self.root, l10n_ship.STORE_TEST, store.replace("'en': 'English'", '\'en\': "English"', 1))
+        code, _, err = self.ship()
+        self.assertEqual(code, 2)
+        self.assertIn('store_listing_languages_test.dart: cannot read', err)
+
     def test_a_list_that_fits_stays_on_one_line_like_dart_format(self):
-        self.assertEqual(l10n_ship.dart_list(['en', 'de']), "const List<Locale> shippedLocales = [Locale('en'), Locale('de')];")
-        self.assertEqual(l10n_ship.dart_list(['en', 'de', 'fr', 'es']),
+        self.assertEqual(l10n_ship.dart_list(["Locale('en')", "Locale('de')"]),
+                         "const List<Locale> shippedLocales = [Locale('en'), Locale('de')];")
+        self.assertEqual(l10n_ship.dart_list(["Locale('en')", "Locale('de')", "Locale('fr')", "Locale('es')"]),
                          "const List<Locale> shippedLocales = [\n  Locale('en'),\n  Locale('de'),\n"
                          "  Locale('fr'),\n  Locale('es'),\n];")
 

@@ -111,11 +111,74 @@ def replace_once(text, pattern, replacement, what, flags=0):
     return edit_once(text, pattern, lambda _: replacement, what, flags)
 
 
-def dart_list(codes):
-    one_line = 'const List<Locale> shippedLocales = [' + ', '.join(f"Locale('{c}')" for c in codes) + '];'
+LOCALE_ENTRY = re.compile(r'\bLocale(?:\.fromSubtags)?\([^()]*\)')
+NAME_ENTRY = re.compile(r"'((?:[^'\\]|\\.)*)'\s*:\s*'((?:[^'\\]|\\.)*)'")
+STRING_LITERAL = re.compile(r'"[^"\n]*"')
+LINE_COMMENT = re.compile(r'//[^\n]*')
+# setOf( ... ) whose body may hold line comments, which may hold a ")".
+KOTLIN_SET = r'(val LANGUAGES = setOf\()((?:[^)"/]|"[^"\n]*"|//[^\n]*|/(?![/*]))*)(\))'
+
+
+def dart_list(entries):
+    one_line = 'const List<Locale> shippedLocales = [' + ', '.join(entries) + '];'
     if len(one_line) <= 80:
         return one_line
-    return 'const List<Locale> shippedLocales = [\n' + ''.join(f"  Locale('{c}'),\n" for c in codes) + '];'
+    return 'const List<Locale> shippedLocales = [\n' + ''.join(f'  {e},\n' for e in entries) + '];'
+
+
+def entries_of(body, entry, what):
+    """The entries of a list or map body, each as written."""
+    if entry.sub('', body).strip(', \n\t'):
+        raise ShipError(f'{what}: cannot read {body.strip()!r}')
+    return entry.findall(body)
+
+
+def without_comments(text):
+    """The text with its line comments blanked, so that offsets stay."""
+    return LINE_COMMENT.sub(lambda m: ' ' * len(m.group(0)), text)
+
+
+def last_entry_end(body, entry, what):
+    """Where the last entry outside a comment ends."""
+    found = list(entry.finditer(without_comments(body)))
+    if not found:
+        raise ShipError(f'{what}: no entry found')
+    return found[-1].end()
+
+
+def shipped_list(body, added):
+    """The list with the added languages after the entries already there, which
+    keep their form and comments, such as Locale('pt', 'BR') added by hand."""
+    new = [f"Locale('{c}')" for c in added]
+    if '\n' not in body:
+        return dart_list(entries_of(body, LOCALE_ENTRY, SHIPPED_DART) + new)
+    end = last_entry_end(body, LOCALE_ENTRY, SHIPPED_DART)
+    if not without_comments(body)[end:].lstrip(' \t').startswith(','):
+        body = f'{body[:end]},{body[end:]}'
+    line_end = body.find('\n', end)
+    if line_end < 0:
+        line_end = len(body)
+    return ('const List<Locale> shippedLocales = [' + body[:line_end] + ''.join(f'\n  {e},' for e in new)
+            + body[line_end:] + '];')
+
+
+def kotlin_set(match, added):
+    """LANGUAGES with the added tags right after its last one."""
+    opening, body, closing = match.groups()
+    end = last_entry_end(body, STRING_LITERAL, PREVIOUS_APP)
+    return opening + body[:end] + ''.join(f', "{c}"' for c in added) + body[end:] + closing
+
+
+def language_line(label, conjunction, line, added_names, what):
+    """A description's language line, "A, B and C", with the added names, all
+    in order."""
+    head, separator, last = line.rpartition(f' {conjunction} ')
+    names = (head.split(', ') if separator else []) + [last]
+    if not all(name.strip() for name in names):
+        raise ShipError(f'{what}: cannot read the language line')
+    names = sorted(names + added_names)
+    joined = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} {conjunction} {names[-1]}"
+    return f'• {label}: {joined}.'
 
 
 def dart_names(names):
@@ -188,14 +251,14 @@ def candidates(root, minimum):
     return shipped, ship, held
 
 
-def apply(root, shipped, added):
-    """The new text of each file that changes, by path."""
-    codes = list(shipped) + added
+def apply(root, added):
+    """The new text of each file that changes, by path. Every list gets the
+    added languages after its entries, which stay as written."""
     out = {}
 
     text = read(root, SHIPPED_DART)
-    out[SHIPPED_DART] = replace_once(text, r'const List<Locale> shippedLocales = \[.*?\];', dart_list(codes),
-                                     SHIPPED_DART, re.DOTALL)
+    out[SHIPPED_DART] = edit_once(text, r'const List<Locale> shippedLocales = \[(.*?)\];',
+                                  lambda m: shipped_list(m.group(1), added), SHIPPED_DART, re.DOTALL)
 
     text = read(root, ANDROID_CONFIG)
     tags = ''.join(f'    <locale android:name="{c}" />\n' for c in added)
@@ -212,8 +275,7 @@ def apply(root, shipped, added):
                               lambda m: m.group(1) + strings + m.group(2), path, re.DOTALL)
 
     text = read(root, PREVIOUS_APP)
-    out[PREVIOUS_APP] = replace_once(text, r'val LANGUAGES = setOf\([^)]*\)',
-                                     'val LANGUAGES = setOf(' + ', '.join(f'"{c}"' for c in codes) + ')', PREVIOUS_APP)
+    out[PREVIOUS_APP] = edit_once(text, KOTLIN_SET, lambda m: kotlin_set(m, added), PREVIOUS_APP)
 
     text = read(root, L10N)
     generated = 'import \'package:vikunja_mobile/l10n/generated/app_localizations_'
@@ -232,18 +294,21 @@ def apply(root, shipped, added):
                      lambda m: m.group(1) + entries + m.group(2), PICKER, re.DOTALL)
     out[PICKER] = text.rstrip('\n') + '\n' + ''.join(picker_class(c) for c in added)
 
-    for locale, (label, conjunction, index, paths) in DESCRIPTIONS.items():
-        names = sorted(NAMES[c][index] for c in codes)
-        sentence = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} {conjunction} {names[-1]}"
+    for label, conjunction, index, paths in DESCRIPTIONS.values():
+        added_names = [NAMES[c][index] for c in added]
         for path in paths:
-            out[path] = replace_once(read(root, path), rf'^• {label}: .*\.$', f'• {label}: {sentence}.', path,
-                                     re.MULTILINE)
+            out[path] = edit_once(read(root, path), rf'^• {label}: (.*)\.$',
+                                  lambda m: language_line(label, conjunction, m.group(1), added_names, path), path,
+                                  re.MULTILINE)
 
     text = read(root, STORE_TEST)
     for locale, (label, conjunction, index, _) in DESCRIPTIONS.items():
-        names = {c: NAMES[c][index] for c in codes}
-        pattern = rf"(  '{locale}': \(\n    label: '{label}',\n    and: '{conjunction}',\n)    names: \{{.*?\}},"
-        text = edit_once(text, pattern, lambda m: m.group(1) + dart_names(names), STORE_TEST, re.DOTALL)
+        added_names = {c: NAMES[c][index] for c in added}
+        pattern = rf"(  '{locale}': \(\n    label: '{label}',\n    and: '{conjunction}',\n)    names: \{{(.*?)\}},"
+        text = edit_once(text, pattern,
+                         lambda m: m.group(1) + dart_names({**dict(entries_of(m.group(2), NAME_ENTRY, STORE_TEST)),
+                                                            **added_names}),
+                         STORE_TEST, re.DOTALL)
     out[STORE_TEST] = text
 
     return {path: new for path, new in out.items() if new != read(root, path)}
@@ -274,11 +339,11 @@ def main(argv=None):
     parser.add_argument('--changed-files', metavar='FILE', help='write the paths it changed, one per line')
     args = parser.parse_args(argv)
     try:
-        shipped, ship, held = candidates(args.root, args.min)
+        _, ship, held = candidates(args.root, args.min)
         for locale, share, reason in held:
             print(f'Not shipped: {locale}, {share:.1f} %: {reason}')
         added = [locale for locale, _ in ship]
-        changes = apply(args.root, shipped, added) if added else {}
+        changes = apply(args.root, added) if added else {}
         for locale, share in ship:
             print(f'Ships: {locale} ({NAMES[locale][0]}), {share:.1f} %')
         for line in too_long(changes):
