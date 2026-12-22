@@ -11,7 +11,7 @@ List<int> _named(String wanted, Map<int, String> identifiers) => [
 ];
 
 void main() {
-  test('upper-cased and unique ignoring case (2.4 and later): the one '
+  test('upper-cased and unique ignoring case (2.4 to 2.8): the one '
       'project, in any case', () {
     const identifiers = {1: 'GARDEN', 2: 'STRAßE', 3: 'MY-PRJ', 4: ''};
 
@@ -40,7 +40,7 @@ void main() {
     expect(_named('cd', identifiers), [3], reason: 'one in another case');
   });
 
-  test('stale rows with the same identifier are all named', () {
+  test('projects that share an identifier (from 2.9) are all named', () {
     expect(_named('AB', {1: 'AB', 2: 'AB', 3: 'ab'}), [1, 2]);
   });
 }

@@ -24,7 +24,7 @@ void main() {
         download: true,
       ),
       'The file is too large for the app: it downloads files up to '
-      '1,024 MB. You can download it on the web.',
+      '1 GB. You can download it on the web.',
     );
   });
 

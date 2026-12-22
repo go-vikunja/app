@@ -127,10 +127,19 @@ class _CaldavPageState extends ConsumerState<CaldavPage>
     }
   }
 
+  /// With local login off, a server from 2.9 takes no account password for
+  /// CalDAV and counts no try as a wrong one. An unknown version counts as
+  /// new: a token works on every server.
+  static bool _passwordOff(ServerConnection connection) =>
+      !connection.capabilities.has(Capability.localAuth) &&
+      (connection.info.version?.isAtLeast(2, 9) ?? true);
+
   /// Ten wrong passwords lock the account there, also those a CalDAV app
   /// sends, and a token the server no longer knows counts as one.
   static bool _lockout(ServerConnection? connection) =>
-      connection?.capabilities.has(Capability.accountLockout) ?? false;
+      connection != null &&
+      connection.capabilities.has(Capability.accountLockout) &&
+      !_passwordOff(connection);
 
   void _showSnackBar(String text) => ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
@@ -258,6 +267,7 @@ class _CaldavPageState extends ConsumerState<CaldavPage>
       (final profile?, _) when !profile.isLocalUser => l10n.caldavTokenProvider(
         signInProviderName(profile.authProvider),
       ),
+      _ when _passwordOff(entry.connection) => l10n.caldavTokenPasswordOff,
       (_?, TotpStatus.enabled) => l10n.caldavTokenTotp,
       _ when _lockout(entry.connection) => l10n.caldavTokenRecommended,
       (_?, TotpStatus.notSetUp || TotpStatus.setupStarted) =>

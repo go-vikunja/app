@@ -34,16 +34,15 @@ AttachmentPreviewKind? attachmentPreviewKind(String name, String mime) {
 
 const _sizeUnits = ['B', 'KB', 'MB', 'GB', 'TB'];
 
-/// The web's `getHumanSize`: divide by 1024 while the size is strictly
-/// above 1024, round to two decimals, units `B`, `KB`, `MB`, `GB`, `TB`:
-/// `0 B`, `1024 B`, `1 KB` for 1025, `1.5 KB`, `117.74 MB`. A negative
-/// size counts as 0; sizes beyond TB stay in TB (the web has no unit
-/// there). [formatNumber] writes the rounded value, e.g. with the locale's
-/// decimal separator; the default writes it like the web.
+/// The web's `getHumanSize` from 2.9: divide by 1024 while the size is at
+/// least 1024, round to two decimals, units `B`, `KB`, `MB`, `GB`, `TB`:
+/// `0 B`, `1 KB`, `1.5 KB`, `117.74 MB`. Sizes beyond TB stay in TB; a
+/// negative size counts as 0. [formatNumber] writes the rounded value, e.g.
+/// with the locale's decimal separator; the default writes it like the web.
 String humanSize(int bytes, {String Function(num value)? formatNumber}) {
   var size = bytes < 0 ? 0.0 : bytes.toDouble();
   var unit = 0;
-  while (size > 1024 && unit < _sizeUnits.length - 1) {
+  while (size >= 1024 && unit < _sizeUnits.length - 1) {
     size /= 1024;
     unit++;
   }

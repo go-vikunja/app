@@ -300,10 +300,10 @@ abstract interface class ProjectsWritePort {
   ///
   /// Needs write permission (`Forbidden` otherwise); a parent change admin
   /// permission, refused as for [move]. An identifier used by any project on
-  /// the instance is a `DomainError` code 3007. While the project is
-  /// archived everything but unarchiving is code 3008; unarchiving under an
-  /// archived parent is code 3016, archiving the owner's default project
-  /// code 3013.
+  /// the instance, from 2.9 by one the user or the owner can access, is a
+  /// `DomainError` code 3007. While the project is archived everything but
+  /// unarchiving is code 3008; unarchiving under an archived parent is code
+  /// 3016, archiving the owner's default project code 3013.
   ///
   /// An identifier change renames every task's identifier without bumping
   /// the tasks' `updated`; archiving and unarchiving cascade to every

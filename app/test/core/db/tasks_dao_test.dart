@@ -228,7 +228,8 @@ void main() {
   });
 
   group('open tasks', () {
-    test('are ordered by due date with undated last, newest first', () async {
+    test('are ordered by due date with undated last, then the highest '
+        'priority, then newest first', () async {
       await upsert([
         sampleTask(id: 1, title: 'Undated old'),
         sampleTask(id: 2, title: 'Tuesday', due: tuesday),
@@ -236,11 +237,20 @@ void main() {
         sampleTask(id: 4, title: 'Done', due: monday, done: true),
         sampleTask(id: 5, title: 'Monday new', due: monday),
         sampleTask(id: 6, title: 'Undated new'),
+        sampleTask(id: 7, title: 'Undated low', priority: TaskPriority.low),
+      ]);
+      await upsert([
+        sampleTask(
+          id: 3,
+          title: 'Monday old',
+          due: monday,
+          priority: TaskPriority.high,
+        ),
       ]);
 
       final open = await db.tasksDao.loadOpenTasks();
 
-      expect(open.map((t) => t.id), [5, 3, 2, 6, 1]);
+      expect(open.map((t) => t.id), [3, 5, 2, 7, 6, 1]);
     });
 
     test('the stream re-emits when tasks or their labels change', () async {

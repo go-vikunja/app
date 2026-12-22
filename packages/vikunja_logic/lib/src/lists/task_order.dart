@@ -27,9 +27,12 @@ int compareTitles(String a, String b) {
   return ignoringCase != 0 ? ignoringCase : a.compareTo(b);
 }
 
-/// The order of the web's Overview and Upcoming requests: due date
-/// ascending with undated tasks last, then newest first.
+/// The order of the web's Overview and Upcoming requests from 2.9: due date
+/// ascending with undated tasks last, then the highest priority, then newest
+/// first.
 int compareByDueDate(Task a, Task b) {
   final byDueDate = compareNullsLast(a.dueDate, b.dueDate, descending: false);
-  return byDueDate != 0 ? byDueDate : compareNewestFirst(a, b);
+  if (byDueDate != 0) return byDueDate;
+  final byPriority = b.priority.value.compareTo(a.priority.value);
+  return byPriority != 0 ? byPriority : compareNewestFirst(a, b);
 }

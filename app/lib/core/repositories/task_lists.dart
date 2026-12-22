@@ -105,8 +105,9 @@ final class SavedFilterTasks {
   /// account's whole history.
   static const doneLimit = 100;
 
-  /// The open ones first, nearest due date first (none last), then newest
-  /// first; then the done ones, most recently done first.
+  /// The open ones first, nearest due date first (none last), then the
+  /// highest priority, then newest first; then the done ones, most recently
+  /// done first.
   final List<Task> tasks;
 
   /// Null under [FilterEvaluation.local].
@@ -130,7 +131,8 @@ final class OverviewTasks {
     this.filterEvaluation = FilterEvaluation.snapshot,
   });
 
-  /// Open tasks, nearest due date first (none last), then newest first.
+  /// Open tasks, nearest due date first (none last), then the highest
+  /// priority, then newest first.
   final List<Task> tasks;
 
   /// The saved filter the user picked for the Overview on the web, while

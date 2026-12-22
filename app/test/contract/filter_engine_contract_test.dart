@@ -89,7 +89,7 @@ void main() {
         user = await registerAndLogin(dio, connection);
         seeder = Seeder(dio, connection, user);
         await ensureMyOpenTasks(seeder, user);
-        // Identifiers are unique on the whole instance.
+        // Identifiers are unique on the whole instance before 2.9.
         final suffix = Random.secure()
             .nextInt(1 << 16)
             .toRadixString(16)

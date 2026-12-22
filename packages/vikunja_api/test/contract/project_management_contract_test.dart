@@ -270,8 +270,8 @@ void main() {
               expect((await read(deep)).parentProjectId, sketches);
             });
 
-            test('an identifier any project uses is refused with 3007 and '
-                'changes nothing', () async {
+            test('an identifier another project of the user has is refused '
+                'with 3007 and changes nothing', () async {
               if (!connection.info.version!.isAtLeast(2, 4)) {
                 markTestSkipped(
                   '2.3 neither upper-cases nor checks identifiers',

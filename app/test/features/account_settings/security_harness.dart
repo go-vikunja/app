@@ -18,12 +18,13 @@ import '../../helpers/sync_fakes.dart';
 
 /// A 2.7.0 server at `https://tasks.example.org/vikunja` (http with
 /// [insecure]) that reports [frontendUrl] as its web, none by default, with
-/// password sign-in and the given features.
+/// password sign-in unless [localAuth] is false, and the given features.
 ServerConnection securityServer({
   bool totp = true,
   bool caldav = true,
   bool userDeletion = true,
   bool insecure = false,
+  bool localAuth = true,
   String version = 'v2.7.0',
   String? frontendUrl,
 }) {
@@ -34,7 +35,7 @@ ServerConnection securityServer({
     totpEnabled: totp,
     caldavEnabled: caldav,
     userDeletionEnabled: userDeletion,
-    auth: const AuthMethods(localEnabled: true),
+    auth: AuthMethods(localEnabled: localAuth),
   );
   const versions = {ApiVersion.v1, ApiVersion.v2};
   return ServerConnection(

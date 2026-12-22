@@ -28,7 +28,8 @@ void main() {
   const myOpenTasks = Project(id: -14, title: 'My Open Tasks');
   const urgentOnes = Project(id: -3, title: 'Urgent');
   const overviewRequest =
-      'project -14 tasks done = false sort=id desc per_page=50 page=1';
+      'project -14 tasks done = false sort=priority desc,id desc '
+      'per_page=50 page=1';
 
   Task task(int id, {DateTime? due, bool done = false}) => sampleTask(
     id: id,
@@ -268,7 +269,7 @@ void main() {
     });
 
     test("a full run downloads the picked filter's open tasks after the "
-        'tasks, by due date', () async {
+        'tasks, by due date and priority', () async {
       settings = const UserSettings(filterIdUsedOnOverview: -14);
 
       await engine().ensureInitialSync();
@@ -280,6 +281,7 @@ void main() {
       expect(query.filter, 'done = false');
       expect(query.sort.map((sort) => (sort.field, sort.descending)), [
         (TaskSortField.dueDate, false),
+        (TaskSortField.priority, true),
         (TaskSortField.id, true),
       ]);
       final snapshot = await overviewSnapshot();

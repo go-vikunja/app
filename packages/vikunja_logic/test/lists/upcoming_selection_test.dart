@@ -200,51 +200,82 @@ void main() {
     });
   });
 
-  group('order: due date ascending, then newest first', () {
-    final due = DateTime(2026, 10, 14, 9);
-    final tasks = [
-      task(30, dueDate: due),
-      task(-2, dueDate: due),
-      task(31, dueDate: due),
-      task(-5, dueDate: due),
-      task(29, dueDate: due.subtract(const Duration(minutes: 1))),
-      task(40),
-      task(-1),
-      task(41),
-    ];
+  group(
+    'order: due date ascending, then highest priority, then newest first',
+    () {
+      final due = DateTime(2026, 10, 14, 9);
+      final tasks = [
+        task(30, dueDate: due),
+        task(-2, dueDate: due),
+        task(31, dueDate: due),
+        task(-5, dueDate: due),
+        task(29, dueDate: due.subtract(const Duration(minutes: 1))),
+        task(40),
+        task(-1),
+        task(41),
+      ];
 
-    test('a task created here comes before the server ones', () {
-      expect(
-        _select(
-          preset: DateRangePreset.next7Days,
-          showWithoutDueDate: true,
-          tasks: tasks,
-        ),
-        {
-          'overdue': <int>[],
-          'inRange': [29, -5, -2, 31, 30],
-          'withoutDue': [-1, 41, 40],
-        },
-      );
-    });
+      test('a task created here comes before the server ones', () {
+        expect(
+          _select(
+            preset: DateRangePreset.next7Days,
+            showWithoutDueDate: true,
+            tasks: tasks,
+          ),
+          {
+            'overdue': <int>[],
+            'inRange': [29, -5, -2, 31, 30],
+            'withoutDue': [-1, 41, 40],
+          },
+        );
+      });
 
-    test('server due dates in UTC compare by instant', () {
-      final utcDue = DateTime(2026, 10, 14, 9).toUtc();
-      final selection = selectUpcoming(
-        [
-          task(1, dueDate: utcDue.add(const Duration(minutes: 1))),
-          task(2, dueDate: utcDue),
-          task(3, dueDate: DateTime(2026, 10, 14, 9, 0, 30)),
-        ],
-        range: DateRangePreset.tomorrow.resolve(_now),
-        now: _now,
-        showOverdue: true,
-        showWithoutDueDate: false,
-      );
+      test('within a due date the highest priority comes first, also before '
+          'a task created here', () {
+        expect(
+          _select(
+            preset: DateRangePreset.next7Days,
+            showWithoutDueDate: true,
+            tasks: [
+              task(1, dueDate: due, priority: TaskPriority.doNow),
+              task(2, dueDate: due, priority: TaskPriority.low),
+              task(3, dueDate: due),
+              task(-4, dueDate: due, priority: TaskPriority.low),
+              task(
+                5,
+                dueDate: due.add(const Duration(minutes: 1)),
+                priority: TaskPriority.doNow,
+              ),
+              task(6, priority: TaskPriority.medium),
+              task(7),
+            ],
+          ),
+          {
+            'overdue': <int>[],
+            'inRange': [1, -4, 2, 3, 5],
+            'withoutDue': [6, 7],
+          },
+        );
+      });
 
-      expect(idsOf(selection.inRange), [2, 3, 1]);
-    });
-  });
+      test('server due dates in UTC compare by instant', () {
+        final utcDue = DateTime(2026, 10, 14, 9).toUtc();
+        final selection = selectUpcoming(
+          [
+            task(1, dueDate: utcDue.add(const Duration(minutes: 1))),
+            task(2, dueDate: utcDue),
+            task(3, dueDate: DateTime(2026, 10, 14, 9, 0, 30)),
+          ],
+          range: DateRangePreset.tomorrow.resolve(_now),
+          now: _now,
+          showOverdue: true,
+          showWithoutDueDate: false,
+        );
+
+        expect(idsOf(selection.inRange), [2, 3, 1]);
+      });
+    },
+  );
 
   test('done tasks are ignored, and nothing is asked for: empty parts', () {
     final selection = selectUpcoming(

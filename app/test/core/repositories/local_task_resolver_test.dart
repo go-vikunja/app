@@ -156,6 +156,25 @@ void main() {
       });
     });
 
+    test('an identifier two projects share (from Vikunja 2.9) is left to the '
+        'server, which knows the one it means', () async {
+      await db.projectsDao.upsertAll([
+        sampleProject(id: 20, title: 'Mine', identifier: 'AB'),
+        sampleProject(id: 21, title: 'Shared', identifier: 'AB'),
+      ]);
+      await db.tasksDao.upsertAll([
+        indexed(50, projectId: 20, index: 1),
+        indexed(51, projectId: 21, index: 1),
+      ]);
+
+      expect(await resolver.findLocal(const TaskByIdentifier('ab', 1)), isNull);
+      await expectLater(
+        resolver.resolve(const TaskByIdentifier('ab', 1)),
+        throwsA(isA<NotFound>()),
+      );
+      expect(read.requests, ['task by-index ab 1']);
+    });
+
     test('a temporary id follows its remap', () async {
       await db
           .into(db.taskIdRemaps)

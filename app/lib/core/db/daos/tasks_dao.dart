@@ -2,7 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_logic/vikunja_logic.dart'
-    show OwnTaskSubscription, ownTaskSubscriptionFrom;
+    show OwnTaskSubscription, compareByDueDate, ownTaskSubscriptionFrom;
 import 'package:vikunja_mobile/core/db/app_database.dart';
 import 'package:vikunja_mobile/core/db/chunks.dart';
 import 'package:vikunja_mobile/core/db/daos/kanban_dao.dart';
@@ -134,7 +134,8 @@ final class TasksDao extends DatabaseAccessor<AppDatabase>
   ];
 
   /// Open tasks across all projects: nearest due date first, tasks without
-  /// one last, newest first within a date.
+  /// one last, then the highest priority, then newest first
+  /// ([compareByDueDate]).
   Stream<List<Task>> watchOpenTasks() =>
       watchTables(_readTables, loadOpenTasks);
 
@@ -161,6 +162,7 @@ final class TasksDao extends DatabaseAccessor<AppDatabase>
 
   List<OrderingTerm> get _byDueDate => [
     OrderingTerm.asc(tasks.dueDate, nulls: NullsOrder.last),
+    OrderingTerm.desc(tasks.priority),
     ..._newestFirst,
   ];
 
@@ -459,7 +461,7 @@ final class TasksDao extends DatabaseAccessor<AppDatabase>
 
   /// The tasks with [ids] that are open, as [watchOpenTasks] orders them.
   Future<List<Task>> loadOpenTasksAmong(Set<int> ids) async =>
-      (await _loadIds(ids, openOnly: true))..sort(_compareByDueDate);
+      (await _loadIds(ids, openOnly: true))..sort(compareByDueDate);
 
   /// The tasks with [ids]: the open ones first, as [watchOpenTasks] orders
   /// them, then the [doneLimit] most recently done ones; the rest of the
@@ -482,7 +484,7 @@ final class TasksDao extends DatabaseAccessor<AppDatabase>
     done.sort(_compareRecentlyDone);
     return (
       tasks: [
-        ...open..sort(_compareByDueDate),
+        ...open..sort(compareByDueDate),
         ...await _loadRecentlyDone(done.take(doneLimit)),
       ],
       loadedAt: null,
@@ -526,18 +528,6 @@ final class TasksDao extends DatabaseAccessor<AppDatabase>
       (final a?, final b?) => b.compareTo(a),
     };
     if (byDoneAt != 0) return byDoneAt;
-    if ((a.id < 0) != (b.id < 0)) return a.id < 0 ? -1 : 1;
-    return b.id.abs().compareTo(a.id.abs());
-  }
-
-  static int _compareByDueDate(Task a, Task b) {
-    final byDue = switch ((a.dueDate, b.dueDate)) {
-      (null, null) => 0,
-      (null, _) => 1,
-      (_, null) => -1,
-      (final a?, final b?) => a.compareTo(b),
-    };
-    if (byDue != 0) return byDue;
     if ((a.id < 0) != (b.id < 0)) return a.id < 0 ? -1 : 1;
     return b.id.abs().compareTo(a.id.abs());
   }
@@ -752,7 +742,8 @@ final class TasksDao extends DatabaseAccessor<AppDatabase>
   /// The one local project that [identifier] names (`namedByIdentifier`),
   /// and its task with [index] unless that is not local; null without such
   /// a project, also when it names several (Vikunja 2.3 keeps `ab` and
-  /// `AB` apart). Compared here, because SQLite's `lower()` folds ASCII
+  /// `AB` apart; from 2.9 two projects can share one, and the server knows
+  /// which it means). Compared here, because SQLite's `lower()` folds ASCII
   /// only (`ÄB`, `STRAßE`).
   Future<({int projectId, Task? task})?> findByIdentifier(
     String identifier,

@@ -1,11 +1,10 @@
 import 'package:intl/intl.dart';
 
-const int _bytesPerMebibyte = 1 << 20;
-const _units = ['MB', 'GB', 'TB'];
+const _units = ['B', 'KB', 'MB', 'GB', 'TB'];
 
-// Binary multiples labelled MB/GB/TB, as in the Vikunja web frontend.
+// Binary multiples labelled KB/MB/GB/TB, as in the Vikunja web frontend.
 String formatFileSize(int bytes, String locale) {
-  var size = bytes / _bytesPerMebibyte;
+  var size = bytes.toDouble();
   var unit = 0;
   while (size >= 1024 && unit < _units.length - 1) {
     size /= 1024;

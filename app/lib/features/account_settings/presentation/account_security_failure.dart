@@ -17,6 +17,7 @@ String accountSecurityFailureText(AppLocalizations l10n, Object error) {
     RefreshRaceLost() => l10n.accountSecuritySignInAgain,
     NotFound(routeAbsent: true) => l10n.accountSecurityNotOffered,
     RateLimited() => l10n.accountSecurityRateLimited,
+    VikunjaFailure(code: 1042) => l10n.caldavTokenLimit,
     _ when shared != null => shared,
     VikunjaFailure(:final message) when message.trim().isNotEmpty =>
       l10n.accountSecurityRefused(message.trim()),

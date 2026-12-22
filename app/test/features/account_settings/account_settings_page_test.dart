@@ -324,6 +324,21 @@ void main() {
       );
     });
 
+    testWidgets('a name stops at the 250 characters the server accepts', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+
+      await tester.enterText(
+        find.widgetWithText(TextField, en.accountSettingsName),
+        '😀' * 251,
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      expect(repository().changes, [UserSettingsChanges(name: '😀' * 250)]);
+    });
+
     testWidgets('an unsaved name asks before leaving', (tester) async {
       await pumpPage(tester);
       await tester.enterText(

@@ -630,6 +630,26 @@ void main() {
       expect(accounts.aliceData.resolver.resolved, isEmpty);
     });
 
+    testWidgets('by identifier, also the account where two projects share it '
+        '(from Vikunja 2.9): its server picks one', (tester) async {
+      await seedAndPump(tester);
+      accounts.bobData.projects.all = [
+        sampleProject(id: 6, title: 'Chores', identifier: 'AB'),
+        sampleProject(id: 7, title: 'Shared', identifier: 'AB'),
+      ];
+      final sweep = sampleTask(id: 61, title: 'Sweep', projectId: 6);
+      accounts.bobData.tasks.all = [sweep];
+      accounts.bobData.resolver.online[const TaskByIdentifier('ab', 61)] =
+          sweep;
+
+      await push(tester, '$_scheme://task/ab-61');
+      await confirmSwitchTo(tester, 'Bob');
+
+      expect(activeAccountId(tester), accounts.bob.id);
+      expect(inSheet('Sweep'), findsOneWidget);
+      expect(accounts.aliceData.resolver.resolved, isEmpty);
+    });
+
     testWidgets('several accounts that have it: the user picks one', (
       tester,
     ) async {

@@ -4763,12 +4763,15 @@
   "projectEditSaved": "Project saved",
   "projectEditDiscardBody": "Your edits to this project will be lost.",
   "projectIdentifierLabel": "Project identifier",
-  "projectIdentifierHelp": "Up to 10 characters, unique on the server. Used in task links such as PROJ-12. Leave it empty for none.",
+  "projectIdentifierHelp": "Up to 10 characters. Used in task links such as PROJ-12. Leave it empty for none.",
   "@projectIdentifierHelp": {
     "description": "Helper text under the identifier field of the project edit page. The web's task links name a task by the project's identifier followed by the task's number; the app does not show them."
   },
-  "projectIdentifierTaken": "This identifier is already in use. Identifiers are unique on the whole server.",
-  "projectIdentifierTakenTrash": "This identifier is already in use. Identifiers are unique on the whole server, and a project in the trash keeps its identifier for 30 days.",
+  "projectIdentifierTaken": "Another project already uses this identifier, maybe one you can't see.",
+  "@projectIdentifierTaken": {
+    "description": "Error of the identifier field of the project edit page. The other project can be one the user has no access to: before Vikunja 2.9 any project on the server, from 2.9 one that this project's owner can open."
+  },
+  "projectIdentifierTakenTrash": "Another project already uses this identifier, maybe one you can't see. A project in the trash keeps its identifier for 30 days.",
   "@projectIdentifierTakenTrash": {
     "description": "Error of the identifier field of the project edit page on servers that support the trash; also announced."
   },
@@ -6187,6 +6190,10 @@
       }
     }
   },
+  "caldavTokenPasswordOff": "This server has password sign-in turned off, so use a CalDAV token as the password.",
+  "@caldavTokenPasswordOff": {
+    "description": "On the CalDAV page on Vikunja 2.9 and newer whose administrator turned off signing in with a username and password: the account password does not work for CalDAV apps there either."
+  },
   "caldavTokenUnknown": "Use a CalDAV token as the password. Your account password works too, unless two-factor authentication is on.",
   "caldavTokenRecommended": "As the password, use a CalDAV token rather than your account password: a calendar app that keeps trying an old password, for example after a password change, locks your account after ten tries.",
   "@caldavTokenRecommended": {
@@ -6215,6 +6222,10 @@
     }
   },
   "caldavNewToken": "New CalDAV token",
+  "caldavTokenLimit": "You can have at most 20 CalDAV tokens. Delete one first.",
+  "@caldavTokenLimit": {
+    "description": "Snackbar on the CalDAV page when the server refuses a new token because the account already has 20 (Vikunja 2.9 and newer). The tokens and their Delete buttons are listed on the same page."
+  },
   "caldavDeleteToken": "Delete token {id}",
   "@caldavDeleteToken": {
     "description": "Tooltip of the delete button on a CalDAV token; id is the token's number, for example 3.",
@@ -10041,11 +10052,11 @@
   },
   "attachmentDownloadTooLarge": "The file is too large for the app: it downloads files up to {limit}. You can download it on the web.",
   "@attachmentDownloadTooLarge": {
-    "description": "Snackbar after opening, sharing or saving an attachment failed because the file is larger than the most the app downloads; limit is that size, for example 1024 MB. The web is Vikunja's web app.",
+    "description": "Snackbar after opening, sharing or saving an attachment failed because the file is larger than the most the app downloads; limit is that size, for example 1 GB. The web is Vikunja's web app.",
     "placeholders": {
       "limit": {
         "type": "String",
-        "example": "1024 MB"
+        "example": "1 GB"
       }
     }
   },

@@ -418,6 +418,9 @@ final class FakeTasksPort implements TasksPort {
             (_, null) => sort.descending ? 1 : -1,
             (final a?, final b?) => a.compareTo(b),
           },
+          TaskSortField.priority => a.priority.value.compareTo(
+            b.priority.value,
+          ),
           _ => throw StateError('unsupported task sort: ${sort.field}'),
         };
         if (order != 0) return sort.descending ? -order : order;
