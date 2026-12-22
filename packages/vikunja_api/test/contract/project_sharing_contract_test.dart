@@ -446,7 +446,7 @@ void main() {
             // `updated`; asked first (v2 only) it names their webhooks and
             // share links and changes nothing. Before 2.9 it removes
             // nothing.
-            group('a move that costs the member access', () {
+            group('a change that costs the member access', () {
               late ProjectsWritePort projects;
               late ProjectsPort projectReads;
               late TasksWritePort tasks;
@@ -500,11 +500,13 @@ void main() {
               }
 
               /// The member's task in the child of a project shared with
-              /// them as admin; with [memberData] also their share link and
-              /// webhook in the child, for an event no test fires.
+              /// them as admin, or as [share] does it; with [memberData]
+              /// also their share link and webhook in the child, for an
+              /// event no test fires.
               Future<({int parent, int child, int elsewhere, int task})> seed(
                 String name, {
                 bool memberData = true,
+                Future<void> Function(int project)? share,
               }) async {
                 final parent = await createProject('$name $suffix');
                 final child = await createProject(
@@ -512,13 +514,14 @@ void main() {
                   parent: parent,
                 );
                 final elsewhere = await createProject('$name away $suffix');
-                await paced(
-                  () => sharing.addUser(
-                    parent,
-                    member.username,
-                    Permission.admin,
-                  ),
-                );
+                await (share?.call(parent) ??
+                    paced(
+                      () => sharing.addUser(
+                        parent,
+                        member.username,
+                        Permission.admin,
+                      ),
+                    ));
                 final task = await paced(
                   () => tasks.create(
                     NewTask(projectId: child, title: 'Assigned $suffix'),
@@ -675,6 +678,106 @@ void main() {
                   expect((await taskReads.read(task)).assignees, isEmpty);
                 },
               );
+
+              // Each removal takes the same choice, without being asked
+              // first: v2 from 2.9 honours it, elsewhere the webhook goes
+              // (from 2.7) and the share link stays.
+              for (final (name, viaTeam, remove) in [
+                (
+                  'their share',
+                  false,
+                  (int parent, int team, AccessLossCleanup accessLoss) =>
+                      sharing.removeUser(
+                        parent,
+                        member.username,
+                        accessLoss: accessLoss,
+                      ),
+                ),
+                (
+                  "their team's share",
+                  true,
+                  (int parent, int team, AccessLossCleanup accessLoss) =>
+                      sharing.removeTeam(parent, team, accessLoss: accessLoss),
+                ),
+                (
+                  'them from their team',
+                  true,
+                  (int parent, int team, AccessLossCleanup accessLoss) =>
+                      teams.removeMember(
+                        team,
+                        member.username,
+                        accessLoss: accessLoss,
+                      ),
+                ),
+                (
+                  'their team',
+                  true,
+                  (int parent, int team, AccessLossCleanup accessLoss) =>
+                      teams.delete(team, accessLoss: accessLoss),
+                ),
+              ]) {
+                test('removing $name applies the choice about their webhook '
+                    'and share link in the child', () async {
+                  for (final accessLoss in const [
+                    AccessLossCleanup(
+                      deleteWebhooks: false,
+                      revokeLinkShares: true,
+                    ),
+                    AccessLossCleanup(),
+                  ]) {
+                    var team = 0;
+                    final seeded = await seed(
+                      'Removal',
+                      share: viaTeam
+                          ? (project) async {
+                              team = (await paced(
+                                () => teams.create(
+                                  NewTeam(name: 'Removal $suffix'),
+                                ),
+                              )).id;
+                              await paced(
+                                () => teams.addMember(team, member.username),
+                              );
+                              await paced(
+                                () => sharing.addTeam(
+                                  project,
+                                  team,
+                                  Permission.admin,
+                                ),
+                              );
+                            }
+                          : null,
+                    );
+
+                    await paced(() => remove(seeded.parent, team, accessLoss));
+
+                    expect(
+                      (await visible(memberProjects)).keys,
+                      isNot(contains(seeded.child)),
+                    );
+                    final hooks = await webhooksOf(seeded.child);
+                    final links = await sharing.listLinkShares(seeded.child);
+                    if (asks) {
+                      expect(
+                        hooks.map(ownerOf),
+                        accessLoss.deleteWebhooks ? isEmpty : [owner.id],
+                      );
+                      expect(
+                        links,
+                        hasLength(accessLoss.revokeLinkShares ? 0 : 1),
+                      );
+                    } else {
+                      expect(
+                        hooks,
+                        hasLength(
+                          contractServerVersion.isAtLeast(2, 7) ? 0 : 1,
+                        ),
+                      );
+                      expect(links, hasLength(1));
+                    }
+                  }
+                });
+              }
 
               test('a move that costs only an assignment is never asked '
                   'about; from 2.9 it removes it', () async {

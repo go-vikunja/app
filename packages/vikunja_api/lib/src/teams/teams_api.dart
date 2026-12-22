@@ -120,9 +120,10 @@ final class TeamsApi implements TeamsPort {
   }
 
   @override
-  Future<void> delete(int id) async {
-    await _transport.send('DELETE', '/teams/$id');
-  }
+  Future<void> delete(
+    int id, {
+    AccessLossCleanup accessLoss = const AccessLossCleanup(),
+  }) => _transport.removeAccess('/teams/$id', accessLoss);
 
   @override
   Future<void> addMember(
@@ -138,9 +139,11 @@ final class TeamsApi implements TeamsPort {
   }
 
   @override
-  Future<void> removeMember(int teamId, String username) async {
-    await _transport.send('DELETE', _memberPath(teamId, username));
-  }
+  Future<void> removeMember(
+    int teamId,
+    String username, {
+    AccessLossCleanup accessLoss = const AccessLossCleanup(),
+  }) => _transport.removeAccess(_memberPath(teamId, username), accessLoss);
 
   @override
   Future<bool> toggleAdmin(int teamId, String username) async {

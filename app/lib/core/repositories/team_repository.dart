@@ -4,7 +4,8 @@ import 'package:vikunja_logic/vikunja_logic.dart';
 /// The account's teams on the server. Online only and never stored: every
 /// call goes to the server and throws its `VikunjaFailure` (offline a
 /// `NetworkFailure`). Checks the server lacks are `ArgumentError`s before
-/// any request.
+/// any request. [delete], [removeMember] and [leave] take an
+/// [AccessLossCleanup] as `ProjectSharingRepository` does.
 abstract interface class TeamRepository {
   /// The teams the user is in, every page, matching [query] by name when
   /// given; [includePublic] adds the public teams while the server has them
@@ -32,7 +33,10 @@ abstract interface class TeamRepository {
 
   /// Team admins only. The user loses what the team gave them, so a quiet
   /// sync follows.
-  Future<void> delete(int id);
+  Future<void> delete(
+    int id, {
+    AccessLossCleanup accessLoss = const AccessLossCleanup(),
+  });
 
   /// Team admins only. An unknown username is a `NotFound` code 1005, a
   /// member already in the team a `DomainError` code 6005.
@@ -41,7 +45,11 @@ abstract interface class TeamRepository {
   /// Team admins only; never the user's own membership, which is [leave]
   /// (an `ArgumentError`). An external team's members cannot be removed
   /// (`DomainError` code 6010).
-  Future<void> removeMember(int teamId, String username);
+  Future<void> removeMember(
+    int teamId,
+    String username, {
+    AccessLossCleanup accessLoss = const AccessLossCleanup(),
+  });
 
   /// Makes a member admin ([admin]) or a plain member, and returns whether
   /// they are admin now. The team is read again first, because the server
@@ -55,7 +63,10 @@ abstract interface class TeamRepository {
   /// [TeamLeaveRefused] unless `TeamGuards.leave` allows it, so that the
   /// only admin never leaves others behind with a team nobody can change.
   /// The user loses what the team gave them, so a quiet sync follows.
-  Future<void> leave(int teamId);
+  Future<void> leave(
+    int teamId, {
+    AccessLossCleanup accessLoss = const AccessLossCleanup(),
+  });
 }
 
 /// A leave the team, read again just before, no longer allows: [rule] says

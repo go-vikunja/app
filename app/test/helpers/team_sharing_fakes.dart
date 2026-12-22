@@ -25,6 +25,9 @@ int _nextId(Iterable<int> ids) => ids.fold(0, max) + 1;
 /// changed.
 mixin _Calls {
   final List<String> calls = [];
+
+  /// What each removal was told to do with webhooks and share links.
+  final List<AccessLossCleanup> accessLossChoices = [];
   Exception? failure;
   final Map<String, Exception> failures = {};
   Future<void> Function(String call)? beforeCall;
@@ -142,7 +145,11 @@ final class FakeTeamRepository with _Calls implements TeamRepository {
   }
 
   @override
-  Future<void> delete(int id) async {
+  Future<void> delete(
+    int id, {
+    AccessLossCleanup accessLoss = const AccessLossCleanup(),
+  }) async {
+    accessLossChoices.add(accessLoss);
     await _call('delete', '$id');
     _adminOf(id);
     teams = [
@@ -177,7 +184,12 @@ final class FakeTeamRepository with _Calls implements TeamRepository {
   }
 
   @override
-  Future<void> removeMember(int teamId, String username) async {
+  Future<void> removeMember(
+    int teamId,
+    String username, {
+    AccessLossCleanup accessLoss = const AccessLossCleanup(),
+  }) async {
+    accessLossChoices.add(accessLoss);
     await _call('removeMember', '$teamId $username');
     if (username == me.username) throw ArgumentError.value(username);
     final team = _adminOf(teamId);
@@ -213,7 +225,11 @@ final class FakeTeamRepository with _Calls implements TeamRepository {
   }
 
   @override
-  Future<void> leave(int teamId) async {
+  Future<void> leave(
+    int teamId, {
+    AccessLossCleanup accessLoss = const AccessLossCleanup(),
+  }) async {
+    accessLossChoices.add(accessLoss);
     await _call('leave', '$teamId');
     final team = _memberOf(teamId);
     final guards = TeamGuards.of(team, currentUserId: me.id);
@@ -424,7 +440,12 @@ final class FakeProjectSharingRepository
   }
 
   @override
-  Future<void> removeUserShare(int projectId, String username) async {
+  Future<void> removeUserShare(
+    int projectId,
+    String username, {
+    AccessLossCleanup accessLoss = const AccessLossCleanup(),
+  }) async {
+    accessLossChoices.add(accessLoss);
     await _call('removeUserShare', '$projectId $username');
     final shares = sharesOf(projectId);
     if (!shares.users.any((share) => share.user.username == username)) {
@@ -492,7 +513,12 @@ final class FakeProjectSharingRepository
   }
 
   @override
-  Future<void> removeTeamShare(int projectId, int teamId) async {
+  Future<void> removeTeamShare(
+    int projectId,
+    int teamId, {
+    AccessLossCleanup accessLoss = const AccessLossCleanup(),
+  }) async {
+    accessLossChoices.add(accessLoss);
     await _call('removeTeamShare', '$projectId $teamId');
     final shares = sharesOf(projectId);
     if (!shares.teams.any((share) => share.teamId == teamId)) {

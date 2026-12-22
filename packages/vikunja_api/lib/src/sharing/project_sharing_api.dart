@@ -50,9 +50,11 @@ final class ProjectSharingApi implements ProjectSharingPort {
   }
 
   @override
-  Future<void> removeUser(int projectId, String username) async {
-    await _transport.send('DELETE', _userPath(projectId, username));
-  }
+  Future<void> removeUser(
+    int projectId,
+    String username, {
+    AccessLossCleanup accessLoss = const AccessLossCleanup(),
+  }) => _transport.removeAccess(_userPath(projectId, username), accessLoss);
 
   @override
   Future<List<ProjectTeamShare>> listTeams(int projectId) => readAllPages(
@@ -86,9 +88,12 @@ final class ProjectSharingApi implements ProjectSharingPort {
   }
 
   @override
-  Future<void> removeTeam(int projectId, int teamId) async {
-    await _transport.send('DELETE', '/projects/$projectId/teams/$teamId');
-  }
+  Future<void> removeTeam(
+    int projectId,
+    int teamId, {
+    AccessLossCleanup accessLoss = const AccessLossCleanup(),
+  }) =>
+      _transport.removeAccess('/projects/$projectId/teams/$teamId', accessLoss);
 
   @override
   Future<List<LinkShare>> listLinkShares(int projectId) => readAllPages(

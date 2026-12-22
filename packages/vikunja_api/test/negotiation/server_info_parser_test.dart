@@ -789,6 +789,7 @@ void main() {
 
       expect(capabilities.has(Capability.subscriptionOptOuts), isTrue);
       expect(capabilities.has(Capability.askBeforeAccessLoss), isTrue);
+      expect(capabilities.has(Capability.accessRemovalChoice), isFalse);
       expect(capabilities.has(Capability.pendingEmail), isFalse);
       expect(capabilities.has(Capability.trash), isFalse);
       expect(

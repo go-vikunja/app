@@ -969,10 +969,6 @@
   "@projectMoveAccessLossBody": {
     "description": "First line of the question before moving a project under another parent. Followed by the list of what the server also deletes in the projects they can no longer reach (shareCleanupOthersIntro with its assignments and subscriptions items), then the choices about their webhooks and share links."
   },
-  "projectMoveAccessLossDeleteWebhooks": "Delete their webhooks",
-  "@projectMoveAccessLossDeleteWebhooks": {
-    "description": "Checkbox in the question before moving a project under another parent, checked at first: the server deletes the webhooks of the people who lose access, in the projects they lose. Its name does not change when checked or unchecked."
-  },
   "projectMoveAccessLossWebhookCount": "{count, plural, one{{count} webhook} other{{count} webhooks}}",
   "@projectMoveAccessLossWebhookCount": {
     "description": "Under Delete their webhooks in the move question: how many webhooks of the people who lose access the move affects. count is the number, for example 2.",
@@ -981,14 +977,6 @@
         "type": "int"
       }
     }
-  },
-  "projectMoveAccessLossKeptWebhooks": "If kept, they become yours. Where you can't edit the project after the move, they are turned off. Your own are deleted if you lose access.",
-  "@projectMoveAccessLossKeptWebhooks": {
-    "description": "Under Delete their webhooks in the move question: what happens when the checkbox is unchecked. The server makes the person moving the project the webhooks' owner, turns the webhooks off in projects that person can no longer edit after the move, and always deletes that person's own webhooks in projects they lose access to."
-  },
-  "projectMoveAccessLossRevokeLinks": "Delete the share links they created",
-  "@projectMoveAccessLossRevokeLinks": {
-    "description": "Checkbox in the question before moving a project under another parent, unchecked at first: the server deletes the share links that the people who lose access created in the projects they lose. Its name does not change when checked or unchecked."
   },
   "projectMoveAccessLossLinkCount": "{count, plural, one{{count} share link} other{{count} share links}}",
   "@projectMoveAccessLossLinkCount": {
@@ -999,13 +987,33 @@
       }
     }
   },
-  "projectMoveAccessLossKeptLinks": "If kept, they keep working.",
-  "@projectMoveAccessLossKeptLinks": {
-    "description": "Under Delete the share links they created in the move question: what happens when the checkbox is unchecked."
-  },
   "projectMoveAccessLossConfirm": "Move",
   "@projectMoveAccessLossConfirm": {
     "description": "Confirm button of the question before moving a project under another parent. It moves the project with the choices checked; Cancel changes nothing."
+  },
+  "accessLossDeleteWebhooks": "Delete their webhooks",
+  "@accessLossDeleteWebhooks": {
+    "description": "Checkbox, checked at first, in the question before a change that costs people access to projects: moving a project under another parent, removing a person's or a team's access to a project, removing someone from a team or deleting a team (Vikunja 2.9 and later). The server deletes the webhooks of the people who lose access, in the projects they lose. Its name does not change when checked or unchecked."
+  },
+  "accessLossKeptWebhooks": "If kept, they become yours and keep sending to the same address. Where you can't edit the project afterwards, they are turned off.",
+  "@accessLossKeptWebhooks": {
+    "description": "Under Delete their webhooks: what happens to the webhooks when the checkbox is unchecked. The server makes the person who confirms their owner, and turns them off in projects that person cannot edit after the change."
+  },
+  "accessLossOwnWebhooks": "Your own are deleted if you lose access.",
+  "@accessLossOwnWebhooks": {
+    "description": "Under Delete their webhooks, on its own line after accessLossKeptWebhooks, when the person who confirms may lose access too: the server always deletes that person's own webhooks in the projects they lose, whether the checkbox is checked or not."
+  },
+  "accessLossRevokeLinks": "Delete the share links they created",
+  "@accessLossRevokeLinks": {
+    "description": "Checkbox, unchecked at first, in the same questions as Delete their webhooks: the server deletes the share links that the people who lose access created in the projects they lose. Its name does not change when checked or unchecked."
+  },
+  "accessLossRevokeOwnLinks": "Delete the share links you created",
+  "@accessLossRevokeOwnLinks": {
+    "description": "Checkbox, unchecked at first, in the question before the user removes their own access to a project or leaves a team: the server deletes the share links the user created in the projects they lose."
+  },
+  "accessLossKeptLinks": "If kept, they keep working.",
+  "@accessLossKeptLinks": {
+    "description": "Under Delete the share links they (or you) created: what happens to the share links when the checkbox is unchecked."
   },
   "projectUnknownTitle": "Project",
   "@projectUnknownTitle": {

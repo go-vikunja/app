@@ -34,8 +34,12 @@ abstract interface class TeamsPort {
 
   /// `DELETE /teams/{id}`: also removes the team's project shares, and the
   /// members who lose access lose their assignments, subscriptions and
-  /// webhooks there.
-  Future<void> delete(int id);
+  /// webhooks there, from 2.7 on; [accessLoss] as for
+  /// `ProjectSharingPort.removeUser`.
+  Future<void> delete(
+    int id, {
+    AccessLossCleanup accessLoss = const AccessLossCleanup(),
+  });
 
   /// v2 `POST`, v1 `PUT /teams/{id}/members` with `{username, admin}`.
   /// Someone already in the team is a `DomainError` 409 code 6005, an
@@ -47,7 +51,12 @@ abstract interface class TeamsPort {
   /// 6006, a member of an external team a `DomainError` 412 code 6010, an
   /// unknown username a `NotFound` code 1005. The server removes a
   /// non-member silently (2.7.0) or refuses it (`Forbidden`, 2.7.1).
-  Future<void> removeMember(int teamId, String username);
+  /// [accessLoss] as for [delete].
+  Future<void> removeMember(
+    int teamId,
+    String username, {
+    AccessLossCleanup accessLoss = const AccessLossCleanup(),
+  });
 
   /// `POST /teams/{id}/members/{username}/admin`: flips the admin flag
   /// (there is no set) and returns the new one. A user who is not in the

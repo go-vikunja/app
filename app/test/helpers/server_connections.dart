@@ -185,6 +185,11 @@ ServerConnection v1OnlyServer270({
   String root = 'https://vikunja.example.com',
 }) => _connect(root, _info(version: 'v2.7.0'), {ApiVersion.v1});
 
+/// [v1OnlyServer270] on 2.9.1.
+ServerConnection v1OnlyServer291({
+  String root = 'https://vikunja.example.com',
+}) => _connect(root, _info(version: 'v2.9.1'), {ApiVersion.v1});
+
 ServerConnection unknownVersionServer({
   String root = 'https://fork.example.com',
   String version = 'custom-2024',

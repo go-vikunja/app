@@ -791,12 +791,12 @@ void main() {
         await dragProject(tester, 'Home', tester.getCenter(rowOf('Work')));
 
         expect(find.text(en.projectMoveAccessLossTitle('Home')), findsOne);
-        expect(inDialog(en.projectMoveAccessLossDeleteWebhooks), findsOne);
-        expect(inDialog(en.projectMoveAccessLossRevokeLinks), findsOne);
+        expect(inDialog(en.accessLossDeleteWebhooks), findsOne);
+        expect(inDialog(en.accessLossRevokeLinks), findsOne);
         expect(slotOf(tester, 2).held, isTrue);
         expect(tester.takeAnnouncements(), isEmpty);
 
-        await tester.tap(inDialog(en.projectMoveAccessLossRevokeLinks));
+        await tester.tap(inDialog(en.accessLossRevokeLinks));
         await tester.pumpAndSettle();
         await tester.tap(inDialog(en.projectMoveAccessLossConfirm));
         await tester.pumpAndSettle();

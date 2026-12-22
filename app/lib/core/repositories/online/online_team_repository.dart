@@ -111,8 +111,11 @@ final class OnlineTeamRepository implements TeamRepository {
   }
 
   @override
-  Future<void> delete(int id) async {
-    await _port.delete(id);
+  Future<void> delete(
+    int id, {
+    AccessLossCleanup accessLoss = const AccessLossCleanup(),
+  }) async {
+    await _port.delete(id, accessLoss: accessLoss);
     _settle('Deleted team $id');
   }
 
@@ -121,9 +124,13 @@ final class OnlineTeamRepository implements TeamRepository {
       _port.addMember(teamId, username, admin: admin);
 
   @override
-  Future<void> removeMember(int teamId, String username) async {
+  Future<void> removeMember(
+    int teamId,
+    String username, {
+    AccessLossCleanup accessLoss = const AccessLossCleanup(),
+  }) async {
     _refuseOwn(username);
-    await _port.removeMember(teamId, username);
+    await _port.removeMember(teamId, username, accessLoss: accessLoss);
   }
 
   @override
@@ -143,7 +150,10 @@ final class OnlineTeamRepository implements TeamRepository {
   }
 
   @override
-  Future<void> leave(int teamId) async {
+  Future<void> leave(
+    int teamId, {
+    AccessLossCleanup accessLoss = const AccessLossCleanup(),
+  }) async {
     final me = _me();
     final team = await _port.read(teamId);
     final guards = TeamGuards.of(team, currentUserId: me.id);
@@ -151,7 +161,7 @@ final class OnlineTeamRepository implements TeamRepository {
     if (rule != TeamLeaveRule.allowed) {
       throw TeamLeaveRefused(rule, member: guards.isMember);
     }
-    await _port.removeMember(teamId, me.username);
+    await _port.removeMember(teamId, me.username, accessLoss: accessLoss);
     _settle('Left team $teamId');
   }
 

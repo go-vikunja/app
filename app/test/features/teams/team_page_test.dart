@@ -213,6 +213,27 @@ void main() {
       expect(memberRow('Kim Lee'), findsNothing);
     });
 
+    testWidgets('from 2.9 the removal lets the admin choose about their '
+        'webhooks and share links', (tester) async {
+      await openTeam(tester, connection: fullServer291());
+
+      await openMemberMenu(tester, 'Kim Lee');
+      await tester.tap(menuItem(en.teamRemoveMember));
+      await tester.pumpAndSettle();
+      expect(dialogTextContaining(en.shareCleanupOthersWebhooks), findsNothing);
+      expect(dialogText(en.accessLossKeptWebhooks), findsOneWidget);
+      await tester.tap(dialogText(en.accessLossDeleteWebhooks));
+      await tester.tap(dialogText(en.accessLossRevokeLinks));
+      await tester.pump();
+      await tester.tap(dialogText(en.teamRemoveConfirm));
+      await tester.pumpAndSettle();
+
+      expect(harness.teams.calls, contains('removeMember 5 kim'));
+      expect(harness.teams.accessLossChoices, [
+        const AccessLossCleanup(deleteWebhooks: false, revokeLinkShares: true),
+      ]);
+    });
+
     testWidgets('on a server before 2.7 the question names only the loss of '
         'access', (tester) async {
       await openTeam(tester, connection: oauthServer230());
@@ -476,6 +497,27 @@ void main() {
       expect(find.text(en.teamDeleted), findsOneWidget);
     });
 
+    testWidgets('from 2.9 deleting the team offers the same choice and says '
+        'their own webhooks go anyway', (tester) async {
+      await openTeam(tester, connection: fullServer291());
+
+      await tester.tap(find.text(en.teamDelete));
+      await tester.pumpAndSettle();
+      expect(
+        dialogText('${en.accessLossKeptWebhooks}\n${en.accessLossOwnWebhooks}'),
+        findsOneWidget,
+      );
+      await tester.tap(dialogText(en.accessLossRevokeLinks));
+      await tester.pump();
+      await tester.tap(dialogText(en.teamDeleteConfirm));
+      await tester.pumpAndSettle();
+
+      expect(harness.teams.calls, contains('delete 5'));
+      expect(harness.teams.accessLossChoices, [
+        const AccessLossCleanup(revokeLinkShares: true),
+      ]);
+    });
+
     testWidgets('as the only admin, leaving asks to make someone else admin '
         'first', (tester) async {
       await openTeam(tester);
@@ -604,6 +646,25 @@ void main() {
       expect(find.text(en.teamLeft), findsOneWidget);
       expect(harness.data.engine.refreshAfterWriteCalls, greaterThan(syncs));
       expect(find.text('Design'), findsNothing);
+    });
+
+    testWidgets('from 2.9 leaving offers to delete the share links the user '
+        'created, not to keep their webhooks', (tester) async {
+      await openTeam(tester, connection: fullServer291());
+
+      await tester.tap(find.text(en.teamLeave));
+      await tester.pumpAndSettle();
+      expect(dialogTextContaining(en.shareCleanupSelfWebhooks), findsOneWidget);
+      expect(dialogText(en.accessLossDeleteWebhooks), findsNothing);
+      await tester.tap(dialogText(en.accessLossRevokeOwnLinks));
+      await tester.pump();
+      await tester.tap(dialogText(en.teamLeaveConfirm));
+      await tester.pumpAndSettle();
+
+      expect(harness.teams.calls, contains('leave 5'));
+      expect(harness.teams.accessLossChoices, [
+        const AccessLossCleanup(revokeLinkShares: true),
+      ]);
     });
 
     testWidgets('a cancelled leave changes nothing', (tester) async {

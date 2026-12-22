@@ -1,6 +1,7 @@
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/features/common/presentation/action_failure_text.dart';
+import 'package:vikunja_mobile/features/sharing/application/access_cleanup.dart';
 
 String permissionLabel(AppLocalizations l10n, Permission permission) =>
     switch (permission) {
@@ -61,17 +62,16 @@ bool shareListOutdatedBy(Object error) => switch (error) {
   _ => false,
 };
 
-/// What removing access means: [loss] (who loses access to what), and on
-/// servers that do it ([listsCleanup], 2.7.0 and later) what the server
-/// deletes in the projects they can no longer reach, as the web's dialog
-/// lists it.
+/// What removing access means: [loss] (who loses access to what), and what
+/// the server deletes in the projects they can no longer reach, as the
+/// web's dialog lists it; webhooks the user chooses about are left out.
 String accessRemovalBody(
   AppLocalizations l10n, {
   required String loss,
   required bool self,
-  required bool listsCleanup,
+  required AccessCleanup cleanup,
 }) {
-  if (!listsCleanup) return loss;
+  if (cleanup == AccessCleanup.none) return loss;
   final (intro, items) = self
       ? (
           l10n.shareCleanupSelfIntro,
@@ -86,7 +86,8 @@ String accessRemovalBody(
           [
             l10n.shareCleanupOthersAssignments,
             l10n.shareCleanupOthersSubscriptions,
-            l10n.shareCleanupOthersWebhooks,
+            if (cleanup != AccessCleanup.chosen)
+              l10n.shareCleanupOthersWebhooks,
           ],
         );
   return [loss, '', intro, for (final item in items) '• $item'].join('\n');

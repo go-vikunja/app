@@ -10,6 +10,7 @@ import 'package:vikunja_mobile/core/auth/session_manager.dart';
 import 'package:vikunja_mobile/core/auth/token_store.dart';
 import 'package:vikunja_mobile/core/sync/sync_status.dart';
 import 'package:vikunja_mobile/features/common/presentation/data_failure_card.dart';
+import 'package:vikunja_mobile/features/common/presentation/dialog_checkbox_row.dart';
 import 'package:vikunja_mobile/features/common/presentation/section_card.dart';
 import 'package:vikunja_mobile/features/sharing/presentation/link_share_form_sheet.dart';
 import 'package:vikunja_mobile/features/sharing/presentation/link_share_sheet.dart';
@@ -20,6 +21,7 @@ import 'package:vikunja_mobile/features/sync/presentation/offline_notice.dart';
 import '../../helpers/network_failures.dart';
 import '../../helpers/pump_app.dart';
 import '../../helpers/sample_data.dart';
+import '../../helpers/server_connections.dart';
 import '../../helpers/sync_fakes.dart';
 import '../../helpers/team_sharing_fakes.dart';
 
@@ -95,9 +97,12 @@ void main() {
     ];
   });
 
-  Future<void> pumpSharePage(WidgetTester tester) async {
+  Future<void> pumpSharePage(
+    WidgetTester tester, {
+    ServerConnection? connection,
+  }) async {
     usePhoneSurface(tester);
-    await pumpSignedInApp(tester, sync: data, now: now);
+    await pumpSignedInApp(tester, sync: data, now: now, connection: connection);
     final router = containerOf(tester).read(appRouterProvider)
       ..go(AppRoutes.project(1));
     await tester.pumpAndSettle();
@@ -245,6 +250,87 @@ void main() {
 
       expect(data.sharing.calls, contains('removeUserShare 1 ben'));
       expect(find.text('Ben Brown'), findsNothing);
+      expect(find.byType(DialogCheckboxRow), findsNothing);
+    });
+
+    testWidgets('from 2.9 removing a person lets the admin keep their '
+        'webhooks and delete their share links', (tester) async {
+      await pumpSharePage(tester, connection: fullServer291());
+
+      Future<void> askToRemove() async {
+        await tester.tap(find.text('Ben Brown'));
+        await tester.pumpAndSettle();
+        await tester.tap(sheetText(en.shareRemove));
+        await tester.pumpAndSettle();
+      }
+
+      await askToRemove();
+      expect(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.textContaining(en.shareCleanupOthersWebhooks),
+        ),
+        findsNothing,
+      );
+      expect(
+        [
+          for (final row in tester.widgetList<DialogCheckboxRow>(
+            find.byType(DialogCheckboxRow),
+          ))
+            (row.label, row.detail, row.value),
+        ],
+        [
+          (en.accessLossDeleteWebhooks, en.accessLossKeptWebhooks, true),
+          (en.accessLossRevokeLinks, en.accessLossKeptLinks, false),
+        ],
+      );
+      await tester.tap(dialogText(en.accessLossDeleteWebhooks));
+      await tester.tap(dialogText(en.cancel));
+      await tester.pumpAndSettle();
+      expect(data.sharing.accessLossChoices, isEmpty);
+      expect(find.text('Ben Brown'), findsOneWidget);
+
+      await askToRemove();
+      await tester.tap(dialogText(en.accessLossDeleteWebhooks));
+      await tester.ensureVisible(dialogText(en.accessLossRevokeLinks));
+      await tester.pumpAndSettle();
+      await tester.tap(dialogText(en.accessLossRevokeLinks));
+      await tester.pump();
+      await tester.tap(dialogText(en.shareRemove));
+      await tester.pumpAndSettle();
+
+      expect(data.sharing.calls, contains('removeUserShare 1 ben'));
+      expect(data.sharing.accessLossChoices, [
+        const AccessLossCleanup(deleteWebhooks: false, revokeLinkShares: true),
+      ]);
+    });
+
+    testWidgets("from 2.9 removing the user's own share offers their share "
+        'links only: the server deletes their webhooks anyway', (tester) async {
+      await pumpSharePage(tester, connection: fullServer291());
+
+      await tester.tap(find.text(en.shareUserIsYou('Alice')));
+      await tester.pumpAndSettle();
+      await tester.tap(sheetText(en.shareRemove));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.textContaining(en.shareCleanupSelfWebhooks),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(DialogCheckboxRow), findsOneWidget);
+      await tester.tap(dialogText(en.accessLossRevokeOwnLinks));
+      await tester.pump();
+      await tester.tap(dialogText(en.shareRemove));
+      await tester.pumpAndSettle();
+
+      expect(data.sharing.calls, contains('removeUserShare 1 alice'));
+      expect(data.sharing.accessLossChoices, [
+        const AccessLossCleanup(revokeLinkShares: true),
+      ]);
     });
 
     testWidgets("removing the user's own share speaks to them", (tester) async {
@@ -262,6 +348,18 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testWidgets("from 2.9 the question about a team the user isn't in says "
+        'nothing of their own webhooks', (tester) async {
+      await pumpSharePage(tester, connection: fullServer291());
+
+      await tester.tap(find.text('Design'));
+      await tester.pumpAndSettle();
+      await tester.tap(sheetText(en.shareRemove));
+      await tester.pumpAndSettle();
+
+      expect(dialogText(en.accessLossKeptWebhooks), findsOneWidget);
     });
 
     testWidgets('lowering their own share asks first, saying what they may '
@@ -375,6 +473,30 @@ void main() {
 
         expect(find.text(en.shareNoAccessTitle), findsOneWidget);
         expect(find.text(en.projectGoneTitle), findsNothing);
+      });
+
+      testWidgets('from 2.9 its question says their own webhooks go anyway', (
+        tester,
+      ) async {
+        shareWithMyTeam(Permission.admin);
+        await pumpSharePage(tester, connection: fullServer291());
+
+        await choose(tester, en.shareRemove);
+        expect(
+          dialogText(
+            '${en.accessLossKeptWebhooks}\n${en.accessLossOwnWebhooks}',
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(dialogText(en.accessLossDeleteWebhooks));
+        await tester.pump();
+        await tester.tap(dialogText(en.shareRemove));
+        await tester.pumpAndSettle();
+
+        expect(data.sharing.calls, contains('removeTeamShare 1 30'));
+        expect(data.sharing.accessLossChoices, [
+          const AccessLossCleanup(deleteWebhooks: false),
+        ]);
       });
 
       testWidgets('a removal that failed is no loss of access', (tester) async {
