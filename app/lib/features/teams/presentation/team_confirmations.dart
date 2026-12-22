@@ -1,66 +1,55 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/app/widgets/adaptive_dialog_action.dart';
-import 'package:vikunja_mobile/features/sharing/presentation/share_texts.dart';
+import 'package:vikunja_mobile/features/sharing/application/access_cleanup.dart';
+import 'package:vikunja_mobile/features/sharing/presentation/access_removal_dialog.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/confirm_dialog.dart';
 
-Future<bool> confirmLeaveTeam(
+Future<AccessLossCleanup?> confirmLeaveTeam(
   BuildContext context, {
   required String team,
-  required bool cleansUp,
+  required AccessCleanup cleanup,
 }) {
   final l10n = context.l10n;
-  return confirmAdaptive(
+  return confirmAccessRemoval(
     context,
     title: l10n.teamLeaveTitle(team),
-    body: accessRemovalBody(
-      l10n,
-      loss: l10n.teamLeaveBody,
-      self: true,
-      listsCleanup: cleansUp,
-    ),
+    loss: l10n.teamLeaveBody,
     confirmLabel: l10n.teamLeaveConfirm,
-    destructive: true,
+    cleanup: cleanup,
+    self: true,
   );
 }
 
-Future<bool> confirmRemoveMember(
+Future<AccessLossCleanup?> confirmRemoveMember(
   BuildContext context, {
   required String name,
-  required bool cleansUp,
+  required AccessCleanup cleanup,
 }) {
   final l10n = context.l10n;
-  return confirmAdaptive(
+  return confirmAccessRemoval(
     context,
     title: l10n.teamRemoveTitle(name),
-    body: accessRemovalBody(
-      l10n,
-      loss: l10n.teamRemoveBody(name),
-      self: false,
-      listsCleanup: cleansUp,
-    ),
+    loss: l10n.teamRemoveBody(name),
     confirmLabel: l10n.teamRemoveConfirm,
-    destructive: true,
+    cleanup: cleanup,
   );
 }
 
-Future<bool> confirmDeleteTeam(
+Future<AccessLossCleanup?> confirmDeleteTeam(
   BuildContext context, {
   required String team,
-  required bool cleansUp,
+  required AccessCleanup cleanup,
 }) {
   final l10n = context.l10n;
-  return confirmAdaptive(
+  return confirmAccessRemoval(
     context,
     title: l10n.teamDeleteTitle(team),
-    body: accessRemovalBody(
-      l10n,
-      loss: l10n.teamDeleteBody,
-      self: false,
-      listsCleanup: cleansUp,
-    ),
+    loss: l10n.teamDeleteBody,
     confirmLabel: l10n.teamDeleteConfirm,
-    destructive: true,
+    cleanup: cleanup,
+    includesSelf: true,
   );
 }
 

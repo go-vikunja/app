@@ -286,7 +286,7 @@ void main() {
     ) async {
       await moveUnderHome(tester);
 
-      await tester.tap(inDialog(en.projectMoveAccessLossDeleteWebhooks));
+      await tester.tap(inDialog(en.accessLossDeleteWebhooks));
       await tester.pump();
       await tester.tap(inDialog(en.projectMoveAccessLossConfirm));
       await tester.pumpAndSettle();

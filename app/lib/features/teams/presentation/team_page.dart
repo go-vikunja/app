@@ -158,17 +158,21 @@ class _TeamPageState extends ConsumerState<TeamPage>
     if (repository == null || _busy != null) return;
     final l10n = context.l10n;
     final name = member.user.displayName;
-    final confirmed = await confirmRemoveMember(
+    final accessLoss = await confirmRemoveMember(
       context,
       name: name,
-      cleansUp: ref.read(activeServerCleansUpAccessProvider),
+      cleanup: ref.read(activeServerAccessCleanupProvider),
     );
-    if (!confirmed || !mounted) return;
+    if (accessLoss == null || !mounted) return;
     await _change(
       _MemberBusy(member.user.id),
       change: TeamChange.removeMember,
       send: () async {
-        await repository.removeMember(widget.teamId, member.user.username);
+        await repository.removeMember(
+          widget.teamId,
+          member.user.username,
+          accessLoss: accessLoss,
+        );
         return l10n.teamMemberRemoved(name);
       },
     );
@@ -233,18 +237,18 @@ class _TeamPageState extends ConsumerState<TeamPage>
       case TeamLeaveRule.unavailable:
         break;
       case TeamLeaveRule.allowed:
-        final confirmed = await confirmLeaveTeam(
+        final accessLoss = await confirmLeaveTeam(
           context,
           team: team.name,
-          cleansUp: ref.read(activeServerCleansUpAccessProvider),
+          cleanup: ref.read(activeServerAccessCleanupProvider),
         );
-        if (!confirmed || !mounted) return;
+        if (accessLoss == null || !mounted) return;
         final router = GoRouter.of(context);
         final left = await _change(
           const _TeamBusy(),
           change: TeamChange.leave,
           send: () async {
-            await repository.leave(widget.teamId);
+            await repository.leave(widget.teamId, accessLoss: accessLoss);
             return l10n.teamLeft;
           },
         );
@@ -261,18 +265,18 @@ class _TeamPageState extends ConsumerState<TeamPage>
     final repository = ref.read(teamRepositoryProvider);
     if (repository == null || _busy != null) return;
     final l10n = context.l10n;
-    final confirmed = await confirmDeleteTeam(
+    final accessLoss = await confirmDeleteTeam(
       context,
       team: team.name,
-      cleansUp: ref.read(activeServerCleansUpAccessProvider),
+      cleanup: ref.read(activeServerAccessCleanupProvider),
     );
-    if (!confirmed || !mounted) return;
+    if (accessLoss == null || !mounted) return;
     final router = GoRouter.of(context);
     final deleted = await _change(
       const _TeamBusy(),
       change: TeamChange.delete,
       send: () async {
-        await repository.delete(widget.teamId);
+        await repository.delete(widget.teamId, accessLoss: accessLoss);
         return l10n.teamDeleted;
       },
     );

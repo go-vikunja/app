@@ -31,6 +31,7 @@ import 'package:vikunja_mobile/features/projects/presentation/project_view_label
 import 'package:vikunja_mobile/features/sharing/application/access_cleanup.dart';
 import 'package:vikunja_mobile/features/sharing/application/link_share_links.dart';
 import 'package:vikunja_mobile/features/sharing/application/share_candidates.dart';
+import 'package:vikunja_mobile/features/sharing/presentation/access_removal_dialog.dart';
 import 'package:vikunja_mobile/features/sharing/presentation/link_share_form_sheet.dart';
 import 'package:vikunja_mobile/features/sharing/presentation/link_share_sheet.dart';
 import 'package:vikunja_mobile/features/sharing/presentation/person_search_sheet.dart';
@@ -227,23 +228,21 @@ class _ProjectSharePageState extends ConsumerState<ProjectSharePage>
     );
   }
 
-  Future<bool> _confirmRemoval(
+  Future<AccessLossCleanup?> _confirmRemoval(
     String name, {
     required String loss,
     bool self = false,
+    bool includesSelf = false,
   }) {
     final l10n = context.l10n;
-    return confirmAdaptive(
+    return confirmAccessRemoval(
       context,
       title: l10n.shareRemoveTitle(name),
-      body: accessRemovalBody(
-        l10n,
-        loss: loss,
-        self: self,
-        listsCleanup: ref.read(activeServerCleansUpAccessProvider),
-      ),
+      loss: loss,
       confirmLabel: l10n.shareRemove,
-      destructive: true,
+      cleanup: ref.read(activeServerAccessCleanupProvider),
+      self: self,
+      includesSelf: includesSelf,
     );
   }
 
@@ -284,14 +283,14 @@ class _ProjectSharePageState extends ConsumerState<ProjectSharePage>
     final busy = 'user:${user.id}';
     switch (choice.permission) {
       case null:
-        final confirmed = await _confirmRemoval(
+        final accessLoss = await _confirmRemoval(
           name,
           loss: isMe
               ? l10n.shareRemoveSelfBody
               : l10n.shareRemovePersonBody(name),
           self: isMe,
         );
-        if (!confirmed || !mounted) return;
+        if (accessLoss == null || !mounted) return;
         // Before the request: the share lists read after it, or the sync it
         // starts, may already find the project out of reach.
         if (isMe) setState(() => _removedSelf = true);
@@ -299,8 +298,11 @@ class _ProjectSharePageState extends ConsumerState<ProjectSharePage>
           busy,
           ShareChange.removePerson,
           done: isMe ? l10n.shareRemovedSelf : l10n.shareRemoved(name),
-          send: (repository) =>
-              repository.removeUserShare(widget.projectId, user.username),
+          send: (repository) => repository.removeUserShare(
+            widget.projectId,
+            user.username,
+            accessLoss: accessLoss,
+          ),
         );
         if (isMe && !removed && mounted) setState(() => _removedSelf = false);
       case final permission when permission == share.permission:
@@ -373,20 +375,24 @@ class _ProjectSharePageState extends ConsumerState<ProjectSharePage>
     final busy = 'team:${share.teamId}';
     switch (choice.permission) {
       case null:
-        final confirmed = await _confirmRemoval(
+        final accessLoss = await _confirmRemoval(
           name,
           loss: includesMe
               ? l10n.shareRemoveOwnTeamBody(name)
               : l10n.shareRemoveTeamBody(name),
+          includesSelf: includesMe,
         );
-        if (!confirmed || !mounted) return;
+        if (accessLoss == null || !mounted) return;
         if (includesMe) setState(() => _removedSelf = true);
         final removed = await _change(
           busy,
           ShareChange.removeTeam,
           done: l10n.shareRemoved(name),
-          send: (repository) =>
-              repository.removeTeamShare(widget.projectId, share.teamId),
+          send: (repository) => repository.removeTeamShare(
+            widget.projectId,
+            share.teamId,
+            accessLoss: accessLoss,
+          ),
         );
         if (includesMe && !removed && mounted) {
           setState(() => _removedSelf = false);

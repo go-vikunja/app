@@ -54,15 +54,21 @@ final class _LosingTeams implements TeamsPort {
   Future<Team> update(int id, TeamChanges changes) => _real.update(id, changes);
 
   @override
-  Future<void> delete(int id) => _real.delete(id);
+  Future<void> delete(
+    int id, {
+    AccessLossCleanup accessLoss = const AccessLossCleanup(),
+  }) => _real.delete(id, accessLoss: accessLoss);
 
   @override
   Future<void> addMember(int teamId, String username, {bool admin = false}) =>
       _real.addMember(teamId, username, admin: admin);
 
   @override
-  Future<void> removeMember(int teamId, String username) =>
-      _real.removeMember(teamId, username);
+  Future<void> removeMember(
+    int teamId,
+    String username, {
+    AccessLossCleanup accessLoss = const AccessLossCleanup(),
+  }) => _real.removeMember(teamId, username, accessLoss: accessLoss);
 
   @override
   Future<bool> toggleAdmin(int teamId, String username) =>

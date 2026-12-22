@@ -95,17 +95,18 @@ void main() {
         ),
         findsOne,
       );
-      expect(checkedOf(tester, en.projectMoveAccessLossDeleteWebhooks), isTrue);
-      expect(checkedOf(tester, en.projectMoveAccessLossRevokeLinks), isFalse);
+      expect(checkedOf(tester, en.accessLossDeleteWebhooks), isTrue);
+      expect(checkedOf(tester, en.accessLossRevokeLinks), isFalse);
       expect(
-        detailOf(tester, en.projectMoveAccessLossDeleteWebhooks),
+        detailOf(tester, en.accessLossDeleteWebhooks),
         '${en.projectMoveAccessLossWebhookCount(2)}\n'
-        '${en.projectMoveAccessLossKeptWebhooks}',
+        '${en.accessLossKeptWebhooks}\n'
+        '${en.accessLossOwnWebhooks}',
       );
       expect(
-        detailOf(tester, en.projectMoveAccessLossRevokeLinks),
+        detailOf(tester, en.accessLossRevokeLinks),
         '${en.projectMoveAccessLossLinkCount(1)}\n'
-        '${en.projectMoveAccessLossKeptLinks}',
+        '${en.accessLossKeptLinks}',
       );
 
       await tester.tap(inDialog(en.projectMoveAccessLossConfirm));
@@ -117,20 +118,17 @@ void main() {
     testWidgets('the whole row toggles a choice', (tester) async {
       final answers = await ask(tester, webhooks: 1, linkShares: 1);
 
-      await tester.tap(inDialog(en.projectMoveAccessLossDeleteWebhooks));
+      await tester.tap(inDialog(en.accessLossDeleteWebhooks));
       await tester.pump();
       await tester.tap(
         inDialog(
           '${en.projectMoveAccessLossLinkCount(1)}\n'
-          '${en.projectMoveAccessLossKeptLinks}',
+          '${en.accessLossKeptLinks}',
         ),
       );
       await tester.pump();
-      expect(
-        checkedOf(tester, en.projectMoveAccessLossDeleteWebhooks),
-        isFalse,
-      );
-      expect(checkedOf(tester, en.projectMoveAccessLossRevokeLinks), isTrue);
+      expect(checkedOf(tester, en.accessLossDeleteWebhooks), isFalse);
+      expect(checkedOf(tester, en.accessLossRevokeLinks), isTrue);
       await tester.tap(inDialog(en.projectMoveAccessLossConfirm));
       await tester.pumpAndSettle();
 
@@ -153,10 +151,10 @@ void main() {
         'no count the app could read shows without one', (tester) async {
       await ask(tester, webhooks: 0);
 
-      expect(inDialog(en.projectMoveAccessLossDeleteWebhooks), findsNothing);
+      expect(inDialog(en.accessLossDeleteWebhooks), findsNothing);
       expect(
-        detailOf(tester, en.projectMoveAccessLossRevokeLinks),
-        en.projectMoveAccessLossKeptLinks,
+        detailOf(tester, en.accessLossRevokeLinks),
+        en.accessLossKeptLinks,
       );
     });
   });

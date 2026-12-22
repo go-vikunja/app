@@ -1,8 +1,7 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
-import 'package:vikunja_mobile/app/widgets/adaptive_dialog_action.dart';
-import 'package:vikunja_mobile/features/common/presentation/dialog_checkbox_row.dart';
+import 'package:vikunja_mobile/features/common/presentation/access_loss_dialog.dart';
 
 /// Sends a project move or a parent change through [send]. When the server
 /// asks first, because people who lose access through it own webhooks or
@@ -42,71 +41,39 @@ Future<AccessLossCleanup?> confirmMoveAccessLoss(
   required String project,
   required int? webhooks,
   required int? linkShares,
-}) async {
+}) {
   final l10n = context.l10n;
-  final body = [
-    l10n.projectMoveAccessLossBody,
-    '',
-    l10n.shareCleanupOthersIntro,
-    '• ${l10n.shareCleanupOthersAssignments}',
-    '• ${l10n.shareCleanupOthersSubscriptions}',
-  ].join('\n');
-  var deleteWebhooks = true;
-  var revokeLinkShares = false;
-  final confirmed = await showAdaptiveDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog.adaptive(
-      scrollable: true,
-      title: Text(l10n.projectMoveAccessLossTitle(project)),
-      content: StatefulBuilder(
-        builder: (context, setState) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(body),
-            const SizedBox(height: 12),
-            if (webhooks != 0)
-              DialogCheckboxRow(
-                label: l10n.projectMoveAccessLossDeleteWebhooks,
-                detail: [
-                  if (webhooks != null)
-                    l10n.projectMoveAccessLossWebhookCount(webhooks),
-                  l10n.projectMoveAccessLossKeptWebhooks,
-                ].join('\n'),
-                value: deleteWebhooks,
-                onChanged: (value) => setState(() => deleteWebhooks = value),
-              ),
-            if (linkShares != 0)
-              DialogCheckboxRow(
-                label: l10n.projectMoveAccessLossRevokeLinks,
-                detail: [
-                  if (linkShares != null)
-                    l10n.projectMoveAccessLossLinkCount(linkShares),
-                  l10n.projectMoveAccessLossKeptLinks,
-                ].join('\n'),
-                value: revokeLinkShares,
-                onChanged: (value) => setState(() => revokeLinkShares = value),
-              ),
-          ],
-        ),
-      ),
-      actions: [
-        AdaptiveDialogAction(
-          onPressed: () => Navigator.of(context).pop(false),
-          isDefault: true,
-          child: Text(l10n.cancel),
-        ),
-        AdaptiveDialogAction(
-          onPressed: () => Navigator.of(context).pop(true),
-          isDestructive: true,
-          child: Text(l10n.projectMoveAccessLossConfirm),
-        ),
-      ],
-    ),
-  );
-  if (!(confirmed ?? false)) return null;
-  return AccessLossCleanup(
-    deleteWebhooks: deleteWebhooks,
-    revokeLinkShares: revokeLinkShares,
+  return confirmAccessLoss(
+    context,
+    title: l10n.projectMoveAccessLossTitle(project),
+    body: [
+      l10n.projectMoveAccessLossBody,
+      '',
+      l10n.shareCleanupOthersIntro,
+      '• ${l10n.shareCleanupOthersAssignments}',
+      '• ${l10n.shareCleanupOthersSubscriptions}',
+    ].join('\n'),
+    confirmLabel: l10n.projectMoveAccessLossConfirm,
+    webhooks: webhooks == 0
+        ? null
+        : (
+            label: l10n.accessLossDeleteWebhooks,
+            detail: [
+              if (webhooks != null)
+                l10n.projectMoveAccessLossWebhookCount(webhooks),
+              l10n.accessLossKeptWebhooks,
+              l10n.accessLossOwnWebhooks,
+            ].join('\n'),
+          ),
+    linkShares: linkShares == 0
+        ? null
+        : (
+            label: l10n.accessLossRevokeLinks,
+            detail: [
+              if (linkShares != null)
+                l10n.projectMoveAccessLossLinkCount(linkShares),
+              l10n.accessLossKeptLinks,
+            ].join('\n'),
+          ),
   );
 }

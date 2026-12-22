@@ -73,15 +73,21 @@ final class _TeamsPort implements TeamsPort {
   }
 
   @override
-  Future<void> delete(int id) => _call('delete $id');
+  Future<void> delete(
+    int id, {
+    AccessLossCleanup accessLoss = const AccessLossCleanup(),
+  }) => _call('delete $id${_choice(accessLoss)}');
 
   @override
   Future<void> addMember(int teamId, String username, {bool admin = false}) =>
       _call('addMember $teamId $username $admin');
 
   @override
-  Future<void> removeMember(int teamId, String username) =>
-      _call('removeMember $teamId $username');
+  Future<void> removeMember(
+    int teamId,
+    String username, {
+    AccessLossCleanup accessLoss = const AccessLossCleanup(),
+  }) => _call('removeMember $teamId $username${_choice(accessLoss)}');
 
   @override
   Future<bool> toggleAdmin(int teamId, String username) async {
@@ -152,15 +158,21 @@ final class _ServerTeams implements TeamsPort {
       throw UnimplementedError();
 
   @override
-  Future<void> delete(int id) => throw UnimplementedError();
+  Future<void> delete(
+    int id, {
+    AccessLossCleanup accessLoss = const AccessLossCleanup(),
+  }) => throw UnimplementedError();
 
   @override
   Future<void> addMember(int teamId, String username, {bool admin = false}) =>
       throw UnimplementedError();
 
   @override
-  Future<void> removeMember(int teamId, String username) =>
-      throw UnimplementedError();
+  Future<void> removeMember(
+    int teamId,
+    String username, {
+    AccessLossCleanup accessLoss = const AccessLossCleanup(),
+  }) => throw UnimplementedError();
 
   @override
   Future<bool> toggleAdmin(int teamId, String username) =>
@@ -194,8 +206,11 @@ final class _SharingPort implements ProjectSharingPort {
   ) => _call('setUserPermission $projectId $username ${permission.name}');
 
   @override
-  Future<void> removeUser(int projectId, String username) =>
-      _call('removeUser $projectId $username');
+  Future<void> removeUser(
+    int projectId,
+    String username, {
+    AccessLossCleanup accessLoss = const AccessLossCleanup(),
+  }) => _call('removeUser $projectId $username${_choice(accessLoss)}');
 
   @override
   Future<List<ProjectTeamShare>> listTeams(int projectId) async {
@@ -215,8 +230,11 @@ final class _SharingPort implements ProjectSharingPort {
   ) => _call('setTeamPermission $projectId $teamId ${permission.name}');
 
   @override
-  Future<void> removeTeam(int projectId, int teamId) =>
-      _call('removeTeam $projectId $teamId');
+  Future<void> removeTeam(
+    int projectId,
+    int teamId, {
+    AccessLossCleanup accessLoss = const AccessLossCleanup(),
+  }) => _call('removeTeam $projectId $teamId${_choice(accessLoss)}');
 
   @override
   Future<List<LinkShare>> listLinkShares(int projectId) async {
@@ -234,6 +252,14 @@ final class _SharingPort implements ProjectSharingPort {
   Future<void> deleteLinkShare(int projectId, int shareId) =>
       _call('deleteLinkShare $projectId $shareId');
 }
+
+const _keepAndRevoke = AccessLossCleanup(
+  deleteWebhooks: false,
+  revokeLinkShares: true,
+);
+
+String _choice(AccessLossCleanup accessLoss) =>
+    accessLoss == const AccessLossCleanup() ? '' : ' $accessLoss';
 
 void main() {
   group('OnlineTeamRepository', () {
@@ -334,6 +360,27 @@ void main() {
 
       expect(port.calls, ['delete 5']);
       expect(sync.refreshAfterWriteCalls, 1);
+    });
+
+    test('the choice about webhooks and share links goes along with a '
+        'delete, a removal and a leave', () async {
+      port.team = _team(
+        members: const [
+          TeamMember(user: _me, admin: true),
+          TeamMember(user: _ben, admin: true),
+        ],
+      );
+
+      await repository.removeMember(5, 'ben', accessLoss: _keepAndRevoke);
+      await repository.leave(5, accessLoss: _keepAndRevoke);
+      await repository.delete(5, accessLoss: _keepAndRevoke);
+
+      expect(port.calls, [
+        'removeMember 5 ben $_keepAndRevoke',
+        'read 5',
+        'removeMember 5 Me $_keepAndRevoke',
+        'delete 5 $_keepAndRevoke',
+      ]);
     });
 
     test('a failed delete does not sync', () async {
@@ -825,6 +872,17 @@ void main() {
       await repository.removeUserShare(7, 'ben');
 
       expect(sync.refreshAfterWriteCalls, 0);
+    });
+
+    test('the choice about webhooks and share links goes along with a '
+        'removal', () async {
+      await repository.removeUserShare(7, 'ben', accessLoss: _keepAndRevoke);
+      await repository.removeTeamShare(7, 9, accessLoss: _keepAndRevoke);
+
+      expect(port.calls, [
+        'removeUser 7 ben $_keepAndRevoke',
+        'removeTeam 7 9 $_keepAndRevoke',
+      ]);
     });
 
     test('a change to the own share syncs quietly after it', () async {

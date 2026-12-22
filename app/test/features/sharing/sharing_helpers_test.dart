@@ -266,11 +266,21 @@ void main() {
 
     test('for removing access, with the cleanup list from 2.7 on', () {
       expect(
-        accessRemovalBody(en, loss: 'Gone.', self: false, listsCleanup: false),
+        accessRemovalBody(
+          en,
+          loss: 'Gone.',
+          self: false,
+          cleanup: AccessCleanup.none,
+        ),
         'Gone.',
       );
       expect(
-        accessRemovalBody(en, loss: 'Gone.', self: true, listsCleanup: true),
+        accessRemovalBody(
+          en,
+          loss: 'Gone.',
+          self: true,
+          cleanup: AccessCleanup.fixed,
+        ),
         [
           'Gone.',
           '',
@@ -280,9 +290,40 @@ void main() {
           '• ${en.shareCleanupSelfWebhooks}',
         ].join('\n'),
       );
-      expect(serverCleansUpAccess(fullServer270()), isTrue);
-      expect(serverCleansUpAccess(oauthServer230()), isFalse);
-      expect(serverCleansUpAccess(null), isFalse);
+      expect(accessCleanupOf(fullServer280()), AccessCleanup.fixed);
+      expect(accessCleanupOf(fullServer270()), AccessCleanup.fixed);
+      expect(accessCleanupOf(oauthServer230()), AccessCleanup.none);
+      expect(accessCleanupOf(null), AccessCleanup.none);
+    });
+
+    test('for removing access from 2.9 on, without the webhooks the user '
+        'chooses about; their own go all the same', () {
+      String body({required bool self}) => accessRemovalBody(
+        en,
+        loss: 'Gone.',
+        self: self,
+        cleanup: AccessCleanup.chosen,
+      );
+      expect(
+        body(self: false),
+        [
+          'Gone.',
+          '',
+          en.shareCleanupOthersIntro,
+          '• ${en.shareCleanupOthersAssignments}',
+          '• ${en.shareCleanupOthersSubscriptions}',
+        ].join('\n'),
+      );
+      expect(body(self: true), contains('• ${en.shareCleanupSelfWebhooks}'));
+      expect(accessCleanupOf(fullServer291()), AccessCleanup.chosen);
+    });
+
+    test('without the choice on v1, and unsaid on an unknown version', () {
+      expect(accessCleanupOf(v1OnlyServer291()), AccessCleanup.fixed);
+      expect(
+        accessCleanupOf(unknownVersionServer(v2: true)),
+        AccessCleanup.none,
+      );
     });
   });
 }

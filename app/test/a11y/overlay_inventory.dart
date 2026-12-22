@@ -115,6 +115,10 @@ const overlayInventory = <String, OverlayCoverage>{
       'confirmRemoveAccount showAdaptiveDialog': Swept(
     'sign-out dialog',
   ),
+  'features/common/presentation/access_loss_dialog.dart '
+      'confirmAccessLoss showAdaptiveDialog': Swept(
+    'move access-loss dialog',
+  ),
   'features/common/presentation/day_picker.dart pickDay showDatePicker': Exempt(
     'the Material date picker dialog of the date-time picker '
     'scenario; on iOS the Cupertino wheel of showCupertinoPickerSheet',
@@ -255,10 +259,6 @@ const overlayInventory = <String, OverlayCoverage>{
     '$_pickerForm; '
     'opened at 200 % in '
     'test/app/accessibility_smoke_test.dart',
-  ),
-  'features/projects/presentation/project_move_access_loss.dart '
-      'confirmMoveAccessLoss showAdaptiveDialog': Swept(
-    'move access-loss dialog',
   ),
   'features/projects/presentation/project_tasks_screen.dart '
       '_ProjectTasksScreenState.build PopupMenuButton': Exempt(

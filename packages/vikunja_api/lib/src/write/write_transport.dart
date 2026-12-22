@@ -18,6 +18,9 @@ final class WriteTransport {
           connection.preferredApiVersion == ApiVersion.v2 &&
           connection.capabilities.has(Capability.askBeforeAccessLoss),
       mayRefuseAccessLossQuestion = connection.info.version == null,
+      _takesAccessRemovalChoice =
+          connection.preferredApiVersion == ApiVersion.v2 &&
+          connection.capabilities.has(Capability.accessRemovalChoice),
       _base = connection.apiBaseUri(connection.preferredApiVersion);
 
   final Dio _dio;
@@ -40,6 +43,9 @@ final class WriteTransport {
   /// The server's version is unknown, so it may be older than 2.9 and
   /// refuse the question (422) before changing anything.
   final bool mayRefuseAccessLossQuestion;
+
+  /// Checked against the API in use as well, as [asksBeforeAccessLoss] is.
+  final bool _takesAccessRemovalChoice;
   final Uri _base;
 
   String get createMethod => switch (version) {
@@ -80,6 +86,22 @@ final class WriteTransport {
       if (error.type == DioExceptionType.cancel) rethrow;
       throw normalizeError(error);
     }
+  }
+
+  /// Removes the share, team member or team at [path]. [accessLoss] goes
+  /// along where the server takes it ([Capability.accessRemovalChoice]);
+  /// elsewhere the server's own cleanup applies.
+  Future<void> removeAccess(String path, AccessLossCleanup accessLoss) async {
+    await send(
+      'DELETE',
+      path,
+      query: _takesAccessRemovalChoice
+          ? {
+              'delete_webhooks': '${accessLoss.deleteWebhooks}',
+              'revoke_link_shares': '${accessLoss.revokeLinkShares}',
+            }
+          : null,
+    );
   }
 
   /// A multipart request whose files are read once, see

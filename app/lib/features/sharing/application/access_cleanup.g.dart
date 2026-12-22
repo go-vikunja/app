@@ -8,50 +8,49 @@ part of 'access_cleanup.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// [serverCleansUpAccess] for the active account's server.
+/// [accessCleanupOf] for the active account's server.
 
-@ProviderFor(activeServerCleansUpAccess)
-final activeServerCleansUpAccessProvider =
-    ActiveServerCleansUpAccessProvider._();
+@ProviderFor(activeServerAccessCleanup)
+final activeServerAccessCleanupProvider = ActiveServerAccessCleanupProvider._();
 
-/// [serverCleansUpAccess] for the active account's server.
+/// [accessCleanupOf] for the active account's server.
 
-final class ActiveServerCleansUpAccessProvider
-    extends $FunctionalProvider<bool, bool, bool>
-    with $Provider<bool> {
-  /// [serverCleansUpAccess] for the active account's server.
-  ActiveServerCleansUpAccessProvider._()
+final class ActiveServerAccessCleanupProvider
+    extends $FunctionalProvider<AccessCleanup, AccessCleanup, AccessCleanup>
+    with $Provider<AccessCleanup> {
+  /// [accessCleanupOf] for the active account's server.
+  ActiveServerAccessCleanupProvider._()
     : super(
         from: null,
         argument: null,
         retry: null,
-        name: r'activeServerCleansUpAccessProvider',
+        name: r'activeServerAccessCleanupProvider',
         isAutoDispose: true,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
 
   @override
-  String debugGetCreateSourceHash() => _$activeServerCleansUpAccessHash();
+  String debugGetCreateSourceHash() => _$activeServerAccessCleanupHash();
 
   @$internal
   @override
-  $ProviderElement<bool> $createElement($ProviderPointer pointer) =>
+  $ProviderElement<AccessCleanup> $createElement($ProviderPointer pointer) =>
       $ProviderElement(pointer);
 
   @override
-  bool create(Ref ref) {
-    return activeServerCleansUpAccess(ref);
+  AccessCleanup create(Ref ref) {
+    return activeServerAccessCleanup(ref);
   }
 
   /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(bool value) {
+  Override overrideWithValue(AccessCleanup value) {
     return $ProviderOverride(
       origin: this,
-      providerOverride: $SyncValueProvider<bool>(value),
+      providerOverride: $SyncValueProvider<AccessCleanup>(value),
     );
   }
 }
 
-String _$activeServerCleansUpAccessHash() =>
-    r'331acdd722d49b86ce7bb59cf1b77c60de4fc2e7';
+String _$activeServerAccessCleanupHash() =>
+    r'69cd84d411a2b03ecf5a9738d05bfba0e1023a33';

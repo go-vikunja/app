@@ -46,8 +46,12 @@ final class OnlineProjectSharingRepository implements ProjectSharingRepository {
   }
 
   @override
-  Future<void> removeUserShare(int projectId, String username) async {
-    await _port.removeUser(projectId, username);
+  Future<void> removeUserShare(
+    int projectId,
+    String username, {
+    AccessLossCleanup accessLoss = const AccessLossCleanup(),
+  }) async {
+    await _port.removeUser(projectId, username, accessLoss: accessLoss);
     if (_isMe(username)) _settle('Removed own share of project $projectId');
   }
 
@@ -75,8 +79,12 @@ final class OnlineProjectSharingRepository implements ProjectSharingRepository {
   }
 
   @override
-  Future<void> removeTeamShare(int projectId, int teamId) async {
-    await _port.removeTeam(projectId, teamId);
+  Future<void> removeTeamShare(
+    int projectId,
+    int teamId, {
+    AccessLossCleanup accessLoss = const AccessLossCleanup(),
+  }) async {
+    await _port.removeTeam(projectId, teamId, accessLoss: accessLoss);
     _settle('Removed team share $teamId of project $projectId');
   }
 

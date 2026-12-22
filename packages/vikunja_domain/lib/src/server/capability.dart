@@ -48,6 +48,13 @@ enum Capability {
   /// sends the move again without it.
   askBeforeAccessLoss,
 
+  /// Removing a share, a team member or a team says what happens to the
+  /// webhooks and share links of the people who lose access through it.
+  /// Vikunja 2.9 and newer on `/api/v2` only. Not on a v2 server whose
+  /// version cannot be read: an older one ignores the choice without a word
+  /// and deletes webhooks the user chose to keep.
+  accessRemovalChoice,
+
   /// Ten wrong passwords lock a local account until its password is reset,
   /// and end all its sessions. Vikunja 2.8.0 and newer, on both API versions.
   accountLockout,

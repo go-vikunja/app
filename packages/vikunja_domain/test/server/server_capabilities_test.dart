@@ -49,6 +49,7 @@ const Set<Capability> _v2Only = {
   Capability.userSettingsMergePatch,
   Capability.trash,
   Capability.askBeforeAccessLoss,
+  Capability.accessRemovalChoice,
   Capability.timeTracking,
   Capability.adminPanel,
   Capability.auditLogs,
@@ -170,6 +171,7 @@ void main() {
         Capability.userSettingsMergePatch,
         Capability.trash,
         Capability.askBeforeAccessLoss,
+        Capability.accessRemovalChoice,
         Capability.remindersToSubscribers,
         Capability.accountLockout,
       });
@@ -425,6 +427,31 @@ void main() {
         );
         expect(capabilities.has(Capability.askBeforeAccessLoss), isTrue);
       }
+    });
+  });
+
+  group('the choice when removing access', () {
+    bool offered(ServerInfo info, Set<ApiVersion> apiVersions) =>
+        ServerCapabilities.derive(
+          info: info,
+          apiVersions: apiVersions,
+        ).has(Capability.accessRemovalChoice);
+
+    test('v2 has it from 2.9 on', () {
+      expect(offered(_info('v2.9.0'), _both), isTrue);
+      expect(offered(_info('v2.9.1'), _both), isTrue);
+      expect(offered(_info('v2.8.0'), _both), isFalse);
+      expect(offered(_info('v2.8.9-1-g0123abc'), _both), isFalse);
+    });
+
+    test('v1 never has it', () {
+      expect(offered(_info('v2.9.1'), _v1), isFalse);
+    });
+
+    test('an unknown version has none: an older server would ignore the '
+        'choice without a word', () {
+      expect(offered(_info('banana'), _both), isFalse);
+      expect(offered(const ServerInfo(version: null), _both), isFalse);
     });
   });
 
