@@ -488,6 +488,46 @@ void main() {
     },
   );
 
+  test('a password outside 8 to 72 UTF-8 bytes is refused before any '
+      'request, never quoted', () async {
+    final tooLong = '${'ä' * 36}a';
+    for (final version in ['v1', 'v2']) {
+      final base = version == 'v2' ? _v2 : _v1;
+      final dio = fakeDio({
+        '$base/projects/$_project/shares': _captured(
+          '${version}_link_share_create',
+        ),
+      });
+      final port = _port(dio, version);
+
+      for (final password in ['äääa', tooLong]) {
+        await expectLater(
+          port.createLinkShare(
+            _project,
+            NewLinkShare(permission: Permission.write, password: password),
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (error) => error.toString(),
+              'text',
+              isNot(contains(password)),
+            ),
+          ),
+          reason: '$version, ${password.runes.length} code points',
+        );
+      }
+      expect(adapterOf(dio).requests, isEmpty, reason: version);
+
+      await port.createLinkShare(
+        _project,
+        NewLinkShare(permission: Permission.write, password: 'ä' * 36),
+      );
+      expect(adapterOf(dio).decodedBodies, [
+        {'permission': 1, 'password': 'ä' * 36},
+      ], reason: version);
+    }
+  });
+
   test('a permission the server does not know is refused', () async {
     for (final (version, matcher) in [
       ('v1', _domainError(400, 2004)),

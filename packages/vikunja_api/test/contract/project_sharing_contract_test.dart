@@ -17,6 +17,11 @@ import 'helpers.dart';
 const _pace = Duration(milliseconds: 500);
 final _hashShape = RegExp(r'^[A-Za-z0-9]{40}$');
 
+// Ten digits, so a password made with them is never under the 8 bytes
+// that 2.9 asks for.
+String _randomDigits() =>
+    Random.secure().nextInt(1 << 32).toString().padLeft(10, '0');
+
 Matcher _domainError(int status, int code) => isA<DomainError>()
     .having((f) => f.statusCode, 'status', status)
     .having((f) => f.code, 'code', code);
@@ -322,7 +327,7 @@ void main() {
                   project,
                   NewLinkShare(
                     permission: Permission.write,
-                    password: 'pw-$runId-${Random.secure().nextInt(1 << 32)}',
+                    password: 'pw-$runId-${_randomDigits()}',
                   ),
                 ),
               );
@@ -362,6 +367,77 @@ void main() {
               expect(
                 (await sharing.listLinkShares(project)).map((link) => link.id),
                 [guarded.id],
+              );
+            });
+
+            test('link share passwords of 8 and 72 UTF-8 bytes are taken; '
+                'from 2.9 one byte fewer or more is refused for the password, '
+                'before it a shorter one is taken and a longer one is a 500 '
+                'that creates nothing', () async {
+              final project = await createProject('Passwords $suffix');
+              // Raw requests: the port refuses these passwords itself.
+              final only = onlyVersion(connection, apiVersion);
+              final api = only.apiBaseUri(apiVersion);
+              final shares = api.replace(
+                path: '${api.path}/projects/$project/shares',
+              );
+              final owned = authenticated(owner, only);
+              Future<void> create(String password) => owned.requestUri<Object?>(
+                shares,
+                data: {'permission': 0, 'password': password},
+                options: Options(
+                  method: apiVersion == ApiVersion.v2 ? 'POST' : 'PUT',
+                ),
+              );
+              // Not paced: despiteWriteRaces retries a 500 on 2.3's SQLite.
+              Future<void> expectRefused(
+                String password,
+                Matcher failure,
+              ) async {
+                await expectLater(
+                  patiently(() => create(password)),
+                  throwsA(
+                    isA<DioException>().having(
+                      normalizeError,
+                      'failure',
+                      failure,
+                    ),
+                  ),
+                );
+                await Future<void>.delayed(_pace);
+              }
+
+              final refusedForPassword = isA<ValidationFailed>()
+                  .having((f) => f.code, 'code', 2002)
+                  .having((f) => f.fieldErrors.keys.toList(), 'fields', [
+                    'password',
+                  ]);
+              final refuses = connection.info.version!.isAtLeast(2, 9);
+
+              await paced(() => create('ääää'));
+              await paced(() => create('ä' * 36));
+              const sevenBytes = 'äääa';
+              if (refuses) {
+                await expectRefused(sevenBytes, refusedForPassword);
+              } else {
+                await paced(() => create(sevenBytes));
+              }
+              await expectRefused(
+                '${'ä' * 36}a',
+                refuses
+                    ? refusedForPassword
+                    : isA<ServerFailure>().having(
+                        (f) => f.statusCode,
+                        'status',
+                        500,
+                      ),
+              );
+
+              final listed = await sharing.listLinkShares(project);
+              expect(listed, hasLength(refuses ? 2 : 3));
+              expect(
+                listed.map((link) => link.passwordProtected),
+                everyElement(isTrue),
               );
             });
           });

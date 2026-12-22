@@ -1189,6 +1189,14 @@ void main() {
       expect(find.byType(LinkShareFormSheet), findsOneWidget);
       await scrollToEnd(tester, find.byType(LinkShareFormSheet));
       expect(tester.takeException(), isNull);
+      await tester.enterText(
+        find.widgetWithText(TextField, l10n.linkShareFormPassword),
+        '${'ä' * 36}a',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.linkShareFormPasswordTooLong), findsOneWidget);
+      await scrollToEnd(tester, find.byType(LinkShareFormSheet));
+      expect(tester.takeException(), isNull);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
 

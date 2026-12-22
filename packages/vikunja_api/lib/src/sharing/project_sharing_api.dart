@@ -100,15 +100,24 @@ final class ProjectSharingApi implements ProjectSharingPort {
   );
 
   @override
-  Future<LinkShare> createLinkShare(int projectId, NewLinkShare share) async =>
-      _transport.decode<LinkShare>(
-        await _transport.send(
-          _transport.createMethod,
-          '/projects/$projectId/shares',
-          body: encodeNewLinkShare(share),
-        ),
-        parseLinkShare,
+  Future<LinkShare> createLinkShare(int projectId, NewLinkShare share) async {
+    if (NewLinkShare.passwordProblem(share.password) case final problem?) {
+      throw ArgumentError.value(
+        problem.name,
+        'share.password',
+        'not ${NewLinkShare.minPasswordBytes} to '
+            '${NewLinkShare.maxPasswordBytes} UTF-8 bytes',
       );
+    }
+    return _transport.decode<LinkShare>(
+      await _transport.send(
+        _transport.createMethod,
+        '/projects/$projectId/shares',
+        body: encodeNewLinkShare(share),
+      ),
+      parseLinkShare,
+    );
+  }
 
   @override
   Future<void> deleteLinkShare(int projectId, int shareId) async {

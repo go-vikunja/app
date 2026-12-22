@@ -57,7 +57,11 @@ abstract interface class ProjectSharingPort {
   Future<List<LinkShare>> listLinkShares(int projectId);
 
   /// v2 `POST`, v1 `PUT /projects/{p}/shares`; returns the new share with
-  /// its hash. Not idempotent.
+  /// its hash. Not idempotent. A password with a
+  /// [NewLinkShare.passwordProblem] is an [ArgumentError] before any
+  /// request: from 2.9 the server refuses it with a `ValidationFailed` for
+  /// `password` (v1 412 code 2002, v2 422), older releases take a shorter
+  /// one and answer a longer one with a 500.
   Future<LinkShare> createLinkShare(int projectId, NewLinkShare share);
 
   /// `DELETE /projects/{p}/shares/{id}`; one that is gone is a `NotFound`

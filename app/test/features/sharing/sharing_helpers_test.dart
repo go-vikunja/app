@@ -211,6 +211,17 @@ void main() {
           ShareChange.createLink,
           en.shareFailureInvalid,
         ),
+        // The form names a password outside 2.9's limits before it is sent.
+        (
+          const ValidationFailed(
+            code: 2002,
+            fieldErrors: {
+              'password': ['Password must be between 8 and 72 bytes.'],
+            },
+          ),
+          ShareChange.createLink,
+          en.shareFailureInvalid,
+        ),
         (
           const DomainError(400, code: 2004),
           ShareChange.changeTeam,

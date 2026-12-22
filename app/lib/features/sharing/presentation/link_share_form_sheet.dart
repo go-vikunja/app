@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/core/repositories/project_sharing_repository_providers.dart';
+import 'package:vikunja_mobile/features/common/presentation/announce.dart';
 import 'package:vikunja_mobile/features/common/presentation/form_parts.dart';
 import 'package:vikunja_mobile/features/common/presentation/option_sheet.dart';
 import 'package:vikunja_mobile/features/projects/presentation/manage/form_parts.dart';
@@ -60,16 +61,46 @@ class LinkShareFormSheet extends ConsumerStatefulWidget {
 class _LinkShareFormSheetState extends ConsumerState<LinkShareFormSheet> {
   final _name = TextEditingController();
   final _password = TextEditingController();
+  final _passwordFocus = FocusNode();
   Permission _permission = Permission.read;
   var _passwordShown = false;
   var _creating = false;
+  LinkSharePasswordProblem? _passwordProblem;
   String? _error;
 
   @override
   void dispose() {
     _name.dispose();
     _password.dispose();
+    _passwordFocus.dispose();
     super.dispose();
+  }
+
+  String? _passwordError(AppLocalizations l10n) => switch (_passwordProblem) {
+    null => null,
+    LinkSharePasswordProblem.tooShort => l10n.linkShareFormPasswordTooShort,
+    LinkSharePasswordProblem.tooLong => l10n.linkShareFormPasswordTooLong,
+  };
+
+  /// Shows the password's problem: a too long one as soon as it is typed,
+  /// a too short one from Create on, until it is long enough. A new or
+  /// changed error speaks itself as the field's live region where the
+  /// platform cannot announce; an unchanged one is announced, at Create
+  /// only.
+  void _showPasswordProblem({required bool atCreate}) {
+    final previous = _passwordProblem;
+    final problem = switch (NewLinkShare.passwordProblem(_password.text)) {
+      LinkSharePasswordProblem.tooShort
+          when !atCreate && previous != LinkSharePasswordProblem.tooShort =>
+        null,
+      final problem => problem,
+    };
+    final changed = problem != previous;
+    if (changed) setState(() => _passwordProblem = problem);
+    if (_passwordError(context.l10n) case final error?
+        when changed || atCreate) {
+      Announcer.of(context).say(error, onlyIfPlatformAnnounces: changed);
+    }
   }
 
   Future<void> _pickPermission() async {
@@ -92,6 +123,12 @@ class _LinkShareFormSheetState extends ConsumerState<LinkShareFormSheet> {
   Future<void> _create() async {
     final repository = ref.read(projectSharingRepositoryProvider);
     if (repository == null || _creating) return;
+    _showPasswordProblem(atCreate: true);
+    if (_passwordProblem != null) {
+      if (_error != null) setState(() => _error = null);
+      _passwordFocus.requestFocus();
+      return;
+    }
     final l10n = context.l10n;
     final name = _name.text.trim();
     final password = _password.text;
@@ -182,7 +219,10 @@ class _LinkShareFormSheetState extends ConsumerState<LinkShareFormSheet> {
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
               child: TextField(
                 controller: _password,
-                enabled: !_creating,
+                focusNode: _passwordFocus,
+                // Read-only rather than disabled, which would drop the
+                // focus: after a refusal the field still has it.
+                readOnly: _creating,
                 obscureText: !_passwordShown,
                 autocorrect: false,
                 enableSuggestions: false,
@@ -192,7 +232,9 @@ class _LinkShareFormSheetState extends ConsumerState<LinkShareFormSheet> {
                 decoration: InputDecoration(
                   labelText: l10n.linkShareFormPassword,
                   helperText: l10n.linkShareFormPasswordHelper,
-                  helperMaxLines: 3,
+                  helperMaxLines: 4,
+                  errorText: _passwordError(l10n),
+                  errorMaxLines: 6,
                   suffixIcon: IconButton(
                     onPressed: () =>
                         setState(() => _passwordShown = !_passwordShown),
@@ -206,6 +248,7 @@ class _LinkShareFormSheetState extends ConsumerState<LinkShareFormSheet> {
                     ),
                   ),
                 ),
+                onChanged: (_) => _showPasswordProblem(atCreate: false),
                 onSubmitted: (_) => unawaited(_create()),
               ),
             ),

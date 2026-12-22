@@ -6765,7 +6765,18 @@
   "linkShareFormName": "Name (optional)",
   "linkShareFormNameHelper": "Changes made through the link show this name",
   "linkShareFormPassword": "Password (optional)",
-  "linkShareFormPasswordHelper": "Whoever opens the link has to enter it",
+  "linkShareFormPasswordHelper": "8–72 characters. Whoever opens the link has to enter it.",
+  "@linkShareFormPasswordHelper": {
+    "description": "Helper under the optional password field of the New link form. The server counts the password in bytes: A–Z, digits and ASCII punctuation count as one character, other letters and emoji as more (see linkShareFormPasswordTooLong)."
+  },
+  "linkShareFormPasswordTooShort": "Enter at least 8 characters.",
+  "@linkShareFormPasswordTooShort": {
+    "description": "Error under the New link form's password field when Create is tapped with a password of fewer than 8 bytes. An empty field makes a link without a password."
+  },
+  "linkShareFormPasswordTooLong": "Enter at most 72 characters. Letters outside A–Z and emoji count as more than one.",
+  "@linkShareFormPasswordTooLong": {
+    "description": "Error under the New link form's password field as soon as the typed password is longer than the server takes, 72 bytes in UTF-8: A–Z, digits and ASCII punctuation are 1 byte each, most accented, Cyrillic and Greek letters 2, CJK characters 3, emoji 4. Word the second sentence for the letters of your language."
+  },
   "linkShareFormShowPassword": "Show password",
   "@linkShareFormShowPassword": {
     "description": "Tooltip and screen reader label of the button that shows the typed password, in the link share form and when opening a password-protected shared link."

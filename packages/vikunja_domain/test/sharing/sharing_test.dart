@@ -55,6 +55,37 @@ void main() {
     );
   });
 
+  test("a new link share's password is none or 8 to 72 UTF-8 bytes, "
+      'counted without U+0000', () {
+    const tooShort = LinkSharePasswordProblem.tooShort;
+    const tooLong = LinkSharePasswordProblem.tooLong;
+    final cases = <(String?, LinkSharePasswordProblem?)>[
+      (null, null),
+      ('', null),
+      ('1234567', tooShort),
+      // 4 code points, 7 bytes.
+      ('äääa', tooShort),
+      ('1234567\u0000', tooShort),
+      ('\u0000' * 8, tooShort),
+      ('12345678', null),
+      ('ääää', null),
+      ('a' * 72, null),
+      ('ä' * 36, null),
+      ('😀' * 18, null),
+      ('${'a' * 72}\u0000', null),
+      ('a' * 73, tooLong),
+      ('${'ä' * 36}a', tooLong),
+      ('${'😀' * 18}a', tooLong),
+    ];
+    for (final (password, problem) in cases) {
+      expect(
+        NewLinkShare.passwordProblem(password),
+        problem,
+        reason: '${password?.runes.length} code points',
+      );
+    }
+  });
+
   test('a team share without a name is a hidden team', () {
     const hidden = ProjectTeamShare(teamId: 9, permission: Permission.read);
     const named = ProjectTeamShare(

@@ -100,6 +100,7 @@ How the code carries this out: [architecture 4.1](architecture.md#41-connecting)
   - Before 2.6 the server refuses to unfollow what a followed project covers (403): such a follow shows as fixed, naming the project to unfollow.
   - Before 2.5 the server keeps a deleted done or default column: the app reads the board first and clears it ([Projects](#projects)).
   - Before 2.9 the server ignores a saved filter's stored search (`s`, where the web keeps plain words): the device applies it to the filter's tasks only from 2.9.
+  - Before 2.9 a link share takes a password of under 8 bytes and answers one of over 72 with a 500: the app holds 2.9's limits on every server ([Projects](#projects)).
   - An unknown version (only possible with `/api/v2`) counts as new for the subscription patch, the by-index route, the unfollow and a saved filter's search, and as old for the guest's permission and the column check.
 - **Accepted as they are:** on 2.3 and from 2.9 a project identifier the user cannot read is not found rather than forbidden, and the v1 previews on 2.4 to 2.6 stay out of the gone-share check. Differences that change only an order or what a view shows stay, and their tests skip.
 
@@ -487,6 +488,7 @@ How the code carries this out: [architecture 5.6](architecture.md#56-projects-an
 - **Sharing is offered** for every project that is not archived, never to guests; Read only by default, link shares for admins only.
 - **Lowering a share that gives the user access asks first, and removing it says they lose access too,** their own or that of a team they are in, unless they own the project; afterwards the share page says their access is gone, not the project (why: they may lose the right to undo it).
 - **A share's hash shows only** in the link on screen, its QR code, the share sheet and the sensitive clipboard, its password only in its field and the create request; neither is logged, put in a route or stored. Screenshots stay possible there (why: the link is meant to be shared).
+- **A link share's password is none or 8 to 72 bytes,** counted in UTF-8 as the server counts, on every server (why: 2.9 refuses any other, older releases answer a longer one with a 500, and one rule needs no version check); opening a shared link takes any password (why: the server checks only new shares).
 
 Limits:
 - *App:* Moving a card within its column, a task in a manual list or a project among its siblings takes a drag or a screen reader's actions ([Accessibility](#accessibility)).

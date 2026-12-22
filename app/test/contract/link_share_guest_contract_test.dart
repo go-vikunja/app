@@ -292,7 +292,9 @@ void main() {
           'title': 'Water the plants',
         });
         await _pace();
-        password = 'guest-${Random.secure().nextInt(1 << 32)}';
+        password =
+            'guest-'
+            '${Random.secure().nextInt(1 << 32).toString().padLeft(10, '0')}';
         readShare = await sharing.createLinkShare(
           projectId,
           const NewLinkShare(permission: Permission.read, name: 'Guest RO'),

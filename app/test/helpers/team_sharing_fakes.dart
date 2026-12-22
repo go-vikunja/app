@@ -338,10 +338,12 @@ final class FakeProjectShares {
 /// a `Forbidden` code 7003; an unknown team a `NotFound` code 6002, one
 /// already shared a `DomainError` code 6004, removing one without a share
 /// a `Forbidden` code 6007; with [linkSharingEnabled] off every link share
-/// call is a codeless `NotFound`. A new link gets the next id, a made-up
-/// hash ([fakeLinkShareHash]), [me] as its author and `now`. A change to
-/// the user's own share or to any team share asks [sync] for a quiet run,
-/// as the real one does.
+/// call is a codeless `NotFound`. A new link's password with a
+/// `NewLinkShare.passwordProblem` is recorded, then refused with the
+/// `ArgumentError` of the real one's port. A new link gets the next id, a
+/// made-up hash ([fakeLinkShareHash]), [me] as its author and `now`. A
+/// change to the user's own share or to any team share asks [sync] for a
+/// quiet run, as the real one does.
 final class FakeProjectSharingRepository
     with _Calls
     implements ProjectSharingRepository {
@@ -514,6 +516,9 @@ final class FakeProjectSharingRepository
   Future<LinkShare> createLinkShare(int projectId, NewLinkShare share) async {
     createdLinks.add(share);
     await _call('createLinkShare', '$projectId ${share.permission.name}');
+    if (NewLinkShare.passwordProblem(share.password) case final problem?) {
+      throw ArgumentError.value(problem.name, 'share.password');
+    }
     _checkLinkSharing();
     final shares = sharesOf(projectId);
     final id = _nextId([

@@ -53,7 +53,8 @@ Future<void> main(List<String> args) async {
   final owner = await _register(dio, 'shrowner');
   final member = await _register(dio, 'shrmember');
   final guest = await _register(dio, 'shrguest');
-  final linkPassword = 'link-${Random.secure().nextInt(1 << 32)}';
+  final linkPassword =
+      'link-${Random.secure().nextInt(1 << 32).toString().padLeft(10, '0')}';
   final secrets = <String>{
     for (final user in [owner, member, guest]) ...[user.password, user.jwt],
     linkPassword,

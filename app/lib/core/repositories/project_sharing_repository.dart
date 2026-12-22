@@ -53,7 +53,9 @@ abstract interface class ProjectSharingRepository {
   /// link's URL.
   Future<List<LinkShare>> linkShares(int projectId);
 
-  /// A link cannot be changed later, only deleted.
+  /// A link cannot be changed later, only deleted. A password with a
+  /// [NewLinkShare.passwordProblem] is an [ArgumentError] before any
+  /// request.
   Future<LinkShare> createLinkShare(int projectId, NewLinkShare share);
 
   /// Anyone using the link loses access at once. One that is gone already
