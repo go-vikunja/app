@@ -288,6 +288,40 @@ void main() {
 
       expect(titles(await one(const TodayKind())), ['This afternoon']);
     });
+
+    test("applies the saved filter's stored search only from 2.9", () async {
+      final unfiltered = titles(await one(const TodayKind()));
+      await db.syncStateDao.write({
+        SyncStateKeys.userSettings: encodeUserSettings(
+          const UserSettings(filterIdUsedOnOverview: -2),
+        ),
+        SyncStateKeys.savedFilters: encodeSavedFilters([
+          const SavedFilterRef(
+            projectId: -2,
+            title: 'Afternoon',
+            definition: SavedFilterDefinition(
+              filter: ViewFilter(filter: 'done = false', search: 'afternoon'),
+            ),
+          ),
+        ]),
+      });
+      const onOldServer = WidgetAccount(
+        id: accountId,
+        title: 'Alice',
+        host: 'vikunja.example.com',
+        isGuest: false,
+        sessionEnded: false,
+        supportsV2: true,
+        serverVersion: ServerVersion(2, 8, 0),
+      );
+
+      expect(unfiltered, hasLength(greaterThan(1)));
+      expect(titles(await one(const TodayKind())), ['This afternoon']);
+      expect(
+        titles(await one(const TodayKind(), account: onOldServer)),
+        unfiltered,
+      );
+    });
   });
 
   test('Upcoming pins the overdue and covers its days', () async {

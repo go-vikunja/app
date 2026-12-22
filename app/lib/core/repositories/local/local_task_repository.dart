@@ -70,6 +70,7 @@ final class LocalTaskRepository
     this._uploads,
     this._maxUploadBytes = defaultMaxUploadBytes,
     this._trash,
+    this._serverVersion,
   }) : _now = now ?? DateTime.now;
 
   /// How long [restoreTask] waits for a delete on its way to the server.
@@ -92,12 +93,19 @@ final class LocalTaskRepository
   final int _maxUploadBytes;
   final TrashPort? _trash;
 
+  /// Null when the app cannot read it.
+  final ServerVersion? _serverVersion;
+
   // Upcoming and the Overview without a saved filter watch the same tasks.
   late final SharedLatest<List<Task>> _activeOpenTasks = SharedLatest(
     _db.tasksDao.watchActiveOpenTasks,
   );
 
-  late final LocalFilters _filters = LocalFilters(_db, now: _now);
+  late final LocalFilters _filters = LocalFilters(
+    _db,
+    now: _now,
+    serverVersion: _serverVersion,
+  );
 
   Stream<String> _timezoneSetting() => _db.syncStateDao
       .watchValue(SyncStateKeys.userSettings)

@@ -544,6 +544,11 @@ TaskRepository accountTaskRepository(Ref ref, String accountId) {
     uploads: ref.watch(accountUploadFilesProvider(accountId)),
     maxUploadBytes: maxUploadBytes,
     trash: ref.watch(trashPortProvider(accountId)),
+    serverVersion: ref.watch(
+      accountsProvider.select(
+        (accounts) => accounts.value?.find(accountId)?.connection.info.version,
+      ),
+    ),
   );
   ref
     ..onDispose(repository.dispose)

@@ -15,8 +15,12 @@ import 'package:vikunja_mobile/core/sync/sync_checkpoint.dart';
 /// previous one, and shared by every query; only the tasks shown are
 /// loaded whole.
 final class LocalTaskSearch implements TaskSearch {
-  new(this._db, {DateTime Function()? now})
-    : _filters = LocalFilters(_db, now: now ?? DateTime.now);
+  new(this._db, {DateTime Function()? now, ServerVersion? serverVersion})
+    : _filters = LocalFilters(
+        _db,
+        now: now ?? DateTime.now,
+        serverVersion: serverVersion,
+      );
 
   final AppDatabase _db;
   final LocalFilters _filters;

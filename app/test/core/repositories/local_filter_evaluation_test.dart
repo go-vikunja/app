@@ -163,13 +163,18 @@ void main() {
     int pseudoProjectId = -14,
     bool known = true,
     bool includeNulls = false,
+    String search = '',
   }) => storeSavedFilters(db, [
     SavedFilterRef(
       projectId: pseudoProjectId,
       title: 'Mine',
       definition: known
           ? SavedFilterDefinition(
-              filter: ViewFilter(filter: filter, includeNulls: includeNulls),
+              filter: ViewFilter(
+                filter: filter,
+                includeNulls: includeNulls,
+                search: search,
+              ),
             )
           : null,
     ),
@@ -693,6 +698,73 @@ void main() {
         ],
       );
       expect(await db.outboxDao.count(), isPositive);
+    });
+  });
+
+  group("a saved filter's stored search", () {
+    const withSearch = SavedFilterDefinition(
+      filter: ViewFilter(filter: 'priority >= 3', search: 'report'),
+    );
+
+    test('narrows its list and the Overview down from 2.9 and on a server '
+        'whose version is unknown', () async {
+      await storeFilter('priority >= 3', search: 'report');
+      await settings(const UserSettings(filterIdUsedOnOverview: -14));
+
+      expect(ids((await repository.watchSavedFilterTasks(-14).first).tasks), [
+        1,
+        3,
+      ]);
+      expect(ids((await repository.watchOverviewTasks().first).tasks), [1]);
+      expect(
+        await LocalFilters(
+          db,
+          now: () => now,
+          serverVersion: const ServerVersion(2, 9, 0),
+        ).matchingForSavedFilter(withSearch, timezoneSetting: ''),
+        {1, 3},
+      );
+    });
+
+    test('alone, without a filter text, is evaluated here too', () async {
+      await storeFilter('', search: 'report');
+
+      final list = await repository.watchSavedFilterTasks(-14).first;
+
+      expect(list.evaluation, FilterEvaluation.local);
+      expect(ids(list.tasks), [1, 3]);
+    });
+
+    test('is ignored before 2.9, as the server ignores it', () async {
+      expect(
+        await LocalFilters(
+          db,
+          now: () => now,
+          serverVersion: const ServerVersion(2, 8, 0),
+        ).matchingForSavedFilter(withSearch, timezoneSetting: ''),
+        {1, 3, 5, 6},
+      );
+    });
+
+    test("counts in a saved filter's scope as the server lists it", () async {
+      const filter = ViewFilter(filter: 'priority >= 3', search: 'report');
+
+      expect(
+        await LocalTaskSearch(
+          db,
+          now: () => now,
+          serverVersion: const ServerVersion(2, 9, 1),
+        ).countMatches(filter),
+        2,
+      );
+      expect(
+        await LocalTaskSearch(
+          db,
+          now: () => now,
+          serverVersion: const ServerVersion(2, 8, 0),
+        ).countMatches(filter),
+        4,
+      );
     });
   });
 

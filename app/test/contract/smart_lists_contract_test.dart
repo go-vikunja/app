@@ -32,6 +32,7 @@ void main() {
     late Seeder seeder;
     late int soonPseudoId;
     late int mineAllPseudoId;
+    late int mineByWordsPseudoId;
     late int myOpenTasksPseudoId;
     late List<int> mineOpen;
     // The most recently done first, the one without a done_at last.
@@ -155,6 +156,18 @@ void main() {
         }),
       );
       mineAllPseudoId = -mineAllId - 1;
+      // The web stores plain words in the search, as `s`.
+      final mineByWordsId = await paced(
+        () => seeder.create('/filters', {
+          'title': 'Mine, by words',
+          'filters': {
+            'filter': 'assignees in ${user.username}',
+            'filter_include_nulls': false,
+            's': 'undated',
+          },
+        }),
+      );
+      mineByWordsPseudoId = -mineByWordsId - 1;
       final projects = await v2Items('/projects', {'per_page': '50'});
       myOpenTasksPseudoId = projects
           .where((project) => project['title'] == 'My Open Tasks')
@@ -223,6 +236,7 @@ void main() {
             writes,
             read: reads,
             perPage: only.info.maxItemsPerPage,
+            serverVersion: only.info.version,
           );
           addTearDown(tasks.dispose);
           projects = LocalProjectRepository(
@@ -254,11 +268,16 @@ void main() {
 
           expect(
             [for (final filter in filters) filter.projectId],
-            [soonPseudoId, mineAllPseudoId, myOpenTasksPseudoId],
+            [
+              soonPseudoId,
+              mineByWordsPseudoId,
+              mineAllPseudoId,
+              myOpenTasksPseudoId,
+            ],
           );
           expect(
             [for (final filter in filters) filter.isFavorite],
-            [true, false, false],
+            [true, false, false, false],
           );
         });
 
@@ -290,6 +309,26 @@ void main() {
           expect(server, containsAll(mineDone));
           expect(_ids(list.tasks), unorderedEquals(server));
           expect(_ids(list.tasks), [...mineOpen, ...mineDone]);
+        });
+
+        test("a saved filter's stored search narrows its tasks down from "
+            "2.9, as the server's list of it does", () async {
+          await tasks.refreshSavedFilter(mineByWordsPseudoId);
+          final list = await tasks
+              .watchSavedFilterTasks(mineByWordsPseudoId)
+              .first;
+
+          expect(list.evaluation, FilterEvaluation.local);
+          expect(
+            _ids(list.tasks),
+            unorderedEquals(await serverTasks(mineByWordsPseudoId)),
+          );
+          expect(
+            _ids(list.tasks),
+            connection.info.version!.isAtLeast(2, 9)
+                ? [mineOpen[2]]
+                : [...mineOpen, ...mineDone],
+          );
         });
 
         test("a saved filter's download, as the app asks for it, comes open "

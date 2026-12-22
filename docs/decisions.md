@@ -99,7 +99,8 @@ How the code carries this out: [architecture 4.1](architecture.md#41-connecting)
   - 2.3 keeps project identifiers in their typed case, unique only in exact case: an identifier names the exact match, else the only match ignoring case.
   - Before 2.6 the server refuses to unfollow what a followed project covers (403): such a follow shows as fixed, naming the project to unfollow.
   - Before 2.5 the server keeps a deleted done or default column: the app reads the board first and clears it ([Projects](#projects)).
-  - An unknown version (only possible with `/api/v2`) counts as new for the subscription patch, the by-index route and the unfollow, and as old for the guest's permission and the column check.
+  - Before 2.9 the server ignores a saved filter's stored search (`s`, where the web keeps plain words): the device applies it to the filter's tasks only from 2.9.
+  - An unknown version (only possible with `/api/v2`) counts as new for the subscription patch, the by-index route, the unfollow and a saved filter's search, and as old for the guest's permission and the column check.
 - **Accepted as they are:** on 2.3 and from 2.9 a project identifier the user cannot read is not found rather than forbidden, and the v1 previews on 2.4 to 2.6 stay out of the gone-share check. Differences that change only an order or what a view shows stay, and their tests skip.
 
 ### Vikunja 2.8.0

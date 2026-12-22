@@ -28,7 +28,11 @@ final class LocalBucketRepository implements BucketRepository {
     required ServerVersion? serverVersion,
     required this._refreshBoard,
     DateTime Function()? now,
-  }) : _filters = LocalFilters(_db, now: now ?? DateTime.now),
+  }) : _filters = LocalFilters(
+         _db,
+         now: now ?? DateTime.now,
+         serverVersion: serverVersion,
+       ),
        _storesGoneBuckets = !(serverVersion?.isAtLeast(2, 5) ?? false);
 
   final AppDatabase _db;

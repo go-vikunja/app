@@ -43,6 +43,7 @@ final class WidgetAccount {
     required this.isGuest,
     required this.sessionEnded,
     required this.supportsV2,
+    this.serverVersion,
     this.showsAccount = false,
     this.endedOnDevice = false,
   });
@@ -56,6 +57,7 @@ final class WidgetAccount {
         isGuest: entry.account.isLinkShare,
         sessionEnded: entry.account.needsReauth,
         supportsV2: entry.connection.apiVersions.contains(ApiVersion.v2),
+        serverVersion: entry.connection.info.version,
         showsAccount: showsAccount,
       );
 
@@ -65,6 +67,9 @@ final class WidgetAccount {
   final bool isGuest;
   final bool sessionEnded;
   final bool supportsV2;
+
+  /// Null when the app cannot read it.
+  final ServerVersion? serverVersion;
   final bool showsAccount;
 
   /// The session's open end happened on this device, not on the server;
@@ -79,6 +84,7 @@ final class WidgetAccount {
         isGuest: isGuest,
         sessionEnded: sessionEnded,
         supportsV2: supportsV2,
+        serverVersion: serverVersion,
         showsAccount: showsAccount,
         endedOnDevice: endedOnDevice,
       );
@@ -98,6 +104,7 @@ final class WidgetAccount {
       other.isGuest == isGuest &&
       other.sessionEnded == sessionEnded &&
       other.supportsV2 == supportsV2 &&
+      other.serverVersion == serverVersion &&
       other.showsAccount == showsAccount &&
       other.endedOnDevice == endedOnDevice;
 
@@ -109,6 +116,7 @@ final class WidgetAccount {
     isGuest,
     sessionEnded,
     supportsV2,
+    serverVersion,
     showsAccount,
     endedOnDevice,
   );
@@ -209,7 +217,11 @@ final class _AccountBuild {
   }) : projectsById = {for (final project in projects) project.id: project},
        archived = archivedProjectIds(projects).toSet(),
        formatter = texts.formatter(DisplaySettings.from(settings)),
-       filters = LocalFilters(db, now: () => now);
+       filters = LocalFilters(
+         db,
+         now: () => now,
+         serverVersion: account.serverVersion,
+       );
 
   static Future<_AccountBuild> load(
     AppDatabase db,

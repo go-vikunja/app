@@ -157,12 +157,18 @@ FilterableTask filterableTaskOf(FilterRow row) {
 /// Evaluates filters over the account's database: the candidates of a
 /// scope are loaded with what the language reads ([TasksDao.
 /// loadFilterRowsInProject], [TasksDao.loadFilterRowsOfSavedFilters]),
-/// then matched in Dart.
+/// then matched in Dart. The server version is the account's server's;
+/// null when the app cannot read it.
 final class LocalFilters {
-  new(this._db, {required this._now});
+  new(this._db, {required this._now, ServerVersion? serverVersion})
+    : _appliesSavedFilterSearch = serverVersion?.isAtLeast(2, 9) ?? true;
 
   final AppDatabase _db;
   final DateTime Function() _now;
+
+  /// Before 2.9 the server ignores a saved filter's stored search
+  /// (decision log: Servers).
+  final bool _appliesSavedFilterSearch;
 
   /// The user's timezone setting; empty while none is stored.
   Future<String> timezoneSetting() async => decodeUserSettings(
@@ -242,18 +248,19 @@ final class LocalFilters {
     );
   }
 
-  /// The server never applies a saved filter's stored search to its tasks,
-  /// so it is left out here too.
   LocalFilter? compileSavedFilter(
     SavedFilterDefinition definition, {
     required String timezoneSetting,
   }) => LocalFilter.compile(
-    ViewFilter(
-      filter: definition.filter.filter,
-      includeNulls: definition.filter.includeNulls,
-    ),
+    _asSavedFilter(definition.filter),
     location: locationForFilters([definition.timezone, timezoneSetting]),
     now: _now(),
+  );
+
+  ViewFilter _asSavedFilter(ViewFilter filter) => ViewFilter(
+    filter: filter.filter,
+    includeNulls: filter.includeNulls,
+    search: _appliesSavedFilterSearch ? filter.search : '',
   );
 
   Future<int?> countMatches(
@@ -263,9 +270,7 @@ final class LocalFilters {
   }) async {
     final setting = await timezoneSetting();
     final compiled = LocalFilter.compile(
-      projectId == null
-          ? ViewFilter(filter: filter.filter, includeNulls: filter.includeNulls)
-          : filter,
+      projectId == null ? _asSavedFilter(filter) : filter,
       location: locationForFilters([timezone, setting]),
       now: _now(),
     );

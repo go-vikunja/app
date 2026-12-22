@@ -66,7 +66,7 @@ final class AccountTaskSearchProvider
   }
 }
 
-String _$accountTaskSearchHash() => r'2b18fff31d8121778a916e78cec255ea675d9d0a';
+String _$accountTaskSearchHash() => r'e023cf2d0275a6f3bb20cd3cff139e16350eba38';
 
 final class AccountTaskSearchFamily extends $Family
     with $FunctionalFamilyOverride<TaskSearch, String> {

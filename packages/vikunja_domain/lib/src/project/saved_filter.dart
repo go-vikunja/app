@@ -22,7 +22,7 @@ final class SavedFilter {
   final String description;
 
   /// The filter text, include-nulls flag, search and sort. The server
-  /// never applies the stored search to the filter's tasks.
+  /// applies the stored search to the filter's tasks only from 2.9.
   final ViewFilter filter;
   final bool isFavorite;
 
