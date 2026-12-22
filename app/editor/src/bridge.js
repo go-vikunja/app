@@ -256,10 +256,12 @@ export function createBridge({mount, post, root}) {
       guarded('init', () => {
         if (created.isDestroyed) return
         // Loaded like the web loads it, so that the plugins normalise it
-        // the same way, but outside the undo history.
+        // the same way and link no bare address, but outside the undo
+        // history.
         created
           .chain()
           .setMeta('addToHistory', false)
+          .setMeta('preventAutolink', true)
           .setContent(typeof message.html === 'string' ? message.html : '', {emitUpdate: false, parseOptions})
           .run()
         editor = created

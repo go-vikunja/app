@@ -201,7 +201,7 @@ void _writeLinked(StringBuffer out, String text) {
     if (Uri.tryParse(address)?.host.isEmpty ?? true) continue;
     out
       ..write(_text(text.substring(start, match.start)))
-      ..write('<a target="_blank" rel="noopener noreferrer nofollow" href="')
+      ..write('<a target="_blank" rel="$_linkRel" href="')
       ..write(_attribute(address))
       ..write('">')
       ..write(_text(address))
@@ -324,12 +324,15 @@ dom.Element _copyOf(
 ) {
   final copy = dom.Element.tag(element.localName);
   for (final MapEntry(:key, :value) in element.attributes.entries) {
-    if (key is String && (allowed[key]?.call(value) ?? false)) {
-      copy.attributes[key] = value;
-    }
+    if (key is! String || !(allowed[key]?.call(value) ?? false)) continue;
+    // The editor gives every link this one, whatever it came with.
+    if (key == 'href') copy.attributes['rel'] = _linkRel;
+    copy.attributes[key] = value;
   }
   return copy;
 }
+
+const _linkRel = 'noopener noreferrer nofollow';
 
 bool _anyValue(String _) => true;
 
@@ -397,12 +400,7 @@ final Map<String, Map<String, bool Function(String value)>> _quotedAttributes =
         'checked': _anyValue,
       },
       'code': {'class': _codeLanguage.hasMatch},
-      'a': {
-        'target': _anyValue,
-        'rel': _anyValue,
-        'href': _allowedAddress,
-        'title': _anyValue,
-      },
+      'a': {'target': _anyValue, 'href': _allowedAddress, 'title': _anyValue},
       'img': {
         'data-src': _allowedAddress,
         'src': _allowedAddress,
