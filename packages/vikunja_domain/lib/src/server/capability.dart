@@ -38,6 +38,16 @@ enum Capability {
   /// be read (2.4 or newer), where a refusal only fails the unfollow.
   subscriptionOptOuts,
 
+  /// A move to another parent removes the task assignments and
+  /// subscriptions of people who lose access through it, deletes their
+  /// webhooks there unless told to keep them, and keeps the share links
+  /// they created unless told to revoke them. Asked first, the server names
+  /// the webhooks and share links at stake and changes nothing. Vikunja 2.9
+  /// and newer on `/api/v2` only (v1 cannot carry the question), and a v2
+  /// server whose version cannot be read, where a refusal of the question
+  /// sends the move again without it.
+  askBeforeAccessLoss,
+
   /// Ten wrong passwords lock a local account until its password is reset,
   /// and end all its sessions. Vikunja 2.8.0 and newer, on both API versions.
   accountLockout,

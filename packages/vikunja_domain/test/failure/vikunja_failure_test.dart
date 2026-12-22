@@ -130,6 +130,31 @@ void main() {
     }, 'too large 4012');
   });
 
+  test('a move asked first is a 409 domain error with code 3022 and the '
+      'counts at stake', () {
+    const failure = AccessLossNeedsConfirmation(
+      webhooks: 2,
+      linkShares: 0,
+      message: 'confirm',
+    );
+
+    expect(failure, isA<DomainError>());
+    expect(failure.statusCode, 409);
+    expect(failure.code, 3022);
+    expect(failure.webhooks, 2);
+    expect(failure.linkShares, 0);
+    expect(const AccessLossNeedsConfirmation().webhooks, isNull);
+    expect(
+      '$failure',
+      'AccessLossNeedsConfirmation(webhooks: 2, linkShares: 0)',
+    );
+    expect(switch (failure as VikunjaFailure) {
+      AccessLossNeedsConfirmation(:final webhooks) => 'asked $webhooks',
+      DomainError() => 'domain',
+      _ => 'other',
+    }, 'asked 2');
+  });
+
   test('a gone link share ends the session with its own reason', () {
     const failure = LinkShareGone(code: 13003, message: 'token invalid');
 
@@ -173,6 +198,7 @@ void main() {
       const ServerFailure(500, message: message),
       const DomainError(400, code: 4029, message: message),
       const FileTooLarge(code: 4035, message: message),
+      const AccessLossNeedsConfirmation(webhooks: 1, message: message),
       const LinkShareGone(code: 13003, message: message),
       const DescriptionConflict(),
       const UnexpectedResponse(418, message: message),

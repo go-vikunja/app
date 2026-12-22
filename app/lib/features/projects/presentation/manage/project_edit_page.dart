@@ -14,6 +14,7 @@ import 'package:vikunja_mobile/app/router/pushed_pages.dart';
 import 'package:vikunja_mobile/app/theme/app_theme.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/repositories/trash_repository_providers.dart';
+import 'package:vikunja_mobile/core/text/project_titles.dart';
 import 'package:vikunja_mobile/features/common/presentation/announce.dart';
 import 'package:vikunja_mobile/features/common/presentation/app_bar_text_action.dart';
 import 'package:vikunja_mobile/features/common/presentation/centered_scroll_view.dart';
@@ -29,6 +30,7 @@ import 'package:vikunja_mobile/features/projects/presentation/manage/form_parts.
 import 'package:vikunja_mobile/features/projects/presentation/manage/parent_picker.dart';
 import 'package:vikunja_mobile/features/projects/presentation/manage/project_change_failure.dart';
 import 'package:vikunja_mobile/features/projects/presentation/manage/project_confirmations.dart';
+import 'package:vikunja_mobile/features/projects/presentation/project_move_access_loss.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/edit/color_row.dart';
 
 final _log = Logger('ProjectEdit');
@@ -126,8 +128,21 @@ class _ProjectEditPageState extends ConsumerState<ProjectEditPage> {
       _identifierError = null;
     });
     try {
-      await repository.updateProject(original.id, changes);
+      final saved = await sendAskingAboutAccessLoss(
+        context,
+        project: original.displayTitle(l10n),
+        send: (accessLoss) => repository.updateProject(
+          original.id,
+          changes,
+          accessLoss: accessLoss,
+        ),
+      );
       if (!mounted) return;
+      // Cancelled: the server changed nothing, every edit stays here.
+      if (!saved) {
+        setState(() => _saving = false);
+        return;
+      }
       setState(() => _saved = true);
       router.pop();
       messenger

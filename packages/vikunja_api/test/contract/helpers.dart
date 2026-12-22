@@ -419,11 +419,13 @@ final class RetryingProjectsWrites implements ProjectsWritePort {
     int projectId, {
     required double position,
     required int parentProjectId,
+    AccessLossCleanup? accessLoss,
   }) => despiteWriteRaces(
     () => _projects.move(
       projectId,
       position: position,
       parentProjectId: parentProjectId,
+      accessLoss: accessLoss,
     ),
   );
 
@@ -436,11 +438,13 @@ final class RetryingProjectsWrites implements ProjectsWritePort {
     int projectId,
     ProjectChanges changes, {
     String Function(String current)? rebaseDescription,
+    AccessLossCleanup? accessLoss,
   }) => despiteWriteRaces(
     () => _projects.update(
       projectId,
       changes,
       rebaseDescription: rebaseDescription,
+      accessLoss: accessLoss,
     ),
   );
 

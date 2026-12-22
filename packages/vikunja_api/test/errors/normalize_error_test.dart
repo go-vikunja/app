@@ -505,6 +505,81 @@ void main() {
       );
     });
 
+    test(
+      '409 code 3022 asks before a move: the counts of i18n_params',
+      () async {
+        expect(
+          await _failureFor(
+            capturedFixture('write/v2_project_move_asking_2.9.1'),
+          ),
+          isA<AccessLossNeedsConfirmation>()
+              .having((f) => f.statusCode, 'status', 409)
+              .having((f) => f.code, 'code', 3022)
+              .having((f) => f.webhooks, 'webhooks', 1)
+              .having((f) => f.linkShares, 'linkShares', 1)
+              .having((f) => f.message, 'message', startsWith('Users would')),
+        );
+      },
+    );
+
+    test('409 code 3022 without counts it can read names none', () async {
+      for (final params in <Object?>[
+        null,
+        'none',
+        {'webhooks': 'some', 'link_shares': ''},
+      ]) {
+        expect(
+          await _failureFor(body(409, {'code': 3022, 'i18n_params': params})),
+          isA<AccessLossNeedsConfirmation>()
+              .having((f) => f.webhooks, 'webhooks', isNull)
+              .having((f) => f.linkShares, 'linkShares', isNull),
+          reason: '$params',
+        );
+      }
+      expect(
+        await _failureFor(
+          body(409, {
+            'code': 3022,
+            'i18n_params': {'webhooks': ' 3 ', 'link_shares': 0},
+          }),
+        ),
+        isA<AccessLossNeedsConfirmation>()
+            .having((f) => f.webhooks, 'webhooks', 3)
+            .having((f) => f.linkShares, 'linkShares', 0),
+      );
+    });
+
+    test('another 409 with a code stays a domain error, and 3022 with '
+        'another status is no question', () async {
+      for (final (status, code) in [(409, 7002), (400, 3022)]) {
+        expect(
+          await _failureFor(body(status, {'code': code, 'message': 'No.'})),
+          isA<DomainError>()
+              .having(
+                (f) => f,
+                'type',
+                isNot(isA<AccessLossNeedsConfirmation>()),
+              )
+              .having((f) => f.statusCode, 'status', status)
+              .having((f) => f.code, 'code', code),
+        );
+      }
+    });
+
+    test(
+      "2.8.0's refusal of the question names ask_before_access_loss",
+      () async {
+        expect(
+          await _failureFor(
+            capturedFixture('write/v2_project_move_asking_2.8.0'),
+          ),
+          isA<ValidationFailed>().having((f) => f.fieldErrors, 'fieldErrors', {
+            'ask_before_access_loss': ['unexpected property'],
+          }),
+        );
+      },
+    );
+
     test('a coded domain error keeps status, code and message', () async {
       expect(
         await _failureFor(

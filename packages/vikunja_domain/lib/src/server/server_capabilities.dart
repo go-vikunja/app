@@ -49,6 +49,8 @@ final class ServerCapabilities {
         Capability.userSettingsMergePatch,
       ],
       if (hasV2 && atLeast(2, 8)) Capability.trash,
+      if (hasV2 && (atLeast(2, 9) || version == null))
+        Capability.askBeforeAccessLoss,
       if (atLeast(2, 8)) ...[
         Capability.remindersToSubscribers,
         Capability.accountLockout,

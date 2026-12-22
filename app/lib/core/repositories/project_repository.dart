@@ -24,10 +24,20 @@ abstract interface class ProjectRepository {
   /// then. A [position] below 0.1 is an `ArgumentError` before any request:
   /// the server would renumber every sibling, at the top level those of
   /// every user.
+  ///
+  /// Where the server can be asked (Vikunja 2.9 on v2), a move to another
+  /// parent without [accessLoss] throws `AccessLossNeedsConfirmation` when
+  /// the people who lose access through it own webhooks or created share
+  /// links in what moves, and changes nothing; it is sent again with the
+  /// user's choice. A move to another parent the server took marks the
+  /// project and those below it to be pulled whole by the next run, from
+  /// 2.9: the server removed the assignments of whoever lost access without
+  /// bumping the tasks' `updated`.
   Future<void> moveProject(
     int projectId, {
     required double position,
     required int parentProjectId,
+    AccessLossCleanup? accessLoss,
   });
 
   /// The writes below are online and never queued, like [moveProject]: the
@@ -48,8 +58,14 @@ abstract interface class ProjectRepository {
   /// archived parent (code 3016). A [ProjectChanges.position] is ignored:
   /// a project stored below 0.1 is sent a position of 0.1 or more between
   /// its neighbours with the changes, else the server would renumber its
-  /// siblings, and the answered position is stored.
-  Future<void> updateProject(int projectId, ProjectChanges changes);
+  /// siblings, and the answered position is stored. A new
+  /// [ProjectChanges.parentProjectId] is asked about with [accessLoss] and
+  /// marked as for [moveProject].
+  Future<void> updateProject(
+    int projectId,
+    ProjectChanges changes, {
+    AccessLossCleanup? accessLoss,
+  });
 
   /// Saves [html], an edit that started from the description [base], as
   /// the project's description, online like [updateProject]. Written only

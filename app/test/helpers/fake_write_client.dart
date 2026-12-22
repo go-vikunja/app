@@ -112,6 +112,11 @@ final class FakeWriteClient implements VikunjaWriteClient {
   /// (`Forbidden(code: 1)`).
   final Map<int, VikunjaFailure> refusedProjects = {};
 
+  /// What a move or edit of a project to another parent without a choice
+  /// throws, with nothing changed, by project id, like a server that asks
+  /// first (`AccessLossNeedsConfirmation`).
+  final Map<int, AccessLossNeedsConfirmation> accessLossQuestions = {};
+
   /// What creating, editing or deleting a view fails with, by project id,
   /// like a write share (`Forbidden()`): views need admin permission.
   final Map<int, VikunjaFailure> refusedViewProjects = {};
@@ -1178,6 +1183,9 @@ final class FakeProjectViewsWritePort implements ProjectViewsWritePort {
 /// of its descendants (3011), a pseudo project (3009), and what
 /// [FakeWriteClient.refusedProjects] holds for the project. A position
 /// below 0.1 is an `ArgumentError` before any request, as in the real port.
+/// A move or update to another parent without a choice throws what
+/// [FakeWriteClient.accessLossQuestions] holds for the project; a request
+/// with a choice names it at the end of its description.
 ///
 /// A create lands at `id × 65536` with the four default views (see
 /// [defaultViews]) and the kanban's buckets. An update that leaves the
@@ -1207,15 +1215,18 @@ final class FakeProjectsWritePort implements ProjectsWritePort {
     int projectId, {
     required double position,
     required int parentProjectId,
+    AccessLossCleanup? accessLoss,
   }) async {
     if (!(position >= 0.1)) throw ArgumentError.value(position, 'position');
     final description =
-        'move project $projectId to $position under $parentProjectId';
+        'move project $projectId to $position under $parentProjectId'
+        '${_withChoice(accessLoss)}';
     await _client._request(description);
     final project = _projects[projectId];
     if (project == null) throw const NotFound(code: 3001);
     if (project.isArchived) throw const DomainError(412, code: 3008);
     if (_client.refusedProjects[projectId] case final failure?) throw failure;
+    _askAboutAccessLoss(project, parentProjectId, accessLoss);
     _checkParent(projectId, parentProjectId);
     final moved = _projects[projectId] = movedProject(
       project,
@@ -1265,15 +1276,18 @@ final class FakeProjectsWritePort implements ProjectsWritePort {
     int projectId,
     ProjectChanges requested, {
     String Function(String current)? rebaseDescription,
+    AccessLossCleanup? accessLoss,
   }) async {
     if (requested.position case final position? when !(position >= 0.1)) {
       throw ArgumentError.value(position, 'changes.position');
     }
-    final description = 'update project $projectId $requested';
+    final description =
+        'update project $projectId $requested${_withChoice(accessLoss)}';
     await _client._request(description);
     final project = _projects[projectId];
     if (project == null) throw const NotFound(code: 3001);
     if (requested.isEmpty) return project;
+    _askAboutAccessLoss(project, requested.parentProjectId, accessLoss);
     final changes = rebaseDescription == null || requested.description == null
         ? requested
         : ProjectChanges(
@@ -1441,6 +1455,24 @@ final class FakeProjectsWritePort implements ProjectsWritePort {
     }
     await _client.afterRequest?.call(description);
     return copy;
+  }
+
+  static String _withChoice(AccessLossCleanup? accessLoss) =>
+      accessLoss == null ? '' : ' with $accessLoss';
+
+  void _askAboutAccessLoss(
+    Project project,
+    int? parentProjectId,
+    AccessLossCleanup? accessLoss,
+  ) {
+    if (accessLoss != null ||
+        parentProjectId == null ||
+        parentProjectId == project.parentProjectId) {
+      return;
+    }
+    if (_client.accessLossQuestions[project.id] case final question?) {
+      throw question;
+    }
   }
 
   /// [parentProjectId] as the parent of [projectId] (0 for a new project).

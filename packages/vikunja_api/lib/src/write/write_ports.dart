@@ -263,10 +263,21 @@ abstract interface class ProjectsWritePort {
   /// `DomainError` code 3008; the project itself as the parent code 3010,
   /// one of its descendants code 3011, a pseudo project code 3009. A
   /// project or parent that does not exist is a `NotFound` code 3001.
+  ///
+  /// From 2.9 a move to another parent removes the task assignments and
+  /// subscriptions of the people who lose access through it. Without
+  /// [accessLoss] the write asks first, on v2 from 2.9 and on a v2 server
+  /// whose version cannot be read: `AccessLossNeedsConfirmation` when their
+  /// webhooks or share links are at stake, with nothing changed; a move
+  /// that costs them only assignments goes through. With [accessLoss] the
+  /// server applies it without asking. v1 can send neither, so a 2.9
+  /// server deletes their webhooks and keeps their share links. A move
+  /// among siblings is never asked about.
   Future<Project> move(
     int projectId, {
     required double position,
     required int parentProjectId,
+    AccessLossCleanup? accessLoss,
   });
 
   /// v2 `POST`, v1 `PUT /projects` with only the fields set; returns the
@@ -303,10 +314,14 @@ abstract interface class ProjectsWritePort {
   /// server has right before the write, as for a task's; what it throws
   /// ends the call before any write. v1 passes the description of the read
   /// its full replace makes anyway, v2 reads the project first.
+  ///
+  /// A [ProjectChanges.parentProjectId] is asked about and applies
+  /// [accessLoss] as for [move]; changes without one never are.
   Future<Project> update(
     int projectId,
     ProjectChanges changes, {
     String Function(String current)? rebaseDescription,
+    AccessLossCleanup? accessLoss,
   });
 
   /// `DELETE /projects/{id}`: the server deletes the project's tasks and its

@@ -20,6 +20,7 @@ import 'package:vikunja_mobile/features/common/presentation/option_sheet.dart';
 import 'package:vikunja_mobile/features/description_editor/presentation/link_sheet.dart';
 import 'package:vikunja_mobile/features/privacy/presentation/crash_reports_question.dart';
 import 'package:vikunja_mobile/features/projects/presentation/board/column_sheets.dart';
+import 'package:vikunja_mobile/features/projects/presentation/project_move_access_loss.dart';
 import 'package:vikunja_mobile/features/sharing/presentation/team_pick_sheet.dart';
 import 'package:vikunja_mobile/features/tasks/application/display_settings.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/create/new_task_sheet.dart';
@@ -76,6 +77,7 @@ const overlayRegistry = <String>[
   'option sheet',
   'delete-task dialog',
   'sign-out dialog',
+  'move access-loss dialog',
   'crash reports question',
   'done snackbar',
   'bin snackbar',
@@ -381,6 +383,18 @@ final List<SweepScenario> overlayScenarios = [
         context,
         entry: containerOf(tester).read(accountsProvider).value!.activeAccount!,
         pendingChanges: 2,
+      ),
+    ),
+    expectScreen: (_) => alertDialog,
+  ),
+  _overlay(
+    'move access-loss dialog',
+    show: (context, _) => unawaited(
+      confirmMoveAccessLoss(
+        context,
+        project: 'Garden',
+        webhooks: 2,
+        linkShares: 1,
       ),
     ),
     expectScreen: (_) => alertDialog,

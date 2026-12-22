@@ -84,6 +84,7 @@ void main() {
       readProject: readProject,
       readTask: readTask,
       trash: trash,
+      serverVersion: const ServerVersion(2, 9, 1),
     );
     addTearDown(repository.dispose);
     final all = [work, reports, drafts, home];
@@ -366,6 +367,71 @@ void main() {
       expect(moved.parentProjectId, 4);
       expect(moved.position, 0.1);
     });
+
+    test('a new parent goes with the choice about lost access and marks the '
+        'project and those below it to be pulled whole', () async {
+      const choice = AccessLossCleanup();
+
+      await repository.updateProject(
+        2,
+        const ProjectChanges(parentProjectId: 4),
+        accessLoss: choice,
+      );
+
+      expect(server.requests.single, endsWith(' with $choice'));
+      expect((await stored(2))!.parentProjectId, 4);
+      expect(await pendingWholePull(), '2,3');
+    });
+
+    test('a choice marks them too where the stored parent was the new one '
+        'already: the server asked, so it had another', () async {
+      server.serverProjects[2] = copyProject(reports, parentProjectId: 4);
+
+      await repository.updateProject(
+        2,
+        const ProjectChanges(parentProjectId: 1),
+        accessLoss: const AccessLossCleanup(),
+      );
+
+      expect((await stored(2))!.parentProjectId, 1);
+      expect(await pendingWholePull(), '2,3');
+    });
+
+    test("the server's question about lost access passes through with "
+        'nothing changed', () async {
+      const question = AccessLossNeedsConfirmation(webhooks: 2);
+      server.accessLossQuestions[2] = question;
+
+      await expectLater(
+        repository.updateProject(2, const ProjectChanges(parentProjectId: 4)),
+        throwsA(question),
+      );
+
+      expect(await stored(2), reports);
+      expect(await pendingWholePull(), isNull);
+    });
+
+    test(
+      'other changes, and a move before Vikunja 2.9, mark nothing',
+      () async {
+        await repository.updateProject(2, const ProjectChanges(title: 'Sums'));
+        expect(await pendingWholePull(), isNull);
+
+        final older = LocalProjectRepository(
+          db,
+          sync,
+          server,
+          readProject: readProject,
+          readTask: readTask,
+          serverVersion: ServerVersion.tryParse('v2.8.0'),
+        );
+        addTearDown(older.dispose);
+        await older.updateProject(2, const ProjectChanges(parentProjectId: 4));
+
+        expect((await stored(2))!.parentProjectId, 4);
+        expect(await pendingWholePull(), isNull);
+      },
+    );
 
     test('a refusal or no connection changes nothing', () async {
       server.refusedProjects[1] = const Forbidden();
@@ -656,6 +722,7 @@ void main() {
         expect(await stored(1), isNull);
         expect((await stored(2))?.parentProjectId, 4);
         expect((await stored(3))?.parentProjectId, 2);
+        expect(await pendingWholePull(), '2,3');
         expect(await stored(5), isNull);
         expect(server.serverTasks[32], moving);
         expect((await db.tasksDao.find(32))?.title, 'Unsent');
@@ -668,6 +735,25 @@ void main() {
         expect(await preferences.watchView('view:21').first, sorted);
       },
     );
+
+    test('before Vikunja 2.9 a cached subproject that moved on the server '
+        'is not marked to be pulled whole', () async {
+      server.serverProjects[2] = copyProject(reports, parentProjectId: 4);
+      final older = LocalProjectRepository(
+        db,
+        sync,
+        server,
+        readProject: readProject,
+        readTask: readTask,
+        serverVersion: ServerVersion.tryParse('v2.8.0'),
+      );
+      addTearDown(older.dispose);
+
+      await older.deleteProject(1);
+
+      expect((await stored(2))?.parentProjectId, 4);
+      expect(await pendingWholePull(), isNull);
+    });
 
     for (final failure in [
       const NetworkFailure(NetworkProblem.unreachable),

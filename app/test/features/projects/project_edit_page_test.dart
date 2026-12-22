@@ -258,6 +258,65 @@ void main() {
     ]);
   });
 
+  group('a new parent the server asks about first, because it costs people '
+      'access', () {
+    Finder inDialog(String text) =>
+        find.descendant(of: find.byType(Dialog), matching: find.text(text));
+
+    Future<void> moveUnderHome(WidgetTester tester) async {
+      data.projects.asksAboutAccessLoss = const AccessLossNeedsConfirmation(
+        webhooks: 1,
+        linkShares: 3,
+      );
+      await pumpEdit(tester, 3);
+      await tester.enterText(field(en.projectTitleLabel), 'Sums');
+      await tester.tap(find.text(en.projectParentLabel));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Home').last);
+      await tester.pumpAndSettle();
+      // The page shows it saving behind the question, so it never settles.
+      await tester.tap(find.text(en.projectSave));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text(en.projectMoveAccessLossTitle('Reports')), findsOne);
+    }
+
+    testWidgets('is saved with the choice once the user agrees', (
+      tester,
+    ) async {
+      await moveUnderHome(tester);
+
+      await tester.tap(inDialog(en.projectMoveAccessLossDeleteWebhooks));
+      await tester.pump();
+      await tester.tap(inDialog(en.projectMoveAccessLossConfirm));
+      await tester.pumpAndSettle();
+
+      const sent = ProjectChanges(title: 'Sums', parentProjectId: 2);
+      expect(data.projects.updates, [(3, sent), (3, sent)]);
+      expect(data.projects.accessLossChoices, [
+        null,
+        const AccessLossCleanup(deleteWebhooks: false),
+      ]);
+      expect(find.byType(ProjectEditPage), findsNothing);
+      expect(find.text(en.projectEditSaved), findsOneWidget);
+    });
+
+    testWidgets('Cancel keeps the page open with every edit, nothing sent '
+        'again', (tester) async {
+      await moveUnderHome(tester);
+
+      await tester.tap(inDialog(en.cancel));
+      await tester.pumpAndSettle();
+
+      expect(data.projects.updates, hasLength(1));
+      expect(find.byType(ProjectEditPage), findsOneWidget);
+      expect(controllerOf(tester, en.projectTitleLabel).text, 'Sums');
+      expect(saveButton(tester, en).onPressed, isNotNull);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(data.projects.byId(3)!.parentProjectId, 1);
+    });
+  });
+
   testWidgets('the parent picker leaves out projects the user may only '
       'write, as only their admins may move a project under them', (
     tester,

@@ -2,7 +2,7 @@ import 'dart:convert';
 
 /// The fields of the error bodies Vikunja sends: v1 `{code, message,
 /// invalid_fields?}`, v2 problem+json `{status, title, detail, code?,
-/// errors?}` and Echo's plain `{message}`.
+/// errors?, i18n_params?}` and Echo's plain `{message}`.
 final class ErrorBody {
   new _(this._json);
 
@@ -55,6 +55,20 @@ final class ErrorBody {
   /// object.
   Map<String, Object?>? get details => switch (_json['details']) {
     final Map<String, Object?> details => details,
+    _ => null,
+  };
+
+  /// The values a v2 error names for its translated message, such as the
+  /// counts of 3022, by name; a number is taken as its text. Null when
+  /// absent or not an object.
+  Map<String, String>? get i18nParams => switch (_json['i18n_params']) {
+    final Map<String, Object?> params => {
+      for (final MapEntry(:key, :value) in params.entries)
+        if (value case final String text)
+          key: text
+        else if (value case final num number)
+          key: '$number',
+    },
     _ => null,
   };
 

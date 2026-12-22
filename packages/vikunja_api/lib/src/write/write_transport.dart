@@ -14,6 +14,10 @@ final class WriteTransport {
       _patchRefusesSubscription =
           connection.preferredApiVersion == ApiVersion.v2 &&
           !(connection.info.version?.isAtLeast(2, 5) ?? true),
+      asksBeforeAccessLoss =
+          connection.preferredApiVersion == ApiVersion.v2 &&
+          connection.capabilities.has(Capability.askBeforeAccessLoss),
+      mayRefuseAccessLossQuestion = connection.info.version == null,
       _base = connection.apiBaseUri(connection.preferredApiVersion);
 
   final Dio _dio;
@@ -26,6 +30,16 @@ final class WriteTransport {
   /// whose `subscription` it then refuses (422, an entity name where its
   /// schema wants a number) on anything the user follows.
   final bool _patchRefusesSubscription;
+
+  /// A move to another parent asks first whether it costs people access
+  /// ([Capability.askBeforeAccessLoss]). Checked against the API in use as
+  /// well: the contract helper `onlyVersion` keeps the v2 capabilities on a
+  /// connection restricted to v1, which cannot carry the question.
+  final bool asksBeforeAccessLoss;
+
+  /// The server's version is unknown, so it may be older than 2.9 and
+  /// refuse the question (422) before changing anything.
+  final bool mayRefuseAccessLossQuestion;
   final Uri _base;
 
   String get createMethod => switch (version) {

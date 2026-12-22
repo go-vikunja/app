@@ -125,6 +125,7 @@ void main() {
 
   void replaceProject(
     int id, {
+    int? parent,
     bool? archived,
     DateTime? updated,
     bool remove = false,
@@ -137,7 +138,7 @@ void main() {
           project(
             id: id,
             title: p.title,
-            parent: p.parentProjectId,
+            parent: parent ?? p.parentProjectId,
             archived: archived ?? p.isArchived,
             updated: updated ?? edited,
           ).copyWith(
@@ -150,13 +151,14 @@ void main() {
   /// A task edit bumps its project on the server.
   void touchProjects(List<int> ids) => ids.forEach(replaceProject);
 
-  DefaultSyncEngine engine({int perPage = 50}) {
+  DefaultSyncEngine engine({int perPage = 50, ServerVersion? serverVersion}) {
     final engine = DefaultSyncEngine(
       db: db,
       client: client,
       perPage: perPage,
       currentUser: () async => (user: me, settings: settings),
       now: () => now,
+      serverVersion: serverVersion,
     );
     addTearDown(engine.dispose);
     return engine;
@@ -164,8 +166,11 @@ void main() {
 
   /// An engine whose account was pulled at 12:00; the refresh under test
   /// runs an hour later.
-  Future<DefaultSyncEngine> synced({int perPage = 50}) async {
-    final sync = engine(perPage: perPage);
+  Future<DefaultSyncEngine> synced({
+    int perPage = 50,
+    ServerVersion? serverVersion,
+  }) async {
+    final sync = engine(perPage: perPage, serverVersion: serverVersion);
     await sync.ensureInitialSync();
     client.requests.clear();
     client.tasks.queries.clear();
@@ -820,6 +825,95 @@ void main() {
       expect(requestsFor('project 4 tasks'), [
         'project 4 tasks id > 0 per_page=50 page=1',
       ]);
+    });
+
+    group('a project moved to another parent elsewhere', () {
+      const bob = User(id: 8, username: 'bob');
+
+      /// Task 2 in project 2 and task 501 in its child 5 are assigned to
+      /// bob; the move of 2 under 1 costs him access, and the server takes
+      /// both assignments away without bumping the tasks.
+      Future<DefaultSyncEngine> movedCostingBob({
+        ServerVersion? serverVersion = const ServerVersion(2, 9, 1),
+      }) async {
+        client
+          ..allProjects.add(project(id: 5, title: 'Garden', parent: 2))
+          ..allTasks = [
+            for (final t in client.allTasks)
+              if (t.id == 2) t.copyWith(assignees: [bob]) else t,
+            task(
+              id: 501,
+              title: 'Beds',
+              projectId: 5,
+            ).copyWith(assignees: [bob]),
+          ];
+        final sync = await synced(serverVersion: serverVersion);
+        replaceProject(2, parent: 1);
+        client.allTasks = [
+          for (final t in client.allTasks)
+            if (t.id == 2 || t.id == 501) t.copyWith(assignees: []) else t,
+        ];
+        return sync;
+      }
+
+      test('is pulled whole with the projects below it: the server removed '
+          "the assignments of whoever lost access without bumping the tasks' "
+          'updated', () async {
+        final sync = await movedCostingBob();
+
+        await sync.refresh();
+
+        expect((await db.tasksDao.find(2))!.assignees, isEmpty);
+        expect((await db.tasksDao.find(501))!.assignees, isEmpty);
+        expect(requestsFor('project 2 tasks'), [
+          'project 2 tasks id > 0 per_page=50 page=1',
+        ]);
+        expect(requestsFor('project 5 tasks'), [
+          'project 5 tasks id > 0 per_page=50 page=1',
+        ]);
+        expect(requestsFor('project 1 tasks'), isEmpty);
+        expect((await state())[SyncStateKeys.pendingWholePull], isNull);
+
+        client.requests.clear();
+        await sync.refresh();
+        expect(client.requests, quietRun);
+      });
+
+      test('from Vikunja 2.9 only: before, the server removes no assignment '
+          'and the move costs no request', () async {
+        final sync = await movedCostingBob(
+          serverVersion: ServerVersion.tryParse('v2.8.0'),
+        );
+
+        await sync.refresh();
+
+        expect(client.requests, quietRun);
+        final moved = (await db.projectsDao.loadAll()).singleWhere(
+          (p) => p.id == 2,
+        );
+        expect(moved.parentProjectId, 1);
+      });
+
+      test('on a server whose version the app cannot read too', () async {
+        final sync = await movedCostingBob(serverVersion: null);
+
+        await sync.refresh();
+
+        expect((await db.tasksDao.find(2))!.assignees, isEmpty);
+        expect(requestsFor('project 5 tasks'), hasLength(1));
+      });
+
+      test('within its parent is not', () async {
+        final sync = await synced(serverVersion: const ServerVersion(2, 9, 1));
+        client.allProjects = [
+          for (final p in client.allProjects)
+            if (p.id == 2) p.copyWith(position: 99, updated: edited) else p,
+        ];
+
+        await sync.refresh();
+
+        expect(client.requests, quietRun);
+      });
     });
 
     test('after a project was archived, a quiet refresh costs the usual four '

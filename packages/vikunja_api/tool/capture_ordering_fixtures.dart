@@ -12,6 +12,11 @@
 // Favorites pseudo project or an unknown project as the parent, an unknown
 // project, a v1 cycle, and a second user with write permission moving the
 // child to the top level or with read permission reordering Elsewhere.
+// Last a move that costs the second user access, asked first: Shared,
+// shared with them as admin, holds Handed over, where they made a share
+// link and a webhook (for an event the capture never fires), which is moved
+// under the owner's Private with `ask_before_access_loss` (2.9: 409 with
+// the counts, nothing changed; 2.8: 422 for the unknown property).
 // Every position sent is far above 0.1: below it the server renumbers all
 // siblings, at the top level those of every user. Writes are paced by half
 // a second. The users are renamed `fixtureuser` and their email addresses
@@ -308,6 +313,45 @@ Future<void> main(List<String> args) async {
     body: {'position': elsewherePosition + 1, 'parent_project_id': 0},
     contentType: _mergePatch,
     as: guest,
+  );
+
+  final shared = await create('/api/v1/projects', {'title': 'Shared'});
+  final sharedId = shared['id']! as int;
+  final handedOver = await create('/api/v1/projects', {
+    'title': 'Handed over',
+    'parent_project_id': sharedId,
+  });
+  final handedOverId = handedOver['id']! as int;
+  final private = await create('/api/v1/projects', {'title': 'Private'});
+  await send('PUT', '/api/v1/projects/$sharedId/users', {
+    'username': guest.username,
+    'permission': 2,
+  });
+  for (final (path, body) in [
+    ('/api/v1/projects/$handedOverId/shares', {'permission': 0}),
+    (
+      '/api/v1/projects/$handedOverId/webhooks',
+      {
+        'target_url': 'https://example.com/hook',
+        'events': ['task.comment.deleted'],
+      },
+    ),
+  ]) {
+    final response = await request('PUT', path, body: body, as: guest);
+    if ((response.statusCode ?? 0) >= 300) {
+      throw StateError('PUT $path failed with ${response.statusCode}');
+    }
+  }
+  await capture(
+    'v2_project_move_asking',
+    'PATCH',
+    '/api/v2/projects/$handedOverId',
+    body: {
+      'position': 3000.25,
+      'parent_project_id': private['id'],
+      'ask_before_access_loss': true,
+    },
+    contentType: _mergePatch,
   );
   dio.close();
 }

@@ -18,11 +18,17 @@ const _ordering = 1034;
 const _elsewhere = 1035;
 const _child = 1036;
 
-ProjectsWritePort _projects(Dio dio, {required bool hasV2}) =>
-    createWriteClient(
-      dio: dio,
-      connection: testConnection(hasV2: hasV2),
-    ).projects;
+ProjectsWritePort _projects(
+  Dio dio, {
+  required bool hasV2,
+  ServerVersion? version = const ServerVersion(2, 7, 0),
+}) => createWriteClient(
+  dio: dio,
+  connection: testConnection(hasV2: hasV2, version: version),
+).projects;
+
+const _v291 = ServerVersion(2, 9, 1);
+const _asked = {'ask_before_access_loss': true};
 
 List<String> _calls(Dio dio) => [
   for (final request in adapterOf(dio).requests)
@@ -310,4 +316,308 @@ void main() {
       });
     });
   }
+
+  group('v2 project move from 2.9', () {
+    test('a move asks first: the question goes beside the position and the '
+        'parent, also among siblings, where the server ignores it', () async {
+      final dio = fakeDio({
+        '$_v2/projects/$_child': _write('v2_project_move_2.7.0'),
+      });
+      final projects = _projects(dio, hasV2: true, version: _v291);
+
+      await projects.move(
+        _child,
+        position: 3000.25,
+        parentProjectId: _ordering,
+      );
+      await projects.move(_child, position: 4000, parentProjectId: _ordering);
+
+      expect(adapterOf(dio).decodedBodies, [
+        {'position': 3000.25, 'parent_project_id': _ordering, ..._asked},
+        {'position': 4000, 'parent_project_id': _ordering, ..._asked},
+      ]);
+    });
+
+    test('with a choice, delete_webhooks and revoke_link_shares go instead '
+        'of the question', () async {
+      final dio = fakeDio({
+        '$_v2/projects/$_child': _write('v2_project_move_2.7.0'),
+      });
+      final projects = _projects(dio, hasV2: true, version: _v291);
+
+      await projects.move(
+        _child,
+        position: 3000.25,
+        parentProjectId: _ordering,
+        accessLoss: const AccessLossCleanup(),
+      );
+      await projects.move(
+        _child,
+        position: 3000.25,
+        parentProjectId: _ordering,
+        accessLoss: const AccessLossCleanup(
+          deleteWebhooks: false,
+          revokeLinkShares: true,
+        ),
+      );
+
+      expect(adapterOf(dio).decodedBodies, [
+        {
+          'position': 3000.25,
+          'parent_project_id': _ordering,
+          'delete_webhooks': true,
+          'revoke_link_shares': false,
+        },
+        {
+          'position': 3000.25,
+          'parent_project_id': _ordering,
+          'delete_webhooks': false,
+          'revoke_link_shares': true,
+        },
+      ]);
+    });
+
+    test('the answer that asks is AccessLossNeedsConfirmation with its '
+        'counts, and nothing else is sent', () async {
+      final dio = fakeDio({
+        '$_v2/projects/$_child': _write('v2_project_move_asking_2.9.1'),
+      });
+
+      await expectLater(
+        _projects(
+          dio,
+          hasV2: true,
+          version: _v291,
+        ).move(_child, position: 3000.25, parentProjectId: _ordering),
+        throwsA(
+          isA<AccessLossNeedsConfirmation>()
+              .having((f) => f.webhooks, 'webhooks', 1)
+              .having((f) => f.linkShares, 'linkShares', 1),
+        ),
+      );
+      expect(_calls(dio), ['PATCH $_v2/projects/$_child']);
+    });
+
+    test('an update with a new parent asks first or carries the choice, one '
+        'without a parent sends neither', () async {
+      final dio = fakeDio({
+        '$_v2/projects/$_child': _byMethod({
+          'PATCH': _write('v2_project_move_2.7.0'),
+          'GET': _write('v2_project_2.7.0'),
+        }),
+      });
+      final projects = _projects(dio, hasV2: true, version: _v291);
+
+      await projects.update(
+        _child,
+        const ProjectChanges(title: 'Beds', parentProjectId: _ordering),
+      );
+      await projects.update(
+        _child,
+        const ProjectChanges(parentProjectId: _ordering),
+        accessLoss: const AccessLossCleanup(revokeLinkShares: true),
+      );
+      await projects.update(
+        _child,
+        const ProjectChanges(title: 'Beds'),
+        accessLoss: const AccessLossCleanup(),
+      );
+      await projects.update(
+        _child,
+        const ProjectChanges(
+          description: '<p>New</p>',
+          parentProjectId: _elsewhere,
+        ),
+        rebaseDescription: (current) => '<p>New</p>',
+      );
+
+      final patches = [
+        for (final (index, request) in adapterOf(dio).requests.indexed)
+          if (request.method == 'PATCH') adapterOf(dio).decodedBodies[index],
+      ];
+      expect(patches, [
+        {'title': 'Beds', 'parent_project_id': _ordering, ..._asked},
+        {
+          'parent_project_id': _ordering,
+          'delete_webhooks': true,
+          'revoke_link_shares': true,
+        },
+        {'title': 'Beds'},
+        {
+          'description': '<p>New</p>',
+          'parent_project_id': _elsewhere,
+          ..._asked,
+        },
+      ]);
+    });
+
+    test('a refusal of the question from a server known to be 2.9 is not '
+        'sent again', () async {
+      final dio = fakeDio({
+        '$_v2/projects/$_child': _write('v2_project_move_asking_2.8.0'),
+      });
+
+      await expectLater(
+        _projects(
+          dio,
+          hasV2: true,
+          version: _v291,
+        ).move(_child, position: 3000.25, parentProjectId: _ordering),
+        throwsA(isA<ValidationFailed>()),
+      );
+      expect(_calls(dio), ['PATCH $_v2/projects/$_child']);
+    });
+  });
+
+  group('before 2.9 and on v1 the move is sent as before', () {
+    test('2.8.0 on v2 sends neither the question nor a choice', () async {
+      final dio = fakeDio({
+        '$_v2/projects/$_child': _write('v2_project_move_2.7.0'),
+      });
+      final projects = _projects(
+        dio,
+        hasV2: true,
+        version: const ServerVersion(2, 8, 0),
+      );
+
+      await projects.move(
+        _child,
+        position: 3000.25,
+        parentProjectId: _ordering,
+      );
+      await projects.move(
+        _child,
+        position: 3000.25,
+        parentProjectId: _ordering,
+        accessLoss: const AccessLossCleanup(),
+      );
+      await projects.update(
+        _child,
+        const ProjectChanges(parentProjectId: _ordering),
+      );
+
+      expect(adapterOf(dio).decodedBodies, [
+        {'position': 3000.25, 'parent_project_id': _ordering},
+        {'position': 3000.25, 'parent_project_id': _ordering},
+        {'parent_project_id': _ordering},
+      ]);
+    });
+
+    test('v1 on 2.9.1 posts the project back without either', () async {
+      final dio = fakeDio({
+        '$_v1/projects/$_child': _byMethod({
+          'GET': _write('v1_project_2.7.0'),
+          'POST': _write('v1_project_move_2.7.0'),
+        }),
+      });
+
+      await _projects(dio, hasV2: false, version: _v291).move(
+        _child,
+        position: 2500.5,
+        parentProjectId: _elsewhere,
+        accessLoss: const AccessLossCleanup(),
+      );
+
+      expect(adapterOf(dio).decodedBodies.last, {
+        ..._capturedBody('v1_project_2.7.0'),
+        'position': 2500.5,
+        'parent_project_id': _elsewhere,
+      });
+    });
+
+    test('a connection kept to v1 with the capabilities of v2 sends '
+        'neither', () async {
+      final both = testConnection(version: _v291);
+      final dio = fakeDio({
+        '$_v1/projects/$_child': _byMethod({
+          'GET': _write('v1_project_2.7.0'),
+          'POST': _write('v1_project_move_2.7.0'),
+        }),
+      });
+
+      await createWriteClient(
+        dio: dio,
+        connection: ServerConnection(
+          rootUri: both.rootUri,
+          apiVersions: const {ApiVersion.v1},
+          info: both.info,
+          capabilities: both.capabilities,
+        ),
+      ).projects.move(_child, position: 2500.5, parentProjectId: _elsewhere);
+
+      final sent = adapterOf(dio).decodedBodies.last! as Map<String, Object?>;
+      expect(sent, isNot(contains('ask_before_access_loss')));
+      expect(sent, isNot(contains('delete_webhooks')));
+    });
+  });
+
+  group('a v2 server whose version cannot be read', () {
+    test('is asked; its 422 for the question sends the same move once more '
+        'without it', () async {
+      var patches = 0;
+      final dio = fakeDio({
+        '$_v2/projects/$_child': (request) => (patches++ == 0
+            ? _write('v2_project_move_asking_2.8.0')
+            : _write('v2_project_move_2.7.0'))(request),
+      });
+
+      final project = await _projects(
+        dio,
+        hasV2: true,
+        version: null,
+      ).move(_child, position: 3000.25, parentProjectId: _ordering);
+
+      expect(_calls(dio), [
+        'PATCH $_v2/projects/$_child',
+        'PATCH $_v2/projects/$_child',
+      ]);
+      expect(adapterOf(dio).decodedBodies, [
+        {'position': 3000.25, 'parent_project_id': _ordering, ..._asked},
+        {'position': 3000.25, 'parent_project_id': _ordering},
+      ]);
+      expect(project.parentProjectId, _ordering);
+    });
+
+    test('is asked as from 2.9 when it asks back', () async {
+      final dio = fakeDio({
+        '$_v2/projects/$_child': _write('v2_project_move_asking_2.9.1'),
+      });
+
+      await expectLater(
+        _projects(
+          dio,
+          hasV2: true,
+          version: null,
+        ).move(_child, position: 3000.25, parentProjectId: _ordering),
+        throwsA(isA<AccessLossNeedsConfirmation>()),
+      );
+    });
+
+    test('a 422 for another field fails without a second request', () async {
+      final dio = fakeDio({
+        '$_v2/projects/$_child': json({
+          'title': 'Unprocessable Entity',
+          'status': 422,
+          'detail': 'validation failed',
+          'errors': [
+            {'message': 'expected number', 'location': 'body.position'},
+          ],
+        }, status: 422),
+      });
+
+      await expectLater(
+        _projects(
+          dio,
+          hasV2: true,
+          version: null,
+        ).move(_child, position: 3000.25, parentProjectId: _ordering),
+        throwsA(
+          isA<ValidationFailed>().having((f) => f.fieldErrors.keys, 'fields', [
+            'position',
+          ]),
+        ),
+      );
+      expect(_calls(dio), ['PATCH $_v2/projects/$_child']);
+    });
+  });
 }

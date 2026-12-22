@@ -1,0 +1,9 @@
+{
+  "server": "2.9.1",
+  "request": "PATCH /api/v2/projects/11",
+  "status": 409,
+  "headers": {
+    "content-type": "application/problem+json"
+  },
+  "body": "{\"$schema\":\"http://127.0.0.1:34561/api/v2/schemas/VikunjaErrorModel.json\",\"title\":\"Conflict\",\"status\":409,\"detail\":\"Users would lose access to projects holding webhooks they own or link shares they created (webhooks: 1, link shares: 1). Set delete_webhooks and revoke_link_shares to choose what happens to them and resend without ask_before_access_loss.\",\"code\":3022,\"i18n_params\":{\"link_shares\":\"1\",\"webhooks\":\"1\"}}\n"
+}

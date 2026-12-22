@@ -323,6 +323,11 @@ SyncEngine syncEngine(Ref ref, String accountId) {
     client: ref.watch(readClientProvider(accountId)),
     perPage: perPage,
     headless: ref.watch(runsHeadlessProvider),
+    serverVersion: ref.watch(
+      accountsProvider.select(
+        (accounts) => accounts.value?.find(accountId)?.connection.info.version,
+      ),
+    ),
     // The name and the avatar change on the web too. A guest is a pseudo
     // user "Link Share" without settings, which older servers may not even
     // answer, and keeps the name it was given.
@@ -506,6 +511,11 @@ ProjectRepository accountProjectRepository(Ref ref, String accountId) {
     readProject: read.projects.read,
     readTask: read.tasks.read,
     trash: ref.watch(trashPortProvider(accountId)),
+    serverVersion: ref.watch(
+      accountsProvider.select(
+        (accounts) => accounts.value?.find(accountId)?.connection.info.version,
+      ),
+    ),
   );
   ref.onDispose(repository.dispose);
   return repository;

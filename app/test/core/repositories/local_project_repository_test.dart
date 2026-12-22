@@ -4,6 +4,7 @@ import 'package:vikunja_mobile/core/db/app_database.dart';
 import 'package:vikunja_mobile/core/repositories/local/local_project_repository.dart';
 import 'package:vikunja_mobile/core/repositories/task_lists.dart';
 import 'package:vikunja_mobile/core/sync/saved_filters.dart';
+import 'package:vikunja_mobile/core/sync/sync_checkpoint.dart';
 
 import '../../helpers/fake_write_client.dart';
 import '../../helpers/recording_sync_engine.dart';
@@ -28,6 +29,7 @@ void main() {
       server,
       readProject: (id) async => server.serverProjects[id]!,
       readTask: (id) async => server.serverTasks[id]!,
+      serverVersion: const ServerVersion(2, 9, 1),
     );
     addTearDown(repository.dispose);
   });
@@ -170,6 +172,99 @@ void main() {
       );
 
       expect(await stored(3), garden);
+    });
+
+    Future<String?> pendingWholePull() async =>
+        (await db.syncStateDao.readAll())[SyncStateKeys.pendingWholePull];
+
+    test('to another parent marks it and the projects below it to be pulled '
+        'whole by the next run: the server removed the assignments of whoever '
+        'lost access without bumping the tasks', () async {
+      await db.projectsDao.upsertAll([
+        sampleProject(id: 4, title: 'Beds', parent: 3),
+      ]);
+
+      await repository.moveProject(3, position: 150, parentProjectId: 2);
+
+      expect(await pendingWholePull(), '3,4');
+    });
+
+    test('within its parent marks nothing', () async {
+      await repository.moveProject(3, position: 150, parentProjectId: 1);
+
+      expect(await pendingWholePull(), isNull);
+    });
+
+    test('before Vikunja 2.9 marks nothing: the server removes no '
+        'assignment', () async {
+      final older = LocalProjectRepository(
+        db,
+        sync,
+        server,
+        readProject: (id) async => server.serverProjects[id]!,
+        readTask: (id) async => server.serverTasks[id]!,
+        serverVersion: ServerVersion.tryParse('v2.8.0'),
+      );
+      addTearDown(older.dispose);
+
+      await older.moveProject(3, position: 150, parentProjectId: 2);
+
+      expect((await stored(3))!.parentProjectId, 2);
+      expect(await pendingWholePull(), isNull);
+    });
+
+    test("the server's question passes through with nothing changed; the "
+        "user's choice goes with the move sent again", () async {
+      const question = AccessLossNeedsConfirmation(webhooks: 1, linkShares: 2);
+      server.accessLossQuestions[3] = question;
+
+      await expectLater(
+        repository.moveProject(3, position: 150, parentProjectId: 2),
+        throwsA(question),
+      );
+      expect(await stored(3), garden);
+      expect(await pendingWholePull(), isNull);
+      expect(sync.refreshAfterWriteCalls, 0);
+
+      const choice = AccessLossCleanup(
+        deleteWebhooks: false,
+        revokeLinkShares: true,
+      );
+      await repository.moveProject(
+        3,
+        position: 150,
+        parentProjectId: 2,
+        accessLoss: choice,
+      );
+
+      expect(server.requests.last, endsWith(' with $choice'));
+      expect((await stored(3))!.parentProjectId, 2);
+      expect(await pendingWholePull(), '3');
+    });
+
+    test('back to the stored parent, moved away elsewhere since, marks it '
+        'once the server asked: that was a move to another parent', () async {
+      await db.projectsDao.upsertAll([
+        sampleProject(id: 4, title: 'Beds', parent: 3),
+      ]);
+      server.serverProjects[3] = copyProject(garden, parentProjectId: 2);
+      server.accessLossQuestions[3] = const AccessLossNeedsConfirmation(
+        webhooks: 1,
+      );
+      await expectLater(
+        repository.moveProject(3, position: 150, parentProjectId: 1),
+        throwsA(isA<AccessLossNeedsConfirmation>()),
+      );
+
+      await repository.moveProject(
+        3,
+        position: 150,
+        parentProjectId: 1,
+        accessLoss: const AccessLossCleanup(),
+      );
+
+      expect((await stored(3))!.parentProjectId, 1);
+      expect(await pendingWholePull(), '3,4');
     });
 
     test('a position below 0.1 is refused before any request: the server '

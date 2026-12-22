@@ -1299,11 +1299,11 @@ final class TasksDao extends DatabaseAccessor<AppDatabase>
     };
   }
 
-  /// [upsertAll] for a slice of a full sync run's page: a task that equals
-  /// its stored row and children and has no queued change only takes the
-  /// run's mark, without notifying the watchers, as none of them reads the
-  /// mark. So a page that brings nothing new leaves the lists on screen
-  /// alone.
+  /// [upsertAll] for a slice of a full sync run's page, or of a project an
+  /// incremental run pulls whole: a task that equals its stored row and
+  /// children and has no queued change only takes the run's mark, without
+  /// notifying the watchers, as none of them reads the mark. So a page that
+  /// brings nothing new leaves the lists on screen alone.
   Future<void> upsertRunPage(List<Task> all, {required String syncRunId}) =>
       transaction(() async {
         final ids = [for (final task in all) task.id];

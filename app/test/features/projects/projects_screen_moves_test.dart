@@ -774,6 +774,137 @@ void main() {
     });
   });
 
+  group(
+    'a move the server asks about first, because it costs people access',
+    () {
+      Finder inDialog(String text) =>
+          find.descendant(of: find.byType(Dialog), matching: find.text(text));
+
+      testWidgets('waits for the answer and sends the move again with the '
+          'choice, then announces it', (tester) async {
+        data.projects.asksAboutAccessLoss = const AccessLossNeedsConfirmation(
+          webhooks: 2,
+          linkShares: 1,
+        );
+        await pumpProjects(tester);
+
+        await dragProject(tester, 'Home', tester.getCenter(rowOf('Work')));
+
+        expect(find.text(en.projectMoveAccessLossTitle('Home')), findsOne);
+        expect(inDialog(en.projectMoveAccessLossDeleteWebhooks), findsOne);
+        expect(inDialog(en.projectMoveAccessLossRevokeLinks), findsOne);
+        expect(slotOf(tester, 2).held, isTrue);
+        expect(tester.takeAnnouncements(), isEmpty);
+
+        await tester.tap(inDialog(en.projectMoveAccessLossRevokeLinks));
+        await tester.pumpAndSettle();
+        await tester.tap(inDialog(en.projectMoveAccessLossConfirm));
+        await tester.pumpAndSettle();
+
+        expect(data.projects.moves, hasLength(2));
+        expect(data.projects.moves.toSet(), hasLength(1));
+        expect(data.projects.accessLossChoices, [
+          null,
+          const AccessLossCleanup(revokeLinkShares: true),
+        ]);
+        expect(find.byType(Dialog), findsNothing);
+        expect(treeRows(tester), contains(('Home', 1)));
+        expect(slotOf(tester, 2).held, isFalse);
+        expect(tester.takeAnnouncements(), [
+          isAccessibilityAnnouncement(en.projectMovedInto('Work')),
+        ]);
+      });
+
+      testWidgets('stays in its new place, faded, until its own write '
+          'shows, also after a sync during the question', (tester) async {
+        data.projects.asksAboutAccessLoss = const AccessLossNeedsConfirmation(
+          webhooks: 1,
+        );
+        final shown = Completer<void>();
+        data.projects.moveShown = shown.future;
+        await pumpProjects(tester);
+
+        await dragProject(tester, 'Home', tester.getCenter(rowOf('Work')));
+        data.projects.all = [
+          for (final project in tree())
+            if (project.id == 7) project.copyWith(title: 'Yard') else project,
+        ];
+        await tester.pumpAndSettle();
+        expect(treeRows(tester), contains(('Yard', 0)));
+        await tester.tap(inDialog(en.projectMoveAccessLossConfirm));
+        await tester.pumpAndSettle();
+
+        expect(data.projects.moves, hasLength(2));
+        expect(treeRows(tester), contains(('Home', 1)));
+        expect(slotOf(tester, 2).held, isTrue);
+
+        shown.complete();
+        await tester.pumpAndSettle();
+        expect(treeRows(tester), contains(('Home', 1)));
+        expect(slotOf(tester, 2).held, isFalse);
+      });
+
+      testWidgets('Cancel puts the project back without a word: the server '
+          'changed nothing', (tester) async {
+        final haptics = recordHaptics(tester);
+        data.projects.asksAboutAccessLoss = const AccessLossNeedsConfirmation(
+          webhooks: 1,
+        );
+        await pumpProjects(tester);
+        final rowsBefore = treeRows(tester);
+
+        await dragProject(tester, 'Home', tester.getCenter(rowOf('Work')));
+        haptics.clear();
+        await tester.tap(inDialog(en.cancel));
+        await tester.pumpAndSettle();
+
+        expect(data.projects.moves, hasLength(1));
+        expect(treeRows(tester), rowsBefore);
+        expect(slotOf(tester, 2).held, isFalse);
+        expect(find.byType(SnackBar), findsNothing);
+        expect(haptics, isEmpty);
+        expect(tester.takeAnnouncements(), isEmpty);
+
+        data.projects.asksAboutAccessLoss = null;
+        await performAction(tester, 'Home', en.moveDown);
+        expect(data.projects.moves, hasLength(2));
+      });
+
+      testWidgets("a screen reader's Move into asks the same, the defaults "
+          'deleting their webhooks and keeping their links', (tester) async {
+        data.projects.asksAboutAccessLoss = const AccessLossNeedsConfirmation(
+          webhooks: 1,
+          linkShares: 1,
+        );
+        await pumpProjects(tester);
+
+        await performAction(tester, 'Garden', en.projectMoveInto('Work'));
+        expect(find.text(en.projectMoveAccessLossTitle('Garden')), findsOne);
+        await tester.tap(inDialog(en.projectMoveAccessLossConfirm));
+        await tester.pumpAndSettle();
+
+        expect(data.projects.accessLossChoices, [
+          null,
+          const AccessLossCleanup(),
+        ]);
+        expect(treeRows(tester).last, ('Garden', 1));
+        expect(tester.takeAnnouncements(), [
+          isAccessibilityAnnouncement(en.projectMovedInto('Work')),
+        ]);
+      });
+
+      testWidgets('a move among siblings is never asked about', (tester) async {
+        data.projects.asksAboutAccessLoss = const AccessLossNeedsConfirmation();
+        await pumpProjects(tester);
+
+        await performAction(tester, 'Home', en.moveDown);
+
+        expect(find.byType(Dialog), findsNothing);
+        expect(data.projects.accessLossChoices, [null]);
+      });
+    },
+  );
+
   group('screen readers', () {
     testWidgets('move a project among its siblings, out of its parent and '
         'into the sibling above, announced', (tester) async {

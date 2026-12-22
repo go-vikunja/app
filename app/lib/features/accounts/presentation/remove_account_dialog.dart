@@ -3,6 +3,7 @@ import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/app/widgets/adaptive_dialog_action.dart';
 import 'package:vikunja_mobile/core/auth/account_registry.dart';
 import 'package:vikunja_mobile/features/accounts/presentation/account_identity.dart';
+import 'package:vikunja_mobile/features/common/presentation/dialog_checkbox_row.dart';
 
 typedef RemoveAccountChoice = ({bool confirmed, bool forgetConnectionSettings});
 
@@ -90,9 +91,10 @@ Future<RemoveAccountChoice> confirmRemoveAccount(
                 children: [
                   Text(body),
                   const SizedBox(height: 12),
-                  _ForgetSettingsCheckbox(
+                  DialogCheckboxRow(
+                    label: l10n.connectionForgetCheckbox,
+                    detail: connectionSettings,
                     value: forget,
-                    stored: connectionSettings,
                     onChanged: (value) => setState(() => forget = value),
                   ),
                 ],
@@ -121,64 +123,4 @@ Future<RemoveAccountChoice> confirmRemoveAccount(
     confirmed: yes,
     forgetConnectionSettings: yes && connectionSettings != null && forget,
   );
-}
-
-/// The whole row toggles it, at least 48 dp tall. Inside a Cupertino
-/// dialog, which has no Material for the checkbox's ink.
-class _ForgetSettingsCheckbox extends StatelessWidget {
-  const new({
-    required this.value,
-    required this.stored,
-    required this.onChanged,
-  });
-
-  final bool value;
-  final String stored;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Material(
-      type: MaterialType.transparency,
-      child: MergeSemantics(
-        child: InkWell(
-          onTap: () => onChanged(!value),
-          borderRadius: BorderRadius.circular(8),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Row(
-              children: [
-                Checkbox.adaptive(
-                  value: value,
-                  onChanged: (checked) => onChanged(checked ?? false),
-                ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          context.l10n.connectionForgetCheckbox,
-                          style: theme.textTheme.bodyMedium,
-                        ),
-                        Text(
-                          stored,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

@@ -103,6 +103,12 @@ ServerConnection fullServer280({
   legal: legal,
 );
 
+/// [fullServer270] on 2.9.1, where a project's move to another parent
+/// removes the assignments of whoever loses access through it.
+ServerConnection fullServer291({
+  String root = 'https://tasks.example.org/vikunja',
+}) => _fullServer(root, version: 'v2.9.1', demoMode: false, userDeletion: true);
+
 /// Its legal links by default: the imprint, a privacy policy that is not a
 /// web link, which the UI must not offer, and terms of service.
 ServerConnection _fullServer(

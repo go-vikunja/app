@@ -14,6 +14,7 @@ import 'package:vikunja_mobile/core/repositories/repository_helpers.dart';
 import 'package:vikunja_mobile/core/repositories/task_lists.dart';
 import 'package:vikunja_mobile/core/settings/user_settings_json.dart';
 import 'package:vikunja_mobile/core/sync/incremental_run.dart';
+import 'package:vikunja_mobile/core/sync/moved_projects.dart';
 import 'package:vikunja_mobile/core/sync/saved_filters.dart';
 import 'package:vikunja_mobile/core/sync/sync_checkpoint.dart';
 import 'package:vikunja_mobile/core/sync/sync_engine.dart';
@@ -32,7 +33,9 @@ const _parentArchived = 3016;
 /// write goes straight to the server and into the stored projects once
 /// answered; the sync that follows quietly brings what else the server
 /// changed. Without `trash` a restore is refused as on a server without
-/// the trash.
+/// the trash. `serverVersion`, null when the app cannot read it, decides
+/// whether a project moved to another parent is marked to be pulled whole
+/// ([moveRemovesLostAccess]).
 final class LocalProjectRepository implements ProjectRepository {
   new(
     this._db,
@@ -41,7 +44,8 @@ final class LocalProjectRepository implements ProjectRepository {
     required this._readProject,
     required this._readTask,
     this._trash,
-  });
+    ServerVersion? serverVersion,
+  }) : _marksMovedProjects = moveRemovesLostAccess(serverVersion);
 
   final AppDatabase _db;
   final SyncEngine _sync;
@@ -49,6 +53,7 @@ final class LocalProjectRepository implements ProjectRepository {
   final Future<Project> Function(int) _readProject;
   final Future<Task> Function(int) _readTask;
   final TrashPort? _trash;
+  final bool _marksMovedProjects;
 
   @override
   Stream<List<Project>> watchAll() => _db.projectsDao.watchAll();
@@ -70,20 +75,31 @@ final class LocalProjectRepository implements ProjectRepository {
     int projectId, {
     required double position,
     required int parentProjectId,
+    AccessLossCleanup? accessLoss,
   }) async {
     if (!(position >= _lowestPosition) || position.isInfinite) {
       throw ArgumentError.value(position, 'position');
     }
+    final before = await _db.projectsDao.loadProject(projectId);
     final moved = await _write.projects.move(
       projectId,
       position: position,
       parentProjectId: parentProjectId,
+      accessLoss: accessLoss,
     );
-    await _db.projectsDao.moveProject(
-      projectId,
-      position: moved.position,
-      parentProjectId: moved.parentProjectId,
-    );
+    await _db.transaction(() async {
+      await _db.projectsDao.moveProject(
+        projectId,
+        position: moved.position,
+        parentProjectId: moved.parentProjectId,
+      );
+      // The server asks only about a move to another parent, so one sent
+      // with a choice is one even where the stored parent was stale.
+      if (accessLoss != null ||
+          before?.parentProjectId != moved.parentProjectId) {
+        await _markMoved(projectId);
+      }
+    });
     _log.fine('Moved project $projectId');
     unawaited(
       refreshQuietly(
@@ -109,8 +125,11 @@ final class LocalProjectRepository implements ProjectRepository {
   }
 
   @override
-  Future<void> updateProject(int projectId, ProjectChanges changes) =>
-      _update(projectId, changes);
+  Future<void> updateProject(
+    int projectId,
+    ProjectChanges changes, {
+    AccessLossCleanup? accessLoss,
+  }) => _update(projectId, changes, accessLoss: accessLoss);
 
   @override
   Future<String?> updateDescription(
@@ -147,6 +166,7 @@ final class LocalProjectRepository implements ProjectRepository {
     int projectId,
     ProjectChanges changes, {
     String Function(String current)? rebaseDescription,
+    AccessLossCleanup? accessLoss,
   }) async {
     final identifier = changes.identifier?.trim();
     if (identifier != null && identifier.runes.length > _maxIdentifierLength) {
@@ -182,6 +202,7 @@ final class LocalProjectRepository implements ProjectRepository {
       projectId,
       sent,
       rebaseDescription: rebaseDescription,
+      accessLoss: accessLoss,
     );
     await _db.transaction(() async {
       await _db.projectsDao.updateProject(
@@ -196,6 +217,11 @@ final class LocalProjectRepository implements ProjectRepository {
         isFavorite: sent.isFavorite == null ? null : answered.isFavorite,
         position: answered.position,
       );
+      if (sent.parentProjectId != null &&
+          (accessLoss != null ||
+              answered.parentProjectId != stored?.parentProjectId)) {
+        await _markMoved(projectId);
+      }
       if (sent.isArchived == null) return;
       final cascaded = await _db.projectsDao.setArchived(
         projectId,
@@ -298,11 +324,18 @@ final class LocalProjectRepository implements ProjectRepository {
         : const <TaskMembership, Task?>{};
     await _db.transaction(() async {
       for (final project in survivors) {
+        final stored = await _db.projectsDao.loadProject(project.id);
         await _db.projectsDao.moveProject(
           project.id,
           parentProjectId: project.parentProjectId,
           position: project.position,
         );
+        // Stored under its server parent, the next run would not see it
+        // moved.
+        if (stored != null &&
+            stored.parentProjectId != project.parentProjectId) {
+          await _markMoved(project.id);
+        }
       }
       final viewIds = await _db.projectsDao.purgeDeletedProjects(
         gone,
@@ -391,6 +424,14 @@ final class LocalProjectRepository implements ProjectRepository {
       });
     }
     return copy.id;
+  }
+
+  /// A move to another parent may have cost people access, whose
+  /// assignments the server then removed without bumping a task's
+  /// `updated`: the next run pulls the project and those below it whole.
+  Future<void> _markMoved(int projectId) async {
+    if (!_marksMovedProjects) return;
+    await pullWholeOnNextRun(_db, await _db.projectsDao.subtreeOf(projectId));
   }
 
   void _settle(String done) {

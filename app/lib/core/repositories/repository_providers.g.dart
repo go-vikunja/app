@@ -1279,7 +1279,7 @@ final class SyncEngineProvider
   }
 }
 
-String _$syncEngineHash() => r'3b16c934c8de0a42b3baf11e4748d58b355cd375';
+String _$syncEngineHash() => r'c972a6af63de80ebab921c204ca603753ca26904';
 
 /// One account's sync engine; disposed with its database on sign-out.
 
@@ -1495,7 +1495,7 @@ final class AccountProjectRepositoryProvider
 }
 
 String _$accountProjectRepositoryHash() =>
-    r'63cfd57de10c889b8146e6fd1ae014f7198e522b';
+    r'b04f961551c184b0f60e2be3a5bd60106f94818a';
 
 /// One account's repositories over its database. Kept alive by the
 /// active-account providers below, so they go when another account takes

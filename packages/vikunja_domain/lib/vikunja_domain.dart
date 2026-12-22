@@ -13,6 +13,7 @@ export 'src/label/label.dart';
 export 'src/label/label_changes.dart';
 export 'src/label/new_label.dart';
 export 'src/notification/server_notification.dart';
+export 'src/project/access_loss_cleanup.dart';
 export 'src/project/new_project.dart';
 export 'src/project/permission.dart';
 export 'src/project/project.dart';

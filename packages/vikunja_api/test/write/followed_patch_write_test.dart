@@ -296,13 +296,15 @@ void main() {
   });
 
   group('elsewhere the patch carries only the changes', () {
-    for (final (name, version) in <(String, ServerVersion?)>[
-      ('2.5.0', const ServerVersion(2, 5, 0)),
-      ('2.6.0', const ServerVersion(2, 6, 0)),
-      ('2.7.1', const ServerVersion(2, 7, 1)),
-      ('2.8.0', const ServerVersion(2, 8, 0)),
-      ('a development build', ServerVersion.tryParse('dev')),
-      ('an unknown version', null),
+    // A development build and an unknown version may move a project
+    // under another parent with the access cleanup of 2.9, so a move asks.
+    for (final (name, version, asks) in <(String, ServerVersion?, bool)>[
+      ('2.5.0', const ServerVersion(2, 5, 0), false),
+      ('2.6.0', const ServerVersion(2, 6, 0), false),
+      ('2.7.1', const ServerVersion(2, 7, 1), false),
+      ('2.8.0', const ServerVersion(2, 8, 0), false),
+      ('a development build', ServerVersion.tryParse('dev'), true),
+      ('an unknown version', null, true),
     ]) {
       test('$name: tasks and projects', () async {
         final dio = fakeDio({
@@ -318,7 +320,11 @@ void main() {
         expect(_patches(dio), [
           {'done': true},
           {'title': 'Studio'},
-          {'position': 1024.0, 'parent_project_id': 0},
+          {
+            'position': 1024.0,
+            'parent_project_id': 0,
+            if (asks) 'ask_before_access_loss': true,
+          },
         ]);
       });
     }

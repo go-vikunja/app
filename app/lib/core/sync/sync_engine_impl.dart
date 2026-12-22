@@ -13,6 +13,7 @@ import 'package:vikunja_mobile/core/sync/archived_projects.dart';
 import 'package:vikunja_mobile/core/sync/gone_projects.dart';
 import 'package:vikunja_mobile/core/sync/incremental_run.dart';
 import 'package:vikunja_mobile/core/sync/list_downloads.dart';
+import 'package:vikunja_mobile/core/sync/moved_projects.dart';
 import 'package:vikunja_mobile/core/sync/newest_updated.dart';
 import 'package:vikunja_mobile/core/sync/saved_filters.dart';
 import 'package:vikunja_mobile/core/sync/stable_pages.dart';
@@ -67,6 +68,10 @@ typedef _CurrentUser = ({
 ///
 /// The first status event arrives once the stored state has been read; the
 /// stream replays the current status to every subscriber after that.
+///
+/// `serverVersion`, null when the app cannot read it, decides whether an
+/// incremental run pulls projects moved to another parent whole
+/// ([moveRemovesLostAccess]).
 final class DefaultSyncEngine implements SyncEngine {
   new({
     required this._db,
@@ -79,7 +84,9 @@ final class DefaultSyncEngine implements SyncEngine {
     this.headless = false,
     Future<void> Function(Duration duration)? delay,
     int? processId,
+    ServerVersion? serverVersion,
   }) : _perPage = perPage,
+       _pullsMovedProjectsWhole = moveRemovesLostAccess(serverVersion),
        _currentUser = _currentUserOf(currentUserWithProfile, currentUser),
        _now = now ?? DateTime.now,
        _delay = delay ?? Future<void>.delayed,
@@ -91,6 +98,7 @@ final class DefaultSyncEngine implements SyncEngine {
   final AppDatabase _db;
   final VikunjaReadClient _client;
   final int _perPage;
+  final bool _pullsMovedProjectsWhole;
   final Future<_CurrentUser> Function()? _currentUser;
   final CurrentUserStored? _onCurrentUserStored;
   final DateTime Function() _now;
@@ -460,6 +468,7 @@ final class DefaultSyncEngine implements SyncEngine {
         SyncRunning(phase: phase, done: done, total: total, initial: false),
       ),
       newestUpdated: _newestUpdatedTracker(),
+      pullsMovedProjectsWhole: _pullsMovedProjectsWhole,
     );
     _log.info('Starting incremental sync run $runId from ${_watermark!}');
     return await _guarded(runId, () => run.phase.name, () async {

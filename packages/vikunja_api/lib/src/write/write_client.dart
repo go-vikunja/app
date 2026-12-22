@@ -407,6 +407,7 @@ final class _ProjectsWriteApi implements ProjectsWritePort {
     int projectId, {
     required double position,
     required int parentProjectId,
+    AccessLossCleanup? accessLoss,
   }) async {
     if (!position.isFinite || position < _minProjectPosition) {
       throw ArgumentError.value(
@@ -416,11 +417,42 @@ final class _ProjectsWriteApi implements ProjectsWritePort {
       );
     }
     return _parse(
-      await _transport.patchOrReplace('/projects/$projectId', 'project', {
+      await _patch('/projects/$projectId', {
         'position': position,
-        'parent_project_id': parentProjectId,
-      }, followable: true),
+        _parentProjectId: parentProjectId,
+      }, accessLoss),
     );
+  }
+
+  /// [body] as [WriteTransport.patchOrReplace] sends it; one with a parent
+  /// asks first where the server can be asked, or carries [accessLoss].
+  Future<Response<Object?>> _patch(
+    String path,
+    Map<String, Object?> body,
+    AccessLossCleanup? accessLoss,
+  ) async {
+    Future<Response<Object?>> send(Map<String, Object?> sent) =>
+        _transport.patchOrReplace(path, 'project', sent, followable: true);
+    if (!_transport.asksBeforeAccessLoss ||
+        !body.containsKey(_parentProjectId)) {
+      return await send(body);
+    }
+    if (accessLoss != null) {
+      return await send({
+        ...body,
+        'delete_webhooks': accessLoss.deleteWebhooks,
+        'revoke_link_shares': accessLoss.revokeLinkShares,
+      });
+    }
+    try {
+      return await send({...body, _askBeforeAccessLoss: true});
+    } on ValidationFailed catch (refused) {
+      if (!_transport.mayRefuseAccessLossQuestion ||
+          !refused.fieldErrors.containsKey(_askBeforeAccessLoss)) {
+        rethrow;
+      }
+      return await send(body);
+    }
   }
 
   @override
@@ -437,6 +469,7 @@ final class _ProjectsWriteApi implements ProjectsWritePort {
     int projectId,
     ProjectChanges changes, {
     String Function(String current)? rebaseDescription,
+    AccessLossCleanup? accessLoss,
   }) async {
     if (changes.position case final position?
         when !position.isFinite || position < _minProjectPosition) {
@@ -450,16 +483,7 @@ final class _ProjectsWriteApi implements ProjectsWritePort {
     final body = encodeProjectChanges(changes);
     if (body.isEmpty) return _parse(await _transport.send('GET', path));
     final rebase = changes.description == null ? null : rebaseDescription;
-    if (rebase == null) {
-      return _parse(
-        await _transport.patchOrReplace(
-          path,
-          'project',
-          body,
-          followable: true,
-        ),
-      );
-    }
+    if (rebase == null) return _parse(await _patch(path, body, accessLoss));
     final current = _transport.decode<Map<String, Object?>>(
       await _transport.send('GET', path),
       (json) => objectOf(json, 'project'),
@@ -469,12 +493,7 @@ final class _ProjectsWriteApi implements ProjectsWritePort {
       'description': rebase(current['description'] as String? ?? ''),
     };
     return _parse(switch (_transport.version) {
-      ApiVersion.v2 => await _transport.patchOrReplace(
-        path,
-        'project',
-        rebased,
-        followable: true,
-      ),
+      ApiVersion.v2 => await _patch(path, rebased, accessLoss),
       ApiVersion.v1 => await _transport.send(
         'POST',
         path,
@@ -806,6 +825,8 @@ const _bucketDoesNotExist = 10001;
 const _viewDoesNotExist = 3014;
 const _savedFilterDoesNotExist = 11001;
 const _minProjectPosition = 0.1;
+const _parentProjectId = 'parent_project_id';
+const _askBeforeAccessLoss = 'ask_before_access_loss';
 const _blankFileName = 'file';
 
 // The server takes a body of up to its file limit plus this and closes the

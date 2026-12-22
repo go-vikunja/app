@@ -8,6 +8,7 @@ import 'package:vikunja_mobile/core/repositories/local/local_list_preferences.da
 import 'package:vikunja_mobile/core/sync/archived_projects.dart';
 import 'package:vikunja_mobile/core/sync/gone_projects.dart';
 import 'package:vikunja_mobile/core/sync/list_downloads.dart';
+import 'package:vikunja_mobile/core/sync/moved_projects.dart';
 import 'package:vikunja_mobile/core/sync/newest_updated.dart';
 import 'package:vikunja_mobile/core/sync/saved_filters.dart';
 import 'package:vikunja_mobile/core/sync/stable_pages.dart';
@@ -20,13 +21,13 @@ final _log = Logger('SyncEngine');
 typedef SyncProgress = void Function(SyncPhase phase, {int done, int? total});
 
 /// Has the next incremental run pull the projects' tasks whole, as it does
-/// for projects new to this device, or archived or un-archived elsewhere
-/// since its last run: for projects the app stored itself from a write's
-/// answer, which the run then finds unchanged. A completed run clears the
-/// mark, a full one pulls everything anyway, unless the mark was made after
-/// the run started, also in a resumed run's first part; a stopped full run
-/// starts over (see [IncrementalRun]), one under way saves its checkpoint
-/// again.
+/// for projects new to this device, archived or un-archived elsewhere, or
+/// moved to another parent elsewhere since its last run: for projects the
+/// app stored itself from a write's answer, which the run then finds
+/// unchanged. A completed run clears the mark, a full one pulls everything
+/// anyway, unless the mark was made after the run started, also in a
+/// resumed run's first part; a stopped full run starts over (see
+/// [IncrementalRun]), one under way saves its checkpoint again.
 Future<void> pullWholeOnNextRun(AppDatabase db, Set<int> projectIds) =>
     db.transaction(() async {
       final state = await db.syncStateDao.readAll();
@@ -54,16 +55,17 @@ typedef _ProjectDiff = ({
 /// and the tasks changed since `since` come by keyset over `(updated, id)`
 /// from `GET /tasks`, plus `GET /projects/{id}/tasks` for archived projects
 /// that changed. New, un-archived and newly archived projects are pulled
-/// whole. A deleted task leaves no trace, so the server's count of
-/// `GET /tasks` is compared with the local one of the same scope; only when
-/// they differ are the live projects counted one by one and the mismatching
-/// ones reconciled by id. A project's `updated` is not the trigger for that:
-/// it has second precision and misses a change within the second a sync
-/// last saw. A project's tasks are purged only once its ids are complete, so
-/// a failed run never deletes. Rows that equal the local ones are not
-/// written, so a run that finds nothing new leaves the database's watchers
-/// alone. Last comes the Overview's saved filter, see
-/// `downloadOverviewFilter`.
+/// whole, and where [moveRemovesLostAccess] those moved to another parent
+/// with the projects below them. A deleted task leaves no trace, so the
+/// server's count of `GET /tasks` is compared with the local one of the
+/// same scope; only when they differ are the live projects counted one by
+/// one and the mismatching ones reconciled by id. A project's `updated` is
+/// not the trigger for that: it has second precision and misses a change
+/// within the second a sync last saw. A project's tasks are purged only
+/// once its ids are complete, so a failed run never deletes. Rows that
+/// equal the local ones are not written, so a run that finds nothing new
+/// leaves the database's watchers alone. Last comes the Overview's saved
+/// filter, see `downloadOverviewFilter`.
 final class IncrementalRun {
   new({
     required this._db,
@@ -76,6 +78,7 @@ final class IncrementalRun {
     required this._keepLease,
     required this._report,
     required this.newestUpdated,
+    required this._pullsMovedProjectsWhole,
   });
 
   final AppDatabase _db;
@@ -89,6 +92,9 @@ final class IncrementalRun {
   /// run's hold on the account, or throws when it has lost it.
   final Future<void> Function() _keepLease;
   final SyncProgress _report;
+
+  /// [moveRemovesLostAccess] for the server.
+  final bool _pullsMovedProjectsWhole;
 
   final String runId;
   int requests = 0;
@@ -178,14 +184,18 @@ final class IncrementalRun {
   /// and so are the ones a failed run left pending: archiving takes the
   /// tasks out of `GET /tasks` without bumping their `updated`, so a full
   /// run that read the project as live may have purged them or never stored
-  /// them (decision log: Sync). An archived project whose `updated` differs
+  /// them (decision log: Sync). So are projects moved to another parent,
+  /// with those below them, where [moveRemovesLostAccess]: the server then
+  /// removes the assignments of whoever lost access without bumping the
+  /// tasks' `updated`. An archived project whose `updated` differs
   /// gets its delta through the project and is marked for a whole pull if
   /// the run stops before completion. Only changed rows are written.
   ///
   /// A project pulled whole, changed while archived, or no longer archived
   /// clears a stopped full run's checkpoint with the project rows: that run
   /// may have missed the project's tasks or passed it before its changes,
-  /// and continuing it could purge them.
+  /// and continuing it could purge them. A moved project's tasks are not at
+  /// risk; it clears the checkpoint only as one pulled whole.
   Future<_ProjectDiff> _syncProjects() async {
     final local = {for (final p in await _db.projectsDao.loadAll()) p.id: p};
     final pendingBefore = _parseIds(
@@ -228,8 +238,12 @@ final class IncrementalRun {
     };
     final archivedChanged = <int>[];
     final changed = <Project>[];
+    final reparented = <int>[];
     for (final project in remote.values) {
       final before = local[project.id];
+      if (before != null && before.parentProjectId != project.parentProjectId) {
+        reparented.add(project.id);
+      }
       final archivedNow = archived.contains(project.id);
       if (before == null ||
           (before.isArchived && !project.isArchived) ||
@@ -241,6 +255,9 @@ final class IncrementalRun {
       if (before == null || !_sameProject(before, project)) {
         changed.add(project);
       }
+    }
+    if (_pullsMovedProjectsWhole && reparented.isNotEmpty) {
+      pulledWhole.addAll(withDescendants(reparented, remote.values));
     }
     final restartsFullRun =
         pulledWhole.isNotEmpty ||
@@ -421,9 +438,12 @@ final class IncrementalRun {
     return remote != local;
   }
 
-  /// Every task of the project by id, done ones included, upserted as they
-  /// arrive; the local tasks the server did not return go at the end, except
-  /// those another write stored during the run, which it reports as kept.
+  /// Every task of the project by id, done ones included, stored as they
+  /// arrive as the full run stores a page (`TasksDao.upsertRunPage`), which
+  /// compares assignees, labels and reminders too: a move's access cleanup
+  /// removes assignees without bumping `updated`. The local tasks the server
+  /// did not return go at the end, except those another write stored during
+  /// the run, which it reports as kept.
   Future<({int purged, int kept})> _reconcile(int projectId) async {
     final seen = <int>{};
     var lastId = 0;
@@ -452,7 +472,10 @@ final class IncrementalRun {
         }
         lastId = item.id;
       }
-      await _upsertChanged(items);
+      for (final slice in chunksOf(items)) {
+        _checkActive();
+        await _db.tasksDao.upsertRunPage(slice, syncRunId: runId);
+      }
       seen.addAll(items.map((task) => task.id));
       if (endsKeysetWalk(page)) break;
     }

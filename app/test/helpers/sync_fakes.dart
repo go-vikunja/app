@@ -294,21 +294,49 @@ final class FakeProjectRepository implements ProjectRepository {
   Future<void> Function()? beforeMove;
   Exception? moveFailure;
 
+  /// While set, a move shows in [all] only once this completes, after
+  /// `moveProject` returned, as the database's watchers hear of a write.
+  Future<void>? moveShown;
+
+  /// The choice each `moveProject` and `updateProject` came with, in
+  /// order, null for none.
+  final List<AccessLossCleanup?> accessLossChoices = [];
+
+  /// While set, thrown with nothing changed by a `moveProject` to another
+  /// parent, and an `updateProject` with another parent, that come
+  /// without a choice, as a server that asks first.
+  AccessLossNeedsConfirmation? asksAboutAccessLoss;
+
+  void _askAboutAccessLoss(
+    int projectId,
+    int? parentProjectId,
+    AccessLossCleanup? accessLoss,
+  ) {
+    final question = asksAboutAccessLoss;
+    if (question == null || accessLoss != null || parentProjectId == null) {
+      return;
+    }
+    if (byId(projectId)?.parentProjectId != parentProjectId) throw question;
+  }
+
   @override
   Future<void> moveProject(
     int projectId, {
     required double position,
     required int parentProjectId,
+    AccessLossCleanup? accessLoss,
   }) async {
     moves.add((
       projectId: projectId,
       position: position,
       parentProjectId: parentProjectId,
     ));
+    accessLossChoices.add(accessLoss);
     await beforeMove?.call();
     if (!(position >= 0.1)) throw ArgumentError.value(position, 'position');
+    _askAboutAccessLoss(projectId, parentProjectId, accessLoss);
     if (moveFailure case final failure?) throw failure;
-    all = [
+    void show() => all = [
       for (final project in _all)
         if (project.id == projectId)
           movedProject(
@@ -319,6 +347,11 @@ final class FakeProjectRepository implements ProjectRepository {
         else
           project,
     ];
+    if (moveShown case final shown?) {
+      unawaited(shown.then((_) => show()));
+    } else {
+      show();
+    }
   }
 
   /// Project management as the real repository does it, on [all]. Every
@@ -397,11 +430,17 @@ final class FakeProjectRepository implements ProjectRepository {
   /// The identifier is stored trimmed and upper-case, as the server
   /// answers; archiving and unarchiving cascade to the descendants.
   @override
-  Future<void> updateProject(int projectId, ProjectChanges changes) async {
+  Future<void> updateProject(
+    int projectId,
+    ProjectChanges changes, {
+    AccessLossCleanup? accessLoss,
+  }) async {
     updates.add((projectId, changes));
+    accessLossChoices.add(accessLoss);
     await _call('updateProject', '$projectId $changes');
     final project = byId(projectId);
     if (project == null) throw const NotFound(code: 3001);
+    _askAboutAccessLoss(projectId, changes.parentProjectId, accessLoss);
     final title = switch (changes.title) {
       final title? => _checkedTitle(title),
       null => null,

@@ -155,12 +155,21 @@ VikunjaFailure failureFromResponse(Response<Object?> response) {
       message: message,
     ),
     >= 500 => ServerFailure(status, code: code, message: message),
+    409 when code == _accessLossNeedsConfirmation =>
+      AccessLossNeedsConfirmation(
+        webhooks: _count(body?.i18nParams?['webhooks']),
+        linkShares: _count(body?.i18nParams?['link_shares']),
+        message: message,
+      ),
     _ when code != null => DomainError(status, code: code, message: message),
     _ => UnexpectedResponse(status, message: message),
   };
 }
 
+int? _count(String? value) => value == null ? null : int.tryParse(value.trim());
+
 const _invalidToken = 11;
+const _accessLossNeedsConfirmation = 3022;
 const _refreshRaceLost = 16004;
 const _trashCodes = {4040, 3018};
 

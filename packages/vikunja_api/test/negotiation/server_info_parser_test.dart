@@ -776,8 +776,9 @@ void main() {
       });
     });
 
-    test('a v2 server whose version cannot be read tries opt-outs, and '
-        'has none of the other versioned capabilities', () {
+    test('a v2 server whose version cannot be read tries opt-outs and the '
+        'question before a move, and has none of the other versioned '
+        'capabilities', () {
       final capabilities = ServerCapabilities.derive(
         info: parseServerInfo({
           ...fixtureJson('info_v2_2.7.0.json'),
@@ -787,6 +788,7 @@ void main() {
       );
 
       expect(capabilities.has(Capability.subscriptionOptOuts), isTrue);
+      expect(capabilities.has(Capability.askBeforeAccessLoss), isTrue);
       expect(capabilities.has(Capability.pendingEmail), isFalse);
       expect(capabilities.has(Capability.trash), isFalse);
       expect(

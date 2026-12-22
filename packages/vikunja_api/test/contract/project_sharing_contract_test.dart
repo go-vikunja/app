@@ -440,6 +440,388 @@ void main() {
                 everyElement(isTrue),
               );
             });
+
+            // From 2.9 a move to another parent removes the assignments of
+            // whoever loses access through it, without bumping the task's
+            // `updated`; asked first (v2 only) it names their webhooks and
+            // share links and changes nothing. Before 2.9 it removes
+            // nothing.
+            group('a move that costs the member access', () {
+              late ProjectsWritePort projects;
+              late ProjectsPort projectReads;
+              late TasksWritePort tasks;
+              late TasksPort taskReads;
+              final cleansUp = contractServerVersion.isAtLeast(2, 9);
+              final asks = cleansUp && apiVersion == ApiVersion.v2;
+
+              setUpAll(() {
+                final only = onlyVersion(connection, apiVersion);
+                final writes = createWriteClient(
+                  dio: authenticated(owner, only),
+                  connection: only,
+                );
+                final reads = createReadClient(
+                  dio: authenticated(owner, only),
+                  connection: only,
+                );
+                projects = RetryingProjectsWrites(writes.projects);
+                tasks = RetryingTasksWrites(writes.tasks);
+                projectReads = reads.projects;
+                taskReads = reads.tasks;
+              });
+
+              Future<Object?> raw(
+                TestUser user,
+                String method,
+                String path, [
+                Object? body,
+              ]) async => (await paced(
+                () => authenticated(user, connection).requestUri<Object?>(
+                  newestApi(connection, path),
+                  data: body,
+                  options: Options(method: method),
+                ),
+              )).data;
+
+              // On /api/v2 a page, on v1 (2.3) a bare list.
+              Future<List<Map<String, Object?>>> webhooksOf(int project) async {
+                final listed = await raw(
+                  owner,
+                  'GET',
+                  '/projects/$project/webhooks',
+                );
+                final items = listed is Map<String, Object?>
+                    ? listed['items']
+                    : listed;
+                return [
+                  for (final item in (items as List<Object?>?) ?? const [])
+                    item! as Map<String, Object?>,
+                ];
+              }
+
+              /// The member's task in the child of a project shared with
+              /// them as admin; with [memberData] also their share link and
+              /// webhook in the child, for an event no test fires.
+              Future<({int parent, int child, int elsewhere, int task})> seed(
+                String name, {
+                bool memberData = true,
+              }) async {
+                final parent = await createProject('$name $suffix');
+                final child = await createProject(
+                  '$name child $suffix',
+                  parent: parent,
+                );
+                final elsewhere = await createProject('$name away $suffix');
+                await paced(
+                  () => sharing.addUser(
+                    parent,
+                    member.username,
+                    Permission.admin,
+                  ),
+                );
+                final task = await paced(
+                  () => tasks.create(
+                    NewTask(projectId: child, title: 'Assigned $suffix'),
+                  ),
+                );
+                await paced(
+                  () => tasks.update(
+                    task.id,
+                    TaskChanges(assignees: IdSetChange(added: {member.id})),
+                  ),
+                );
+                if (memberData) {
+                  await paced(
+                    () => memberSharing.createLinkShare(
+                      child,
+                      const NewLinkShare(permission: Permission.read),
+                    ),
+                  );
+                  await raw(
+                    member,
+                    contractServerHasV2 ? 'POST' : 'PUT',
+                    '/projects/$child/webhooks',
+                    {
+                      'target_url': 'https://example.com/hook',
+                      'events': ['task.comment.deleted'],
+                    },
+                  );
+                }
+                return (
+                  parent: parent,
+                  child: child,
+                  elsewhere: elsewhere,
+                  task: task.id,
+                );
+              }
+
+              /// The task once the server's own bump after the assignment
+              /// has landed: two reads agree, and the next second has begun,
+              /// so a later bump would show.
+              Future<Task> settled(int taskId) async {
+                var last = await taskReads.read(taskId);
+                while (true) {
+                  await Future<void>.delayed(const Duration(milliseconds: 600));
+                  final next = await taskReads.read(taskId);
+                  if (next.updated == last.updated) break;
+                  last = next;
+                }
+                await Future<void>.delayed(const Duration(milliseconds: 1100));
+                return last;
+              }
+
+              Iterable<int> assigneeIds(Task task) =>
+                  task.assignees.map((user) => user.id);
+
+              int? ownerOf(Map<String, Object?> webhook) =>
+                  ((webhook['owner'] ?? webhook['created_by'])
+                          as Map<String, Object?>?)?['id']
+                      as int?;
+
+              test('asked first from 2.9 on v2, it names their webhook and '
+                  'share link and changes nothing; the choice keeps the '
+                  "webhook as the owner's and revokes the link; the "
+                  "assignment goes and the task's updated stays", () async {
+                final (:parent, :child, :elsewhere, :task) = await seed(
+                  'Choice',
+                );
+                final before = await settled(task);
+                expect(assigneeIds(before), [member.id]);
+
+                if (asks) {
+                  await expectLater(
+                    projects.move(
+                      child,
+                      position: 1000,
+                      parentProjectId: elsewhere,
+                    ),
+                    throwsA(
+                      isA<AccessLossNeedsConfirmation>()
+                          .having((f) => f.webhooks, 'webhooks', 1)
+                          .having((f) => f.linkShares, 'linkShares', 1),
+                    ),
+                  );
+                  expect(
+                    (await projectReads.read(child)).parentProjectId,
+                    parent,
+                  );
+                  expect(assigneeIds(await taskReads.read(task)), [member.id]);
+                  expect(await webhooksOf(child), hasLength(1));
+                  expect(await sharing.listLinkShares(child), hasLength(1));
+
+                  await paced(
+                    () => projects.move(
+                      child,
+                      position: 1000,
+                      parentProjectId: elsewhere,
+                      accessLoss: const AccessLossCleanup(
+                        deleteWebhooks: false,
+                        revokeLinkShares: true,
+                      ),
+                    ),
+                  );
+                } else {
+                  await paced(
+                    () => projects.move(
+                      child,
+                      position: 1000,
+                      parentProjectId: elsewhere,
+                    ),
+                  );
+                }
+
+                expect(
+                  (await projectReads.read(child)).parentProjectId,
+                  elsewhere,
+                );
+                final after = await taskReads.read(task);
+                expect(assigneeIds(after), cleansUp ? isEmpty : [member.id]);
+                expect(after.updated, before.updated);
+                final hooks = await webhooksOf(child);
+                if (asks) {
+                  expect(hooks.map(ownerOf), [owner.id]);
+                  expect(await sharing.listLinkShares(child), isEmpty);
+                } else if (cleansUp) {
+                  // v1 cannot ask: the server's defaults apply.
+                  expect(hooks, isEmpty);
+                  expect(await sharing.listLinkShares(child), hasLength(1));
+                } else {
+                  expect(hooks.map(ownerOf), [member.id]);
+                  expect(await sharing.listLinkShares(child), hasLength(1));
+                }
+              });
+
+              test(
+                'from 2.9 on v2 the defaults delete their webhook and keep '
+                'their link',
+                skip: asks ? null : 'asked only from 2.9 on v2',
+                () async {
+                  final (parent: _, :child, :elsewhere, :task) = await seed(
+                    'Defaults',
+                  );
+                  await settled(task);
+
+                  await paced(
+                    () => projects.move(
+                      child,
+                      position: 1000,
+                      parentProjectId: elsewhere,
+                      accessLoss: const AccessLossCleanup(),
+                    ),
+                  );
+
+                  expect(await webhooksOf(child), isEmpty);
+                  expect(await sharing.listLinkShares(child), hasLength(1));
+                  expect((await taskReads.read(task)).assignees, isEmpty);
+                },
+              );
+
+              test('a move that costs only an assignment is never asked '
+                  'about; from 2.9 it removes it', () async {
+                final (parent: _, :child, :elsewhere, :task) = await seed(
+                  'Unasked',
+                  memberData: false,
+                );
+                final before = await settled(task);
+
+                await paced(
+                  () => projects.move(
+                    child,
+                    position: 1000,
+                    parentProjectId: elsewhere,
+                  ),
+                );
+
+                expect(
+                  (await projectReads.read(child)).parentProjectId,
+                  elsewhere,
+                );
+                final after = await taskReads.read(task);
+                expect(assigneeIds(after), cleansUp ? isEmpty : [member.id]);
+                expect(after.updated, before.updated);
+              });
+
+              test('an edit with a new parent asks alike and changes nothing; '
+                  'with the choice the server applies all of it', () async {
+                final (:parent, :child, :elsewhere, task: _) = await seed(
+                  'Edit',
+                );
+                final before = await projectReads.read(child);
+                final title = 'Edited $suffix';
+                Matcher asksAboutOneOfEach() => throwsA(
+                  isA<AccessLossNeedsConfirmation>()
+                      .having((f) => f.webhooks, 'webhooks', 1)
+                      .having((f) => f.linkShares, 'linkShares', 1),
+                );
+                // With a description the write reads the project first.
+                Future<Project> editAll([AccessLossCleanup? accessLoss]) =>
+                    projects.update(
+                      child,
+                      ProjectChanges(
+                        title: title,
+                        description: '<p>Edited</p>',
+                        parentProjectId: elsewhere,
+                      ),
+                      rebaseDescription: (current) => '$current<p>Edited</p>',
+                      accessLoss: accessLoss,
+                    );
+
+                if (asks) {
+                  await expectLater(
+                    projects.update(
+                      child,
+                      ProjectChanges(title: title, parentProjectId: elsewhere),
+                    ),
+                    asksAboutOneOfEach(),
+                  );
+                  await expectLater(editAll(), asksAboutOneOfEach());
+                  final unchanged = await projectReads.read(child);
+                  expect(unchanged.title, before.title);
+                  expect(unchanged.description, before.description);
+                  expect(unchanged.parentProjectId, parent);
+                  expect(await webhooksOf(child), hasLength(1));
+                }
+                await paced(
+                  () => editAll(asks ? const AccessLossCleanup() : null),
+                );
+
+                final edited = await projectReads.read(child);
+                expect(edited.title, title);
+                expect(edited.description, '<p>Edited</p>');
+                expect(edited.parentProjectId, elsewhere);
+                expect(
+                  await webhooksOf(child),
+                  cleansUp ? isEmpty : hasLength(1),
+                );
+                expect(await sharing.listLinkShares(child), hasLength(1));
+              });
+
+              test(
+                'a server whose version the app cannot read is asked; '
+                'before 2.9 its refusal of the question sends the move '
+                'without it',
+                skip: apiVersion == ApiVersion.v2
+                    ? null
+                    : 'v1 cannot carry the question',
+                () async {
+                  final unread = ServerInfo(
+                    version: null,
+                    rawVersion: 'unreadable',
+                    maxItemsPerPage: connection.info.maxItemsPerPage,
+                  );
+                  final apiVersions = {ApiVersion.v1, ApiVersion.v2};
+                  final over = ServerConnection(
+                    rootUri: connection.rootUri,
+                    apiVersions: apiVersions,
+                    info: unread,
+                    capabilities: ServerCapabilities.derive(
+                      info: unread,
+                      apiVersions: apiVersions,
+                    ),
+                  );
+                  final unknown = RetryingProjectsWrites(
+                    createWriteClient(
+                      dio: authenticated(owner, over),
+                      connection: over,
+                    ).projects,
+                  );
+                  final (:parent, :child, :elsewhere, :task) = await seed(
+                    'Unread',
+                  );
+                  await settled(task);
+
+                  if (cleansUp) {
+                    await expectLater(
+                      unknown.move(
+                        child,
+                        position: 1000,
+                        parentProjectId: elsewhere,
+                      ),
+                      throwsA(isA<AccessLossNeedsConfirmation>()),
+                    );
+                    expect(
+                      (await projectReads.read(child)).parentProjectId,
+                      parent,
+                    );
+                  } else {
+                    await paced(
+                      () => unknown.move(
+                        child,
+                        position: 1000,
+                        parentProjectId: elsewhere,
+                      ),
+                    );
+                    expect(
+                      (await projectReads.read(child)).parentProjectId,
+                      elsewhere,
+                    );
+                    expect(assigneeIds(await taskReads.read(task)), [
+                      member.id,
+                    ]);
+                  }
+                },
+              );
+            });
           });
         }
       });

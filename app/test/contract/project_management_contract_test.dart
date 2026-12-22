@@ -112,6 +112,7 @@ void main() {
               authenticated,
               only,
             ).currentUserWithSettings,
+            serverVersion: only.info.version,
           );
 
           setUpAll(() async {
@@ -136,6 +137,7 @@ void main() {
               writes,
               readProject: reads.projects.read,
               readTask: reads.tasks.read,
+              serverVersion: only.info.version,
             );
             addTearDown(projects.dispose);
             views = LocalProjectViewRepository(
@@ -396,6 +398,135 @@ void main() {
               );
             },
           );
+
+          test('a move to another parent that costs a colleague access is '
+              'asked about from 2.9 on v2; the next sync of this device and '
+              "of another one drops the colleague's assignment as the server "
+              'did', () async {
+            final cleansUp = connection.info.version!.isAtLeast(2, 9);
+            final asks = cleansUp && apiVersion == ApiVersion.v2;
+            final colleague = await registerAndLogin(dio, connection);
+            final shared = await projects.createProject(
+              NewProject(title: 'Shared $name', parentProjectId: rootId),
+            );
+            await _pace();
+            final handed = await projects.createProject(
+              NewProject(title: 'Handed over $name', parentProjectId: shared),
+            );
+            await _pace();
+            final private = await projects.createProject(
+              NewProject(title: 'Private $name', parentProjectId: rootId),
+            );
+            await _pace();
+            await createProjectSharingPort(
+              dio: authenticated,
+              connection: only,
+            ).addUser(shared, colleague.username, Permission.admin);
+            await _pace();
+            final taskId = await seeder.create('/projects/$handed/tasks', {
+              'title': 'Assigned',
+            });
+            await _pace();
+            await seeder.post('/tasks/$taskId/assignees', {
+              'user_id': colleague.id,
+            });
+            await _pace();
+            await createProjectSharingPort(
+              dio: createAuthenticatedDio(
+                base: dio,
+                connection: only,
+                tokens: StaticJwt(colleague.jwt),
+              ),
+              connection: only,
+            ).createLinkShare(
+              handed,
+              const NewLinkShare(permission: Permission.read),
+            );
+            await _pace();
+            await Seeder(dio, connection, colleague).post(
+              '/projects/$handed/webhooks',
+              {
+                'target_url': 'https://example.com/hook',
+                'events': ['task.comment.deleted'],
+              },
+            );
+
+            // The server bumps the task after the assignment on its own;
+            // once two reads agree and the next second has begun, a sync
+            // stores what a later bump would change.
+            var settled = await reads.tasks.read(taskId);
+            while (true) {
+              await Future<void>.delayed(const Duration(milliseconds: 600));
+              final again = await reads.tasks.read(taskId);
+              if (again.updated == settled.updated) break;
+              settled = again;
+            }
+            await Future<void>.delayed(const Duration(milliseconds: 1100));
+            final other = testDatabase();
+            final otherEngine = engineOn(other);
+            addTearDown(otherEngine.dispose);
+            await otherEngine.ensureInitialSync();
+            await engine.refresh();
+            Iterable<int> assignees(Task? task) =>
+                task!.assignees.map((user) => user.id);
+            for (final device in [db, other]) {
+              final stored = await device.tasksDao.find(taskId);
+              expect(assignees(stored), [colleague.id]);
+              expect(stored!.updated, settled.updated);
+            }
+            Future<String?> pendingWholePull() async => (await db.syncStateDao
+                .readAll())[SyncStateKeys.pendingWholePull];
+
+            if (asks) {
+              await expectLater(
+                projects.moveProject(
+                  handed,
+                  position: 65536,
+                  parentProjectId: private,
+                ),
+                throwsA(
+                  isA<AccessLossNeedsConfirmation>()
+                      .having((e) => e.webhooks, 'webhooks', 1)
+                      .having((e) => e.linkShares, 'linkShares', 1),
+                ),
+              );
+              expect((await local(handed)).parentProjectId, shared);
+              expect(await pendingWholePull(), isNull);
+              await _pace();
+            }
+            await projects.moveProject(
+              handed,
+              position: 65536,
+              parentProjectId: private,
+              accessLoss: asks ? const AccessLossCleanup() : null,
+            );
+
+            expect((await local(handed)).parentProjectId, private);
+            expect(await pendingWholePull(), cleansUp ? '$handed' : isNull);
+            if (asks) {
+              final hooks = await seeder.get('/projects/$handed/webhooks');
+              expect(hooks['items'], isEmpty);
+              final links = await seeder.get('/projects/$handed/shares');
+              expect(links['items'], hasLength(1));
+            }
+            await _pace();
+            final onServer = await reads.tasks.read(taskId);
+            expect(assignees(onServer), cleansUp ? isEmpty : [colleague.id]);
+            expect(onServer.updated, settled.updated);
+
+            await engine.refresh();
+            await otherEngine.refresh();
+
+            for (final device in [db, other]) {
+              final stored = await device.tasksDao.find(taskId);
+              expect(assignees(stored), assignees(onServer));
+              expect(
+                (await device.projectsDao.loadProject(handed))!.parentProjectId,
+                private,
+              );
+            }
+            expect(await pendingWholePull(), isNull);
+          });
 
           test('a delete purges the whole subtree with its tasks', () async {
             await seeder.create('/projects/$shedId/tasks', {'title': 'Rake'});

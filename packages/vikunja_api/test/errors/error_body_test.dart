@@ -62,4 +62,29 @@ void main() {
       );
     }
   });
+
+  test('i18n_params: the values by name, a number as its text; absent or '
+      'not an object is null', () {
+    expect(_captured('write/v2_project_move_asking_2.9.1').i18nParams, {
+      'link_shares': '1',
+      'webhooks': '1',
+    });
+    expect(
+      ErrorBody.tryParse({
+        'code': 3022,
+        'i18n_params': {'webhooks': 2, 'link_shares': 0.0, 'other': null},
+      })!.i18nParams,
+      {'webhooks': '2', 'link_shares': '0.0'},
+    );
+    for (final json in [
+      {'code': 3022},
+      {'code': 3022, 'i18n_params': 'webhooks: 1'},
+      {
+        'code': 3022,
+        'i18n_params': [1, 1],
+      },
+    ]) {
+      expect(ErrorBody.tryParse(json)!.i18nParams, isNull, reason: '$json');
+    }
+  });
 }

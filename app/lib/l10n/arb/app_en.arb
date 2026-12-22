@@ -955,6 +955,58 @@
     }
   },
   "projectMoveFailed": "The project couldn't be moved.",
+  "projectMoveAccessLossTitle": "Move “{project}”?",
+  "@projectMoveAccessLossTitle": {
+    "description": "Title of the question before a project moves under another parent, shown when people who lose access through the move own webhooks or created share links in what moves (Vikunja 2.9 and later). project is the moved project's title, for example Garden.",
+    "placeholders": {
+      "project": {
+        "type": "String",
+        "example": "Garden"
+      }
+    }
+  },
+  "projectMoveAccessLossBody": "Some people lose access to this project or the projects under it through this move.",
+  "@projectMoveAccessLossBody": {
+    "description": "First line of the question before moving a project under another parent. Followed by the list of what the server also deletes in the projects they can no longer reach (shareCleanupOthersIntro with its assignments and subscriptions items), then the choices about their webhooks and share links."
+  },
+  "projectMoveAccessLossDeleteWebhooks": "Delete their webhooks",
+  "@projectMoveAccessLossDeleteWebhooks": {
+    "description": "Checkbox in the question before moving a project under another parent, checked at first: the server deletes the webhooks of the people who lose access, in the projects they lose. Its name does not change when checked or unchecked."
+  },
+  "projectMoveAccessLossWebhookCount": "{count, plural, one{{count} webhook} other{{count} webhooks}}",
+  "@projectMoveAccessLossWebhookCount": {
+    "description": "Under Delete their webhooks in the move question: how many webhooks of the people who lose access the move affects. count is the number, for example 2.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "projectMoveAccessLossKeptWebhooks": "If kept, they become yours. Where you can't edit the project after the move, they are turned off. Your own are deleted if you lose access.",
+  "@projectMoveAccessLossKeptWebhooks": {
+    "description": "Under Delete their webhooks in the move question: what happens when the checkbox is unchecked. The server makes the person moving the project the webhooks' owner, turns the webhooks off in projects that person can no longer edit after the move, and always deletes that person's own webhooks in projects they lose access to."
+  },
+  "projectMoveAccessLossRevokeLinks": "Delete the share links they created",
+  "@projectMoveAccessLossRevokeLinks": {
+    "description": "Checkbox in the question before moving a project under another parent, unchecked at first: the server deletes the share links that the people who lose access created in the projects they lose. Its name does not change when checked or unchecked."
+  },
+  "projectMoveAccessLossLinkCount": "{count, plural, one{{count} share link} other{{count} share links}}",
+  "@projectMoveAccessLossLinkCount": {
+    "description": "Under Delete the share links they created in the move question: how many share links the move affects. count is the number, for example 1.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "projectMoveAccessLossKeptLinks": "If kept, they keep working.",
+  "@projectMoveAccessLossKeptLinks": {
+    "description": "Under Delete the share links they created in the move question: what happens when the checkbox is unchecked."
+  },
+  "projectMoveAccessLossConfirm": "Move",
+  "@projectMoveAccessLossConfirm": {
+    "description": "Confirm button of the question before moving a project under another parent. It moves the project with the choices checked; Cancel changes nothing."
+  },
   "projectUnknownTitle": "Project",
   "@projectUnknownTitle": {
     "description": "App bar title while the project of a task list is not in the local project list."

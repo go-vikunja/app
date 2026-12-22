@@ -256,6 +256,10 @@ const overlayInventory = <String, OverlayCoverage>{
     'opened at 200 % in '
     'test/app/accessibility_smoke_test.dart',
   ),
+  'features/projects/presentation/project_move_access_loss.dart '
+      'confirmMoveAccessLoss showAdaptiveDialog': Swept(
+    'move access-loss dialog',
+  ),
   'features/projects/presentation/project_tasks_screen.dart '
       '_ProjectTasksScreenState.build PopupMenuButton': Exempt(
     '$_menuOfTextItems; opened at 200 % in '

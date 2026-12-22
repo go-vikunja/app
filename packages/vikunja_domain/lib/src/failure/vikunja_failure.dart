@@ -248,6 +248,23 @@ final class FileTooLarge extends DomainError {
   String toString() => 'FileTooLarge(code: $code)';
 }
 
+/// A move to another parent that was asked first (409 code 3022): people
+/// who lose access through it own webhooks or created share links in what
+/// moves. The server changed nothing. A count is null when the answer
+/// named none the app could read.
+final class AccessLossNeedsConfirmation extends DomainError {
+  const new({this.webhooks, this.linkShares, super.message})
+    : super(409, code: 3022);
+
+  final int? webhooks;
+  final int? linkShares;
+
+  @override
+  String toString() =>
+      'AccessLossNeedsConfirmation(webhooks: $webhooks, '
+      'linkShares: $linkShares)';
+}
+
 /// The description was changed on the server since a queued edit started
 /// from it, so sending the edit would overwrite that change. Raised by the
 /// client before the write; the server has no preconditions.

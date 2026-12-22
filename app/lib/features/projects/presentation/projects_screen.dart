@@ -33,6 +33,7 @@ import 'package:vikunja_mobile/features/projects/application/project_moves.dart'
 import 'package:vikunja_mobile/features/projects/application/project_tree.dart';
 import 'package:vikunja_mobile/features/projects/application/projects_provider.dart';
 import 'package:vikunja_mobile/features/projects/presentation/manage/new_project_sheet.dart';
+import 'package:vikunja_mobile/features/projects/presentation/project_move_access_loss.dart';
 import 'package:vikunja_mobile/features/projects/presentation/project_move_failure.dart';
 import 'package:vikunja_mobile/features/projects/presentation/project_row.dart';
 import 'package:vikunja_mobile/features/projects/presentation/reorder_slot.dart';
@@ -411,6 +412,8 @@ class _SectionsState extends ConsumerState<_Sections> {
 
   /// Sends one move at a time, showing it at once, faded until the server
   /// took it, then announcing [moved]; the subprojects of [expand] show. A
+  /// move the server asks about first (`sendAskingAboutAccessLoss`) waits
+  /// for the answer, and Cancel puts the project back without a word. A
   /// failure puts the project back and says why.
   Future<void> _send(
     MoveProject move, {
@@ -426,19 +429,32 @@ class _SectionsState extends ConsumerState<_Sections> {
       return;
     }
     final messenger = ScaffoldMessenger.of(context);
-    final parentChanged =
-        move.parentProjectId !=
-        _moves.projectOf(move.projectId)?.parentProjectId;
-    final projectsBefore = widget.projects;
+    final project = _moves.projectOf(move.projectId);
+    final parentChanged = move.parentProjectId != project?.parentProjectId;
+    var projectsBefore = widget.projects;
     if (expand != null) widget.onExpand(expand);
     setState(() => _sending = move);
     try {
-      await repository.moveProject(
-        move.projectId,
-        position: move.position,
-        parentProjectId: move.parentProjectId,
+      final sent = await sendAskingAboutAccessLoss(
+        context,
+        project: project?.displayTitle(l10n) ?? l10n.projectUnknownTitle,
+        send: (accessLoss) {
+          // A sync during the question must not drop the faded move before
+          // the answer is stored.
+          projectsBefore = widget.projects;
+          return repository.moveProject(
+            move.projectId,
+            position: move.position,
+            parentProjectId: move.parentProjectId,
+            accessLoss: accessLoss,
+          );
+        },
       );
       if (!mounted) return;
+      if (!sent) {
+        setState(() => _sending = null);
+        return;
+      }
       unawaited(HapticFeedback.selectionClick());
       announce(context, moved);
       if (identical(widget.projects, projectsBefore)) {

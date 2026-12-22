@@ -48,6 +48,7 @@ const Set<Capability> _v2Only = {
   Capability.byIndexRedirect,
   Capability.userSettingsMergePatch,
   Capability.trash,
+  Capability.askBeforeAccessLoss,
   Capability.timeTracking,
   Capability.adminPanel,
   Capability.auditLogs,
@@ -126,7 +127,8 @@ void main() {
       });
     });
 
-    test('2.8.0 with v2 has every versioned capability', () {
+    test('2.8.0 with v2 has every versioned capability but the question '
+        'before a move', () {
       final capabilities = ServerCapabilities.derive(
         info: _info('v2.8.0'),
         apiVersions: _both,
@@ -144,6 +146,30 @@ void main() {
         Capability.byIndexRedirect,
         Capability.userSettingsMergePatch,
         Capability.trash,
+        Capability.remindersToSubscribers,
+        Capability.accountLockout,
+      });
+    });
+
+    test('2.9.1 with v2 has every versioned capability', () {
+      final capabilities = ServerCapabilities.derive(
+        info: _info('v2.9.1'),
+        apiVersions: _both,
+      );
+      expect(capabilities.tier, SupportTier.full);
+      expect(capabilities.all, {
+        ..._instanceFlags,
+        Capability.apiV2,
+        Capability.sessionRefresh,
+        Capability.oauthPkce,
+        Capability.websocket,
+        Capability.bulkCreateTasks,
+        Capability.pendingEmail,
+        Capability.subscriptionOptOuts,
+        Capability.byIndexRedirect,
+        Capability.userSettingsMergePatch,
+        Capability.trash,
+        Capability.askBeforeAccessLoss,
         Capability.remindersToSubscribers,
         Capability.accountLockout,
       });
@@ -175,7 +201,7 @@ void main() {
       'user_invites',
     };
 
-    for (final version in ['v2.4.0', 'v2.7.0', 'v2.8.0', 'dev']) {
+    for (final version in ['v2.4.0', 'v2.7.0', 'v2.8.0', 'v2.9.1', 'dev']) {
       test('are absent on $version when /api/v2 is unreachable', () {
         final capabilities = ServerCapabilities.derive(
           info: _info(version, proFeatures: licensed),
@@ -338,6 +364,67 @@ void main() {
         apiVersions: _v1,
       );
       expect(capabilities.has(Capability.subscriptionOptOuts), isFalse);
+    });
+  });
+
+  group('asking before a move costs people access', () {
+    for (final version in [
+      'v2.9.0',
+      'v2.9.1',
+      'v2.9.0-3-gabc1234',
+      'v3.0.0',
+      'dev',
+    ]) {
+      test('$version with v2 has it', () {
+        final capabilities = ServerCapabilities.derive(
+          info: _info(version),
+          apiVersions: _both,
+        );
+        expect(capabilities.has(Capability.askBeforeAccessLoss), isTrue);
+      });
+    }
+
+    for (final version in [
+      'v2.4.0',
+      'v2.5.0',
+      'v2.6.0',
+      'v2.7.1',
+      'v2.8.0',
+      'v2.8.9-1-g0123abc',
+    ]) {
+      test('$version with v2 has none', () {
+        final capabilities = ServerCapabilities.derive(
+          info: _info(version),
+          apiVersions: _both,
+        );
+        expect(capabilities.has(Capability.askBeforeAccessLoss), isFalse);
+      });
+    }
+
+    test('without v2 none has it, 2.9.1 included: v1 cannot carry the '
+        'question', () {
+      for (final version in ['v2.9.1', 'dev', 'banana']) {
+        final capabilities = ServerCapabilities.derive(
+          info: _info(version),
+          apiVersions: _v1,
+        );
+        expect(
+          capabilities.has(Capability.askBeforeAccessLoss),
+          isFalse,
+          reason: version,
+        );
+      }
+    });
+
+    test('an unknown version with v2 has it: the app asks, and a refusal '
+        'sends the move without the question', () {
+      for (final info in [_info('banana'), const ServerInfo(version: null)]) {
+        final capabilities = ServerCapabilities.derive(
+          info: info,
+          apiVersions: _both,
+        );
+        expect(capabilities.has(Capability.askBeforeAccessLoss), isTrue);
+      }
     });
   });
 
