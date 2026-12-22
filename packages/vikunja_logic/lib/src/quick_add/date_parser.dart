@@ -221,10 +221,10 @@ int _pastAssignees(String text, int from, _Assignees assignees) {
 /// Whether only whitespace and assignee tokens follow [from] in [text].
 /// QA-20: labels, the project and the priority are removed before the date
 /// is read and leave their spaces behind, and assignees stay in the text
-/// until they are resolved; the web's boundary then drops `Pay rent 5th
-/// *bills` and `Arzt 17.12. @anna`. Any other word after the date, also
-/// the app's stand-in for an unmatched project (QA-15), still keeps it
-/// text.
+/// until they are resolved; the web's boundary then drops `Arzt 17.12.
+/// @anna` and, before 2.9, `Pay rent 5th *bills`. Any other word after
+/// the date, also the app's stand-in for an unmatched project (QA-15),
+/// still keeps it text.
 bool _endsText(String text, int from, _Assignees assignees) {
   var at = _spaces.matchAsPrefix(text, from)!.end;
   while (at < text.length) {
@@ -658,7 +658,7 @@ final _nonSpace = RegExp(r'\S');
 final _punctuationAtLineStart = RegExp('$punctuationClass+(?!\\S)\\s*');
 
 /// [end], or past the punctuation and the whitespace after it, for a
-/// phrase that starts the line and ends at [end]. QA-19: `Mon: standup`
+/// phrase that starts the line and ends at [end]. QA-19: `Today: standup`
 /// is `standup`, where the web leaves `: standup`; a letter right after
 /// the punctuation keeps it (`Today.com launch`).
 int endAtLineStart(String text, int end) =>

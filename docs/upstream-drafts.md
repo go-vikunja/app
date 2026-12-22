@@ -7,7 +7,7 @@ What the app needs from Vikunja's own projects, in one file: what the published 
 3. Then what shows stale or wrong data.
 4. Then smaller errors and conveniences, and last what is optional.
 
-Some gaps of the app can only be closed in Vikunja's server; the decision log marks them *Server:* in each topic's Limits, and the app works around them as far as a client can. Drafts 2 to 22 are written for Vikunja's maintainers; a gap that needs a private report to security@vikunja.io is not drafted here. Each names the decision-log topic it relates to, such as [Sessions](decisions.md#sessions). They are in the app's voice ("we" is the app's side) and cite the server's source at v2.8.0; line numbers refer to that tag unless a draft says otherwise. No draft has an upstream issue of its own; the related ones are linked in its text. Before a draft is sent, its claims are checked against the newest release and `main`, and a reproduction it contains is run against a fresh instance. The drafts were last checked against v2.8.0 and `main` at f3ee48064, not yet against 2.9.1, now the newest release: none of the gaps was fixed there, and where a file or line moved, the draft says so.
+Some gaps of the app can only be closed in Vikunja's server; the decision log marks them *Server:* in each topic's Limits, and the app works around them as far as a client can. Drafts 2 to 22 are written for Vikunja's maintainers; a gap that needs a private report to security@vikunja.io is not drafted here. Each names the decision-log topic it relates to, such as [Sessions](decisions.md#sessions). They are in the app's voice ("we" is the app's side) and cite the server's source at v2.8.0; line numbers refer to that tag unless a draft says otherwise. No draft has an upstream issue of its own; the related ones are linked in its text. Before a draft is sent, its claims are checked against the newest release and `main`, and a reproduction it contains is run against a fresh instance. The drafts were last checked against the source of v2.9.1, which fixes part of [SQLite write locks](#sqlite-write-locks) and [Missing updated bumps](#missing-updated-bumps) and builds the v2 read ETags from the response body; each draft this touches says so. Where a file or line moved, the draft says so.
 
 | # | Draft | Goes to | Why it ranks here |
 |---|---|---|---|
@@ -15,12 +15,12 @@ Some gaps of the app can only be closed in Vikunja's server; the decision log ma
 | 2 | [Refresh token grace period](#refresh-token-grace-period) | a public issue | Mobile sessions end for good when one response is lost; also a 500 on SQLite. |
 | 3 | [OAuth session lifetime](#oauth-session-lifetime) | a public issue | Users are signed out after a few days away, and the app cannot warn them. |
 | 4 | [Idempotency keys](#idempotency-keys) | a public issue | A create whose answer was lost cannot be retried without a duplicate or a lost change. |
-| 5 | [SQLite write locks](#sqlite-write-locks) | a public issue | Retryable lock errors arrive as plain 500s, even from a client that sends one request at a time. |
+| 5 | [SQLite write locks](#sqlite-write-locks) | a public issue | Retryable lock errors arrive as plain 500s; since 2.9 mainly for uploads, trash restores and token refreshes. |
 | 6 | [Conditional writes: #3392](#conditional-writes-3392) | a comment on the open issue | A queued edit overwrites a newer web edit. |
 | 7 | [Comment writes and the export status](#comment-writes-and-the-export-status) | a public issue | A database error becomes 4015, so a queued comment edit is dropped without notice. |
 | 8 | [Dangling cover attachment](#dangling-cover-attachment) | a public issue | A task becomes uneditable after its cover attachment is deleted. |
 | 9 | [Kanban bucket delete and update](#kanban-bucket-delete-and-update) | a public issue | Deleting the leftmost bucket can strand its tasks; a bucket update resets omitted fields. |
-| 10 | [Missing updated bumps](#missing-updated-bumps) | a public issue | The delta sync and the ETag miss several kinds of change. |
+| 10 | [Missing updated bumps](#missing-updated-bumps) | a public issue | The delta sync misses several kinds of change. |
 | 11 | [Removed tasks](#removed-tasks) | a public issue | A deleted task stays on the device until a project-by-project count finds it. |
 | 12 | [Date filter bounds on SQLite](#date-filter-bounds-on-sqlite) | a public issue | Filters and the incremental sync lose a task whose date equals the bound. |
 | 13 | [Push](#push) | a public issue | The phone learns of changes only at the next poll, 30 minutes or more later. |
@@ -308,6 +308,8 @@ With this in place, a client can resend any create or Done with the same key unt
 
 On SQLite, the default `database.type`, a write request that overlaps another write fails at once with a generic 500. The server log shows `database is locked`. In the common case the 5 s busy timeout does not help, and the other writer is often the server's own async listener. A client cannot tell this retryable failure from a real server error. #2379 (closed) reported the Quick Add case. This ticket covers the general case and what it means for API clients.
 
+**Since 2.9:** the common case is fixed. The generic create, update and delete handlers, PATCH included, take the write lock before they read (42559204e), so they wait up to the busy timeout instead of failing at once. The listener that bumped `updated` after the commit is gone (b515e102b), and a `Begin` that times out fails only its own request (392839033). Left at v2.9.1: handlers that open their own `db.NewSession` still begin deferred, among them attachment uploads, restoring or purging a task in the trash and the session refresh, and every lock error still answers a plain 500.
+
 ### Current behavior (v2.8.0)
 
 - **No immediate transactions.** The SQLite DSN is `path + "?_busy_timeout=5000&_journal_mode=WAL"` ([db.go#L459](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/db/db.go#L459), ephemeral: [#L425](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/db/db.go#L425)), so the driver uses its default deferred `BEGIN`. `db.NewSession()` opens such a transaction for writes ([db.go#L613-L619](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/db/db.go#L613-L619)).
@@ -340,10 +342,10 @@ This is how it affects an offline-first mobile client that queues edits and repl
 
 The smallest backward-compatible change:
 
-1. Add `_txlock=immediate` to both SQLite DSNs ([db.go#L425](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/db/db.go#L425), [#L459](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/db/db.go#L459)). Writers then wait for the lock up to the busy timeout instead of failing.
+1. Shipped in 2.9 for the generic create, update and delete; what is left is to open the other writing handlers with `db.NewWriteSession` too. As first proposed: add `_txlock=immediate` to both SQLite DSNs ([db.go#L425](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/db/db.go#L425), [#L459](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/db/db.go#L459)). Writers then wait for the lock up to the busy timeout instead of failing.
    - The generic read handlers already use `NewReadSession` without a transaction ([handler/core.go#L72, #L112](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/web/handler/core.go#L72)), so the 2.2.0 concern that this serializes reads is much smaller now. Read paths that still open a transaction, such as CalDAV authentication ([caldav/auth.go#L56](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/routes/caldav/auth.go#L56)), would wait behind writers and could move to `NewReadSession`.
    - A path that opens a second transaction while its first is still open then always waits on itself until the timeout. Today that works as long as the outer transaction has not written. Nested `NewSession` calls need a check first; #2336 already removed one from CalDAV authentication.
-2. Do not stop the process when `Begin` times out ([db.go#L617](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/db/db.go#L617)). Let the request fail with the answer from point 3.
+2. Shipped in 2.9, except for the answer from point 3: do not stop the process when `Begin` times out ([db.go#L617](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/db/db.go#L617)). Let the request fail with the answer from point 3.
 3. Map `SQLITE_BUSY` and `SQLITE_LOCKED`, extended codes included, to 503 with `Retry-After: 1` and a new error code meaning "the database is busy, nothing was saved". Do this in both the v1 error handler and the v2 `huma.NewError` chokepoint.
    - There is precedent: 4037 `ErrDecodeBusy` (`pkg/modules/imageutils/errors.go:52-66`) already answers 503, and the rate limiter already sends `Retry-After`, which CORS exposes ([routes.go#L268](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/routes/routes.go#L268)).
    - The refresh does not depend on point 1: its own issue makes the rotating write the first statement, so the loser of a refresh race already waits under the busy timeout.
@@ -374,7 +376,7 @@ The smallest backward-compatible change:
 The comment adds what the issue lacks: the source at v2.8.0, Huma's autopatch already sending `If-Match`, the other resources whose reads send an ETag (a project read sends none on purpose, so projects are left out), and a way for clients to detect support.
 
 ````markdown
-Adding the view of an offline-first mobile client, and what the source shows at v2.8.0 (`main` behaves the same).
+Adding the view of an offline-first mobile client, and what the source shows at v2.8.0. v2.9.1 behaves the same, with three differences: the read ETag is a hash of the response body (603c8028d), comment, assignee, attachment and relation changes bump `updated` inside their own transaction (b515e102b), and SQLite writes take the write lock before they read (42559204e).
 
 **Current behavior**
 - `GET /tasks/{task}` and the by-index read take `conditional.Params` and send `ETag: "<updated UnixNano>-<max permission>"` (`pkg/routes/api/v2/tasks.go:131-153` and `:163-196`, `pkg/routes/api/v2/types.go:88-102`).
@@ -392,19 +394,19 @@ A mobile app queues edits while offline and sends them later. Without a precondi
 
 **Smallest change we'd suggest**
 1. Add `conditional.Params` to the PUT of tasks. If possible, do the same for the other resources whose reads already send an ETag: labels, task comments, project views, saved filters, teams, bot users and time entries. Autopatch then covers PATCH with no further work. DELETE could take the same check.
-2. Check the precondition inside the write transaction, after the row lock (on SQLite, where there is none, the write fails with `SQLITE_BUSY` on a stale snapshot), against the ETag built from the locked row (same format as the read). If it differs, answer 412 with a Vikunja error code.
-3. Send the new ETag on a successful PUT. Autopatch copies the PUT's response headers into the PATCH response (`autopatch.go:450-454`), so PATCH gets it too. A client can then send several queued writes to one task in a row without a read in between, as long as nothing else bumps `updated` after the PUT answered: comment, assignee, attachment and relation changes do, asynchronously ([Missing updated bumps](#missing-updated-bumps)), and a spurious 412 then only costs a read.
+2. Check the precondition inside the write transaction, after the row lock (on SQLite, where there is none, the write holds the write lock from its start since 2.9), against the ETag a plain read would send. Since 2.9 that is a hash of the body, so a read with `expand` or `format` gives another one. If it differs, answer 412 with a Vikunja error code.
+3. Send the new ETag on a successful PUT. Autopatch copies the PUT's response headers into the PATCH response (`autopatch.go:450-454`), so PATCH gets it too. A client can then send several queued writes to one task in a row without a read in between, as long as nothing else bumps `updated` after the PUT answered: up to 2.8, comment, assignee, attachment and relation changes do, asynchronously ([Missing updated bumps](#missing-updated-bumps)), and a spurious 412 then only costs a read.
 4. Requests without `If-Match` keep today's behavior. The one exception is PATCH: autopatch's own `If-Match` would turn its GET-to-PUT race into a 412 instead of a silent revert.
 5. Let clients detect support, for example with a flag in `/info` such as `conditional_writes: true`. The `If-Match` parameter on the PUT in the OpenAPI document would also show it.
 
-This only helps if the ETag changes whenever a read would return something different. We'll raise that part separately.
+This only helps if the ETag changes whenever a read would return something different. Since 2.9 it does.
 
 **Alternatives**
 - A version counter column, increased on every write and used as the ETag. It does not depend on the precision of `updated`.
 - `If-Unmodified-Since` on `updated`. HTTP dates have one-second precision, so it is coarser, and `If-Match` is preferable.
 ````
 
-The part raised separately is [Missing updated bumps](#missing-updated-bumps).
+What `updated` itself still misses is in [Missing updated bumps](#missing-updated-bumps).
 
 ## Comment writes and the export status
 
@@ -454,7 +456,7 @@ if err != nil {
 
 ## Impact on clients
 
-An offline-first mobile client queues comment edits and deletes and sends them later. On a small SQLite instance, overlapping writes can make the statement fail with `database is locked`. `404` with `4015` is a final answer, so the client acts on it:
+An offline-first mobile client queues comment edits and deletes and sends them later. Up to 2.8, overlapping writes on a small SQLite instance can make the statement fail with `database is locked`; since 2.9 the lock is taken before it, which leaves other database errors, such as a deadlock or a lost connection. `404` with `4015` is a final answer, so the client acts on it:
 
 - **Queued edit:** the client concludes the comment was deleted elsewhere and drops the change. The user's edit is lost without any notice, and the server keeps the old text.
 - **Queued delete:** "does not exist" means "already done", so the client removes the comment locally. It comes back on the next sync.
@@ -497,7 +499,7 @@ The same happens with `POST /api/v1/tasks/T` when the client sends the task back
 
 ## Current behavior (references at v2.8.0)
 
-- `pkg/models/task_attachment.go:586-626` (`TaskAttachment.Delete`) deletes the attachment row (597-602) and the file. It never touches `tasks.cover_image_attachment_id`, and it bumps the task's `updated` only through an asynchronous event, not at all when the file is already gone (607-609). The web UI's delete (`frontend/src/components/tasks/partials/Attachments.vue`, `deleteAttachment`) does not clear the cover either.
+- `pkg/models/task_attachment.go:586-626` (`TaskAttachment.Delete`) deletes the attachment row (597-602) and the file. It never touches `tasks.cover_image_attachment_id`. Up to 2.8 it bumps the task's `updated` only through an asynchronous event, not at all when the file is already gone (607-609); since 2.9 it always does, in the same transaction (b515e102b). The web UI's delete (`frontend/src/components/tasks/partials/Attachments.vue`, `deleteAttachment`) does not clear the cover either.
 - `pkg/models/tasks.go:1653-1668` rejects any non-zero cover that has no matching `task_attachments` row, even when the request does not change the cover. The error is defined in `pkg/models/error.go:1523-1549` (code 4020, HTTP 400).
 - v1 `POST /tasks/{id}` and v2 `PUT /tasks/{task}` (`pkg/routes/api/v2/tasks.go:275-294`) are full replaces (`Task.Update`, `tasks.go:1390-1392`, `fields == nil`). The v2 PATCH is synthesised by Huma AutoPatch (`pkg/routes/api/v2/huma.go:137-138`) as GET, merge, PUT. So the PUT gets the stored dangling id back, even when the patch only sets the title.
 - A bulk update keeps the stored cover when `fields` does not name it (`tasks.go:1501-1503`), and the same check then refuses it (`updateTasks`, `tasks.go:1796-1821`).
@@ -514,9 +516,9 @@ The same happens with `POST /api/v1/tasks/T` when the client sends the task back
 
 Two small changes, with no change to the API shape:
 
-1. In `TaskAttachment.Delete`, in the same session and right after the row delete (before the early `return nil` for a missing file at lines 607-609), clear the cover if it pointed at this attachment:
+1. In `TaskAttachment.Delete`, in the same session and right after the row delete (up to 2.8, before the early `return nil` for a missing file at lines 607-609), clear the cover if it pointed at this attachment:
    `UPDATE tasks SET cover_image_attachment_id = 0, updated = <now> WHERE id = ? AND cover_image_attachment_id = ?`.
-   Bumping `updated` matters. Clients that sync by `updated`, or revalidate with the v2 ETag (built from `task.Updated`, `pkg/routes/api/v2/tasks.go:152` and `:188`), would otherwise not see the change. If webhooks should see it too, dispatch the usual task-updated event.
+   Since 2.9 the delete bumps `updated` by itself, so only the cover is left to clear. If webhooks should see it too, dispatch the usual task-updated event.
 2. In the update path, validate the cover only when the request changes it: `t.CoverImageAttachmentID != 0 && t.CoverImageAttachmentID != ot.CoverImageAttachmentID`. This also unblocks tasks that are already in this state, and an update that does not touch the cover always works.
 
 Both are backward compatible. (2) only lets through requests that fail today. (1) only adds a side effect to deleting the attachment that is the cover, a delete that today leaves the task broken.
@@ -614,12 +616,14 @@ Steps to reproduce:
 
 **Where:** a public issue. **Decision log:** [Sync](decisions.md#sync), [Outbox](decisions.md#outbox), [Projects](decisions.md#projects), [Descriptions, comments, attachments](decisions.md#descriptions-comments-attachments).
 
-**Title:** Task `updated` (and the v2 task ETag) misses position/bucket moves, reactions, the other side of a relation and access-cleanup assignee removals
+**Title:** Task `updated` misses position/bucket moves, reactions, the other side of a relation and access-cleanup assignee removals
 
 ````markdown
 ### Summary
 
 Clients sync incrementally with `filter=updated > <cursor>` or revalidate `GET /api/v2/tasks/{id}` with `If-None-Match`. Both depend on a task's `updated` changing whenever the data a task read returns changes. In v2.8.0 several writes change that data without touching `updated`. Bumps for sub-entities do happen, but they come asynchronously and at whole-second precision. So a delta sync can miss a change for good, and a conditional read can answer 304 with stale data.
+
+**Since 2.9:** points 5 and 7 are fixed. The changes in point 5 bump the task and its project inside the request's transaction (b515e102b); only a bulk assignee request that just removes people still bumps no task. The v2 read ETag is a hash of the response body (603c8028d), so `If-None-Match` is reliable, while `If-Modified-Since` still compares `updated`. Points 1 to 4 and 6 are unchanged at v2.9.1.
 
 ### Current behavior (all references at v2.8.0)
 
@@ -656,9 +660,9 @@ For an offline-first mobile client that keeps a local copy and syncs deltas:
 
 Small, backward-compatible steps, most valuable first:
 
-1. **Bump `updated` inside the write transaction** for every change that a task read shows. Call `updateTaskLastUpdated` (and `updateProjectLastUpdated` for the CalDAV ctag) directly in the comment, assignee, attachment, relation and reaction write paths, and for both tasks of a relation. In `deleteUserDataInProjects`, bump the affected tasks before the delete, for example `UPDATE tasks SET updated = ? WHERE project_id IN (…) AND id IN (SELECT task_id FROM task_assignees WHERE user_id = ?)`. This form avoids a subquery on `tasks`, which MySQL rejects in an `UPDATE tasks`. Bump those projects too. The async listener is then no longer needed for these events. The API shape does not change.
+1. **Bump `updated` inside the write transaction** for every change that a task read shows. Since 2.9 `touchTaskAndProject` does this for comments, single assignees, attachments and the task a relation request names. What is left: call it for reactions, for bulk assignee removals and for the other task of a relation. In `deleteUserDataInProjects`, bump the affected tasks before the delete, for example `UPDATE tasks SET updated = ? WHERE project_id IN (…) AND id IN (SELECT task_id FROM task_assignees WHERE user_id = ?)`. This form avoids a subquery on `tasks`, which MySQL rejects in an `UPDATE tasks`. Bump those projects too. The API shape does not change.
 2. **A per-view change marker for positions and buckets.** Add a timestamp such as `positions_updated` (name up to you) to `project_views`. Set it in the same transaction on every write to that view's `task_positions` / `task_buckets`: position update, recalculation, bucket move, done-bucket routing and saved-filter view refresh. The project list already embeds each project's views, so a client sees all markers in one call and re-reads only the boards whose marker changed. This also avoids bumping hundreds of tasks when positions are recalculated.
-3. **Derive the ETag from the response.** Hash the serialized body plus the permission so that expands, the format and same-second edits are covered. `If-Modified-Since` can keep using `updated`.
+3. **Derive the ETag from the response.** Shipped in 2.9 (603c8028d). `If-Modified-Since` can keep using `updated`.
 
 **Detection:** add a flag to `/info`, for example `"task_updated_complete": true` and `"view_positions_updated": true`. Clients can then drop their workarounds only on servers that have the fix.
 
@@ -916,12 +920,14 @@ Later steps, each independent of the others:
 
 **Where:** a public issue. **Decision log:** [Notifications and widgets](decisions.md#notifications-and-widgets).
 
-**Title:** Task lists don't carry the caller's subscription, and follow changes leave a task's ETag unchanged
+**Title:** Task lists don't carry the caller's subscription, and follow changes leave a task's `updated` unchanged
 
 ````markdown
 ### Summary
 
 Since 2.8.0, reminders and the overdue mail go only to a task's resolved subscribers. Who follows a task now decides who gets notified. But a client can read a task's subscription only by fetching that one task. No task list carries it, and following or unfollowing changes neither `updated` nor the v2 ETag. A client that syncs many tasks can't keep this state current without one request per task. Even then, a conditional read can return a stale value.
+
+**Since 2.9:** the v2 task ETag is a hash of the response body, the subscription included (603c8028d), so `If-None-Match` no longer returns a stale one. The rest is unchanged at v2.9.1.
 
 ### Current behavior (v2.8.0)
 
@@ -950,7 +956,7 @@ An offline-first mobile app schedules reminders and due-date alerts on the devic
 These are small, additive changes, in order of value:
 
 1. **`expand=subscription` on every task list** on v1 and v2 (`/tasks`, `/projects/{id}/tasks`, view tasks, and v2 bucket tasks). Resolve it per task exactly like the single read, with one call to `GetSubscriptionsForEntitiesAndUser(s, SubscriptionEntityTask, taskIDs, u)`, the same way project lists do. `is_unread` is a direct precedent: caller-scoped, read-only, omitted unless requested ([tasks.go#L150](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/models/tasks.go#L150), [#L896](https://github.com/go-vikunja/vikunja/blob/v2.8.0/pkg/models/tasks.go#L896)). Responses don't change for clients that don't ask.
-2. **Include the resolved subscription in the v2 task ETag.** For example, append the resolved subscription's `id`, or `0` when there is none. Every follow, unfollow or opt-out changes which row resolves, so the ETag changes and a conditional read returns 200 instead of a stale 304. The `If-Modified-Since` check in the same call compares only `updated` and would still answer 304, so it needs the same treatment, or it should be skipped when `If-None-Match` is present, as RFC 9110 asks. Clients treat ETags as opaque, so this changes nothing for them beyond one extra full read.
+2. **Include the resolved subscription in the v2 task ETag.** Shipped in 2.9. What is left: the `If-Modified-Since` check in the same call compares only `updated` and still answers 304, so it needs the same treatment, or it should be skipped when `If-None-Match` is present, as RFC 9110 asks. Clients treat ETags as opaque, so this changes nothing for them beyond one extra full read.
 3. **Make the v2 PUT answer show the stored subscription.** Resolve it after the update the way the single read does, or leave it out of the answer instead of echoing the body.
 
 **Detection:** `subscription` would appear in the `expand` enum of the v2 OpenAPI document. A client can also send `expand=subscription` once: 422 on v2, or 412 on v1, means the server doesn't support it. If you prefer an explicit signal, a boolean in `/info` would work too.
@@ -1042,7 +1048,7 @@ When a link share is deleted, or its project is moved to the trash, its JWT stil
   - **v1 keeps the code.** The handlers wrap the error, and `CreateHTTPErrorHandler` finds it again (`pkg/routes/error_handler.go:109`). The answer is 400 `{"code":13003,...}`.
   - **v2 drops it.** Every v2 handler that needs the caller resolves it through `authFromCtx` (`pkg/routes/api/v2/errors.go:37-48`). That function turns any lookup error into `huma.Error401Unauthorized("invalid or missing authentication")`, a problem+json body without `code`. Database errors get the same treatment, although `GetLinkShareFromClaims` deliberately keeps them apart so they surface as a 500 (`link_sharing.go:104-112`).
 - **Renewing at `POST /user/token`:**
-  - **v1:** reads the share with `LinkSharing.ReadOne` (`pkg/routes/api/v1/login.go:101`, `link_sharing.go:207-221`). A deleted share gets 404 code 3006. From 2.9.0, `ReadOne` also filters on `project_id`, which this handler leaves at 0, so a live share gets 404 code 3006 too. `ReadOne` doesn't check the project, so a share whose project is in the trash gets a fresh token that every other endpoint then refuses.
+  - **v1:** reads the share with `LinkSharing.ReadOne` (`pkg/routes/api/v1/login.go:101`, `link_sharing.go:207-221`). A deleted share gets 404 code 3006. From 2.9.0, `ReadOne` also filters on `project_id`, which this handler leaves at 0, so a live share gets 404 code 3006 too. Up to 2.8, `ReadOne` doesn't check the project, so a share whose project is in the trash gets a fresh token that every other endpoint then refuses.
   - **v2:** `tokenRenew` (`token_meta.go:117-138`) goes through `authFromCtx` and answers a codeless 401.
 - **A trashed project keeps its shares.** `trashProject` (`pkg/models/project_trash.go:49`) leaves them in place, the purge after 30 days removes them (`:201`), and `Restore` (`:420`) makes them work again. Until then the share answers exactly like a deleted one.
 
@@ -1058,7 +1064,7 @@ Today it can't decide reliably:
 - `/token/test` says yes for a share that no longer exists, so the client has to probe a real endpoint such as `GET /user` instead.
 - On v2 that probe gets a 401 without a code. Reverse proxies and access gates (forward auth, SSO gateways) also answer 401, sometimes with a JSON body of their own. A brief database error on the server looks the same. The client either ends a guest's session over a proxy problem, or keeps a dead share around.
 - A project in the trash looks like a deleted share, so a client may end a session that would have worked again after a restore.
-- v1 and v2 renewal answer differently (404 code 3006 against a codeless 401). v1 can also issue a token that no other endpoint accepts.
+- v1 and v2 renewal answer differently (404 code 3006 against a codeless 401). Up to 2.8, v1 can also issue a token that no other endpoint accepts.
 
 ### Proposal
 
@@ -1068,12 +1074,12 @@ On v1 and v2 alike, this gives:
 
 - Every route, including `/token/test` and `POST /user/token`, answers a deleted share's token with 400 code 13003. That is the body v1 already sends elsewhere. It comes from the same mechanism that already answers a revoked user session with 401 code 11 on both versions, so on v2 it is plain JSON like code 11, not problem+json.
 - A database error stays a 500, instead of becoming v2's 401.
-- v1 renewal no longer issues a token for a share whose project is in the trash.
+- v1 renewal no longer issues a token for a share whose project is in the trash, as it does up to 2.8. It should also take the resolved share instead of calling `ReadOne`, which refuses a live share there since 2.9.
 
 For v1 this is backward compatible apart from these answers:
 
 - `/token/test`, `/routes` and `/avatar/:username` now fail for a token that no longer works, which is what `/token/test` is for.
-- Renewal of a deleted share changes from 404 code 3006 to 400 code 13003. Renewal of a share whose project is in the trash changes from 200 to 400 code 13003.
+- Renewal of a deleted share changes from 404 code 3006 to 400 code 13003. Renewal of a share whose project is in the trash changes from 200 (since 2.9, 404 code 3006) to 400 code 13003.
 
 As a safeguard, `authFromCtx` could keep its generic 401 only for a missing echo context and pass every other lookup error through `translateDomainError`. A coded error would then keep its code, and a database error would become a 500.
 
@@ -1093,7 +1099,7 @@ Thanks for looking into this. We're happy to test a branch against a mobile clie
 
 **Where:** a public issue. **Decision log:** [Projects](decisions.md#projects).
 
-**Title:** Team members: make the admin role settable, keep at least one admin, and let member changes update the team's ETag
+**Title:** Team members: make the admin role settable, keep at least one admin, and let member changes update the team's `updated`
 
 ````markdown
 ### Summary
@@ -1103,6 +1109,8 @@ There are three related gaps in team management:
 - A member's role can only be toggled, never set.
 - A team can lose its last admin while other members remain.
 - Adding, removing or promoting members does not change the team's `updated` or its ETag.
+
+**Since 2.9:** the v2 team ETag is a hash of the response body, the members included (603c8028d), so `If-None-Match` sees membership changes. `updated` and `If-Modified-Since` still miss them, and the rest is unchanged at v2.9.1.
 
 Together they make team management unsafe for any client that retries requests or shows data that may be a little old. A smaller, related issue: sending an empty description in a team update does not clear the existing one.
 
@@ -1136,7 +1144,7 @@ These are the smallest changes we see:
 
 1. **An idempotent set.** For example, v2 `PUT /teams/{team}/members/{user}` with `{"admin": true|false}`, returning the member. Setting the value it already has is a 200 no-op. Keep `POST .../admin` as the toggle for existing clients. Clients can detect the new route with a flag in `/info` (for example `team_member_admin_set: true`). An older server does not know the route and rejects it without changing anything, so trying it never flips a role by mistake. For both endpoints, please answer with an error when the user is not in the team, instead of a 200.
 2. **Keep at least one admin.** While other members remain, refuse to demote or remove the last admin (leaving included), with a new error code (for example 6011, "A team with members needs at least one admin"). Demoting or removing yourself stays allowed while another admin remains. Removing the very last member stays covered by 6006.
-3. **Bump the team on membership changes.** When a member is added, removed or has their role changed, also update `teams.updated` in the same transaction. The existing ETag and `If-Modified-Since` handling then work without further changes, and clients need no detection.
+3. **Bump the team on membership changes.** When a member is added, removed or has their role changed, also update `teams.updated` in the same transaction. The existing `If-Modified-Since` handling then works without further changes, as the ETag does since 2.9, and clients need no detection.
 4. **Let `PUT` clear the description.** v2 `PUT /teams/{id}` is documented as replacing the team's fields, so it should write `description` even when it is empty (for example with `MustCols("description")`). `PATCH` goes through GET, merge, PUT and keeps omitted fields. v1 can stay as it is if a partial body there should keep its current meaning. Clients that send `<p></p>` keep working.
 
 Items 1 and 3 only add behavior. Item 2, item 4 and the non-member error change an existing answer only where the server today leaves a team without an admin, ignores an explicit empty value, or reports a change it did not make.
@@ -1145,7 +1153,7 @@ Items 1 and 3 only add behavior. Item 2, item 4 and the non-member error change 
 
 - **Accept a body on the existing toggle** (`{"admin": bool}` sets the role, no body toggles). This needs fewer routes. But an older server ignores the body and toggles anyway, so a client could only send it after checking an `/info` flag. A new route fails safely on older servers.
 - **Remove and re-add the member with `admin` set.** This is not usable. Removal revokes the access the team granted and deletes the member's task assignments, subscriptions and webhooks in the team's projects they can no longer read (`team_members.go:125-132`, `pkg/models/project_access_cleanup.go`). Re-adding also sends the member a notification.
-- **Fold a hash of the member list into the ETag** instead of bumping `updated`. This is cheap because members are loaded on every read anyway. But `updated` and `If-Modified-Since` would still be stale.
+- **Leave it at the ETag,** which covers the member list since 2.9. But `updated` and `If-Modified-Since` stay stale.
 - **Document the toggle and leave the guards to clients.** The race stays, and teams can still end up without an admin through any client that skips the guard.
 ````
 
@@ -1364,7 +1372,7 @@ Candidates for a draft that were left out, and why:
 - **Moving a project under a new parent needing admin there:** every server from 2.3.0 asks for it, and the app checks it as well; not a server gap.
 - **Text comparison in filters depending on the database** (SQLite byte order, PostgreSQL and MySQL collations): documented in the decision log, not a server bug the app needs fixed.
 - **No gzip on `/api` answers** (`pkg/routes/static.go:282-292` at v2.8.0 and on `main`): a reverse proxy can compress, and leaving it out may be deliberate (BREACH), so it is not server-only.
-- **Small answers the app copes with:** `max_file_size` reported as the raw config string, multi-file upload errors without the file name, the v2 authorize endpoint answering 500 to a wrong `response_type` on 2.7.0 (the code is unchanged since, not re-run), and v1 storing reactions longer than v2 accepts; the app parses the size leniently, uploads one file per request and always sends `response_type=code`.
+- **Small answers the app copes with:** `max_file_size` reported as the raw config string before 2.9, multi-file upload errors without the file name, the v2 authorize endpoint answering 500 to a wrong `response_type` on 2.7.0 (the code is unchanged since, not re-run), and v1 storing reactions longer than v2 accepts; the app parses the size leniently, uploads one file per request and always sends `response_type=code`.
 - **The Markdown PATCH trap** (`X-Vikunja-Format: markdown` re-converting the whole description on any patch): inferred only, and the app never sends Markdown.
 - **Web-frontend bugs, not server ones:** the web dropping the app's sign-in on an invite registration, Quick Add Magic parser bugs (QA-1 to QA-21, proposed to the web separately), the web's count of direct children on delete, Gantt drawing mistakes.
 - **Proxy or OS behavior, not the server's:** a proxy dropping `x-pagination-total-pages`, captive portals, nginx 495 and 496 pages, a server clock stepping back.

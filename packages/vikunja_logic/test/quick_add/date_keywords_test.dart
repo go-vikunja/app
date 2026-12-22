@@ -242,7 +242,7 @@ void main() {
     });
 
     test('the web turned next weekend into next week and left "end"', () {
-      // QA-3: the web gives 2021-7-1 and the text "Plan end trip".
+      // QA-3: before 2.9 the web gave 2021-7-1 and the text "Plan end trip".
       expect(parse('Plan next weekend trip').text, 'Plan next weekend trip');
     });
   });

@@ -4,7 +4,7 @@
 const quickAddWordCharacter = r'[\p{L}\p{N}\p{M}_]';
 
 /// Where a date word ends, as a regular expression to append to one made
-/// with `unicode: true`. QA-3: the web has no trailing boundary, so
+/// with `unicode: true`. QA-3: before 2.9 the web had no trailing boundary, so
 /// `todays` was today and `next weekend` next week; QA-4: an apostrophe
 /// followed by a letter does not end the word either, so `today's` stays
 /// text, also where a `today` elsewhere is removed. A letter outside A to
