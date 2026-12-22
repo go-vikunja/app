@@ -4,7 +4,7 @@ import 'package:vikunja_logic/vikunja_logic.dart';
 import 'filter_test_helpers.dart';
 import 'filter_test_support.dart';
 
-// `s`/`q` on `GET /tasks` for user A of the probe fixture.
+// `s`/`q` on `GET /tasks` for user A of the probe fixture, before 2.9.
 const _observed = {
   'alpha': 'c1 o1 t1 t9',
   'ALPHA': 'c1 o1 t1 t9',
@@ -47,7 +47,7 @@ const _observed = {
 void main() {
   for (final MapEntry(key: search, value: expected) in _observed.entries) {
     test("'$search'", () {
-      final matcher = TaskSearchMatcher(search);
+      final matcher = TaskSearchMatcher(search, findsPlainNumbers: false);
       final keys = [
         for (final MapEntry(:key, :value) in probeAllTasks.entries)
           if (matcher.matches(value)) key,
@@ -71,5 +71,41 @@ void main() {
 
     expect(matchesTaskSearch('#0', zero), isFalse);
     expect(matchesTaskSearch('#99999999999999999999', zero), isFalse);
+  });
+
+  group('from 2.9 a search that is only a number', () {
+    const task = FilterableTask(id: 340, projectId: 1, title: 'x', index: 12);
+
+    bool matches(String search, [FilterableTask of = task]) =>
+        matchesTaskSearch(search, of, findsPlainNumbers: true);
+
+    test('matches that index and that id', () {
+      expect(matches('12'), isTrue);
+      expect(matches('340'), isTrue);
+      expect(matches(' 340 '), isTrue);
+      expect(matches('0340'), isTrue);
+      expect(matches('34'), isFalse);
+      expect(matches('1'), isFalse);
+    });
+
+    test('still matches the text', () {
+      const named = FilterableTask(id: 1, projectId: 1, title: 'Budget 2026');
+
+      expect(matches('2026', named), isTrue);
+    });
+
+    test('with a sign, words or # is no id', () {
+      for (final search in ['+340', '-340', '340 x', '3 40', '#340']) {
+        expect(matches(search), isFalse, reason: search);
+      }
+      expect(matches('#12'), isTrue);
+    });
+
+    test('is no number when 0 or beyond 64 bits', () {
+      const unsynced = FilterableTask(id: 0, projectId: 1);
+
+      expect(matches('0', unsynced), isFalse);
+      expect(matches('99999999999999999999', unsynced), isFalse);
+    });
   });
 }

@@ -35,12 +35,12 @@ import 'package:vikunja_mobile/features/tasks/presentation/task_list_actions.dar
 import 'package:vikunja_mobile/features/tasks/presentation/task_row.dart';
 
 /// One field over everything on this device: tasks (title, description,
-/// `#12`, `PROJ-12`), projects, saved filters and labels, grouped in that
-/// order and found as the user types, offline too. A task opens its sheet
-/// over the search, a project or saved filter its list in the Projects
-/// tab, a label the open tasks that have it. A pasted web address of a
-/// task on the active account's server shows that task alone, or a row
-/// that reads it from the server when this device does not have it.
+/// `#12`, `12`, `PROJ-12`), projects, saved filters and labels, grouped in
+/// that order and found as the user types, offline too. A task opens its
+/// sheet over the search, a project or saved filter its list in the
+/// Projects tab, a label the open tasks that have it. A pasted web address
+/// of a task on the active account's server shows that task alone, or a
+/// row that reads it from the server when this device does not have it.
 class SearchPage extends ConsumerStatefulWidget {
   const new({super.key});
 

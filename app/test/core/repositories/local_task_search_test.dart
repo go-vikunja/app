@@ -156,12 +156,33 @@ void main() {
     expect(await find('иогурт').then(ids), isEmpty);
   });
 
-  test('#12 finds index 12 in any project and the titles holding it; a '
-      'bare number only titles', () async {
+  test('#12 finds index 12 in any project and the titles holding it', () async {
     expect(await find('#12').then(ids), [20, 10, 12]);
     expect(await find('xyz#3').then(ids), [3]);
-    expect(await find('12').then(ids), [10]);
+    expect(await find('#20').then(ids), isEmpty);
     expect(await find('#0').then(ids), isEmpty);
+  });
+
+  test('a bare number finds that index in any project, that id and the '
+      'titles holding it', () async {
+    expect(await find('12').then(ids), [20, 10, 12]);
+    expect(await find(' 20 ').then(ids), [20]);
+    expect(await find('30').then(ids), isEmpty, reason: 'archived');
+    expect(await find('+20').then(ids), isEmpty);
+    expect(await find('0').then(ids), isEmpty);
+    expect(await find('99999999999999999999').then(ids), isEmpty);
+  });
+
+  test('no number finds a task whose create is still queued: its id is '
+      'local, its index 0', () async {
+    await db.tasksDao.upsertAll([
+      task(-7, 'Fresh', index: 0),
+    ], syncRunId: 'run');
+
+    for (final query in ['7', '0', '#0']) {
+      expect(await find(query).then(ids), isEmpty, reason: query);
+    }
+    expect(await find('fresh').then(ids), [-7]);
   });
 
   test('an identifier like FLT-3 finds that task, ignoring case', () async {

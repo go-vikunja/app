@@ -54,10 +54,10 @@ const _newFilter = ViewFilter(
 /// description, the filter with the builder, whether tasks without a value
 /// count, and the favourite. Save waits for the server and stays open with
 /// the reason when it refuses; a new one opens once created. An edit sends
-/// only what the user changed, so the search and sort, which the form does
-/// not show, and what changed elsewhere since stay as they are. A new
-/// one's description is plain text; an existing one's is the web's rich
-/// text, edited in the description editor, which saves it on its own.
+/// only what the user changed, so the search, which the form only shows,
+/// the sort and what changed elsewhere since stay as they are. A new one's
+/// description is plain text; an existing one's is the web's rich text,
+/// edited in the description editor, which saves it on its own.
 class SavedFilterFormPage extends ConsumerStatefulWidget {
   const new({this.pseudoProjectId, super.key});
 
@@ -150,7 +150,15 @@ class _SavedFilterFormPageState extends ConsumerState<SavedFilterFormPage> {
         _favourite != start.isFavorite;
   }
 
-  bool get _filterMissing => _filter.apiText.trim().isEmpty;
+  /// Emptied here, with no search left either. The web saves a filter of
+  /// plain words as its search, without a filter text.
+  bool get _filterMissing {
+    final start = _start;
+    return start != null &&
+        start.filter.filter.trim().isNotEmpty &&
+        start.filter.search.trim().isEmpty &&
+        _filter.apiText.trim().isEmpty;
+  }
 
   bool get _canSave =>
       _start != null &&
@@ -472,11 +480,12 @@ class _SavedFilterFormPageState extends ConsumerState<SavedFilterFormPage> {
             enabled: enabled,
             serverError:
                 _filterError ??
-                (_filter.edited && _filterMissing
-                    ? l10n.savedFilterFilterRequired
-                    : null),
+                (_filterMissing ? l10n.savedFilterFilterRequired : null),
             onChanged: _filterChanged,
           ),
+          if (start.filter.search.trim() case final search
+              when search.isNotEmpty)
+            _StoredSearch(search),
           const SizedBox(height: 8),
           SwitchListTile.adaptive(
             value: _includeNulls,
@@ -493,6 +502,33 @@ class _SavedFilterFormPageState extends ConsumerState<SavedFilterFormPage> {
                 : null,
             title: Text(l10n.savedFilterFavourite),
             subtitle: Text(l10n.savedFilterFavouriteHint),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StoredSearch extends StatelessWidget {
+  const new(this.search);
+
+  final String search;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.onSurfaceVariant;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Row(
+        children: [
+          ExcludeSemantics(child: Icon(Icons.search, size: 18, color: color)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              context.l10n.savedFilterStoredSearch(search),
+              style: theme.textTheme.bodyMedium?.copyWith(color: color),
+            ),
           ),
         ],
       ),

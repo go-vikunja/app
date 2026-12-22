@@ -5158,7 +5158,16 @@
   },
   "savedFilterFilterRequired": "Enter a filter.",
   "@savedFilterFilterRequired": {
-    "description": "Error under the filter field of the saved filter form when it is empty."
+    "description": "Error under the filter field of the saved filter form when the user emptied it."
+  },
+  "savedFilterStoredSearch": "Search text: “{search}”. It can't be changed in the app.",
+  "@savedFilterStoredSearch": {
+    "description": "Under the filter field of the saved filter form, when the saved filter has a search text stored, as the web saves plain words; the filter field above may be empty then. search is the text as the user wrote it, for example milk.",
+    "placeholders": {
+      "search": {
+        "type": "String"
+      }
+    }
   },
   "savedFilterCreated": "Saved filter created",
   "savedFilterSaved": "Saved filter saved",

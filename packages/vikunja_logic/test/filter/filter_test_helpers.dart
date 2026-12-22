@@ -27,5 +27,13 @@ DateTime? parseFilterDate(
   required Location location,
 }) => FilterDate.tryParse(value)?.resolve(now, location);
 
-bool matchesTaskSearch(String search, FilterableTask task) =>
-    TaskSearchMatcher(search).matches(task);
+/// As before 2.9, which the probe fixture was read from, unless
+/// [findsPlainNumbers].
+bool matchesTaskSearch(
+  String search,
+  FilterableTask task, {
+  bool findsPlainNumbers = false,
+}) => TaskSearchMatcher(
+  search,
+  findsPlainNumbers: findsPlainNumbers,
+).matches(task);

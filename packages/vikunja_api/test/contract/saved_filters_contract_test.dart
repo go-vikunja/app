@@ -13,8 +13,9 @@ import 'helpers.dart';
 // (also unchanged), favourites it, and deletes it twice; the project list
 // names it with the saved filter's `updated` to the second, and every
 // change moves that. An update of some fields (also only include-nulls
-// switched off) keeps the others, of the filter key by key. Refused
-// filters fail with the server's codes.
+// switched off) keeps the others, of the filter key by key; the filter
+// text and the search may both be empty. Refused filters fail with the
+// server's codes.
 const _pace = Duration(milliseconds: 500);
 
 void main() {
@@ -239,6 +240,96 @@ void main() {
               expect(renamed.title, 'Only the title');
               expect(renamed.description, 'Kept');
               expect(renamed.filter, withoutNulls.filter);
+
+              await paced(() => port.delete(created.id));
+            },
+          );
+
+          test(
+            '${apiVersion.pathSegment}: a saved filter may have only a '
+            'search, or neither a search nor a filter text',
+            skip: skipWithout(apiVersion),
+            () async {
+              final only = onlyVersion(connection, apiVersion);
+              final port = createWriteClient(
+                dio: createAuthenticatedDio(
+                  base: dio,
+                  connection: only,
+                  tokens: StaticJwt(user.jwt),
+                ),
+                connection: only,
+              ).savedFilters;
+              Future<T> paced<T>(Future<T> Function() write) async {
+                final result = await despiteWriteRaces(write);
+                await Future<void>.delayed(_pace);
+                return result;
+              }
+
+              Future<void> changeOnly(
+                int id,
+                SavedFilterDraftField field,
+                SavedFilterDraft draft,
+              ) => paced(
+                () => port.update(
+                  id,
+                  SavedFilterDraft(
+                    title: draft.title,
+                    filter: draft.filter,
+                    unchanged: SavedFilterDraftField.values.toSet()
+                      ..remove(field),
+                  ),
+                ),
+              );
+
+              const sorted = ViewFilter(
+                filter: 'done = false',
+                search: 'milk',
+                sortBy: ['id'],
+                orderBy: ['asc'],
+              );
+              final created = await paced(
+                () => port.create(
+                  const SavedFilterDraft(title: 'Milk', filter: sorted),
+                ),
+              );
+
+              const onlySearch = ViewFilter(
+                search: 'milk',
+                sortBy: ['id'],
+                orderBy: ['asc'],
+              );
+              await changeOnly(
+                created.id,
+                SavedFilterDraftField.filterText,
+                const SavedFilterDraft(title: 'Milk', filter: ViewFilter()),
+              );
+              expect((await port.read(created.id)).filter, onlySearch);
+
+              await changeOnly(
+                created.id,
+                SavedFilterDraftField.title,
+                const SavedFilterDraft(title: 'Dairy', filter: ViewFilter()),
+              );
+              final renamed = await port.read(created.id);
+              expect(renamed.title, 'Dairy');
+              expect(renamed.filter, onlySearch);
+
+              await changeOnly(
+                created.id,
+                SavedFilterDraftField.search,
+                const SavedFilterDraft(title: 'Dairy', filter: ViewFilter()),
+              );
+              await changeOnly(
+                created.id,
+                SavedFilterDraftField.title,
+                const SavedFilterDraft(title: 'All', filter: ViewFilter()),
+              );
+              final neither = await port.read(created.id);
+              expect(neither.title, 'All');
+              expect(
+                neither.filter,
+                const ViewFilter(sortBy: ['id'], orderBy: ['asc']),
+              );
 
               await paced(() => port.delete(created.id));
             },

@@ -13,20 +13,29 @@ String foldForSearch(String text) {
   return foldAccents(lower.contains('ς') ? lower.replaceAll('ς', 'σ') : lower);
 }
 
+/// Whether a task picker finds [task] by [needle], folded by
+/// [foldForSearch]: in the title or the identifier, or as the id. An empty
+/// one finds every task.
+bool pickerFinds(Task task, String needle) =>
+    needle.isEmpty ||
+    foldForSearch(task.title).contains(needle) ||
+    (task.id > 0 &&
+        ('${task.id}' == needle ||
+            foldForSearch(task.displayIdentifier).contains(needle)));
+
 /// A query of the search page, parsed once: the folded text, the index of a
-/// `#12` in it, and the identifier and index when the whole query is one
-/// like `PROJ-12`.
+/// `#12` in it, the number when the whole query is one (an index or an id,
+/// as the server searches from 2.9), and the identifier and index when the
+/// whole query is one like `PROJ-12`.
 final class SearchQuery {
   factory parse(String query) {
     final trimmed = query.trim();
-    final index = switch (_hashIndex.firstMatch(trimmed)) {
-      final match? => int.tryParse(match[1]!),
-      null => null,
-    };
+    final id = _positive(_plainNumber.stringMatch(trimmed));
     final reference = _reference.firstMatch(trimmed);
     return SearchQuery._(
       folded: foldForSearch(trimmed),
-      index: index != null && index > 0 ? index : null,
+      index: id ?? _positive(_hashIndex.firstMatch(trimmed)?[1]),
+      id: id,
       identifier: reference == null ? null : foldForSearch(reference[1]!),
       identifierIndex: reference == null ? null : int.tryParse(reference[2]!),
     );
@@ -35,15 +44,23 @@ final class SearchQuery {
   const new _({
     required this.folded,
     required this.index,
+    required this.id,
     required this.identifier,
     required this.identifierIndex,
   });
 
+  static int? _positive(String? digits) {
+    final number = int.tryParse(digits ?? '');
+    return number != null && number > 0 ? number : null;
+  }
+
   static final _hashIndex = RegExp(r'#(\d+)');
+  static final _plainNumber = RegExp(r'^\d+$');
   static final _reference = RegExp(r'^(\S+)-(\d+)$');
 
   final String folded;
   final int? index;
+  final int? id;
   final String? identifier;
   final int? identifierIndex;
 
@@ -79,6 +96,7 @@ final class _SearchableTask {
       query.matchesText(title) ||
       query.matchesText(description) ||
       (query.index != null && task.index == query.index) ||
+      (query.id != null && task.id == query.id) ||
       (query.identifier != null &&
           projectIdentifier.isNotEmpty &&
           projectIdentifier == query.identifier &&

@@ -39,4 +39,12 @@ void main() {
     expect(ids('café'), [1]);
     expect(ids('w-2'), [2]);
   });
+
+  test('a number finds the task with that id, not one it is only part of', () {
+    tasks.add(sampleTask(id: 340, title: 'Pack', identifier: 'W-9'));
+    addTearDown(tasks.removeLast);
+
+    expect(ids(' 340 '), [340]);
+    expect(ids('34'), isEmpty);
+  });
 }
