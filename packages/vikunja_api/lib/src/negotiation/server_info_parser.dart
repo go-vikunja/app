@@ -12,6 +12,7 @@ ServerInfo parseServerInfo(Map<String, Object?> json, {Uri? serverRoot}) {
     throw FormatException('/info has no string "version"', version);
   }
 
+  final serverVersion = ServerVersion.tryParse(version);
   final maxFileSize = switch (json['max_file_size']) {
     final String size => size,
     final num size => size.toString(),
@@ -24,7 +25,7 @@ ServerInfo parseServerInfo(Map<String, Object?> json, {Uri? serverRoot}) {
   final openId = _map(auth['openid_connect']);
 
   return ServerInfo(
-    version: ServerVersion.tryParse(version),
+    version: serverVersion,
     rawVersion: version.trim(),
     frontendUrl: frontendUrl,
     motd: _string(json['motd']),
@@ -32,7 +33,7 @@ ServerInfo parseServerInfo(Map<String, Object?> json, {Uri? serverRoot}) {
     maxFileSize: maxFileSize ?? '',
     maxFileSizeBytes: maxFileSize == null
         ? null
-        : maxFileSizeInBytes(maxFileSize),
+        : maxFileSizeInBytes(maxFileSize, version: serverVersion),
     maxItemsPerPage: switch (_int(json['max_items_per_page'])) {
       final int perPage when perPage >= 1 => perPage,
       _ => 50,

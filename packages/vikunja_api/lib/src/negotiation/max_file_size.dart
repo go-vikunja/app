@@ -1,7 +1,9 @@
+import 'package:vikunja_domain/vikunja_domain.dart';
+
 final BigInt _maxUint64 = (BigInt.one << 64) - BigInt.one;
 final BigInt _maxInt64 = BigInt.parse('9223372036854775807');
 const _mebibyteShift = 20;
-const _serverFallbackMebibytes = 20;
+const int _serverFallbackBytes = 20 << _mebibyteShift;
 
 final _numberAndUnit = RegExp(r'^(\d*)(.*)$', dotAll: true);
 
@@ -43,13 +45,14 @@ const _unitShifts = {
 // datasize rejects these spellings as bits before lowercasing the unit.
 const _bitUnits = {'Kb', 'Mb', 'Gb', 'Tb', 'Pb', 'Eb'};
 
-/// The upload limit in bytes that a server enforces for its `max_file_size`,
-/// or null when the value is not one the server could have started with.
+/// The upload limit in bytes that a server of [version] enforces for its
+/// `max_file_size`, or null when the value is not one the server could have
+/// started with.
 ///
-/// The server truncates the parsed size to whole MiB and falls back to 20 MiB
-/// when that is 0 (`SetMaxFileSizeMBytesFromString` and
-/// `GetMaxFileSizeInMBytes` in `pkg/config/config.go`).
-int? maxFileSizeInBytes(String configured) {
+/// From 2.9 the server enforces the size to the byte, before that cut to
+/// whole MiB; either way 0 is 20 MiB (`SetMaxFileSizeMBytesFromString` in
+/// `pkg/config/config.go`). A version that cannot be read counts as new.
+int? maxFileSizeInBytes(String configured, {required ServerVersion? version}) {
   final match = _numberAndUnit.firstMatch(configured)!;
   final digits = match.group(1)!;
   if (digits.isEmpty && configured.isNotEmpty) return null;
@@ -62,10 +65,9 @@ int? maxFileSizeInBytes(String configured) {
   final bytes = BigInt.parse(digits.isEmpty ? '0' : digits) << shift;
   if (bytes > _maxUint64) return null;
 
-  var mebibytes = bytes >> _mebibyteShift;
-  if (mebibytes == BigInt.zero) {
-    mebibytes = BigInt.from(_serverFallbackMebibytes);
-  }
-  final limit = mebibytes << _mebibyteShift;
-  return (limit > _maxInt64 ? _maxInt64 : limit).toInt();
+  final enforced = version?.isAtLeast(2, 9) ?? true
+      ? bytes
+      : bytes >> _mebibyteShift << _mebibyteShift;
+  if (enforced == BigInt.zero) return _serverFallbackBytes;
+  return (enforced > _maxInt64 ? _maxInt64 : enforced).toInt();
 }

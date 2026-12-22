@@ -647,8 +647,8 @@ void main() {
   });
 
   group('max_file_size as the server enforces it', () {
-    int? bytesOf(Object? maxFileSize) =>
-        parseServerInfo({'version': 'v2.7.0', 'max_file_size': maxFileSize})
+    int? bytesOf(Object? maxFileSize, {String version = 'v2.8.0'}) =>
+        parseServerInfo({'version': version, 'max_file_size': maxFileSize})
             .maxFileSizeBytes;
 
     for (final (configured, expected) in <(Object?, int?)>[
@@ -689,6 +689,25 @@ void main() {
     ]) {
       test('$configured -> $expected', () {
         expect(bytesOf(configured), expected);
+      });
+    }
+
+    // As 2.9's /info writes the size, or as another configuration could.
+    for (final (reported, expected) in <(Object?, int?)>[
+      ('20MB', 20 * _mib),
+      ('1536KB', 1536 * 1024),
+      ('512KB', 512 * 1024),
+      ('1000000B', 1000000),
+      ('20971519B', 20 * _mib - 1),
+      ('0', 20 * _mib),
+      ('', 20 * _mib),
+      ('15EB', 0x7FFFFFFFFFFFFFFF),
+      ('20Mb', null),
+      (null, null),
+    ]) {
+      test('from 2.9 to the byte: $reported -> $expected', () {
+        expect(bytesOf(reported, version: 'v2.9.0'), expected);
+        expect(bytesOf(reported, version: 'custom-2024'), expected);
       });
     }
 

@@ -51,8 +51,8 @@ void main() {
       for (final item in await v2Items('/projects/$projectId/tasks', {
         'filter': 'done = false',
         'filter_timezone': _zone,
-        'sort_by': ['due_date', 'id'],
-        'order_by': ['asc', 'desc'],
+        'sort_by': ['due_date', 'priority', 'id'],
+        'order_by': ['asc', 'desc', 'desc'],
         'per_page': '50',
       }))
         item['id']! as int,
@@ -108,6 +108,7 @@ void main() {
       final later = await task(smartId, 'Mine in 3 days', {
         'due_date': due(const Duration(days: 3)),
       });
+      final important = await task(smartId, 'Mine undated', {'priority': 4});
       final undated = await task(smartId, 'Mine undated');
       final done = await task(smartId, 'Mine done', {'done': true});
       final doneFirst = await task(smartId, 'Mine done first');
@@ -118,7 +119,15 @@ void main() {
       notMine = await task(smartId, 'Not mine', {
         'due_date': due(const Duration(hours: 1)),
       });
-      for (final id in [soon, later, undated, done, doneFirst, doneLast]) {
+      for (final id in [
+        soon,
+        later,
+        important,
+        undated,
+        done,
+        doneFirst,
+        doneLast,
+      ]) {
         await assignMe(id);
       }
       // Marked done by an update, a second apart, so they have a done_at
@@ -126,7 +135,7 @@ void main() {
       await paced(() => seeder.patch('/tasks/$doneFirst', {'done': true}));
       await Future<void>.delayed(const Duration(milliseconds: 1500));
       await paced(() => seeder.patch('/tasks/$doneLast', {'done': true}));
-      mineOpen = [soon, later, undated];
+      mineOpen = [soon, later, important, undated];
       mineDone = [doneLast, doneFirst, done];
       archivedFavorite = await task(archiveId, 'Archived favourite', {
         'is_favorite': true,
@@ -326,7 +335,7 @@ void main() {
           expect(
             _ids(list.tasks),
             connection.info.version!.isAtLeast(2, 9)
-                ? [mineOpen[2]]
+                ? [mineOpen[2], mineOpen[3]]
                 : [...mineOpen, ...mineDone],
           );
         });

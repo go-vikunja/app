@@ -102,6 +102,9 @@ How the code carries this out: [architecture 4.1](architecture.md#41-connecting)
   - Before 2.9 the server ignores a saved filter's stored search (`s`, where the web keeps plain words): the device applies it to the filter's tasks only from 2.9.
   - Before 2.9 a search that is only a number finds only the texts that hold it; from 2.9 also the tasks with that index or id. A stored search follows the server's version, while the app's own searches find those tasks on every server ([Tasks](#tasks)).
   - Before 2.9 a link share takes a password of under 8 bytes and answers one of over 72 with a 500: the app holds 2.9's limits on every server ([Projects](#projects)).
+  - Before 2.9 the server cuts `max_file_size` to whole MiB, and one under 1 MiB counts as 20 MiB; from 2.9 it holds to the byte. The app reads the limit the same way, on an unknown version as on 2.9.
+  - Before 2.9 a project identifier is unique on the whole server; from 2.9 only among the projects the user or the project's owner can access, so two of the user's projects can share one. A link that names several is left to the server, which takes the user's own project, else the oldest.
+  - From 2.9 a server without password sign-in refuses the account password to CalDAV apps too: there the CalDAV page names only a token and leaves out the lockout. An unknown version counts as 2.9.
   - Before 2.9 a project move removes nobody's data, and v2 refuses the question a move can ask from 2.9 (`ask_before_access_loss`, 422): the app asks only on v2 from 2.9, and pulls a moved project's tasks whole only from 2.9 ([Projects](#projects), [Sync](#sync)).
   - Before 2.9 v2 ignores what removing a share, a team member or a team says about webhooks and share links: the app offers the choice only on v2 from 2.9, never on an unknown version ([Projects](#projects)).
   - An unknown version (only possible with `/api/v2`) counts as new for the subscription patch, the by-index route, the unfollow, a saved filter's search, a stored search that is only a number, a move's whole pull and a move's question about lost access, which a 422 refusing it sends again without, and as old for the guest's permission and the column check.
@@ -385,6 +388,7 @@ How the code carries this out: [architecture 3](architecture.md#3-inside-the-app
 ### Lists and search
 
 - **Lists come from the local database through the device's filter engine,** so a change shows at once, offline too. Positions come from per-view snapshots downloaded when a list opens (older than 5 min), when a subproject joins it or on pull, never in the sync (why: positions are per view and never bump `updated`).
+- **Lists by due date follow the web's Overview of 2.9 on every server:** nearest due date first, tasks without one last, then the highest priority, then newest first; so the Overview, Upcoming, Favorites, a label's and a saved filter's list and the widgets.
 - **The subtask tree follows the web's of 2.8.0 on every server:** rows at depths 0 to 5, a task expanded only where it first appears.
 - **A row with subtasks collapses,** an app addition, as the web's List view always shows them: a button at its end hides them, remembered per list on the device and open by default, and Select all leaves the hidden rows out (why: a long subtree pushes the other tasks off a phone's screen, and the server keeps no such state).
 - **Show done,** an app addition, shows a `done = false` view's done tasks in a Done part, per view, off by default.

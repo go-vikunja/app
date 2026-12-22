@@ -670,8 +670,7 @@ final class FakeProjectRepository implements ProjectRepository {
 }
 
 /// Tasks as a local database would hold them, with the DAO orders: open
-/// tasks by due date (nulls last) then newest first, project tasks newest
-/// first.
+/// tasks by [compareByDueDate], project tasks newest first.
 final class FakeTaskRepository implements TaskRepository, PendingTaskIdsSource {
   new(this._engine);
 
@@ -692,15 +691,7 @@ final class FakeTaskRepository implements TaskRepository, PendingTaskIdsSource {
       for (final task in _all)
         if (!task.done) task,
     ];
-    return open..sort((a, b) {
-      final byDue = switch ((a.dueDate, b.dueDate)) {
-        (null, null) => 0,
-        (null, _) => 1,
-        (_, null) => -1,
-        (final a?, final b?) => a.compareTo(b),
-      };
-      return byDue != 0 ? byDue : b.id.compareTo(a.id);
-    });
+    return open..sort(compareByDueDate);
   }
 
   @override
@@ -787,20 +778,10 @@ final class FakeTaskRepository implements TaskRepository, PendingTaskIdsSource {
     return b.id.abs().compareTo(a.id.abs());
   }
 
-  static int _byDueThenNewest(Task a, Task b) {
-    final byDue = switch ((a.dueDate, b.dueDate)) {
-      (null, null) => 0,
-      (null, _) => 1,
-      (_, null) => -1,
-      (final a?, final b?) => a.compareTo(b),
-    };
-    return byDue != 0 ? byDue : _newestFirst(a, b);
-  }
-
   List<Task> get activeOpenTasks => [
     for (final task in _all)
       if (!task.done && !_archivedProjectIds.contains(task.projectId)) task,
-  ]..sort(_byDueThenNewest);
+  ]..sort(compareByDueDate);
 
   OverviewTasks get overviewTasks {
     final filter = _overviewFilter;
@@ -810,7 +791,7 @@ final class FakeTaskRepository implements TaskRepository, PendingTaskIdsSource {
         tasks: [
           for (final task in _all)
             if (!task.done && matches.contains(task.id)) task,
-        ]..sort(_byDueThenNewest),
+        ]..sort(compareByDueDate),
         filter: filter,
         filterEvaluation: FilterEvaluation.local,
       );
@@ -820,7 +801,7 @@ final class FakeTaskRepository implements TaskRepository, PendingTaskIdsSource {
       tasks: [
         for (final task in _all)
           if (!task.done && listed.containsKey(task.id)) task,
-      ]..sort(_byDueThenNewest),
+      ]..sort(compareByDueDate),
       filter: filter,
       filterLoadedAt: _overviewSnapshot.loadedAt,
     );
@@ -1259,7 +1240,7 @@ final class FakeTaskRepository implements TaskRepository, PendingTaskIdsSource {
     List<Task> open(bool Function(Task task) matches) => [
       for (final task in _all)
         if (!task.done && matches(task)) task,
-    ]..sort(_byDueThenNewest);
+    ]..sort(compareByDueDate);
     List<Task> done(bool Function(Task task) matches) => [
       if (includesDone)
         for (final task in _all)
@@ -1332,7 +1313,7 @@ final class FakeTaskRepository implements TaskRepository, PendingTaskIdsSource {
                     !_archivedProjectIds.contains(task.projectId)) &&
                 task.labels.any((label) => label.id == labelId))
               task,
-        ]..sort(_byDueThenNewest),
+        ]..sort(compareByDueDate),
       );
 
   /// Every `refreshSavedFilter`, by pseudo project id. Each runs a sync

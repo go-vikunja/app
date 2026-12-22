@@ -327,6 +327,64 @@ void main() {
         expect(find.text(de.caldavTokenRecommended), findsOneWidget);
       });
     });
+
+    group('with password sign-in turned off', () {
+      for (final version in ['v2.9.1', 'unstable', 'custom-2024']) {
+        testWidgets('on $version: only a token', (tester) async {
+          await pumpPage(
+            tester,
+            connection: securityServer(version: version, localAuth: false),
+          );
+
+          expect(find.text(en.caldavTokenPasswordOff), findsOneWidget);
+          expect(find.text(en.caldavTokenRecommended), findsNothing);
+        });
+      }
+
+      testWidgets('on 2.9.1 before the profile is read: only a token', (
+        tester,
+      ) async {
+        await pumpPage(
+          tester,
+          connection: securityServer(version: 'v2.9.1', localAuth: false),
+          profileRead: false,
+        );
+
+        expect(find.text(en.caldavTokenPasswordOff), findsOneWidget);
+      });
+
+      testWidgets('on 2.9.1 for a sign-in provider account the text stays', (
+        tester,
+      ) async {
+        await pumpPage(
+          tester,
+          connection: securityServer(version: 'v2.9.1', localAuth: false),
+          isLocalUser: false,
+        );
+
+        expect(find.text(en.caldavTokenProvider('Keycloak')), findsOneWidget);
+      });
+
+      testWidgets('on 2.8.0, which still takes the password, the text stays', (
+        tester,
+      ) async {
+        await pumpPage(
+          tester,
+          connection: securityServer(version: 'v2.8.0', localAuth: false),
+        );
+
+        expect(find.text(en.caldavTokenRecommended), findsOneWidget);
+        expect(find.text(en.caldavTokenPasswordOff), findsNothing);
+      });
+    });
+
+    testWidgets('on 2.9.1 with password sign-in the text is that of 2.8.0', (
+      tester,
+    ) async {
+      await pumpPage(tester, connection: securityServer(version: 'v2.9.1'));
+
+      expect(find.text(en.caldavTokenRecommended), findsOneWidget);
+    });
   });
 
   testWidgets('an API token works too, and its page is one tap away', (
@@ -731,6 +789,18 @@ void main() {
       expect(find.text(en.caldavDeleteBodyLockout), findsNothing);
     });
 
+    testWidgets('from 2.9 with password sign-in turned off no try counts as a '
+        'wrong password', (tester) async {
+      await pumpPage(
+        tester,
+        connection: securityServer(version: 'v2.9.1', localAuth: false),
+      );
+      await askToDelete(tester);
+
+      expect(find.text(en.caldavDeleteBody), findsOneWidget);
+      expect(find.text(en.caldavDeleteBodyLockout), findsNothing);
+    });
+
     testWidgets('in German', (tester) async {
       useLocale(tester, const Locale('de'));
       await pumpPage(tester, connection: server);
@@ -771,6 +841,24 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.byType(CaldavPage), findsNothing);
+  });
+
+  testWidgets('a token beyond the 20 of Vikunja 2.9 says to delete one', (
+    tester,
+  ) async {
+    harness.security.failures['createCaldavToken'] = const DomainError(
+      400,
+      code: 1042,
+      message: 'You can have at most 20 CalDAV tokens.',
+    );
+    await pumpPage(tester);
+
+    await scrollTo(tester, find.text(en.caldavNewToken));
+    await tester.tap(find.text(en.caldavNewToken));
+    await tester.pumpAndSettle();
+
+    expect(find.text(en.caldavTokenLimit), findsOneWidget);
+    expect(find.byType(OneTimeSecretPage), findsNothing);
   });
 
   testWidgets('offline the address still shows, the tokens offer a retry', (

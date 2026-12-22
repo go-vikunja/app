@@ -14,8 +14,8 @@ void main() {
       taskQueryParameters(overview, version: ApiVersion.v2, inView: false),
       {
         'filter': "done = false && due_date < 'now/d+1d'",
-        'sort_by': ['due_date', 'id'],
-        'order_by': ['asc', 'desc'],
+        'sort_by': ['due_date', 'priority', 'id'],
+        'order_by': ['asc', 'desc', 'desc'],
         'expand': ['comment_count', 'is_unread'],
         'page': 1,
       },

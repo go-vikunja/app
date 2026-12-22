@@ -26,7 +26,8 @@ abstract interface class TaskRepository {
   Future<int> countInProjects(Set<int> projectIds);
 
   /// Open tasks outside archived projects and their subprojects, nearest
-  /// due date first (none last), then newest first: Upcoming's source.
+  /// due date first (none last), then the highest priority, then newest
+  /// first: Upcoming's source.
   Stream<List<Task>> watchActiveOpenTasks();
 
   /// [watchActiveOpenTasks], or the open tasks of the saved filter the user
@@ -107,7 +108,8 @@ abstract interface class TaskRepository {
   });
 
   /// The open tasks marked as favourite, outside archived projects, nearest
-  /// due date first (none last), then newest first: the Favorites list.
+  /// due date first (none last), then the highest priority, then newest
+  /// first: the Favorites list.
   Stream<List<Task>> watchFavoriteTasks();
 
   /// How many of the project's own tasks there are and how many are done,
@@ -126,8 +128,8 @@ abstract interface class TaskRepository {
   /// The open tasks with the label [labelId], as a saved filter
   /// `done = false && labels in <id>` lists them: outside archived
   /// projects and favourite ones anywhere, nearest due date first (none
-  /// last), then newest first. A label created here is followed to its
-  /// server id once its create is answered.
+  /// last), then the highest priority, then newest first. A label created
+  /// here is followed to its server id once its create is answered.
   Stream<List<Task>> watchLabelTasks(int labelId);
 
   /// Runs the sync, which brings a changed definition; a saved filter the

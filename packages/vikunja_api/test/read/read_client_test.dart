@@ -582,7 +582,8 @@ void main() {
     );
     const overviewQuery =
         'filter=done+%3D+false+%26%26+due_date+%3C+%27now%2Fd%2B1d%27'
-        '&sort_by=due_date&sort_by=id&order_by=asc&order_by=desc'
+        '&sort_by=due_date&sort_by=priority&sort_by=id'
+        '&order_by=asc&order_by=desc&order_by=desc'
         '&expand=comment_count&expand=is_unread&page=1';
 
     test('encodes the query once with repeated list parameters', () async {
@@ -597,8 +598,8 @@ void main() {
       expect(uri.query, overviewQuery);
       expect(uri.queryParametersAll, {
         'filter': ["done = false && due_date < 'now/d+1d'"],
-        'sort_by': ['due_date', 'id'],
-        'order_by': ['asc', 'desc'],
+        'sort_by': ['due_date', 'priority', 'id'],
+        'order_by': ['asc', 'desc', 'desc'],
         'expand': ['comment_count', 'is_unread'],
         'page': ['1'],
       });

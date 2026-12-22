@@ -65,9 +65,11 @@ final class TaskQuery {
     TaskSort(TaskSortField.id, descending: true),
   ];
 
-  /// The web's overview and upcoming screens: nearest due date first.
+  /// The web's overview and upcoming screens from 2.9: nearest due date
+  /// first, then the highest priority.
   static const dueDateSort = [
     TaskSort(TaskSortField.dueDate),
+    TaskSort(TaskSortField.priority, descending: true),
     TaskSort(TaskSortField.id, descending: true),
   ];
 

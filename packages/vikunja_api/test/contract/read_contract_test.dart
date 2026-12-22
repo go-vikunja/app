@@ -11,7 +11,7 @@ import 'package:vikunja_domain/vikunja_domain.dart';
 
 import 'helpers.dart';
 
-// Seeded through raw v2 calls: a project with a per-run identifier (they are
+// Seeded through raw v2 calls: a project with a per-run identifier (before 2.9
 // unique server-wide, and the server outlives a run), a child, two labels
 // and five tasks (due yesterday, in an hour with a reminder, in three days
 // and a favourite, none and done, none with both labels, assigned to the

@@ -51,8 +51,8 @@ Future<void> main(List<String> args) async {
         options: Options(method: method),
       );
     } on DioException catch (error) {
-      // Project identifiers are unique server-wide: a collision means an
-      // earlier capture's project still exists.
+      // Before 2.9 project identifiers are unique server-wide: a collision
+      // means an earlier capture's project still exists.
       throw StateError(
         '$method $path failed with ${error.response?.statusCode}: '
         '${error.response?.data}',

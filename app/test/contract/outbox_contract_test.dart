@@ -43,8 +43,8 @@ Future<_Seed> _seed(Seeder seeder, TestUser user) async {
   );
   final repeatingDue = reminderAt.add(const Duration(days: 2));
   final projectId = await seeder.create('/projects', {'title': 'Outbox'});
-  // Identifiers are unique across the server, so the user's random suffix
-  // keeps runs apart.
+  // Before 2.9 identifiers are unique across the server, so the user's
+  // random suffix keeps runs apart.
   final otherIdentifier = 'M${user.username.substring(4).toUpperCase()}';
   final otherProjectId = await seeder.create('/projects', {
     'title': 'Elsewhere',

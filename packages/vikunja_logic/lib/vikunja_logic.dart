@@ -19,6 +19,7 @@ export 'src/links/task_reference.dart';
 export 'src/links/typed_link_address.dart';
 export 'src/lists/table_sort.dart';
 export 'src/lists/task_list_sort.dart';
+export 'src/lists/task_order.dart' show compareByDueDate;
 export 'src/lists/task_tree.dart';
 export 'src/lists/upcoming_selection.dart';
 export 'src/lists/view_filter_kind.dart';

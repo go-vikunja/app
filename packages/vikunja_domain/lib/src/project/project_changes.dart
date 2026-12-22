@@ -22,7 +22,8 @@ final class ProjectChanges {
   final String? description;
 
   /// Up to 10 characters, stored upper-case and unique on the whole
-  /// instance; empty removes it. Task identifiers follow at once.
+  /// instance, from 2.9 among the projects the user or the owner can
+  /// access; empty removes it. Task identifiers follow at once.
   final String? identifier;
 
   /// Six hex digits without `#`; empty removes the colour.

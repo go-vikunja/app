@@ -611,8 +611,8 @@ void main() {
           expect(overview.filterEvaluation, FilterEvaluation.local);
           final server = await v2Items('/projects/$pseudoId/tasks', {
             'filter': 'done = false',
-            'sort_by': ['due_date', 'id'],
-            'order_by': ['asc', 'desc'],
+            'sort_by': ['due_date', 'priority', 'id'],
+            'order_by': ['asc', 'desc', 'desc'],
             'per_page': '50',
           });
           expect(overview.tasks, hasLength(3));
@@ -642,8 +642,8 @@ void main() {
                   'filter': filter,
                   'filter_timezone': _zone!,
                   'filter_include_nulls': '$includeNulls',
-                  'sort_by': ['due_date', 'id'],
-                  'order_by': ['asc', 'desc'],
+                  'sort_by': ['due_date', 'priority', 'id'],
+                  'order_by': ['asc', 'desc', 'desc'],
                   'per_page': '50',
                 }))
                   item['id']! as int,

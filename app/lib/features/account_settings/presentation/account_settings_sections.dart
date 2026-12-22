@@ -20,6 +20,7 @@ import 'package:vikunja_mobile/features/account_settings/presentation/avatar_lab
 import 'package:vikunja_mobile/features/account_settings/presentation/default_project_picker.dart';
 import 'package:vikunja_mobile/features/account_settings/presentation/searchable_option_sheet.dart';
 import 'package:vikunja_mobile/features/account_settings/presentation/web_password_note.dart';
+import 'package:vikunja_mobile/features/common/presentation/form_parts.dart';
 import 'package:vikunja_mobile/features/common/presentation/option_sheet.dart';
 import 'package:vikunja_mobile/features/common/presentation/settings_section.dart';
 import 'package:vikunja_mobile/features/common/presentation/user_avatar.dart';
@@ -28,6 +29,10 @@ import 'package:vikunja_mobile/features/tasks/application/display_settings.dart'
 import 'package:vikunja_mobile/features/tasks/presentation/moment_formatter.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/pickers/time_picker.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_formatting.dart';
+
+/// What the server accepts from 2.9, in code points; before that it kept
+/// any length.
+const _nameMaxLength = 250;
 
 typedef SaveSetting = void Function(
   AccountSettingsField field,
@@ -153,6 +158,7 @@ Widget profileSection({
           enabled: canChange && isLocalUser,
           textInputAction: TextInputAction.done,
           textCapitalization: TextCapitalization.words,
+          inputFormatters: [CodePointLimitFormatter(_nameMaxLength)],
           decoration: InputDecoration(
             labelText: l10n.accountSettingsName,
             helperText: switch (profile) {

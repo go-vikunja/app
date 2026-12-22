@@ -3,8 +3,8 @@ import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_logic/src/lists/task_order.dart';
 import 'package:vikunja_logic/src/time/date_range_preset.dart';
 
-/// What Upcoming shows, each part ordered like the web's request (due date
-/// ascending, then newest first, a temporary id before every server id).
+/// What Upcoming shows, each part ordered like the web's request
+/// ([compareByDueDate]).
 @immutable
 final class UpcomingSelection {
   const new({

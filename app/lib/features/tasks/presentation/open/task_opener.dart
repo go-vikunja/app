@@ -631,11 +631,11 @@ final class TaskOpener {
     ];
   }
 
-  /// The task's local row, or for an identifier also the one local project
-  /// it names: identifiers are unique per server, so that account's
-  /// resolver reads the task by index when the row is not here yet. One
-  /// that names several (Vikunja 2.3 keeps `ab` and `AB` apart) holds
-  /// nothing.
+  /// The task's local row, or for an identifier also the local project it
+  /// names: that account's resolver reads the task by index when the row is
+  /// not here yet. Of several projects that share it (from 2.9) the server
+  /// picks one; one that names several in different case (Vikunja 2.3 keeps
+  /// `ab` and `AB` apart) holds nothing.
   Future<bool> _hasLocally(String accountId, TaskReference reference) async {
     try {
       final local = await withAccount(
@@ -650,7 +650,7 @@ final class TaskOpener {
           projects.where((project) => !project.isPseudo),
           identifierOf: (project) => project.identifier,
         );
-        return named.length == 1;
+        return {for (final project in named) project.identifier}.length == 1;
       }
       return false;
     } on Object catch (error) {

@@ -346,9 +346,11 @@ void main() {
 
       await engine().ensureInitialSync();
 
-      expect(client.requests.where((r) => r.startsWith('project -14')), [
-        'project -14 tasks done = false sort=id desc per_page=50 page=1',
-      ]);
+      expect(
+        client.requests.singleWhere((r) => r.startsWith('project -14')),
+        'project -14 tasks done = false sort=priority desc,id desc '
+        'per_page=50 page=1',
+      );
     });
   });
 }

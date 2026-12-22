@@ -302,8 +302,12 @@ void main() {
           .readAsStringSync(),
     ) as Map<String, Object?>;
 
-    ServerConnection withMaxFileSize(Object? maxFileSize) {
-      final parsed = parseServerInfo({...info, 'max_file_size': maxFileSize});
+    ServerConnection withMaxFileSize(Object? maxFileSize, {String? version}) {
+      final parsed = parseServerInfo({
+        ...info,
+        'version': ?version,
+        'max_file_size': maxFileSize,
+      });
       const apiVersions = {ApiVersion.v1, ApiVersion.v2};
       return ServerConnection(
         rootUri: Uri.parse('https://vikunja.example.com'),
@@ -332,6 +336,21 @@ void main() {
         expect(find.text(expected), findsOneWidget);
       });
     }
+
+    testWidgets('a limit under 1 MB, which 2.9 enforces, shows in KB', (
+      tester,
+    ) async {
+      useTallSurface(tester);
+      await pumpServerOverview(
+        tester,
+        withMaxFileSize('500KB', version: 'v2.9.1'),
+      );
+
+      expect(
+        find.text(en.featureAttachmentsWithLimit('500\u00A0KB')),
+        findsOneWidget,
+      );
+    });
 
     testWidgets('is formatted for the German locale', (tester) async {
       useTallSurface(tester);

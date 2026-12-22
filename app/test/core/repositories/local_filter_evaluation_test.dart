@@ -624,7 +624,7 @@ void main() {
 
       final overview = await repository.watchOverviewTasks().first;
 
-      expect(ids(overview.tasks), [5, 22, 6, 2, 1]);
+      expect(ids(overview.tasks), [5, 6, 1, 2, 22]);
     });
   });
 
@@ -654,7 +654,7 @@ void main() {
         ),
       ], syncRunId: 'run');
 
-      expect(ids(await repository.watchLabelTasks(1).first), [40, 1]);
+      expect(ids(await repository.watchLabelTasks(1).first), [1, 40]);
     });
 
     test('created here lists its tasks under the temporary id and stays '

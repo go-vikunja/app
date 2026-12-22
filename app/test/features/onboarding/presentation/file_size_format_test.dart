@@ -5,6 +5,8 @@ void main() {
   const mebibyte = 1024 * 1024;
 
   for (final (bytes, locale, expected) in [
+    (1000, 'en', '1,000 B'),
+    (512 * 1024, 'en', '512 KB'),
     (20 * mebibyte, 'en', '20 MB'),
     (20 * mebibyte, 'de', '20 MB'),
     (1000 * mebibyte, 'en', '1,000 MB'),

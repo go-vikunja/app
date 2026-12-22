@@ -48,7 +48,8 @@ abstract interface class AccountSecurityPort {
   /// The endpoints exist even when the server's CalDAV is off.
   Future<List<CaldavToken>> caldavTokens();
 
-  /// v2 `POST`, v1 `PUT /user/settings/token/caldav`; never retried.
+  /// v2 `POST`, v1 `PUT /user/settings/token/caldav`; never retried. From
+  /// 2.9 a 21st token is a `DomainError` code 1042.
   Future<CreatedCaldavToken> createCaldavToken();
 
   /// `DELETE /user/settings/token/caldav/{id}`; the server answers an
