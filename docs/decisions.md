@@ -501,7 +501,7 @@ Limits:
 - *Server:* A 2.9 server behind a proxy that hides `/api/v2` cannot be asked (v1): a move to another parent deletes the webhooks of people who lose access without a question and keeps their share links.
 - *App:* After a restart or a sign-out, or with its public flag changed, creating a team whose earlier create was lost and not found makes a second team if the first reached the server (why: teams are never stored, a sign-out leaves nothing of the account, and the lookup matches the flag asked for).
 - *Server:* Team recovery can take a team of that name the user made elsewhere meanwhile, and a lost create's team that the server stores only after a later create looked for it is made twice.
-- *Not built:* Managing projects, views or columns offline; Kanban views of saved filters; ordering favorites; turning a view's subprojects on or off; backgrounds and webhooks, which stay on the web.
+- *Not built:* Managing projects, views or columns offline; Kanban views of saved filters; ordering favorites; turning a view's subprojects on or off; changing a view's or saved filter's stored search; backgrounds and webhooks, which stay on the web.
 
 ## Quick add
 

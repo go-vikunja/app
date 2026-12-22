@@ -401,6 +401,121 @@ void main() {
       expect(enabled(tester, en.projectSave), isFalse);
     });
 
+    group('without a filter text', () {
+      const milk = SavedFilterRef(
+        projectId: -3,
+        title: 'Milk',
+        definition: SavedFilterDefinition(
+          filter: ViewFilter(search: 'milk', sortBy: ['id'], orderBy: ['asc']),
+        ),
+      );
+      final untouchedButTitle = SavedFilterDraftField.values.toSet()
+        ..remove(SavedFilterDraftField.title);
+
+      Future<void> edit(WidgetTester tester, SavedFilterRef filter) async {
+        data.projects.savedFilters = [filter];
+        await pumpAt(tester, AppRoutes.savedFilterEdit(filter.projectId));
+      }
+
+      Future<void> save(WidgetTester tester) async {
+        await tester.tap(appBarButton(en.projectSave));
+        await tester.pumpAndSettle();
+        expect(find.text(en.savedFilterSaved), findsOneWidget);
+      }
+
+      testWidgets('one of only a search, as the web saves plain words, shows '
+          'the search and saves, which leaves it alone', (tester) async {
+        await edit(tester, milk);
+
+        expect(fieldText(tester, en.filterLabel), isEmpty);
+        expect(find.text(en.savedFilterStoredSearch('milk')), findsOneWidget);
+        expect(enabled(tester, en.projectSave), isFalse);
+
+        await tester.enterText(formField(en.projectTitleLabel), 'Dairy');
+        await tester.pump();
+        await save(tester);
+
+        expect(data.savedFilters.drafts.single.title, 'Dairy');
+        expect(data.savedFilters.drafts.single.unchanged, untouchedButTitle);
+      });
+
+      testWidgets('a filter added to the search goes, and emptied again '
+          'changes nothing', (tester) async {
+        await edit(tester, milk);
+
+        await tester.enterText(formField(en.filterLabel), 'done = false');
+        await tester.pump();
+        expect(enabled(tester, en.projectSave), isTrue);
+        await tester.enterText(formField(en.filterLabel), '');
+        await tester.pump();
+        expect(find.text(en.savedFilterFilterRequired), findsNothing);
+        expect(enabled(tester, en.projectSave), isFalse);
+
+        await tester.enterText(formField(en.filterLabel), 'done = false');
+        await tester.pump();
+        await save(tester);
+        final draft = data.savedFilters.drafts.single;
+        expect(draft.filter.filter, 'done = false');
+        expect(
+          draft.unchanged,
+          {...SavedFilterDraftField.values}
+            ..remove(SavedFilterDraftField.filterText),
+        );
+      });
+
+      testWidgets('one of neither saves too', (tester) async {
+        await edit(
+          tester,
+          const SavedFilterRef(
+            projectId: -3,
+            title: 'Everything',
+            definition: SavedFilterDefinition(filter: ViewFilter()),
+          ),
+        );
+
+        await tester.enterText(formField(en.projectTitleLabel), 'All');
+        await tester.pump();
+        await save(tester);
+
+        expect(data.savedFilters.drafts.single.unchanged, untouchedButTitle);
+      });
+
+      testWidgets('the text can be emptied only where a search is left', (
+        tester,
+      ) async {
+        await edit(tester, urgent);
+        await tester.enterText(formField(en.filterLabel), '');
+        await tester.pump();
+        expect(find.text(en.savedFilterFilterRequired), findsNothing);
+        await save(tester);
+        expect(data.savedFilters.drafts.single.filter.filter, isEmpty);
+        expect(
+          data.savedFilters.drafts.single.unchanged,
+          isNot(contains(SavedFilterDraftField.filterText)),
+        );
+      });
+
+      testWidgets('a filter without a search shows none and cannot be '
+          'emptied', (tester) async {
+        await edit(
+          tester,
+          const SavedFilterRef(
+            projectId: -3,
+            title: 'Open',
+            definition: SavedFilterDefinition(
+              filter: ViewFilter(filter: 'done = false', search: ' '),
+            ),
+          ),
+        );
+        expect(find.byIcon(Icons.search), findsNothing);
+
+        await tester.enterText(formField(en.filterLabel), '');
+        await tester.pump();
+        expect(find.text(en.savedFilterFilterRequired), findsOneWidget);
+        expect(enabled(tester, en.projectSave), isFalse);
+      });
+    });
+
     testWidgets("the web's rich-text description shows with its formatting "
         'and is never sent by the form', (tester) async {
       const rich = SavedFilterRef(
