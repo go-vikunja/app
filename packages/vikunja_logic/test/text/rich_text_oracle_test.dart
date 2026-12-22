@@ -58,16 +58,6 @@ final Map<String, _Difference> _differences = {
     ]),
     isEmpty: true,
   ),
-  'link-autolink-on-load-first-block': (
-    reason:
-        'no autolink on load: TipTap links the last URL of the first '
-        'block only by accident and does not store it',
-    json: _doc([
-      _paragraph('see https://example.com'),
-      _paragraph('and https://example.org here'),
-    ]),
-    isEmpty: false,
-  ),
   'math': (
     reason: 'MathML is dropped with its content',
     json: _doc([_paragraph()]),

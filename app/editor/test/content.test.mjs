@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {describe, test} from 'node:test'
-import {sourceBridge, waitFor} from './helpers.mjs'
+import {sourceBridge, tick, waitFor} from './helpers.mjs'
 
 const {bridge, posted} = await sourceBridge()
 const token = 't'
@@ -94,7 +94,7 @@ describe('task links with the bases from init', () => {
     )
     assert.equal(
       editor.getHTML(),
-      '<p><a href="/tasks/5">/tasks/5</a> <a href="https://web.example.com/vikunja/tasks/6">https://web.example.com/vikunja/tasks/6</a></p>',
+      '<p><a rel="noopener noreferrer nofollow" href="/tasks/5">/tasks/5</a> <a rel="noopener noreferrer nofollow" href="https://web.example.com/vikunja/tasks/6">https://web.example.com/vikunja/tasks/6</a></p>',
     )
   })
 
@@ -143,6 +143,58 @@ describe('task links with the bases from init', () => {
       editor.getHTML(),
       '<p>docs at <a target="_blank" rel="noopener noreferrer nofollow" href="https://example.com/a">https://example.com/a</a> and more</p>',
     )
+  })
+})
+
+describe('Markdown links', () => {
+  const linked = '<p>see <a target="_blank" rel="noopener noreferrer nofollow" href="https://example.com/a">docs</a></p>'
+
+  async function typed(text) {
+    const editor = await open('<p></p>', server)
+    editor.commands.insertContent(text, {applyInputRules: true})
+    // TipTap applies the input rules in a timer.
+    await tick()
+    return editor.getHTML()
+  }
+
+  test('one typed or pasted becomes a link, as on the web from 2.9', async () => {
+    assert.equal(await typed('see [docs](https://example.com/a)'), linked)
+
+    const editor = await open('<p></p>', server)
+    paste(editor, 'see [docs](https://example.com/a)')
+    assert.equal(editor.getHTML(), linked)
+  })
+
+  test('one with an address the editor allows no link to stays text', async () => {
+    assert.equal(await typed('[docs](javascript:alert(1))'), '<p>[docs](javascript:alert(1))</p>')
+  })
+})
+
+describe('tables', () => {
+  const cellTexts = editor => [...editor.view.dom.querySelectorAll('td, th')].map(cell => cell.textContent)
+
+  test('cells keep their text whatever column and row count they name', async () => {
+    for (const span of ['-1', '0', 'abc', '1000000']) {
+      const editor = await open(
+        `<table><tbody><tr><th colspan="${span}"><p>a</p></th><td rowspan="${span}"><p>b</p></td></tr></tbody></table>`,
+        server,
+      )
+      assert.deepEqual(cellTexts(editor), ['a', 'b'], span)
+      assert.equal(/colspan|rowspan/.test(editor.getHTML()), false, span)
+    }
+  })
+
+  test('a cell keeps a plain color and no other style', async () => {
+    const colorOf = async color => {
+      const editor = await open(`<table><tbody><tr><td data-background-color="${color}"><p>a</p></td></tr></tbody></table>`, server)
+      return editor.getHTML().match(/data-background-color="([^"]*)"/)?.[1] ?? null
+    }
+    for (const color of ['#f00', '#ff0000', '#ff000080', 'red', 'rgb(255, 0, 0)', 'rgba(255, 0, 0, 0.5)']) {
+      assert.equal(await colorOf(color), color)
+    }
+    for (const color of ['', '#ff00000', 'red; position: fixed', 'url(https://evil.example/t.png)']) {
+      assert.equal(await colorOf(color), null, color)
+    }
   })
 })
 

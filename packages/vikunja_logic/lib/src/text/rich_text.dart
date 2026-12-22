@@ -178,8 +178,7 @@ final class RichTableCell {
   final RichAlign? align;
 
   /// `data-background-color` of a `td`, only when it is a valid `#rgb`,
-  /// `#rrggbb` or `rgb(r, g, b)` colour, as 0xAARRGGBB; the web pastes the
-  /// raw value into a style attribute, which this does not copy.
+  /// `#rrggbb` or `rgb(r, g, b)` colour, as 0xAARRGGBB.
   final int? backgroundColor;
 }
 
@@ -261,7 +260,7 @@ final class RichTaskLink extends RichInline {
 }
 
 /// Parses untrusted HTML (or legacy plain text) the way the web editor
-/// does (TipTap 3.31.3 on ProseMirror with `preserveWhitespace: true`,
+/// does (TipTap on ProseMirror with `preserveWhitespace: true`,
 /// pinned by `test/fixtures/sanitizer_oracle.json`):
 /// - the HTML5 parser of `package:html` on `<body>…</body>`; text nodes
 ///   that are exactly `\n` or `\n` plus two whitespace characters are
@@ -291,9 +290,9 @@ final class RichTaskLink extends RichInline {
 ///   pair; a list item, task item, row or cell the cut leaves empty is left
 ///   out. The document is then [RichDocument.truncated].
 ///
-/// Unlike the web: no link is created for a bare URL (the web's autolink
-/// runs once on load), and no empty paragraph is appended after a last
-/// block that is not a paragraph.
+/// Unlike the web: a bare URL stays text (the web from 2.9 shows one as a
+/// link while reading, without storing it), and no empty paragraph is
+/// appended after a last block that is not a paragraph.
 ///
 /// [taskLinkBases] are the server root and `/info`'s `frontend_url`;
 /// attachment images are recognised under them and under [apiRoot], the

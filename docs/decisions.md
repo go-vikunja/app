@@ -579,7 +579,7 @@ How the code carries this out: [architecture 5.4](architecture.md#54-online-only
 ### The editor
 
 - **TipTap in a WebView edits; native widgets render** (why: descriptions are HTML written by the web's TipTap, and Markdown editing would be lossy and is impossible on v1 servers).
-- **The app bundles the web's TipTap packages itself** with its own configuration (why: the web frontend's code is AGPL, which the MIT-licensed app cannot take in); the web's outputs come out byte for byte, and `tool/build_editor.sh --check` fails in CI on any difference.
+- **The app bundles the web's TipTap packages itself** with its own configuration (why: the web frontend's code is AGPL, which the MIT-licensed app cannot take in); the web's outputs come out byte for byte, as 2.9 writes them (a fixed `rel` on links, no default `colspan` and `rowspan`), and `tool/build_editor.sh --check` fails in CI on any difference.
 - **The page is locked down** (why: the JavaScript channel has no origin or frame check, [threat model](threat-model.md) R30): its content security policy allows no network, so no token reaches it; every navigation is refused; messages carry a per-load token both ways.
 - **Attachment images reach the editor as `data:` URLs** (why: the page has no session and no network), at most 16 MiB per page load.
 - **Save is explicit** (why: it fits the app's edit pages and avoids writes while typing offline).

@@ -147,6 +147,27 @@ void main() {
     expect(quoted, endsWith('</p><p>…</p></blockquote><p></p>'));
   });
 
+  test("a quoted link gets the editor's rel", () {
+    for (final rel in ['', ' rel="opener"', ' rel=""']) {
+      final quoted = commentHtmlFromText(
+        'yes',
+        reply: QuotedComment(
+          id: 1,
+          html: '<p><a target="_blank"$rel href="https://a.example">a</a></p>',
+        ),
+      );
+
+      expect(
+        quoted,
+        contains(
+          '<a target="_blank" rel="noopener noreferrer nofollow" '
+          'href="https://a.example">a</a>',
+        ),
+        reason: rel,
+      );
+    }
+  });
+
   group('quotedTextOf', () {
     for (final (name, html, text) in const [
       ('empty', '', ''),

@@ -1,4 +1,4 @@
-// The Vikunja web editor's schema (TipTap 3.31.3): the same extensions in
+// The Vikunja web editor's schema, on TipTap 3.31.3: the same extensions in
 // the same order with the options that decide the stored HTML, because the
 // order of the schema decides how ProseMirror repairs markup. The UI around
 // it (suggestion lists, link prompts, toolbar) is native in the app.
@@ -22,6 +22,12 @@ import {parseAttachmentUrl, parseTaskIdFromUrl} from './links.js'
 
 export const linkProtocols = ['ftp', 'git', 'obsidian', 'notion', 'message']
 const linkAttributes = {target: '_blank', rel: 'noopener noreferrer nofollow'}
+// Every link gets the same rel, whatever the stored HTML has.
+const fixedRel = {
+  default: linkAttributes.rel,
+  parseHTML: () => linkAttributes.rel,
+  renderHTML: () => ({rel: linkAttributes.rel}),
+}
 // In the order a task link writes them.
 const taskLinkAttributeNames = ['target', 'rel', 'href']
 
@@ -57,15 +63,16 @@ export function createExtensions(context) {
     Subscript,
     Superscript,
     Underline,
-    Link.extend({inclusive: () => false}).configure({
+    LinkWithFixedRel.configure({
       openOnClick: false,
+      markdownLinks: true,
       protocols: linkProtocols,
       HTMLAttributes: linkAttributes,
     }),
     createTaskLink(context),
     Table.configure({resizable: false}),
     TableRow,
-    TableHeader,
+    TableHeaderWithSpans,
     TableCellWithBackground,
     createImage(context),
     TaskList,
@@ -74,6 +81,13 @@ export function createExtensions(context) {
     createEditorEvents(),
   ]
 }
+
+const LinkWithFixedRel = Link.extend({
+  inclusive: () => false,
+  addAttributes() {
+    return {...this.parent?.(), rel: fixedRel}
+  },
+})
 
 // splitBlock cannot handle a selection that starts at the start of a block.
 const EnterReplacesSelection = Extension.create({
@@ -159,7 +173,7 @@ function createTaskLink(context) {
     group: 'inline',
     addAttributes() {
       const fromAnchor = name => ({default: null, parseHTML: anchor => anchor.getAttribute(name)})
-      return Object.fromEntries(taskLinkAttributeNames.map(name => [name, fromAnchor(name)]))
+      return {...Object.fromEntries(taskLinkAttributeNames.map(name => [name, fromAnchor(name)])), rel: fixedRel}
     },
     parseHTML() {
       const getAttrs = anchor => (isPlainTaskAnchor(anchor, context.taskLinkBases) ? {} : false)
@@ -217,14 +231,43 @@ function taskLinkView(node, context) {
   }
 }
 
+// How many columns or rows a cell takes: 1, and not written, unless it is
+// more, as the web from 2.9. TipTap 3.31.3 takes 0 or less as given and the
+// cell's text is lost. The limits are HTML's.
+function spanAttribute(name, max) {
+  return {
+    default: 1,
+    parseHTML: cell => {
+      const span = Number.parseInt(cell.getAttribute(name) ?? '', 10)
+      return span > 1 && span <= max ? span : 1
+    },
+    renderHTML: ({[name]: span}) => (span > 1 ? {[name]: span} : {}),
+  }
+}
+const spans = {colspan: spanAttribute('colspan', 1000), rowspan: spanAttribute('rowspan', 65534)}
+
+const TableHeaderWithSpans = TableHeader.extend({
+  addAttributes() {
+    return {...this.parent?.(), ...spans}
+  },
+})
+
+// The color goes into a style, so only a plain one counts: a hex number, a
+// name or rgb().
+const plainColor = /^(#([\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})|[a-z]+|rgba?\([\d\s.,%]+\))$/i
+
 const TableCellWithBackground = TableCell.extend({
   addAttributes() {
     const backgroundColor = {
       default: null,
-      parseHTML: cell => cell.getAttribute('data-background-color'),
-      renderHTML: ({backgroundColor: color}) => ({'data-background-color': color, style: `background-color: ${color}`}),
+      parseHTML: cell => {
+        const color = cell.getAttribute('data-background-color')?.trim() ?? ''
+        return plainColor.test(color) ? color : null
+      },
+      renderHTML: ({backgroundColor: color}) =>
+        color === null ? {} : {'data-background-color': color, style: `background-color: ${color}`},
     }
-    return {...this.parent?.(), backgroundColor}
+    return {...this.parent?.(), ...spans, backgroundColor}
   },
 })
 
