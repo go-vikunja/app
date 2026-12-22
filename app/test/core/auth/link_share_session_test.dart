@@ -119,6 +119,57 @@ void main() {
       expect(await needsReauth(guest.id), isFalse);
     });
 
+    test("stays in use after v1's 404 code 3006 of 2.9 to a renewal, asked "
+        'again only after a long pause, until it expires and the hash signs '
+        'in again', () async {
+      final old = issuedAgo(const Duration(hours: 40));
+      final guest = await seed(old);
+      gateway.onRenew = (_) async => throw const NotFound(
+        code: LinkShareCodes.shareDoesNotExist,
+        message: 'The project share does not exist.',
+      );
+      final session = sessions().forAccount(guest.id);
+
+      expect(await session.validAccessToken(), old.jwt);
+      now = now.add(const Duration(hours: 5));
+      expect(await session.validAccessToken(), old.jwt);
+      expect(gateway.renewedTokens, hasLength(1));
+      now = now.add(const Duration(hours: 1));
+      expect(await session.validAccessToken(), old.jwt);
+      expect(gateway.renewedTokens, hasLength(2));
+      now = now.add(const Duration(hours: 25));
+      expect(await session.validAccessToken(), old.jwt);
+      expect(gateway.renewedTokens, hasLength(3));
+      expect(await needsReauth(guest.id), isFalse);
+
+      now = now.add(const Duration(hours: 1));
+      final fresh = issueLinkShareToken(issuedAt: now);
+      gateway.serve(fresh);
+
+      expect(await session.validAccessToken(), fresh.jwt);
+      expect(gateway.authentications, [(fakeShareHash, null)]);
+      expect(gateway.renewedTokens, hasLength(3));
+      expect(await needsReauth(guest.id), isFalse);
+    });
+
+    test("fails the request as the server being unavailable when v1's 404 "
+        'code 3006 of 2.9 arrives after the token expired', () async {
+      final old = issuedAgo(const Duration(hours: 72, seconds: -61));
+      final guest = await seed(old);
+      gateway.onRenew = (_) async {
+        now = now.add(const Duration(seconds: 2));
+        throw const NotFound(code: LinkShareCodes.shareDoesNotExist);
+      };
+
+      await expectLater(
+        sessions().forAccount(guest.id).validAccessToken(),
+        throwsA(
+          isA<ServerFailure>().having((f) => f.statusCode, 'status', 503),
+        ),
+      );
+      expect(await needsReauth(guest.id), isFalse);
+    });
+
     test(
       'takes a fresher token another isolate stored instead of renewing',
       () async {

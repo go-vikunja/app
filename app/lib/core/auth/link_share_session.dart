@@ -30,8 +30,11 @@ bool serverErrorMayMeanShareGone(ServerConnection connection) =>
 // request the token was for. As that request's own 404 it would read as a
 // route the server lacks, so it stands for the server being unavailable
 // (decision log: Accounts and sign-in); a 500 would read as v1's gone share.
+// So does v1's refused renewal from 2.9, which would read as the request's
+// own thing being gone.
 VikunjaFailure _fromShareEndpoint(VikunjaFailure failure) => switch (failure) {
   NotFound(routeAbsent: true) ||
+  NotFound(code: LinkShareCodes.shareDoesNotExist) ||
   UnexpectedResponse() => ServerFailure(503, message: failure.message),
   _ => failure,
 };
@@ -39,7 +42,9 @@ VikunjaFailure _fromShareEndpoint(VikunjaFailure failure) => switch (failure) {
 /// Keeps a link-share guest's token valid, without a refresh token: the
 /// token is renewed through `POST /user/token` once half of its lifetime
 /// (72 h on a default server) has passed, and the old one stays valid, so
-/// concurrent renewals are only de-duplicated. An expired token is replaced
+/// concurrent renewals are only de-duplicated; v1 from 2.9 refuses every
+/// renewal, so there it serves until it expires, asked again every
+/// [refusedRenewalPause]. An expired token is replaced
 /// by authenticating again with the stored hash, which shares the
 /// sign-in limit of 10 requests a minute and IP: a 429 blocks it for its
 /// `Retry-After`, and with `maxAuthentications` a short-lived isolate
@@ -67,6 +72,11 @@ final class LinkShareSession implements AccessTokenSource {
   /// After a renewal failed, the old token is used this long before the
   /// next try, so a server that keeps refusing costs no request per call.
   static const renewalBackoff = Duration(minutes: 5);
+
+  /// After v1's 404 code 3006 from 2.9, which a live share gets too, the
+  /// token is used this long, or until it expires, before the next try:
+  /// meanwhile `/api/v2` may have become reachable, or the server fixed.
+  static const refusedRenewalPause = Duration(hours: 6);
   static const maxRetryAfter = Duration(minutes: 10);
 
   /// `service.jwtttl` of a default server, for a token without `iat`.
@@ -304,8 +314,17 @@ final class LinkShareSession implements AccessTokenSource {
       return await _keep(fresh, receivedAt: sentAt);
     } on LinkShareGone catch (failure) {
       throw await _end(failure);
-    } on VikunjaFailure {
-      _renewalBlockedUntil = _clock().add(renewalBackoff);
+    } on VikunjaFailure catch (failure) {
+      _renewalBlockedUntil = _clock().add(switch (failure) {
+        // v1 from 2.9 answers every renewal so (decision log: Accounts and
+        // sign-in): the token serves until it expires, then the hash signs
+        // in again.
+        NotFound(code: LinkShareCodes.shareDoesNotExist) => _shorter(
+          token.claims.expiresAt.difference(_serverNow),
+          refusedRenewalPause,
+        ),
+        _ => renewalBackoff,
+      });
       rethrow;
     }
   }
@@ -451,6 +470,8 @@ final class LinkShareSession implements AccessTokenSource {
     if (_retired) throw const _Retired();
     if (_ended case final ended?) throw ended;
   }
+
+  static Duration _shorter(Duration a, Duration b) => a < b ? a : b;
 
   bool get _renewalBlocked {
     final until = _renewalBlockedUntil;

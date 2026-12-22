@@ -230,7 +230,7 @@ void main() {
                 // and does not find it.
                 await expectLater(
                   client.renew(readGuest.token.jwt),
-                  throwsA(_gone(3006)),
+                  throwsA(isA<NotFound>().having((f) => f.code, 'code', 3006)),
                 );
                 return;
               }
@@ -276,7 +276,13 @@ void main() {
               expect(gone, hasLength(1));
               await expectLater(
                 client.renew(readGuest.token.jwt),
-                throwsA(isA<LinkShareGone>()),
+                apiVersion == ApiVersion.v1 &&
+                        connection.info.version!.isAtLeast(2, 9)
+                    // A live link's renewal gets this answer too.
+                    ? throwsA(
+                        isA<NotFound>().having((f) => f.code, 'code', 3006),
+                      )
+                    : throwsA(isA<LinkShareGone>()),
               );
               await expectLater(
                 unauthenticated(() => client.authenticate(readLink.hash)),

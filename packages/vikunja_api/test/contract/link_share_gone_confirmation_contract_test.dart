@@ -12,9 +12,9 @@ import 'helpers.dart';
 // Before 2.7, v1 answers every request with a deleted share's token with a
 // 500 ("Could not determine the current user."), as it answers a real
 // server error, while a renewal of that token is a 404 code 3006 on v1 and
-// a 401 on v2 on every version: LinkShareGoneInterceptor's confirmGone asks
-// that renewal, as the app's guest session does. One share
-// authentication.
+// a 401 on v2 on every version (from 2.9 v1 answers a live share's renewal
+// so too): LinkShareGoneInterceptor's confirmGone asks that renewal, as the
+// app's guest session does. One share authentication.
 const _pace = Duration(milliseconds: 500);
 
 void main() {
@@ -127,13 +127,16 @@ void main() {
           expect(gone, hasLength(1));
           await expectLater(
             auth.renew(token),
-            throwsA(
-              isA<LinkShareGone>().having(
-                (f) => f.code,
-                'code',
-                version == ApiVersion.v1 ? 3006 : isNull,
-              ),
-            ),
+            version == ApiVersion.v1 && contractServerVersion.isAtLeast(2, 9)
+                // A live share's renewal gets this answer too.
+                ? throwsA(isA<NotFound>().having((f) => f.code, 'code', 3006))
+                : throwsA(
+                    isA<LinkShareGone>().having(
+                      (f) => f.code,
+                      'code',
+                      version == ApiVersion.v1 ? 3006 : isNull,
+                    ),
+                  ),
           );
         });
       }

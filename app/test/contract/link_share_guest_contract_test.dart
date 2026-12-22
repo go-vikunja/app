@@ -90,7 +90,7 @@ Future<void> _until(
 // (decision log: Projects): an admin link's guest and the writing guest
 // change boards of their own through the app's bucket repository, and the
 // server stores what the app assumes. One fresh user and five share
-// authentications.
+// authentications, six from 2.9.
 void main() {
   group(
     'link-share guests against the local Docker server',
@@ -414,8 +414,8 @@ void main() {
       });
 
       test("the guest's token is renewed through POST /user/token once half "
-          'its lifetime has passed, on both API versions; 2.9 signs a v1 '
-          'guest out as gone instead', () async {
+          'its lifetime has passed, on both API versions; on v1 from 2.9 it '
+          'serves until it expires, and the link signs in again', () async {
         for (final version in contractApiVersions) {
           final stored = (await stores.linkShareStore.read(writeGuest.id))!;
           final before = LinkShareClaims.tryParse(stored.token!)!;
@@ -434,11 +434,35 @@ void main() {
           // and sign-in).
           if (version == ApiVersion.v1 &&
               connection.info.version!.isAtLeast(2, 9)) {
-            await expectLater(
-              later.forAccount(writeGuest.id).validAccessToken(),
-              throwsA(isA<LinkShareGone>().having((f) => f.code, 'code', 3006)),
+            expect(
+              await later.forAccount(writeGuest.id).validAccessToken(),
+              stored.token,
             );
-            await _until(() => needsReauth(writeGuest.id));
+            expect(await needsReauth(writeGuest.id), isFalse);
+
+            await stores.linkShareStore.writePassword(writeGuest.id, password);
+            final String signedIn;
+            try {
+              final expired = newSessions(
+                clock: () => DateTime.now().add(const Duration(hours: 73)),
+              );
+              signedIn = await patiently(
+                () => expired.forAccount(writeGuest.id).validAccessToken(),
+              );
+            } finally {
+              await stores.linkShareStore.writePassword(writeGuest.id, null);
+            }
+
+            expect(signedIn, isNot(stored.token));
+            expect(LinkShareClaims.tryParse(signedIn)!.shareId, writeShare.id);
+            expect(
+              (await stores.linkShareStore.read(writeGuest.id))?.token,
+              signedIn,
+            );
+            expect(await needsReauth(writeGuest.id), isFalse);
+            // Paced like the other sign-ins; the next token's claims then
+            // differ too.
+            await Future<void>.delayed(const Duration(seconds: 7));
             continue;
           }
 

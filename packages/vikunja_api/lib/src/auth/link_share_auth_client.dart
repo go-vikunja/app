@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:meta/meta.dart';
 import 'package:vikunja_api/src/auth/link_share_claims.dart';
+import 'package:vikunja_api/src/auth/link_share_codes.dart';
 import 'package:vikunja_api/src/errors/error_body.dart';
 import 'package:vikunja_api/src/errors/normalize_error.dart';
 import 'package:vikunja_api/src/negotiation/info_probe.dart';
@@ -111,7 +112,9 @@ final class LinkShareAuthClient {
   /// `POST /user/token` with [token]: a new token for the same share with a
   /// fresh lifetime; [token] stays valid until it expires. An expired
   /// [token] is a `TokenRejected`, a deleted share a [LinkShareGone] (v1
-  /// 404 code 3006, v2 401 without a code as v2's own problem+json).
+  /// 404 code 3006, v2 401 without a code as v2's own problem+json). v1
+  /// from 2.9 gives a live share that 404 too, so there it stays a
+  /// `NotFound`.
   Future<LinkShareToken> renew(String token) async {
     final response = await _post(
       'user/token',
@@ -126,11 +129,44 @@ final class LinkShareAuthClient {
   // `/info` saying so counts (decision log: Accounts and sign-in).
   Future<bool> _signInGone(VikunjaFailure failure, ErrorBody? body) async =>
       switch (failure) {
-        NotFound(code: _shareDoesNotExist) => true,
+        NotFound(code: LinkShareCodes.shareDoesNotExist) => true,
         NotFound(code: null) when body?.isRouteNotFound ?? false =>
           await _linkSharingOff(),
         _ => false,
       };
+
+  // v1 answers a deleted share's renewal with 404 code 3006 and v2 with its
+  // codeless 401; a proxy's own 404 or 401, JSON or not, says nothing about
+  // the share (decision log: Accounts and sign-in).
+  Future<bool> _renewalGone(VikunjaFailure failure, ErrorBody? body) async =>
+      switch (failure) {
+        NotFound(code: LinkShareCodes.shareDoesNotExist) =>
+          !await _v1RenewalFindsNoShare(),
+        UnexpectedResponse(statusCode: 401) => body?.isV2ErrorModel ?? false,
+        _ => false,
+      };
+
+  // 2.9's v1 renewal looks the share up without its project. The stored
+  // version may predate an upgrade, so below 2.9 `/info` is read again, and
+  // only an answer from 2.9 on keeps the share.
+  Future<bool> _v1RenewalFindsNoShare() async {
+    if (_connection.preferredApiVersion != ApiVersion.v1) return false;
+    if (_runsV1RenewalOf29(_connection.info.version)) return true;
+    final info = await probeInfo(
+      _dio,
+      _connection.rootUri,
+      ApiVersion.v1,
+      timeout: timeout,
+    );
+    return switch (info) {
+      InfoAnswer(vikunjaInfo: {'version': final String version}) =>
+        _runsV1RenewalOf29(ServerVersion.tryParse(version)),
+      _ => false,
+    };
+  }
+
+  static bool _runsV1RenewalOf29(ServerVersion? version) =>
+      version?.isAtLeast(2, 9) ?? true;
 
   Future<bool> _linkSharingOff() async {
     final info = await probeInfo(
@@ -199,14 +235,3 @@ final class LinkShareAuthClient {
 }
 
 bool _isSuccess(int? status) => status != null && status >= 200 && status < 300;
-
-const _shareDoesNotExist = 3006;
-
-// v1 answers a deleted share's renewal with 404 code 3006 and v2 with its
-// codeless 401; a proxy's own 404 or 401, JSON or not, says nothing about
-// the share (decision log: Accounts and sign-in).
-bool _renewalGone(VikunjaFailure failure, ErrorBody? body) => switch (failure) {
-  NotFound(code: _shareDoesNotExist) => true,
-  UnexpectedResponse(statusCode: 401) => body?.isV2ErrorModel ?? false,
-  _ => false,
-};

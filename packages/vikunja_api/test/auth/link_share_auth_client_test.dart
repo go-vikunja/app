@@ -465,6 +465,52 @@ void main() {
     });
   });
 
+  test("v1 from 2.9 answers a live link's renewal with 404 code 3006 too, "
+      'so there it is no gone link', () async {
+    final answer = json({
+      'code': 3006,
+      'message': 'The project share does not exist.',
+    }, status: 404);
+    Future<LinkShareToken> renewOn(ServerConnection connection) =>
+        LinkShareAuthClient(
+          fakeDio({'${_api('v1')}/user/token': answer}),
+          connection,
+        ).renew(fakeLinkShareJwt());
+
+    await expectLater(
+      renewOn(
+        testConnection(hasV2: false, version: const ServerVersion(2, 9, 1)),
+      ),
+      throwsA(isA<NotFound>().having((f) => f.code, 'code', 3006)),
+    );
+    await expectLater(
+      renewOn(
+        testConnection(hasV2: false, version: const ServerVersion(2, 8, 0)),
+      ),
+      throwsA(_gone(3006)),
+    );
+  });
+
+  test("a v1 renewal's 404 code 3006 on a server stored as older than 2.9 "
+      'reads /info again, and is no gone link once it says 2.9', () async {
+    Future<LinkShareToken> renewWithInfo(String version) => LinkShareAuthClient(
+      fakeDio({
+        '${_api('v1')}/user/token': json({
+          'code': 3006,
+          'message': 'The project share does not exist.',
+        }, status: 404),
+        '${_api('v1')}/info': json({'version': version}),
+      }),
+      testConnection(hasV2: false, version: const ServerVersion(2, 8, 0)),
+    ).renew(fakeLinkShareJwt());
+
+    await expectLater(
+      renewWithInfo('v2.9.1'),
+      throwsA(isA<NotFound>().having((f) => f.code, 'code', 3006)),
+    );
+    await expectLater(renewWithInfo('v2.8.0'), throwsA(_gone(3006)));
+  });
+
   test('v1 renew answered 13003 is gone too', () async {
     final dio = fakeDio({
       '${_api('v1')}/user/token': _captured('v1_projects_share_gone'),
