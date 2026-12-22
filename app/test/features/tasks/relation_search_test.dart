@@ -102,6 +102,24 @@ void main() {
   test('a task not yet synced is found by title only', () {
     expect(ids('fresh'), [-2]);
     expect(ids('#0'), isEmpty);
+    expect(ids('-2'), [2], reason: 'W-2');
+  });
+
+  test('a number finds the task with that id, not one it is only part of', () {
+    final moved = sampleTask(id: 340, title: 'Pack', identifier: 'W-9');
+    List<int> found(String query) => [
+      for (final other in relationCandidates(
+        [...all, moved],
+        task: task,
+        kind: TaskRelationKind.related,
+        query: query,
+        includeDone: false,
+      ))
+        other.id,
+    ];
+
+    expect(found(' 340 '), [340]);
+    expect(found('34'), isEmpty);
   });
 
   test('stops at the limit', () {

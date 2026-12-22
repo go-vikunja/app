@@ -18,6 +18,7 @@ final class LocalFilter {
     FilterExpression expression, {
     required bool includeNulls,
     required String search,
+    required bool findsPlainNumbers,
     required tz.Location location,
     required DateTime now,
   }) {
@@ -32,17 +33,21 @@ final class LocalFilter {
                 includeNulls: includeNulls,
               ),
             ),
-      trimmed.isEmpty ? null : TaskSearchMatcher(trimmed),
+      trimmed.isEmpty
+          ? null
+          : TaskSearchMatcher(trimmed, findsPlainNumbers: findsPlainNumbers),
       onlyOpenTasks: expression.matchesOnlyOpenTasks,
     );
   }
 
   /// Null when the device cannot evaluate [filter]: the engine refuses its
   /// text, or the text names `bucket_id`, which needs a board's download.
+  /// [findsPlainNumbers] as in [TaskSearchMatcher].
   static LocalFilter? compile(
     ViewFilter filter, {
     required tz.Location location,
     required DateTime now,
+    bool findsPlainNumbers = true,
   }) {
     final expression = _parse(filter.filter);
     if (expression == null) return null;
@@ -50,6 +55,7 @@ final class LocalFilter {
       expression,
       includeNulls: filter.includeNulls,
       search: filter.search,
+      findsPlainNumbers: findsPlainNumbers,
       location: location,
       now: now,
     );
@@ -75,6 +81,7 @@ final class LocalFilter {
     required tz.Location location,
     required DateTime now,
     bool savedFilter = false,
+    bool findsPlainNumbers = true,
   }) {
     final base = own ?? const ViewFilter();
     final ownExpression = _parse(base.filter);
@@ -99,6 +106,7 @@ final class LocalFilter {
       merged.expression,
       includeNulls: merged.includeNulls,
       search: base.search,
+      findsPlainNumbers: findsPlainNumbers,
       location: location,
       now: now,
     );
@@ -161,14 +169,14 @@ FilterableTask filterableTaskOf(FilterRow row) {
 /// null when the app cannot read it.
 final class LocalFilters {
   new(this._db, {required this._now, ServerVersion? serverVersion})
-    : _appliesSavedFilterSearch = serverVersion?.isAtLeast(2, 9) ?? true;
+    : _searchesAsFrom29 = serverVersion?.isAtLeast(2, 9) ?? true;
 
   final AppDatabase _db;
   final DateTime Function() _now;
 
-  /// Before 2.9 the server ignores a saved filter's stored search
-  /// (decision log: Servers).
-  final bool _appliesSavedFilterSearch;
+  /// Before 2.9 the server ignores a saved filter's stored search, and
+  /// takes a plain number for no index or id (decision log: Servers).
+  final bool _searchesAsFrom29;
 
   /// The user's timezone setting; empty while none is stored.
   Future<String> timezoneSetting() async => decodeUserSettings(
@@ -196,10 +204,16 @@ final class LocalFilters {
         request,
         location: location,
         now: _now(),
+        findsPlainNumbers: _searchesAsFrom29,
       );
     } else {
       if (filter == null || !LocalFilter.restricts(filter)) return null;
-      compiled = LocalFilter.compile(filter, location: location, now: _now());
+      compiled = LocalFilter.compile(
+        filter,
+        location: location,
+        now: _now(),
+        findsPlainNumbers: _searchesAsFrom29,
+      );
     }
     if (compiled == null) return null;
     return compiled.matchingIds(
@@ -259,12 +273,13 @@ final class LocalFilters {
     _asSavedFilter(definition.filter),
     location: locationForFilters([definition.timezone, timezoneSetting]),
     now: _now(),
+    findsPlainNumbers: _searchesAsFrom29,
   );
 
   ViewFilter _asSavedFilter(ViewFilter filter) => ViewFilter(
     filter: filter.filter,
     includeNulls: filter.includeNulls,
-    search: _appliesSavedFilterSearch ? filter.search : '',
+    search: _searchesAsFrom29 ? filter.search : '',
   );
 
   Future<int?> countMatches(
@@ -277,6 +292,7 @@ final class LocalFilters {
       projectId == null ? _asSavedFilter(filter) : filter,
       location: locationForFilters([timezone, setting]),
       now: _now(),
+      findsPlainNumbers: _searchesAsFrom29,
     );
     if (compiled == null) return null;
     final rows = projectId == null

@@ -100,9 +100,10 @@ How the code carries this out: [architecture 4.1](architecture.md#41-connecting)
   - Before 2.6 the server refuses to unfollow what a followed project covers (403): such a follow shows as fixed, naming the project to unfollow.
   - Before 2.5 the server keeps a deleted done or default column: the app reads the board first and clears it ([Projects](#projects)).
   - Before 2.9 the server ignores a saved filter's stored search (`s`, where the web keeps plain words): the device applies it to the filter's tasks only from 2.9.
+  - Before 2.9 a search that is only a number finds only the texts that hold it; from 2.9 also the tasks with that index or id. A stored search follows the server's version, while the app's own searches find those tasks on every server ([Tasks](#tasks)).
   - Before 2.9 a link share takes a password of under 8 bytes and answers one of over 72 with a 500: the app holds 2.9's limits on every server ([Projects](#projects)).
   - Before 2.9 a project move removes nobody's data, and v2 refuses the question a move can ask from 2.9 (`ask_before_access_loss`, 422): the app asks only on v2 from 2.9, and pulls a moved project's tasks whole only from 2.9 ([Projects](#projects), [Sync](#sync)).
-  - An unknown version (only possible with `/api/v2`) counts as new for the subscription patch, the by-index route, the unfollow, a saved filter's search, a move's whole pull and a move's question about lost access, which a 422 refusing it sends again without, and as old for the guest's permission and the column check.
+  - An unknown version (only possible with `/api/v2`) counts as new for the subscription patch, the by-index route, the unfollow, a saved filter's search, a stored search that is only a number, a move's whole pull and a move's question about lost access, which a 422 refusing it sends again without, and as old for the guest's permission and the column check.
 - **Accepted as they are:** on 2.3 and from 2.9 a project identifier the user cannot read is not found rather than forbidden, and the v1 previews on 2.4 to 2.6 stay out of the gone-share check. Differences that change only an order or what a view shows stay, and their tests skip.
 
 ### Vikunja 2.8.0
@@ -398,7 +399,7 @@ How the code carries this out: [architecture 3](architecture.md#3-inside-the-app
 
 - **One opener serves every task tap and link:** it waits for start-up and the app lock and lets what covers its target go as Back would, so what asks on Back asks first and can drop the opening ([architecture 3](architecture.md#3-inside-the-app)). It **asks before a link switches accounts** (why: anyone can make a link). No link is logged.
 - **No App Links or Universal Links** (why: self-hosted domains cannot be verified).
-- **No task identifier is shown or spoken anywhere,** the task detail included; deep links, search by `#12` or `PROJ-12`, `+project` and filters still use identifiers.
+- **No task identifier is shown or spoken anywhere,** the task detail included; deep links, search by `#12`, `12` or `PROJ-12`, `+project` and filters still use identifiers.
 
 ### Editing
 

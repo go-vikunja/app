@@ -46,7 +46,8 @@ List<Task> inCreationOrder(Iterable<Task> tasks) {
 /// itself, none it already has that relation to, not its parent as a
 /// subtask nor its subtask as a parent (the server refuses the loop), done
 /// ones only with [includeDone], and with the trimmed [query] in the title
-/// or the identifier, ignoring case and accents. At most [limit].
+/// or the identifier, ignoring case and accents, or as the id. At most
+/// [limit].
 List<Task> relationCandidates(
   Iterable<Task> tasks, {
   required Task task,
@@ -64,16 +65,12 @@ List<Task> relationCandidates(
     ])
       other.id,
   };
-  bool matches(Task other) =>
-      needle.isEmpty ||
-      foldForSearch(other.title).contains(needle) ||
-      (other.id > 0 && foldForSearch(other.displayIdentifier).contains(needle));
   return [
     for (final other in tasks)
       if (other.id != task.id &&
           !related.contains(other.id) &&
           (includeDone || !other.done) &&
-          matches(other))
+          pickerFinds(other, needle))
         other,
   ].take(limit).toList();
 }

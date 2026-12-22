@@ -372,11 +372,13 @@ void main() {
             String? zone,
             bool nulls = false,
             int? projectId,
+            String? search,
           }) async {
             final ids = <int>{};
             for (var page = 1; ; page++) {
               final query = TaskQuery(
                 filter: filter,
+                search: search,
                 filterTimezone: zone,
                 includeNulls: nulls,
                 page: page,
@@ -498,6 +500,51 @@ void main() {
                 local,
                 await serverIds(filter, zone: 'GMT', projectId: projectId),
                 reason: '$filter in $key',
+              );
+            }
+          });
+
+          test('a search finds what the server finds, from 2.9 also the '
+              'index or the id that a plain number names', () async {
+            final version = connection.info.version!;
+            final rows = await db.tasksDao.loadFilterRowsOfSavedFilters();
+            // The first task of a later project: its id is not its index.
+            final task = rows
+                .singleWhere((row) => row.task.id == tasks['c1'])
+                .task;
+            final (id, index) = (task.id, task.taskIndex);
+            expect(id, greaterThan(index));
+
+            for (final search in [
+              'alpha',
+              '100%',
+              '$id',
+              ' $id ',
+              '0$id',
+              '#$id',
+              '+$id',
+              '$id x',
+              '$index',
+              '#$index',
+              '0',
+            ]) {
+              final local = LocalFilter.compile(
+                ViewFilter(search: search),
+                location: locationForFilters(['GMT']),
+                now: DateTime.now(),
+                findsPlainNumbers: version.isAtLeast(2, 9),
+              );
+              expect(
+                local!.matchingIds(rows),
+                await serverIds('', search: search),
+                reason: "'$search'",
+              );
+            }
+            for (final number in [id, index]) {
+              expect(
+                await serverIds('', search: '$number'),
+                version.isAtLeast(2, 9) ? contains(id) : isNot(contains(id)),
+                reason: '$number',
               );
             }
           });

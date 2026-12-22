@@ -27,7 +27,7 @@ String _keys(
       includeNulls: includeNulls,
     ),
   );
-  final searching = TaskSearchMatcher(search);
+  final searching = TaskSearchMatcher(search, findsPlainNumbers: false);
   return sortedKeys([
     for (final MapEntry(:key, :value) in scope.entries)
       if (bound.matches(value) && searching.matches(value)) key,

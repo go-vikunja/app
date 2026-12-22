@@ -6,7 +6,7 @@ import 'package:vikunja_mobile/features/projects/application/project_tree.dart';
 /// Of [tasks], those a share can go into: outside archived projects and
 /// projects the user may only read (the server refuses their writes), with
 /// the trimmed [query] in the title or the identifier, ignoring case and
-/// accents. At most [limit].
+/// accents, or as the id. At most [limit].
 List<Task> shareTargets(
   Iterable<Task> tasks, {
   required String query,
@@ -14,10 +14,6 @@ List<Task> shareTargets(
   int limit = 50,
 }) {
   final needle = foldForSearch(query.trim());
-  bool matches(Task task) =>
-      needle.isEmpty ||
-      foldForSearch(task.title).contains(needle) ||
-      (task.id > 0 && foldForSearch(task.displayIdentifier).contains(needle));
   bool writable(Task task) => switch (projectsById[task.projectId]) {
     final project? => ProjectAccess.of(project).canChangeTasks,
     null => true,
@@ -26,7 +22,7 @@ List<Task> shareTargets(
     for (final task in tasks)
       if (!isArchivedInTree(task.projectId, projectsById) &&
           writable(task) &&
-          matches(task))
+          pickerFinds(task, needle))
         task,
   ].take(limit).toList();
 }

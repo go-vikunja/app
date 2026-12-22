@@ -818,6 +818,52 @@ void main() {
       );
     });
 
+    test('finds a task by a plain number from 2.9, as in a view', () async {
+      const byNumber = ViewFilter(search: '3');
+
+      for (final (version, inView, asSavedFilter) in [
+        (null, {3}, {3}),
+        (const ServerVersion(2, 9, 0), {3}, {3}),
+        // The saved filter's search is ignored there altogether.
+        (const ServerVersion(2, 8, 0), <int>{}, {1, 2, 3, 5, 6}),
+      ]) {
+        final filters = LocalFilters(
+          db,
+          now: () => now,
+          serverVersion: version,
+        );
+
+        for (final request in [
+          null,
+          const ViewFilter(filter: 'priority >= 0'),
+        ]) {
+          expect(
+            await filters.matchingInProject(
+              7,
+              byNumber,
+              timezoneSetting: '',
+              request: request,
+            ),
+            inView,
+            reason: '$version, request ${request?.filter}',
+          );
+        }
+        expect(
+          await filters.countMatches(byNumber, projectId: 7),
+          inView.length,
+          reason: '$version',
+        );
+        expect(
+          await filters.matchingForSavedFilter(
+            const SavedFilterDefinition(filter: byNumber),
+            timezoneSetting: '',
+          ),
+          asSavedFilter,
+          reason: '$version',
+        );
+      }
+    });
+
     test("counts in a saved filter's scope as the server lists it", () async {
       const filter = ViewFilter(filter: 'priority >= 3', search: 'report');
 
