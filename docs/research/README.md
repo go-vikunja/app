@@ -19,7 +19,7 @@ Written after the snapshot, against the release named in each file:
 
 ## Corrections found since
 
-Items 1 and 2 were verified against Docker test servers (`vikunja/vikunja:1.0.0`, `2.0.0`, `2.3.0`, `2.4.0`, `2.7.0`; today the compose file in [`test_servers/`](../../test_servers/docker-compose.yaml) pins 2.8.0 and the [contract matrix](../../.github/workflows/contract-matrix.yaml) runs the older ones) and against `try.vikunja.io`. The responses are recorded in `packages/vikunja_api/test/fixtures/`.
+Items 1 and 2 were verified against Docker test servers (`vikunja/vikunja:1.0.0`, `2.0.0`, `2.3.0`, `2.4.0`, `2.7.0`; today the compose file in [`test_servers/`](../../test_servers/docker-compose.yaml) pins 2.9.1 and the [contract matrix](../../.github/workflows/contract-matrix.yaml) runs the older ones) and against `try.vikunja.io`. The responses are recorded in `packages/vikunja_api/test/fixtures/`.
 
 1. **`concurrent_writes` has existed since 2.4.0.**
    - It is present in `/api/v1/info` and `/api/v2/info` of the 2.4.0 image, and `false` on SQLite.

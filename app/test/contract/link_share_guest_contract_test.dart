@@ -414,7 +414,8 @@ void main() {
       });
 
       test("the guest's token is renewed through POST /user/token once half "
-          'its lifetime has passed, on both API versions', () async {
+          'its lifetime has passed, on both API versions; 2.9 signs a v1 '
+          'guest out as gone instead', () async {
         for (final version in contractApiVersions) {
           final stored = (await stores.linkShareStore.read(writeGuest.id))!;
           final before = LinkShareClaims.tryParse(stored.token!)!;
@@ -428,6 +429,18 @@ void main() {
               connection: onlyApiVersion(connection, version),
             ),
           );
+
+          // 2.9 refuses a live link's renewal on v1 (decision log: Accounts
+          // and sign-in).
+          if (version == ApiVersion.v1 &&
+              connection.info.version!.isAtLeast(2, 9)) {
+            await expectLater(
+              later.forAccount(writeGuest.id).validAccessToken(),
+              throwsA(isA<LinkShareGone>().having((f) => f.code, 'code', 3006)),
+            );
+            await _until(() => needsReauth(writeGuest.id));
+            continue;
+          }
 
           final renewed = await later
               .forAccount(writeGuest.id)

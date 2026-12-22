@@ -1,6 +1,6 @@
 # Local Vikunja server for the vikunja_api contract tests and manual sign-in
 # tests (decision log: Servers). CI's job `contract` tests the latest release:
-#   34527  2.8.0  latest release
+#   34527  2.9.1  latest release
 #   34528-34531  the same release behind TLS, opt-in profile `tls` (below)
 # The image is pinned by its tag and the digest of its multi-platform index,
 # so a tag that is moved on Docker Hub fails the pull instead of testing
@@ -49,8 +49,10 @@ x-vikunja-env: &vikunja-env
   # stop the server from starting. After an image bump, check the startup
   # line "Using SQLite database at:" and that a contract run logs no
   # "database is locked". A transaction now waits up to 30 s for the lock;
-  # should the server exit with "Failed to begin database transaction", set
-  # VIKUNJA_APP_TEST_DATABASE_PATH below to the path without
+  # should the server exit with "Failed to begin database transaction" (from
+  # 2.9 it answers that request with a 500 and logs "failed to begin database
+  # transaction" instead), set VIKUNJA_APP_TEST_DATABASE_PATH below to the
+  # path without
   # _txlock=immediate: tool/ci/contract.sh then runs the vikunja_api contract
   # files one at a time, and only then do the contract helpers retry a 500.
   # VIKUNJA_APP_TEST_DATABASE_PATH replaces the path: releases before 2.7
@@ -80,7 +82,7 @@ x-vikunja-env: &vikunja-env
 # host's network) and the Android emulator with `adb reverse`.
 services:
   vikunja:
-    image: ${VIKUNJA_APP_TEST_VIKUNJA_IMAGE:-vikunja/vikunja:2.8.0@sha256:35d937baf3b5d5803bed6b9e11d007448b7b536df9e4346dc35551e1072636c3}
+    image: ${VIKUNJA_APP_TEST_VIKUNJA_IMAGE:-vikunja/vikunja:2.9.1@sha256:16a1048ae97df4a591b5f58e7481445c96a1fbc66bf63c0d76533259612f200a}
     environment:
       <<: *vikunja-env
       VIKUNJA_SERVICE_PUBLICURL: http://localhost:34527/
@@ -96,7 +98,7 @@ services:
   #   34530  access-header gate like Cloudflare Access, test CA
   #   34531  plain HTTP straight to Vikunja, for seeding from the host only
   vikunja-tls:
-    image: ${VIKUNJA_APP_TEST_VIKUNJA_IMAGE:-vikunja/vikunja:2.8.0@sha256:35d937baf3b5d5803bed6b9e11d007448b7b536df9e4346dc35551e1072636c3}
+    image: ${VIKUNJA_APP_TEST_VIKUNJA_IMAGE:-vikunja/vikunja:2.9.1@sha256:16a1048ae97df4a591b5f58e7481445c96a1fbc66bf63c0d76533259612f200a}
     profiles: ["tls"]
     environment:
       <<: *vikunja-env

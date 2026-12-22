@@ -100,7 +100,7 @@ How the code carries this out: [architecture 4.1](architecture.md#41-connecting)
   - Before 2.6 the server refuses to unfollow what a followed project covers (403): such a follow shows as fixed, naming the project to unfollow.
   - Before 2.5 the server keeps a deleted done or default column: the app reads the board first and clears it ([Projects](#projects)).
   - An unknown version (only possible with `/api/v2`) counts as new for the subscription patch, the by-index route and the unfollow, and as old for the guest's permission and the column check.
-- **Accepted as they are:** on 2.3 a project identifier the user cannot read is not found rather than forbidden, and the v1 previews on 2.4 to 2.6 stay out of the gone-share check. Differences that change only an order or what a view shows stay, and their tests skip.
+- **Accepted as they are:** on 2.3 and from 2.9 a project identifier the user cannot read is not found rather than forbidden, and the v1 previews on 2.4 to 2.6 stay out of the gone-share check. Differences that change only an order or what a view shows stay, and their tests skip.
 
 ### Vikunja 2.8.0
 
@@ -113,7 +113,7 @@ How the code carries this out: [architecture 4.1](architecture.md#41-connecting)
 ### Contract tests
 
 - **Per-push CI runs the latest release,** pinned by tag and the digest of its multi-platform index (why: the pin then also holds on CI's amd64).
-- **The contract matrix** runs the contract tests beside CI against the newest release of each minor line from the floor, 2.3.0 to 2.8.0, 2.5.0 and 2.6.0 included: nightly in go-vikunja/app, on every `v*` tag and by hand. Before a release is approved, what fails in the tag's run is fixed or recorded in this log ([releasing.md](releasing.md#cutting-a-release)).
+- **The contract matrix** runs the contract tests beside CI against the newest release of each minor line from the floor, 2.3.0 to 2.9.1, 2.5.0 and 2.6.0 included: nightly in go-vikunja/app, on every `v*` tag and by hand. Before a release is approved, what fails in the tag's run is fixed or recorded in this log ([releasing.md](releasing.md#cutting-a-release)).
 - **Version-aware tests:** a behavior that differs between releases is asserted from its first release, skipped or asserted the old way before it; each gate is proven by flipping it one release lower.
 - **The test server listens on `127.0.0.1` only,** in CI too (why: open registration with a public JWT secret).
 - **Server facts the test servers rely on:** the sign-in limit cannot be turned off, so they raise it from 10 to 1000 a minute. SQLite runs with immediate transactions, set through the database path (why: parallel writes then wait instead of failing with "database is locked"), which relies on the server appending its options after a `?`. Releases before 2.7 can hang under immediate transactions, so 2.3.0 runs without them.
@@ -218,7 +218,8 @@ Limits:
 - *Platform:* Browsers the plugin takes to lack ephemeral sessions (Chrome and Edge before 141, Samsung Internet before 28, Firefox before 143) can reuse a web login, which signing out of the app does not end.
 - *Platform:* iOS has deprecated ASWebAuthenticationSession for `http://` pages.
 - *App:* A user who continues past the link card unread, or a look-alike host, still sends the link and its password (the threat model's [R41](threat-model.md#7-residual-and-accepted-risks)).
-- *App:* With link sharing turned off, v1 answers a guest's every request with a 500 on every release and still renews its token: a guest on v1 (2.3.x, or behind a proxy that hides `/api/v2`) learns that its access ended only once its token has expired unrenewed and the hash signs in again; until then every sync and queued change fails as a server error.
+- *Server:* 2.9 answers the renewal of a live link's token on v1 with 404 code 3006, as for a deleted share (the web renews over v2): a guest on v1 behind a proxy that hides `/api/v2` is signed out as gone at its first renewal, past half of the 72 h.
+- *App:* With link sharing turned off, v1 answers a guest's every request with a 500 on every release and, before 2.9, still renews its token: a guest on v1 (2.3.x, or behind a proxy that hides `/api/v2`) learns that its access ended only once its token has expired unrenewed and the hash signs in again; until then every sync and queued change fails as a server error.
 
 ## Sessions
 

@@ -5,7 +5,7 @@
 # release; a server that already runs it is left as it is.
 #
 # Usage: tool/contract_tests.sh [flutter test arguments ...]
-# Example: tool/contract_tests.sh --plain-name '2.8.0'
+# Example: tool/contract_tests.sh --plain-name '2.9.1'
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

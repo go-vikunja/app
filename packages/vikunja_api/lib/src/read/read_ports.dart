@@ -55,7 +55,8 @@ abstract interface class TasksPort {
   /// another project is followed once, keeping the authorization and
   /// re-attaching the root-relative `Location` (it hard-codes `/api/v2`) to
   /// the configured base; v1 never redirects. Unknown project and unknown
-  /// index are `NotFound`, an unreadable project `Forbidden`. The
+  /// index are `NotFound`, an unreadable project `Forbidden` by id; by
+  /// identifier it is `Forbidden` before 2.9 and `NotFound` from 2.9. The
   /// identifiers `.` and `..` cannot be put in a path and are `NotFound`
   /// without a request.
   ///

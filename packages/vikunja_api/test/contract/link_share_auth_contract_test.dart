@@ -222,25 +222,30 @@ void main() {
               );
             });
 
-            test(
-              'renewal gives a token for the same link that works',
-              () async {
-                final renewed = await client.renew(readGuest.token.jwt);
+            test('renewal gives a token for the same link that works; 2.9 '
+                'answers it on v1 as for a deleted link', () async {
+              if (apiVersion == ApiVersion.v1 &&
+                  connection.info.version!.isAtLeast(2, 9)) {
+                // 2.9's v1 renewal looks the share up without its project
+                // and does not find it.
+                await expectLater(
+                  client.renew(readGuest.token.jwt),
+                  throwsA(_gone(3006)),
+                );
+                return;
+              }
+              final renewed = await client.renew(readGuest.token.jwt);
 
-                expect(renewed.claims.shareId, readLink.id);
-                expect(renewed.claims.projectId, projectId);
-                expect(
-                  renewed.claims.expiresAt.isBefore(
-                    readGuest.token.claims.expiresAt,
-                  ),
-                  isFalse,
-                );
-                expect(
-                  await guestProjects(renewed.jwt).listAll(),
-                  hasLength(1),
-                );
-              },
-            );
+              expect(renewed.claims.shareId, readLink.id);
+              expect(renewed.claims.projectId, projectId);
+              expect(
+                renewed.claims.expiresAt.isBefore(
+                  readGuest.token.claims.expiresAt,
+                ),
+                isFalse,
+              );
+              expect(await guestProjects(renewed.jwt).listAll(), hasLength(1));
+            });
 
             test('an expired or broken token cannot be renewed', () async {
               await expectLater(

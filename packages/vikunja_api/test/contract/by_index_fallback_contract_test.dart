@@ -182,33 +182,46 @@ void main() {
               );
             });
 
-            test("unknown project or index; another user's project is "
-                'Forbidden by id, by identifier only on the route', () async {
-              await expectLater(
-                reads.readByIndex('NO$identifier', 1),
-                throwsA(isA<NotFound>()),
-              );
-              await expectLater(
-                reads.readByIndex(identifier, 999999),
-                throwsA(isA<NotFound>().having((f) => f.code, 'code', 4002)),
-              );
-              await expectLater(
-                reads.readByIndex('999999999', 1),
-                throwsA(isA<NotFound>()),
-              );
-              await expectLater(
-                reads.readByIndex('$foreignId', 1),
-                throwsA(isA<Forbidden>()),
-              );
-              await expectLater(
-                reads.readByIndex(foreignIdentifier, 1),
-                path == 'filtered read'
-                    ? throwsA(
-                        isA<NotFound>().having((f) => f.code, 'code', 3001),
-                      )
-                    : throwsA(isA<Forbidden>()),
-              );
-            });
+            test(
+              "unknown project or index; another user's project is "
+              'Forbidden by id, by identifier only on the route before 2.9',
+              () async {
+                await expectLater(
+                  reads.readByIndex('NO$identifier', 1),
+                  throwsA(isA<NotFound>()),
+                );
+                await expectLater(
+                  reads.readByIndex(identifier, 999999),
+                  throwsA(isA<NotFound>().having((f) => f.code, 'code', 4002)),
+                );
+                await expectLater(
+                  reads.readByIndex('999999999', 1),
+                  throwsA(isA<NotFound>()),
+                );
+                await expectLater(
+                  reads.readByIndex('$foreignId', 1),
+                  throwsA(isA<Forbidden>()),
+                );
+                await expectLater(
+                  reads.readByIndex(foreignIdentifier, 1),
+                  switch (path) {
+                    'filtered read' => throwsA(
+                      isA<NotFound>().having((f) => f.code, 'code', 3001),
+                    ),
+                    // From 2.9 the route looks an identifier up only among the
+                    // projects the user can read.
+                    _ when contractServerVersion.isAtLeast(2, 9) => throwsA(
+                      isA<NotFound>().having(
+                        (f) => f.code,
+                        'code',
+                        apiVersion == ApiVersion.v2 ? 3001 : isNull,
+                      ),
+                    ),
+                    _ => throwsA(isA<Forbidden>()),
+                  },
+                );
+              },
+            );
           });
         }
       }
