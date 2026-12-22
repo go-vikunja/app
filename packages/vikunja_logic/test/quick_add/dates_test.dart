@@ -677,9 +677,9 @@ void main() {
   });
 
   group('QA-20: a day number before the tokens or spaces that end the line, '
-      'and a numeric date before assignees, are dates (the web drops '
-      'them)', () {
-    test("the owner's examples", () {
+      'and a numeric date before assignees, are dates (before 2.9 the web '
+      'drops them, since then only those before assignees)', () {
+    test('a day number before a label, a numeric date before an assignee', () {
       final rent = parse('Pay rent 5th *bills');
       expect(rent.text, 'Pay rent');
       expect(rent.labels, ['bills']);

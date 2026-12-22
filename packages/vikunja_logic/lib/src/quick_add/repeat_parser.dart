@@ -41,8 +41,8 @@ const _units = <String, QuickAddRepeatUnit>{
 };
 
 /// The web's `getRepeats`: the first repeat phrase, removed from [text].
-/// Keywords are matched in any case (QA-2: the web reads `Daily` and
-/// `Every Day` as hourly). QA-21: one longer than [Task.maxRepeatAfter]
+/// Keywords are matched in any case (QA-2: before 2.9 the web read `Daily`
+/// and `Every Day` as hourly). QA-21: one longer than [Task.maxRepeatAfter]
 /// stays in [text] and comes back as `tooLong`; the web sends it, and the
 /// server refuses the task.
 ({String text, QuickAddRepeat? repeat, String? phrase, String? tooLong})

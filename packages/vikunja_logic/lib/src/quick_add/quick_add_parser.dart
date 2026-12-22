@@ -34,9 +34,10 @@ QuickAddPrefixes? quickAddPrefixes(QuickAddMagicMode mode) => switch (mode) {
 /// the breakpoint for [now] (`atDefaultTime`).
 ///
 /// Where it parts from the web on purpose (decision log: Quick add):
-/// - Repeat keywords and units match in any case (`Daily`, `Every Day`).
+/// - Repeat keywords and units match in any case (`Daily`, `Every Day`),
+///   as on the web from 2.9.
 /// - The date keywords (`today` to `next monday`) need whole words:
-///   `todays` and `next weekend` stay text.
+///   `todays` and `next weekend` stay text, as on the web from 2.9.
 /// - `in 2 days`, a weekday and a repeat may be followed by punctuation
 ///   (`in 2 days,`, `friday.`, `daily!`), where the web wants a space or
 ///   the end; an apostrophe keeps it text on both (`in a day's work`). A
@@ -44,6 +45,7 @@ QuickAddPrefixes? quickAddPrefixes(QuickAddMagicMode mode) => switch (mode) {
 /// - A day number before the tokens or spaces that end the line is a
 ///   date, and so is a numeric date before assignees (`Pay rent 5th
 ///   *bills`, `Arzt 17.12. @anna`), where the web's rules find no date.
+///   From 2.9 the web reads the day number too, but not before assignees.
 /// - Day-and-month dates need whole words: `12 decorations`,
 ///   `13th marathon` and `sep 17th tasks` stay text, and so does a day that
 ///   no month has (`dec 45`), which the web drops from the title.
@@ -122,7 +124,7 @@ String? parseQuickAddProject(
 /// The web's `cleanupItemText`: removes `<prefix>item` (quoted or not, with
 /// one trailing space) for each of [items], case-insensitively. QA-16:
 /// only as a whole token, at the start or after a space and ending at a
-/// space or the end; the web also cut `*bug` out of `*bugfix`. A quoted
+/// space or the end; before 2.9 the web cut `*bug` out of `*bugfix`. A quoted
 /// item may also end before punctuation (`*"New York",`), as the parser
 /// reads it there; an unquoted one only with [beforePunctuation], for
 /// names read before a date was removed behind them (`@bob.` out of

@@ -47,7 +47,7 @@ void main() {
 
   group('the research probes (client-logic.md 1.8)', () {
     test('QA-3: Read todays paper stays text', () {
-      // The web: today, "Read s paper".
+      // The web before 2.9: today, "Read s paper".
       expect(
         parse('Read todays paper'),
         const ParsedTaskText(text: 'Read todays paper'),
@@ -55,7 +55,7 @@ void main() {
     });
 
     test('QA-3: Plan next weekend trip stays text', () {
-      // The web: next week, "Plan end trip".
+      // The web before 2.9: next week, "Plan end trip".
       expect(
         parse('Plan next weekend trip'),
         const ParsedTaskText(text: 'Plan next weekend trip'),

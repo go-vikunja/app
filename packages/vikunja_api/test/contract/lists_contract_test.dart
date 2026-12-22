@@ -189,9 +189,9 @@ void main() {
           );
 
           final perPage = connection.info.maxItemsPerPage;
-          // An assignment bumps `updated` asynchronously; under load that
-          // landed between the v1 and the v2 reads. Read once two reads in
-          // a row agree.
+          // Before 2.9 an assignment bumps `updated` asynchronously; under
+          // load that landed between the v1 and the v2 reads. Read once two
+          // reads in a row agree.
           List<Task>? settled;
           for (var attempt = 0; attempt < 20; attempt++) {
             final items =

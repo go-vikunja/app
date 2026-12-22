@@ -45,8 +45,8 @@ final class IndentedLine {
 /// - A subtask without a project of its own (in [mode]'s prefix) inherits
 ///   its parent's, the parent's own or inherited one.
 ///
-/// Where it parts from the web: a tab counts as four spaces (the web cuts
-/// it from the first line like one space but never reads it as indent
+/// Where it parts from the web: a tab counts as four spaces (on the web as
+/// one; before 2.9 it was cut from the first line but not read as indent
 /// after that); `[ ] ` without a bullet is a marker too, and a line that is
 /// only a marker is no task (its subtasks move up to its parent), as in
 /// quick add's multi-line add (decision log: Quick add); and grandchildren
