@@ -803,6 +803,42 @@ void main() {
     expect(find.text(en.filterMatchCount(4)), findsOneWidget);
   });
 
+  testWidgets('the count of a view that includes subprojects counts their '
+      'tasks; turned into a board it does not', (tester) async {
+    data.projects.all = [
+      sampleProject(
+        id: 1,
+        title: 'Office',
+        views: const [
+          ProjectView(
+            id: 10,
+            projectId: 1,
+            title: 'All',
+            kind: ProjectViewKind.list,
+            filter: ViewFilter(
+              filter: 'done = false',
+              includeSubprojects: true,
+            ),
+          ),
+        ],
+      ),
+    ];
+    await openView(tester, 'All');
+    await tester.pump(FilterField.countDelay);
+    await tester.pump();
+    expect(data.search.counts.last, (
+      const ViewFilter(filter: 'done = false', includeSubprojects: true),
+      1,
+    ));
+
+    await tester.tap(find.text(en.projectViewKindLabel));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(en.projectViewKanban).last);
+    await tester.pumpAndSettle();
+    await tester.pump(FilterField.countDelay);
+    expect(data.search.counts.last.$1.includeSubprojects, isFalse);
+  });
+
   testWidgets('a stored filter shows label and project titles and goes back '
       'as ids', (tester) async {
     await openView(tester, 'Chores');

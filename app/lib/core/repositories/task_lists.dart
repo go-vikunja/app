@@ -162,6 +162,7 @@ final class ListSnapshot {
 @immutable
 final class ProjectListSource {
   const new({
+    this.projectIds = const {},
     this.projectTasks = const [],
     this.tasksById = const {},
     this.snapshot = const ListSnapshot(),
@@ -170,19 +171,24 @@ final class ProjectListSource {
     this.matchingIds,
   });
 
-  /// The project's tasks: every one, or without the done ones the view's
-  /// last download does not have when the source was asked for that; the
-  /// done ones in [matchingIds] are always there.
+  /// The projects whose tasks [projectTasks] holds: the view's and, for a
+  /// view that includes subprojects, those below it that are not archived
+  /// themselves.
+  final Set<int> projectIds;
+
+  /// The listed projects' tasks: every one, or without the done ones the
+  /// view's last download does not have when the source was asked for
+  /// that; the done ones in [matchingIds] are always there.
   final List<Task> projectTasks;
 
-  /// The project's tasks and every task reachable from them as a subtask,
-  /// in any project: what `buildTaskTree` looks children up in.
+  /// The listed projects' tasks and every task reachable from them as a
+  /// subtask, in any project: what `buildTaskTree` looks children up in.
   final Map<int, Task> tasksById;
 
   /// The view's last download.
   final ListSnapshot snapshot;
 
-  /// The project has done tasks that [projectTasks] leaves out.
+  /// The listed projects have done tasks that [projectTasks] leaves out.
   final bool omitsDoneTasks;
 
   /// The positions queued for this view and not yet sent, by task id; they
@@ -190,11 +196,11 @@ final class ProjectListSource {
   final Map<int, double> queuedPositions;
 
   /// The tasks of [projectTasks] the view's filter and search match,
-  /// evaluated here with the server's rules (the project's tasks only,
-  /// archived project included). Null when the view has neither, and when
-  /// the device cannot evaluate them (the engine refuses the filter, or it
-  /// names `bucket_id`): the [snapshot] decides then. Under a request
-  /// filter (`TaskRepository.watchProjectList`) never null.
+  /// evaluated here with the server's rules (the listed projects' tasks
+  /// only, archived project included). Null when the view has neither, and
+  /// when the device cannot evaluate them (the engine refuses the filter,
+  /// or it names `bucket_id`): the [snapshot] decides then. Under a
+  /// request filter (`TaskRepository.watchProjectList`) never null.
   final Set<int>? matchingIds;
 }
 

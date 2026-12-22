@@ -720,6 +720,34 @@ void main() {
       ]);
     });
 
+    test("the merge-patch's filter leaves include_subprojects out, which "
+        'the server keeps', () async {
+      final dio = fakeDio({'$_v2$open': _write('v2_view_update')});
+
+      await _client(dio, hasV2: true).views.update(
+        _studio,
+        _open,
+        const ViewDraft(
+          title: 'Urgent',
+          kind: ProjectViewKind.list,
+          filter: ViewFilter(filter: 'priority >= 3', includeSubprojects: true),
+          unchanged: {ViewDraftField.title, ViewDraftField.kind},
+        ),
+      );
+
+      expect(adapterOf(dio).decodedBodies, [
+        {
+          'filter': {
+            'filter': 'priority >= 3',
+            's': '',
+            'sort_by': <String>[],
+            'order_by': <String>[],
+            'filter_include_nulls': false,
+          },
+        },
+      ]);
+    });
+
     test('a view that is gone is NotFound 3014', () async {
       final dio = fakeDio({'$_v2$open': _write('v2_view_delete_unknown')});
 
@@ -797,6 +825,61 @@ void main() {
       expect(sent, containsPair('view_kind', 'kanban'));
       expect(sent, containsPair('filter', isNull));
       expect(sent, containsPair('bucket_configuration_mode', 'manual'));
+    });
+
+    group('of a view whose filter includes subprojects', () {
+      const open = '/projects/$_studio/views/$_open';
+      final read = {
+        'id': _open,
+        'title': 'Open',
+        'project_id': _studio,
+        'view_kind': 'list',
+        'filter': {
+          'filter': 'done = false',
+          's': '',
+          'sort_by': ['position'],
+          'order_by': ['asc'],
+          'filter_include_nulls': false,
+          'include_subprojects': true,
+        },
+        'position': 65536,
+        'bucket_configuration_mode': 'none',
+      };
+
+      Dio dio() => fakeDio({
+        '$_v1$open': _byMethod({'GET': json(read), 'POST': json(read)}),
+      });
+
+      test('merges a changed filter into the one read, so its '
+          'include_subprojects stays', () async {
+        final client = dio();
+
+        await _client(
+          client,
+          hasV2: false,
+        ).views.update(_studio, _open, _filtered('Open', 'priority >= 3'));
+
+        expect(_lastBody(client)['filter'], {
+          'filter': 'priority >= 3',
+          's': '',
+          'sort_by': <String>[],
+          'order_by': <String>[],
+          'filter_include_nulls': false,
+          'include_subprojects': true,
+        });
+      });
+
+      test('a draft without a filter still posts none', () async {
+        final client = dio();
+
+        await _client(client, hasV2: false).views.update(
+          _studio,
+          _open,
+          const ViewDraft(title: 'Open', kind: ProjectViewKind.list),
+        );
+
+        expect(_lastBody(client), containsPair('filter', isNull));
+      });
     });
   });
 

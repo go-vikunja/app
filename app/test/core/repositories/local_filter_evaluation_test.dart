@@ -234,6 +234,78 @@ void main() {
       expect(seen.last.matchingIds, {2, 3});
     });
 
+    group('that includes subprojects', () {
+      ProjectView including(int id, String filter) => ProjectView(
+        id: id,
+        projectId: 7,
+        title: 'All',
+        kind: ProjectViewKind.list,
+        filter: ViewFilter(filter: filter, includeSubprojects: true),
+      );
+
+      setUp(() async {
+        await db.projectsDao.upsertAll([
+          sampleProject(id: 11, title: 'Under work', parent: 7),
+        ]);
+        await db.tasksDao.upsertAll([
+          sampleTask(
+            id: 30,
+            title: 'Child report',
+            projectId: 11,
+            priority: TaskPriority.doNow,
+          ),
+          sampleTask(
+            id: 31,
+            title: 'Child plan',
+            projectId: 11,
+            priority: TaskPriority.low,
+          ),
+        ], syncRunId: 'run');
+        await db.projectsDao.putView(including(76, 'priority >= 3'));
+        await db.projectsDao.putView(including(77, 'priority = abc'));
+      });
+
+      test('matches its filter on their tasks too', () async {
+        final source = await list(76);
+
+        expect(source.matchingIds, {1, 3, 30});
+        expect(ids(source.projectTasks), [31, 30, 3, 2, 1]);
+      });
+
+      test('with a filter the engine refuses holds the subproject tasks of '
+          'its download', () async {
+        await db.listSnapshotsDao.replace('view:77', {
+          30: 1,
+          1: 2,
+        }, loadedAt: now);
+
+        final source = await list(77);
+
+        expect(source.matchingIds, isNull);
+        expect(source.snapshot.taskIds, [30, 1]);
+        expect(source.tasksById.keys, containsAll([30, 1]));
+      });
+
+      test('counts their tasks too in the filter builder', () async {
+        final search = LocalTaskSearch(db, now: () => now);
+
+        expect(
+          await search.countMatches(
+            const ViewFilter(filter: 'priority >= 3', includeSubprojects: true),
+            projectId: 7,
+          ),
+          3,
+        );
+        expect(
+          await search.countMatches(
+            const ViewFilter(filter: 'priority >= 3'),
+            projectId: 7,
+          ),
+          2,
+        );
+      });
+    });
+
     test("a change of the view's filter is evaluated at once", () async {
       final seen = <ProjectListSource>[];
       final subscription = repository

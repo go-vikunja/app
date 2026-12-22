@@ -381,7 +381,7 @@ How the code carries this out: [architecture 3](architecture.md#3-inside-the-app
 
 ### Lists and search
 
-- **Lists come from the local database through the device's filter engine,** so a change shows at once, offline too. Positions come from per-view snapshots downloaded when a list opens (older than 5 min) or on pull, never in the sync (why: positions are per view and never bump `updated`).
+- **Lists come from the local database through the device's filter engine,** so a change shows at once, offline too. Positions come from per-view snapshots downloaded when a list opens (older than 5 min), when a subproject joins it or on pull, never in the sync (why: positions are per view and never bump `updated`).
 - **The subtask tree follows the web's of 2.8.0 on every server:** rows at depths 0 to 5, a task expanded only where it first appears.
 - **A row with subtasks collapses,** an app addition, as the web's List view always shows them: a button at its end hides them, remembered per list on the device and open by default, and Select all leaves the hidden rows out (why: a long subtree pushes the other tasks off a phone's screen, and the server keeps no such state).
 - **Show done,** an app addition, shows a `done = false` view's done tasks in a Done part, per view, off by default.
@@ -458,6 +458,7 @@ How the code carries this out: [architecture 5.6](architecture.md#56-projects-an
 - **The user's default project** cannot be archived or deleted.
 - **Delete counts every task it deletes,** subprojects included (why: the web's count of direct children understates a recursive delete).
 - **An identifier change rewrites the stored task identifiers** (why: the server changes them without bumping the tasks' `updated`).
+- **A view that includes subprojects** (Vikunja 2.9, set on the web): its List, Table and Gantt, its widget and its filter's count also list the tasks of every project below it that is not archived itself, as the server does; never a board (why: the server ignores the setting there). New tasks still go to the project. Edits keep the setting: the app never sends it, merges the filter into the server's on v1 too, and keeps an empty filter rather than none when the text is cleared (why: 2.4 to 2.8 refuse the key in a view's body with 422, and no filter at all drops it).
 
 ### Kanban
 
@@ -470,6 +471,7 @@ How the code carries this out: [architecture 5.6](architecture.md#56-projects-an
 ### Manual order
 
 - **Lists sorted "Manually" are reordered through the outbox,** the position a field of its own in the task update (why: positions bump no `updated`, and their own field avoids the board's column rules).
+- **Tasks of subprojects in a list that includes them move like the project's own** (why: from 2.9 the server keeps their position in that view); those of a project below an archived one stay where they are. While the download has none of a subproject's tasks, the list is not reordered (why: their places are made up, and one move would queue a position for each over the server's order).
 - **Projects are reordered and nested online;** without admin a project moves only among its siblings.
 - **No project position below 0.1** (why: below it the server renumbers siblings, before 2.8.0 every one, at the top level every user's): such a move is refused with a message, and the app never moves the first project to make room (why: it would be a second online write). A stored project below 0.1 is lifted to at least 0.1 with its next update.
 
@@ -495,7 +497,7 @@ Limits:
 - *Server:* An assignee removed by the server's access cleanup stays on the device until the daily full resync (why: the removal bumps no `updated`).
 - *App:* After a restart or a sign-out, or with its public flag changed, creating a team whose earlier create was lost and not found makes a second team if the first reached the server (why: teams are never stored, a sign-out leaves nothing of the account, and the lookup matches the flag asked for).
 - *Server:* Team recovery can take a team of that name the user made elsewhere meanwhile, and a lost create's team that the server stores only after a later create looked for it is made twice.
-- *Not built:* Managing projects, views or columns offline; Kanban views of saved filters; ordering favorites; backgrounds and webhooks, which stay on the web.
+- *Not built:* Managing projects, views or columns offline; Kanban views of saved filters; ordering favorites; turning a view's subprojects on or off; backgrounds and webhooks, which stay on the web.
 
 ## Quick add
 

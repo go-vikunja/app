@@ -119,4 +119,53 @@ void main() {
       );
     });
   });
+
+  group("a view's include_subprojects", () {
+    Map<String, Object?> view(Map<String, Object?> filter) => {
+      'id': 70,
+      'title': 'List',
+      'project_id': 7,
+      'view_kind': 'list',
+      'filter': filter,
+    };
+
+    test('is read, false when missing', () {
+      expect(
+        parseProjectView(
+          view({'filter': 'done = false', 'include_subprojects': true}),
+        )!.filter,
+        const ViewFilter(filter: 'done = false', includeSubprojects: true),
+      );
+      expect(
+        parseProjectView(view({'filter': 'done = false'}))!.filter,
+        const ViewFilter(filter: 'done = false'),
+      );
+      expect(
+        parseViewFilter(const {'include_subprojects': false}),
+        const ViewFilter(),
+      );
+    });
+
+    test('is never sent', () {
+      const filter = ViewFilter(
+        filter: 'done = false',
+        includeSubprojects: true,
+      );
+      const draft = ViewDraft(
+        title: 'List',
+        kind: ProjectViewKind.list,
+        filter: filter,
+      );
+
+      expect(encodeViewFilter(filter), {
+        'filter': 'done = false',
+        's': '',
+        'sort_by': <String>[],
+        'order_by': <String>[],
+        'filter_include_nulls': false,
+      });
+      expect(encodeNewView(draft)['filter'], encodeViewFilter(filter));
+      expect(encodeViewChanges(draft)['filter'], encodeViewFilter(filter));
+    });
+  });
 }

@@ -30,6 +30,7 @@ void main() {
         repeatAfter: const Duration(days: 30),
         repeatMode: RepeatMode.fromCurrentDate,
         projectId: 9,
+        projectBase: 7,
       );
 
       final json = encodeTaskChanges(changes);
@@ -47,6 +48,7 @@ void main() {
         'repeat_after': 2592000,
         'repeat_mode': 2,
         'project_id': 9,
+        'project_base': 7,
       });
       expect(decodeTaskChanges(json), changes);
     });

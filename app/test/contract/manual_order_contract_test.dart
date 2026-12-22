@@ -22,6 +22,10 @@ import 'helpers.dart';
 
 typedef _Tree = ({int parent, int first, int second, int loose});
 
+/// A project and its subproject, both with tasks, whose List view includes
+/// subprojects.
+typedef _Including = ({int projectId, int childId, int viewId});
+
 /// The writes are paced, so the SQLite server keeps up with the files
 /// running in parallel.
 Future<void> _pace() => Future<void>.delayed(const Duration(milliseconds: 500));
@@ -38,6 +42,7 @@ void main() {
       late int projectId;
       late int viewId;
       final treeOf = <ApiVersion, _Tree>{};
+      final includingOf = <ApiVersion, _Including>{};
 
       Future<int> create(String path, Map<String, Object?> body) async {
         final id = await seeder.create(path, body);
@@ -45,7 +50,7 @@ void main() {
         return id;
       }
 
-      Future<List<int>> serverOrder() async => [
+      Future<List<int>> serverOrderOf(int projectId, int viewId) async => [
         for (final item in await rawItems(
           dio,
           connection,
@@ -55,6 +60,31 @@ void main() {
         ))
           item['id']! as int,
       ];
+
+      Future<List<int>> serverOrder() => serverOrderOf(projectId, viewId);
+
+      Future<_Including> seedIncluding(String name) async {
+        final parent = await create('/projects', {'title': 'Including $name'});
+        final child = await create('/projects', {
+          'title': 'Included $name',
+          'parent_project_id': parent,
+        });
+        for (var number = 1; number <= 3; number++) {
+          await create('/projects/$parent/tasks', {'title': 'Own $number'});
+          await create('/projects/$child/tasks', {'title': 'Sub $number'});
+        }
+        final views =
+            ((await seeder.get('/projects/$parent'))['views']! as List<Object?>)
+                .cast<Map<String, Object?>>();
+        final listId =
+            views.firstWhere((view) => view['view_kind'] == 'list')['id']!
+                as int;
+        await seeder.patch('/projects/$parent/views/$listId', {
+          'filter': {'include_subprojects': true},
+        });
+        await _pace();
+        return (projectId: parent, childId: child, viewId: listId);
+      }
 
       setUpAll(() async {
         dio = contractDio();
@@ -99,6 +129,9 @@ void main() {
             }),
             loose: await create('/projects', {'title': 'Loose $name'}),
           );
+          if (connection.info.version!.isAtLeast(2, 9)) {
+            includingOf[version] = await seedIncluding(name);
+          }
         }
       });
 
@@ -279,6 +312,101 @@ void main() {
             expect(await serverOrder(), expected);
             await tasks.refreshProjectList(projectId, viewId: viewId);
             expect(ids((await shown()).$2), expected);
+          });
+
+          test('from 2.9 a task of a subproject and one of the project, moved '
+              "across each other's rows in a list that includes "
+              "subprojects, end in the server's order, before and after "
+              'the next download, and one sent to the subproject goes on '
+              'top, as on the server', () async {
+            if (!connection.info.version!.isAtLeast(2, 9)) {
+              markTestSkipped('views include subprojects from 2.9');
+              return;
+            }
+            final (:projectId, :childId, :viewId) = includingOf[apiVersion]!;
+            await tasks.refreshProjectList(projectId, viewId: viewId);
+            final view = (await db.projectsDao.loadView(viewId))!;
+            expect(view.includesSubprojects, isTrue);
+            Future<(ProjectListSource, List<int>)> shown() async {
+              final source = await tasks
+                  .watchProjectList(projectId, viewId: viewId)
+                  .first;
+              final model = buildProjectListModel(
+                source,
+                kind: classifyViewFilter(view.filter),
+                preferences: const ViewPreferences(),
+              );
+              return (source, [for (final row in model.rows) row.task.id]);
+            }
+
+            Future<void> move(int taskId, int index) async {
+              final source = await tasks
+                  .watchProjectList(projectId, viewId: viewId)
+                  .first;
+              final rows = buildProjectListModel(
+                source,
+                kind: classifyViewFilter(view.filter),
+                preferences: const ViewPreferences(),
+              ).rows;
+              final positions = planListMove(
+                listGroupsOf(rows, effectivePositionsOf(source)),
+                taskId,
+                index,
+              )!;
+              for (final MapEntry(key: taskId, value: position)
+                  in positions.entries) {
+                await tasks.positionTask(
+                  taskId,
+                  viewId: viewId,
+                  position: position,
+                );
+              }
+            }
+
+            final (source, before) = await shown();
+            expect(before, await serverOrderOf(projectId, viewId));
+            expect(source.projectIds, {projectId, childId});
+            final projectOf = {
+              for (final task in source.projectTasks) task.id: task.projectId,
+            };
+            expect(
+              {for (final id in before) projectOf[id]},
+              {projectId, childId},
+            );
+            final sub = before.firstWhere((id) => projectOf[id] == childId);
+            final own = before.lastWhere((id) => projectOf[id] == projectId);
+
+            final afterFirst = [...before.where((id) => id != sub), sub];
+            expect(
+              before.skip(before.indexOf(sub) + 1).map((id) => projectOf[id]),
+              contains(projectId),
+            );
+            expect(
+              afterFirst
+                  .take(afterFirst.indexOf(own))
+                  .map((id) => projectOf[id]),
+              contains(childId),
+            );
+            await move(sub, before.length - 1);
+            await move(own, 0);
+            final expected = [own, ...afterFirst.where((id) => id != own)];
+            expect((await shown()).$2, expected);
+
+            await sendAll();
+            await _pace();
+            expect((await shown()).$2, expected);
+            expect(await serverOrderOf(projectId, viewId), expected);
+            await tasks.refreshProjectList(projectId, viewId: viewId);
+            expect((await shown()).$2, expected);
+
+            final last = expected.lastWhere((id) => projectOf[id] == projectId);
+            expect(expected.first, isNot(last));
+            await tasks.updateTask(last, TaskChanges(projectId: childId));
+            await sendAll();
+            await _pace();
+            final onTop = [last, ...expected.where((id) => id != last)];
+            expect((await shown()).$2, onTop);
+            expect(await serverOrderOf(projectId, viewId), onTop);
           });
 
           test(

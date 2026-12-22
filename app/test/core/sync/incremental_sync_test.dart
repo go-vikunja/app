@@ -601,6 +601,36 @@ void main() {
       expect(requestsFor('project '), isEmpty);
     });
 
+    test('a task moved elsewhere leaves its place on the downloaded lists, '
+        'one edited there or with a move queued here keeps it', () async {
+      client.allProjects = [
+        for (final p in client.allProjects)
+          if (p.id == 1)
+            p.copyWith(views: [sampleListView(id: 70, projectId: 1)])
+          else
+            p,
+      ];
+      final sync = await synced();
+      await db.listSnapshotsDao.replace('view:70', {
+        5: 1,
+        7: 2,
+        9: 3,
+      }, loadedAt: now);
+      await db.outboxDao.queueUpdate(
+        9,
+        const TaskChanges(projectId: 2),
+        now: now,
+      );
+      replaceTask(5, projectId: 2);
+      replaceTask(7, title: 'Edited 7');
+      replaceTask(9, title: 'Edited 9');
+
+      await sync.refresh();
+
+      expect((await db.tasksDao.find(9))!.title, 'Edited 9');
+      expect((await db.listSnapshotsDao.load('view:70')).taskIds, [7, 9]);
+    });
+
     test(
       'a new project is pulled whole, old task timestamps included',
       () async {

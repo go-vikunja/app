@@ -197,20 +197,8 @@ final class TasksDao extends DatabaseAccessor<AppDatabase>
     );
   }
 
-  Future<List<int>> _archivedProjectIds() async {
-    final query = selectOnly(
-      projects,
-    )..addColumns([projects.id, projects.parentProjectId, projects.isArchived]);
-    return archivedProjectIds([
-      for (final row in await query.get())
-        Project(
-          id: row.read(projects.id)!,
-          title: '',
-          parentProjectId: row.read(projects.parentProjectId)!,
-          isArchived: row.read(projects.isArchived)!,
-        ),
-    ]);
-  }
+  Future<List<int>> _archivedProjectIds() async =>
+      archivedProjectIds(await attachedDatabase.projectsDao.loadTree());
 
   /// The open tasks among a list's last download ([listKey]), as
   /// [watchOpenTasks] orders them; one done or deleted here leaves at once.
@@ -277,27 +265,36 @@ final class TasksDao extends DatabaseAccessor<AppDatabase>
   Expression<bool> _inList(String listKey) =>
       tasks.id.isInQuery(_snapshotTaskIds(listKey)) & _visible;
 
-  /// What a project's list view is built from: the project's tasks (done
-  /// ones only with [includeDone] or when the view's last download has
-  /// them), every task reachable from them as a subtask in any project, the
-  /// view's last download and the positions queued for the view; [viewId]
-  /// 0 stands for a project without a list view.
+  /// What a project's list view is built from: the tasks of the project
+  /// and of [subprojectIds], those of the projects below it that a view
+  /// including subprojects lists (done ones only with [includeDone] or when
+  /// the view's last download has them), every task reachable from them as
+  /// a subtask in any project, the view's last download and the positions
+  /// queued for the view; [viewId] 0 stands for a project without a list
+  /// view.
   Stream<ProjectListSource> watchProjectList(
     int projectId, {
     required int viewId,
     bool includeDone = true,
+    Set<int> subprojectIds = const {},
   }) => watchTables(
     projectListTables,
-    () => loadProjectList(projectId, viewId: viewId, includeDone: includeDone),
+    () => loadProjectList(
+      projectId,
+      viewId: viewId,
+      includeDone: includeDone,
+      subprojectIds: subprojectIds,
+    ),
   );
 
   /// What [loadProjectList] reads, plus the views and projects a filter
-  /// evaluation needs.
+  /// evaluation and the subprojects a view lists need.
   Set<ResultSetImplementation<dynamic, dynamic>> get projectListTables => {
     ..._readTables,
     listSnapshots,
     listSnapshotTasks,
     projectViews,
+    projects,
   };
 
   /// What the candidates of a saved filter are read from.
@@ -312,10 +309,12 @@ final class TasksDao extends DatabaseAccessor<AppDatabase>
     int projectId, {
     required int viewId,
     bool includeDone = true,
+    Set<int> subprojectIds = const {},
     Set<int>? matchingIds,
   }) async {
     final listKey = listKeyFor(projectId: projectId, viewId: viewId);
-    final inProject = tasks.projectId.equals(projectId) & _visible;
+    final projectIds = {projectId, ...subprojectIds};
+    final inProject = tasks.projectId.isIn(projectIds) & _visible;
     var projectTasks = await _load(
       where: includeDone
           ? inProject
@@ -347,19 +346,20 @@ final class TasksDao extends DatabaseAccessor<AppDatabase>
       }
     }
     return ProjectListSource(
+      projectIds: projectIds,
       projectTasks: projectTasks,
       tasksById: byId,
       snapshot: await attachedDatabase.listSnapshotsDao.load(listKey),
       omitsDoneTasks:
           !includeDone &&
           await _hasDoneTasksOutside(
-            projectId,
+            projectIds,
             listKey,
             matchingIds: matchingIds,
           ),
       queuedPositions: viewId == 0
           ? const {}
-          : await _queuedPositions(projectId, viewId),
+          : await _queuedPositions(projectIds, viewId),
       matchingIds: matchingIds,
     );
   }
@@ -369,13 +369,15 @@ final class TasksDao extends DatabaseAccessor<AppDatabase>
     return b.id.abs().compareTo(a.id.abs());
   }
 
-  /// The project's tasks as the filter language reads them: what a view of
-  /// it covers, archived project included; with [openOnly] the open ones.
+  /// The tasks of the project and of [subprojectIds] as the filter
+  /// language reads them: what a view of it covers, archived project
+  /// included; with [openOnly] the open ones.
   Future<List<FilterRow>> loadFilterRowsInProject(
     int projectId, {
+    Set<int> subprojectIds = const {},
     bool openOnly = false,
   }) => _loadFilterRows(
-    tasks.projectId.equals(projectId) &
+    tasks.projectId.isIn({projectId, ...subprojectIds}) &
         _visible &
         (openOnly ? tasks.done.equals(false) : const Constant(true)),
   );
@@ -540,12 +542,16 @@ final class TasksDao extends DatabaseAccessor<AppDatabase>
     return b.id.abs().compareTo(a.id.abs());
   }
 
-  /// The unsent positions of the project's tasks on the view, by task id.
-  Future<Map<int, double>> _queuedPositions(int projectId, int viewId) async {
+  /// The unsent positions of the listed projects' tasks on the view, by
+  /// task id.
+  Future<Map<int, double>> _queuedPositions(
+    Set<int> projectIds,
+    int viewId,
+  ) async {
     final query = selectOnly(tasks)
       ..addColumns([tasks.id, tasks.pendingChanges])
       ..where(
-        tasks.projectId.equals(projectId) &
+        tasks.projectId.isIn(projectIds) &
             _visible &
             tasks.pendingChanges.like('%"positions"%'),
       );
@@ -650,14 +656,14 @@ final class TasksDao extends DatabaseAccessor<AppDatabase>
   }
 
   Future<bool> _hasDoneTasksOutside(
-    int projectId,
+    Set<int> projectIds,
     String listKey, {
     Set<int>? matchingIds,
   }) async {
     final query = selectOnly(tasks)
       ..addColumns([tasks.id])
       ..where(
-        tasks.projectId.equals(projectId) &
+        tasks.projectId.isIn(projectIds) &
             _visible &
             tasks.done.equals(true) &
             tasks.id.isNotInQuery(_snapshotTaskIds(listKey)),
@@ -1160,6 +1166,9 @@ final class TasksDao extends DatabaseAccessor<AppDatabase>
   }) => transaction(() async {
     final runStamp = syncRunId ?? await _storedDuringRunningSync();
     final ids = [for (final task in all) task.id];
+    final projectsBefore = syncRunId == null
+        ? const <int, int>{}
+        : await _projectsOf(ids);
     final queued = await _queuedRows(ids);
     final queuedRelations = await _queuedRelationChanges();
     final inverse = _inverseEdgesOn(ids.toSet(), queuedRelations);
@@ -1267,7 +1276,28 @@ final class TasksDao extends DatabaseAccessor<AppDatabase>
         ..insertAllOnConflictUpdate(taskRelations, relationRows);
     });
     await _matchInverseRows(ids.toSet(), relationRows, queuedRelations);
+    // Moved to another project elsewhere, unless the row shows a move of
+    // its own still queued.
+    for (final task in all) {
+      final before = projectsBefore[task.id];
+      if (before == null ||
+          before == task.projectId ||
+          pending[task.id]?.projectId != null) {
+        continue;
+      }
+      await attachedDatabase.listSnapshotsDao.forgetPositionsOf(task.id);
+    }
   });
+
+  Future<Map<int, int>> _projectsOf(List<int> ids) async {
+    final query = selectOnly(tasks)
+      ..addColumns([tasks.id, tasks.projectId])
+      ..where(tasks.id.isIn(ids));
+    return {
+      for (final row in await query.get())
+        row.read(tasks.id)!: row.read(tasks.projectId)!,
+    };
+  }
 
   /// [upsertAll] for a slice of a full sync run's page: a task that equals
   /// its stored row and children and has no queued change only takes the

@@ -222,7 +222,7 @@ final class OutboxDao extends DatabaseAccessor<AppDatabase>
     if (ifDescription != null && row.description != ifDescription) {
       return false;
     }
-    var queued = _withShownOccurrence(row, changes);
+    var queued = _withShownProject(row, _withShownOccurrence(row, changes));
     var pending = _pendingOf(row);
     if (taskId < 0) {
       final create = await _createOf(taskId);
@@ -301,6 +301,14 @@ final class OutboxDao extends DatabaseAccessor<AppDatabase>
           );
     return await queueUpdate(localOrServerId, undo, now: now);
   });
+
+  /// A move carries the project the row shows as its base; merged into an
+  /// unsent move it keeps that one's, so the sender can tell a move taken
+  /// back.
+  static TaskChanges _withShownProject(TaskRow row, TaskChanges changes) =>
+      changes.projectId == null
+      ? changes
+      : withProjectBase(changes, row.projectId);
 
   /// A Done of a repeating task carries the occurrence the row shows as its
   /// done base, so the sender can tell a Done made on the web meanwhile.

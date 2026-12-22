@@ -79,7 +79,8 @@ ProjectView? projectViewFromRow(ProjectViewRow row) {
   );
 }
 
-/// The server's own JSON shape.
+/// The server's own JSON shape, `include_subprojects` only when set, as
+/// the server leaves it out.
 String? encodeViewFilter(ViewFilter? filter) {
   if (filter == null) return null;
   return jsonEncode({
@@ -88,6 +89,7 @@ String? encodeViewFilter(ViewFilter? filter) {
     'sort_by': filter.sortBy,
     'order_by': filter.orderBy,
     'filter_include_nulls': filter.includeNulls,
+    if (filter.includeSubprojects) 'include_subprojects': true,
   });
 }
 
@@ -100,6 +102,7 @@ ViewFilter? decodeViewFilter(String? json) {
       sortBy: _strings(map['sort_by']),
       orderBy: _strings(map['order_by']),
       includeNulls: map['filter_include_nulls'] as bool? ?? false,
+      includeSubprojects: map['include_subprojects'] == true,
     );
   }
   return null;

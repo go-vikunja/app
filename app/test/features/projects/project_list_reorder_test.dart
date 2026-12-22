@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/semantics.dart';
@@ -515,6 +516,54 @@ void main() {
       expect(data.tasks.positions, [(4, 13, 15)]);
     });
 
+    testWidgets("a subproject's task in a list that includes subprojects "
+        "moves like the project's own; one below an archived project stays "
+        'where it is', (tester) async {
+      data.projects.all = [
+        work(),
+        sampleProject(id: 6, title: 'Child', parent: 1),
+        sampleProject(id: 7, title: 'Shelf', parent: 1, archived: true),
+        sampleProject(id: 8, title: 'Under shelf', parent: 7),
+      ];
+      data.tasks
+        ..all = [
+          ...tasks(),
+          sampleTask(id: 20, title: 'Echo', projectId: 6),
+          sampleTask(id: 21, title: 'Foxtrot', projectId: 8),
+        ]
+        ..listedSubprojects = {
+          11: {6, 8},
+        }
+        ..setSnapshot(
+          'view:11',
+          ListSnapshot(
+            positions: const {...positions, 20: 250, 21: 350},
+            loadedAt: now,
+          ),
+        );
+      await pumpProject(tester);
+      expect(rows(tester), [
+        ('Alpha', 0),
+        ('Alpha child', 1),
+        ('Bravo', 0),
+        ('Echo', 0),
+        ('Charlie', 0),
+        ('Foxtrot', 0),
+        ('Delta', 0),
+      ]);
+      expect(actionsOf(tester, 'Foxtrot'), isEmpty);
+      expect(
+        actionsOf(tester, 'Echo'),
+        unorderedEquals([en.moveUp, en.moveDown]),
+      );
+
+      await dragRow(tester, 'Echo', between(tester, 'Charlie', 'Foxtrot'));
+      expect(data.tasks.positions, [(20, 11, 325)]);
+
+      await dragRow(tester, 'Foxtrot', aboveRow(tester, 'Alpha'));
+      expect(data.tasks.positions, hasLength(1));
+    });
+
     testWidgets('two seconds after its own positions were sent the list '
         'downloads again', (tester) async {
       await pumpProject(tester);
@@ -603,6 +652,95 @@ void main() {
 
       expect(data.tasks.positions, isEmpty);
       expect(actionsOf(tester, 'Bravo'), isEmpty);
+    });
+
+    testWidgets('not while subprojects just joined the list: until the '
+        'download that starts at once has their tasks, the places of those '
+        'are made up', (tester) async {
+      data.projects.all = [
+        work(),
+        sampleProject(id: 6, title: 'Child', parent: 1),
+      ];
+      data.tasks.all = [
+        ...tasks(),
+        sampleTask(id: 20, title: 'Echo', projectId: 6),
+        sampleTask(id: 21, title: 'Foxtrot', projectId: 6),
+      ];
+      await pumpProject(tester);
+      expect(actionsOf(tester, 'Bravo'), isNotEmpty);
+      expect(data.tasks.projectListRefreshes, isEmpty);
+
+      final downloaded = Completer<void>();
+      data.tasks
+        ..onRefreshProjectList = ((_, _) => downloaded.future)
+        ..listedSubprojects = {
+          11: {6},
+        };
+      await tester.pumpAndSettle();
+      expect(data.tasks.projectListRefreshes, [(1, 11)]);
+      expect(rows(tester).take(2), [('Foxtrot', 0), ('Echo', 0)]);
+      expect(actionsOf(tester, 'Bravo'), isEmpty);
+
+      data.tasks.setSnapshot(
+        'view:11',
+        ListSnapshot(
+          positions: const {...positions, 20: 250, 21: 350},
+          loadedAt: now,
+        ),
+      );
+      downloaded.complete();
+      await tester.pumpAndSettle();
+      expect(actionsOf(tester, 'Bravo'), isNotEmpty);
+      expect(actionsOf(tester, 'Echo'), isNotEmpty);
+      expect(data.tasks.projectListRefreshes, hasLength(1));
+    });
+
+    testWidgets('not when it opens on a fresh download that has none of a '
+        "subproject's tasks, which is made again", (tester) async {
+      data.projects.all = [
+        work(),
+        sampleProject(id: 6, title: 'Child', parent: 1),
+      ];
+      data.tasks
+        ..all = [...tasks(), sampleTask(id: 20, title: 'Echo', projectId: 6)]
+        ..listedSubprojects = {
+          11: {6},
+        }
+        ..refreshProjectListFailure = const ServerFailure(500);
+      await pumpProject(tester);
+
+      expect(data.tasks.projectListRefreshes, [(1, 11)]);
+      expect(rows(tester).first, ('Echo', 0));
+      expect(actionsOf(tester, 'Bravo'), isEmpty);
+      await dragRow(tester, 'Delta', aboveRow(tester, 'Echo'));
+      expect(data.tasks.positions, isEmpty);
+    });
+
+    testWidgets("a subproject's first task, still queued, holds the order "
+        'back only between its sending and the next download', (tester) async {
+      data.projects.all = [
+        work(),
+        sampleProject(id: 6, title: 'Child', parent: 1),
+      ];
+      data.tasks
+        ..all = [...tasks(), sampleTask(id: 20, title: 'Echo', projectId: 6)]
+        ..pendingTaskIds = {20}
+        ..listedSubprojects = {
+          11: {6},
+        };
+      await pumpProject(tester);
+      expect(actionsOf(tester, 'Bravo'), isNotEmpty);
+      expect(data.tasks.projectListRefreshes, isEmpty);
+
+      data.tasks
+        ..onRefreshProjectList = ((_, _) async => data.tasks.setSnapshot(
+          'view:11',
+          ListSnapshot(positions: const {...positions, 20: 50}, loadedAt: now),
+        ))
+        ..pendingTaskIds = {};
+      await tester.pumpAndSettle();
+      expect(data.tasks.projectListRefreshes, [(1, 11)]);
+      expect(actionsOf(tester, 'Bravo'), isNotEmpty);
     });
 
     testWidgets('not in a project without a list view', (tester) async {

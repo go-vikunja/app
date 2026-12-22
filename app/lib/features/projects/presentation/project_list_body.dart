@@ -38,9 +38,10 @@ final class _RowDrag {
 /// subtasks at that long press and, moved before it is let go, drops
 /// between two others (the list scrolls near its ends); let go where it
 /// was lifted, it is selected instead. Screen readers move it with the
-/// row's actions. The done part, nested rows and the tasks in [leavingIds]
-/// stay where they are; while the list selects ([selection]) no row
-/// lifts. A row with subtasks shows or hides them by [onToggleSubtasks].
+/// row's actions. The done part, nested rows, the tasks in [leavingIds] and
+/// those of projects the source does not list or of one below an archived
+/// project stay where they are; while the list selects ([selection]) no
+/// row lifts. A row with subtasks shows or hides them by [onToggleSubtasks].
 class ProjectListBody extends StatefulWidget {
   const new({
     required this.projectId,
@@ -165,7 +166,9 @@ class _ProjectListBodyState extends State<ProjectListBody> {
   bool _movable(Task task) =>
       widget.onReorder != null &&
       widget.selection == null &&
-      task.projectId == widget.projectId &&
+      (task.projectId == widget.projectId ||
+          widget.source.projectIds.contains(task.projectId) &&
+              !isArchivedInTree(task.projectId, widget.projectsById)) &&
       !widget.leavingIds.contains(task.id);
 
   /// Puts [task]'s group at [index] of the groups, counted without it, and

@@ -40,14 +40,15 @@ final _log = Logger('AccountData');
 ///
 /// Filters are evaluated here on every change of the tasks, with the
 /// server's rules ([LocalFilters]): a view's filter and search over its
-/// project, a saved filter's over the tasks outside archived projects and
-/// the favourite ones, done ones included unless its text leaves them out
-/// (the Overview lists only the open ones). A filter the engine refuses,
-/// one that names `bucket_id`, and a saved filter whose definition is
-/// unknown here keep the server's answer from the last download. A filter
-/// with a relative date (`due_date < now/d+1d`) is evaluated again on
-/// every event of `clockTicks`, a broadcast stream, as the time alone
-/// changes its tasks.
+/// project and, where it includes subprojects, those below it that are not
+/// archived themselves, a saved filter's over the tasks outside archived
+/// projects and the favourite ones, done ones included unless its text
+/// leaves them out (the Overview lists only the open ones). A filter the
+/// engine refuses, one that names `bucket_id`, and a saved filter whose
+/// definition is unknown here keep the server's answer from the last
+/// download. A filter with a relative date (`due_date < now/d+1d`) is
+/// evaluated again on every event of `clockTicks`, a broadcast stream, as
+/// the time alone changes its tasks.
 ///
 /// A file to upload is stored in the account's uploads folder (`uploads`)
 /// under a random name before its op is queued, so the upload survives the
@@ -231,16 +232,19 @@ final class LocalTaskRepository
       final view = viewId == 0 ? null : await _db.projectsDao.loadView(viewId);
       viewChangesWithTime =
           changesWithTime(view?.filter) || changesWithTime(request);
+      final subprojectIds = await subprojectsListedBy(_db, view);
       return await _db.tasksDao.loadProjectList(
         projectId,
         viewId: viewId,
         includeDone: includeDone,
+        subprojectIds: subprojectIds,
         matchingIds: await _matchingInView(
           projectId,
           viewId,
           view?.filter,
           request: request,
           timezone: timezone,
+          subprojectIds: subprojectIds,
         ),
       );
     }, alsoOn: _clockTicks.where((_) => viewChangesWithTime));
@@ -256,12 +260,14 @@ final class LocalTaskRepository
     ViewFilter? filter, {
     required ViewFilter? request,
     required String timezone,
+    required Set<int> subprojectIds,
   }) async {
     final matching = await _filters.matchingInProject(
       projectId,
       filter,
       timezoneSetting: timezone,
       request: request,
+      subprojectIds: subprojectIds,
     );
     if (matching != null || !LocalFilter.restricts(request)) return matching;
     final requested =
@@ -273,6 +279,7 @@ final class LocalTaskRepository
                 request.includeNulls || (filter?.includeNulls ?? false),
           ),
           timezoneSetting: timezone,
+          subprojectIds: subprojectIds,
         ) ??
         const <int>{};
     final snapshot = await _db.listSnapshotsDao.load(

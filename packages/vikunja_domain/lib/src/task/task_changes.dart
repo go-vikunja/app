@@ -92,6 +92,7 @@ final class TaskChanges {
     this.repeatAfter,
     this.repeatMode,
     this.projectId,
+    this.projectBase,
     this.labels,
     this.assignees,
     this.reminders,
@@ -130,6 +131,11 @@ final class TaskChanges {
 
   /// Moves the task; the server reassigns `index` and `identifier`.
   final int? projectId;
+
+  /// The project the task was in when the first unsent change of
+  /// [projectId] was queued, never sent: equal to it, the move was taken
+  /// back, and the server moves nothing. Null when unknown.
+  final int? projectBase;
 
   /// Label ids to attach and detach, through the task's label endpoints.
   final IdSetChange? labels;
@@ -193,7 +199,7 @@ final class TaskChanges {
   /// [viewsWithoutDoneColumn]: the moves go after the body, and one into or
   /// out of a done bucket would set the done state back, which a view
   /// without a done column cannot. List positions do not touch the done
-  /// state, so they stay. The earliest description base and done base
+  /// state, so they stay. The earliest description, project and done base
   /// stay, and taps stay taps only while every description change was one.
   TaskChanges merge(
     TaskChanges later, {
@@ -223,6 +229,7 @@ final class TaskChanges {
     repeatAfter: later.repeatAfter ?? repeatAfter,
     repeatMode: later.repeatMode ?? repeatMode,
     projectId: later.projectId ?? projectId,
+    projectBase: projectId != null ? projectBase : later.projectBase,
     labels: _mergeSets(labels, later.labels),
     assignees: _mergeSets(assignees, later.assignees),
     reminders: later.reminders ?? reminders,
@@ -287,6 +294,7 @@ final class TaskChanges {
       other.repeatAfter == repeatAfter &&
       other.repeatMode == repeatMode &&
       other.projectId == projectId &&
+      other.projectBase == projectBase &&
       other.labels == labels &&
       other.assignees == assignees &&
       _sameLists(other.reminders, reminders) &&
@@ -335,7 +343,7 @@ final class TaskChanges {
     endDate,
     repeatAfter,
     repeatMode,
-    projectId,
+    Object.hash(projectId, projectBase),
     labels,
     assignees,
     switch (reminders) {
@@ -368,6 +376,7 @@ final class TaskChanges {
       if (repeatAfter != null) 'repeatAfter: $repeatAfter',
       if (repeatMode != null) 'repeatMode: ${repeatMode!.name}',
       if (projectId != null) 'projectId: $projectId',
+      if (projectBase != null) 'projectBase: $projectBase',
       if (labels != null) 'labels: $labels',
       if (assignees != null) 'assignees: $assignees',
       if (reminders != null) 'reminders: ${reminders!.length}',

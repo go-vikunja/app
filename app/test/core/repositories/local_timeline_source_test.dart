@@ -267,6 +267,44 @@ void main() {
       expect(seen.last.matchingIds, {2});
     });
 
+    test('of a view that includes subprojects answers the range over their '
+        'tasks too, also from the download of a filter the device cannot '
+        'evaluate', () async {
+      await db.projectsDao.upsertAll([
+        sampleProject(id: 11, title: 'Under work', parent: 7),
+      ]);
+      await db.tasksDao.upsertAll([
+        sampleTask(
+          id: 30,
+          title: 'Child in range',
+          projectId: 11,
+          start: DateTime.utc(2026, 11, 12, 9),
+        ),
+        sampleTask(id: 31, title: 'Child dateless', projectId: 11),
+      ], syncRunId: 'run');
+      for (final (id, filter) in [(78, ''), (79, 'priority = abc')]) {
+        await db.projectsDao.putView(
+          ProjectView(
+            id: id,
+            projectId: 7,
+            title: 'All',
+            kind: ProjectViewKind.gantt,
+            filter: ViewFilter(filter: filter, includeSubprojects: true),
+          ),
+        );
+      }
+      await db.listSnapshotsDao.replace('view:79', {
+        30: 1,
+        31: 2,
+        3: 3,
+      }, loadedAt: now);
+
+      expect((await source(78)).matchingIds, {1, 2, 30});
+      expect((await source(71)).matchingIds, {1, 2});
+      expect((await source(79)).matchingIds, {30});
+      expect((await source(79, withoutDates: true)).matchingIds, {30, 31, 3});
+    });
+
     test('in the zone of the timezone setting', () async {
       await db.tasksDao.upsertAll([
         sampleTask(

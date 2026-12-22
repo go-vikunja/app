@@ -297,6 +297,79 @@ void main() {
       expect(seen.first, isEmpty);
     });
 
+    test('with subprojects holds their tasks, leaves out their done ones '
+        "as the project's and carries their queued positions; other "
+        'projects stay out', () async {
+      await upsert([
+        sampleTask(id: 1, title: 'Own', projectId: 7),
+        sampleTask(id: 2, title: 'Child open', projectId: 8),
+        sampleTask(id: 3, title: 'Child done', projectId: 8, done: true),
+        sampleTask(id: 4, title: 'Elsewhere', projectId: 9),
+        sampleTask(id: 5, title: 'Child moved', projectId: 8),
+        sampleTask(id: 6, title: 'Moved elsewhere', projectId: 9),
+      ]);
+      await db.outboxDao.queueUpdate(
+        5,
+        const TaskChanges(positions: {70: 1.5}),
+        now: now,
+      );
+      await db.outboxDao.queueUpdate(
+        6,
+        const TaskChanges(positions: {70: 2.5}),
+        now: now,
+      );
+
+      final all = await db.tasksDao.loadProjectList(
+        7,
+        viewId: 70,
+        subprojectIds: {8},
+      );
+      expect(all.projectIds, {7, 8});
+      expect(ids(all.projectTasks), [5, 3, 2, 1]);
+      expect(all.queuedPositions, {5: 1.5});
+
+      final open = await db.tasksDao.loadProjectList(
+        7,
+        viewId: 70,
+        includeDone: false,
+        subprojectIds: {8},
+      );
+      expect(ids(open.projectTasks), [5, 2, 1]);
+      expect(open.omitsDoneTasks, isTrue);
+
+      final own = await db.tasksDao.loadProjectList(7, viewId: 70);
+      expect(own.projectIds, {7});
+      expect(ids(own.projectTasks), [1]);
+      expect(own.queuedPositions, isEmpty);
+
+      expect(
+        {
+          for (final row in await db.tasksDao.loadFilterRowsInProject(
+            7,
+            subprojectIds: {8},
+            openOnly: true,
+          ))
+            row.task.id,
+        },
+        {1, 2, 5},
+      );
+    });
+
+    test('watched with subprojects follows their tasks', () async {
+      await upsert([sampleTask(id: 1, title: 'Own', projectId: 7)]);
+      final seen = <List<int>>[];
+      final subscription = db.tasksDao
+          .watchProjectList(7, viewId: 70, subprojectIds: {8})
+          .listen((list) => seen.add(ids(list.projectTasks)));
+      addTearDown(subscription.cancel);
+      await pumpEventQueue();
+
+      await upsert([sampleTask(id: 2, title: 'Child', projectId: 8)]);
+      await pumpEventQueue();
+
+      expect(seen.last, [2, 1]);
+    });
+
     test('a project without a list view has no queued positions', () async {
       await upsert([sampleTask(id: 1, title: 'Task', projectId: 7)]);
       await db.outboxDao.queueUpdate(

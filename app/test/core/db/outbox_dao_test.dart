@@ -1678,7 +1678,7 @@ void main() {
 
       await queue(1, const TaskChanges(projectId: 8));
 
-      const moved = TaskChanges(done: true, projectId: 8);
+      const moved = TaskChanges(done: true, projectId: 8, projectBase: 7);
       expect(decodeTaskChanges((await ops()).single.payload), moved);
       expect(await pendingOf(1), moved);
     });
@@ -1958,7 +1958,7 @@ void main() {
 
       await queue(1, const TaskChanges(projectId: 8));
 
-      const moved = TaskChanges(isFavorite: true, projectId: 8);
+      const moved = TaskChanges(isFavorite: true, projectId: 8, projectBase: 7);
       expect(decodeTaskChanges((await ops()).single.payload), moved);
       expect(await pendingOf(1), moved);
     });

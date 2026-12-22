@@ -611,6 +611,45 @@ void main() {
       );
     });
 
+    test('a list view that includes subprojects lists the open tasks of '
+        'those not archived too, with their project, and new tasks still go '
+        'to the project', () async {
+      await db.projectsDao.upsertAll([
+        sampleProject(id: 4, title: 'Beds', parent: 1),
+        sampleProject(id: 5, title: 'Shelved', parent: 1, archived: true),
+      ]);
+      await db.projectsDao.putView(
+        const ProjectView(
+          id: 12,
+          projectId: 1,
+          title: 'List',
+          kind: ProjectViewKind.list,
+          position: 1,
+          filter: ViewFilter(filter: 'done = false', includeSubprojects: true),
+        ),
+      );
+      await db.tasksDao.upsertAll([
+        sampleTask(id: 20, title: 'Mulch', projectId: 4),
+        sampleTask(id: 21, title: 'Mulched', projectId: 4, done: true),
+        sampleTask(id: 22, title: 'Shelved task', projectId: 5),
+      ], syncRunId: 'run');
+
+      final inbox = await one(const ProjectTasksKind(1));
+
+      expect(titles(inbox).toSet(), {
+        'Yesterday',
+        'This afternoon',
+        'Saturday',
+        'Weeding',
+        'Mulch',
+      });
+      expect(
+        inbox.rows.singleWhere((row) => row.title == 'Mulch').projectTitle,
+        'Beds',
+      );
+      expect(inbox.newTaskLink, endsWith('&project=1'));
+    });
+
     test('read only: no Done, and new tasks go elsewhere', () async {
       final shared = await one(const ProjectTasksKind(2));
 

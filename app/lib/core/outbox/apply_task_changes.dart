@@ -82,6 +82,16 @@ TaskChanges withDoneBase(TaskChanges changes, DoneBase base) => _rebuilt(
   doneBase: base,
 );
 
+/// [changes] with [base] as the project their move started from.
+TaskChanges withProjectBase(TaskChanges changes, int base) => _rebuilt(
+  changes,
+  labels: changes.labels,
+  relations: changes.relations,
+  kanban: changes.kanban,
+  positions: changes.positions,
+  projectBase: base,
+);
+
 /// [changes] that can still be sent after the occurrence is complete.
 TaskChanges withoutDoneAndSchedule(TaskChanges changes) => _rebuilt(
   changes,
@@ -428,8 +438,8 @@ TaskChanges withoutCover(TaskChanges changes) => _rebuilt(
 );
 
 /// A [description] of null keeps the description, its base and its taps;
-/// a [doneBase] of null keeps the one of [changes] unless [dropDone] or
-/// [dropDoneBase].
+/// a [projectBase] or [doneBase] of null keeps the one of [changes] unless
+/// [dropBody], or [dropDone] or [dropDoneBase], drops it.
 TaskChanges _rebuilt(
   TaskChanges changes, {
   required IdSetChange? labels,
@@ -437,6 +447,7 @@ TaskChanges _rebuilt(
   required Map<int, BucketPlacement>? kanban,
   required Map<int, double>? positions,
   ({String? html, String? base, List<ChecklistToggle>? toggles})? description,
+  int? projectBase,
   DoneBase? doneBase,
   bool dropDone = false,
   bool dropDoneBase = false,
@@ -463,6 +474,7 @@ TaskChanges _rebuilt(
   repeatAfter: dropBody ? null : changes.repeatAfter,
   repeatMode: dropBody ? null : changes.repeatMode,
   projectId: dropBody ? null : changes.projectId,
+  projectBase: dropBody ? null : projectBase ?? changes.projectBase,
   labels: labels,
   assignees: changes.assignees,
   reminders: dropSchedule ? null : changes.reminders,

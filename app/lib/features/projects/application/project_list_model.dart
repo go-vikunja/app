@@ -191,5 +191,34 @@ Map<int, double> effectivePositionsOf(ProjectListSource source) =>
     ? source.snapshot.positions
     : {...source.snapshot.positions, ...source.queuedPositions};
 
+/// The subprojects of [source] a view of [projectId] shows tasks of
+/// though its last download has none of them, as they joined the list since:
+/// the places of all their tasks are made up. Left out are the tasks in
+/// [pendingIds], which the server may not list yet or have in another
+/// project, and a view of [kind] that shows only what its download has.
+Set<int> subprojectsNotDownloaded(
+  ProjectListSource source, {
+  required int projectId,
+  required ViewFilterKind kind,
+  Set<int> pendingIds = const {},
+}) {
+  final matching = source.matchingIds;
+  if (source.projectIds.length < 2 ||
+      (kind == ViewFilterKind.other && matching == null)) {
+    return const {};
+  }
+  final shown = <int>{};
+  final downloaded = <int>{projectId};
+  for (final task in source.projectTasks) {
+    if (pendingIds.contains(task.id)) continue;
+    if (source.snapshot.positions.containsKey(task.id)) {
+      downloaded.add(task.projectId);
+    } else if (matching?.contains(task.id) ?? true) {
+      shown.add(task.projectId);
+    }
+  }
+  return shown.difference(downloaded);
+}
+
 Iterable<int> _parentIds(Task task) =>
     task.parentTasks.map((parent) => parent.id);

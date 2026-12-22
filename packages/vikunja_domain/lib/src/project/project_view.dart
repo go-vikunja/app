@@ -36,6 +36,7 @@ final class ViewFilter {
     this.sortBy = const [],
     this.orderBy = const [],
     this.includeNulls = false,
+    this.includeSubprojects = false,
   });
 
   final String filter;
@@ -44,6 +45,10 @@ final class ViewFilter {
   final List<String> orderBy;
   final bool includeNulls;
 
+  /// Stored by Vikunja 2.9 and newer, set on the web; the app never sends
+  /// it.
+  final bool includeSubprojects;
+
   @override
   bool operator ==(Object other) =>
       other is ViewFilter &&
@@ -51,7 +56,8 @@ final class ViewFilter {
       other.search == search &&
       _sameStrings(other.sortBy, sortBy) &&
       _sameStrings(other.orderBy, orderBy) &&
-      other.includeNulls == includeNulls;
+      other.includeNulls == includeNulls &&
+      other.includeSubprojects == includeSubprojects;
 
   @override
   int get hashCode => Object.hash(
@@ -60,6 +66,7 @@ final class ViewFilter {
     Object.hashAll(sortBy),
     Object.hashAll(orderBy),
     includeNulls,
+    includeSubprojects,
   );
 
   static bool _sameStrings(List<String> a, List<String> b) {
@@ -96,6 +103,14 @@ final class ProjectView {
   /// 0 when the view has none.
   final int defaultBucketId;
   final int doneBucketId;
+
+  /// Whether the view lists the tasks of the projects below its own too:
+  /// the server takes its filter's flag only for a view of a real project
+  /// that is no board.
+  bool get includesSubprojects =>
+      projectId > 0 &&
+      kind != ProjectViewKind.kanban &&
+      (filter?.includeSubprojects ?? false);
 
   @override
   bool operator ==(Object other) =>

@@ -133,6 +133,28 @@ void main() {
     expect(await db.projectsDao.storedViewIds(), hasLength(4 * 1203));
   });
 
+  test('the subprojects a view lists are those at every depth below the '
+      'project, also below an archived one, that are not archived '
+      'themselves; a parent cycle ends', () async {
+    await db.projectsDao.upsertAll([
+      sampleProject(id: 1, title: 'Work'),
+      sampleProject(id: 2, title: 'Child', parent: 1),
+      sampleProject(id: 3, title: 'Grandchild', parent: 2),
+      sampleProject(id: 4, title: 'Archived child', parent: 1, archived: true),
+      sampleProject(id: 5, title: 'Below archived', parent: 4),
+      sampleProject(id: 6, title: 'Elsewhere'),
+      sampleProject(id: 7, title: 'Cycle A', parent: 8),
+      sampleProject(id: 8, title: 'Cycle B', parent: 7),
+    ]);
+
+    expect(await db.projectsDao.listedSubprojectsOf(1), {2, 3, 5});
+    expect(await db.projectsDao.listedSubprojectsOf(2), {3});
+    expect(await db.projectsDao.listedSubprojectsOf(6), isEmpty);
+    expect(await db.projectsDao.listedSubprojectsOf(7), {8});
+    expect(await db.projectsDao.subtreeOf(1), {1, 2, 3, 4, 5});
+    expect(await db.projectsDao.subtreeOf(7), {7, 8});
+  });
+
   test('a single view loads by id', () async {
     await db.projectsDao.upsertAll([work]);
 

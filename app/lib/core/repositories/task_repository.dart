@@ -38,12 +38,15 @@ abstract interface class TaskRepository {
   Stream<OverviewTasks> watchOverviewTasks();
 
   /// What a project's list view is built from; [viewId] 0 stands for a
-  /// project without a list view. The view's filter and search are
-  /// evaluated here on every change (`ProjectListSource.matchingIds`).
-  /// Without [includeDone] the project's done tasks are left out unless the
-  /// view's last download has them or its filter matches them (as subtasks
-  /// they still come along), for a view that would not show them: a
-  /// long-lived project holds far more done tasks than open ones.
+  /// project without a list view. A list, table or Gantt view that includes
+  /// subprojects lists the tasks of those below the project that are not
+  /// archived themselves too (`ProjectListSource.projectIds`). The view's
+  /// filter and search are evaluated here on every change
+  /// (`ProjectListSource.matchingIds`). Without [includeDone] the listed
+  /// projects' done tasks are left out unless the view's last download has
+  /// them or its filter matches them (as subtasks they still come along),
+  /// for a view that would not show them: a long-lived project holds far
+  /// more done tasks than open ones.
   ///
   /// A [request] (a timeline's range) is what a client sends the view's
   /// tasks endpoint: `matchingIds` then holds the tasks the server would

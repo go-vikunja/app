@@ -207,6 +207,25 @@ void main() {
       expect(decodeViewFilter('{}')?.filter, '');
       expect(decodeViewFilter('[]'), isNull);
     });
+
+    test('view filter JSON stores include_subprojects only when set and '
+        'reads it back', () {
+      const including = ViewFilter(
+        filter: 'done = false',
+        includeSubprojects: true,
+      );
+
+      expect(
+        jsonDecode(encodeViewFilter(including)!),
+        containsPair('include_subprojects', true),
+      );
+      expect(decodeViewFilter(encodeViewFilter(including)), including);
+      expect(
+        jsonDecode(encodeViewFilter(const ViewFilter())!),
+        isNot(contains('include_subprojects')),
+      );
+      expect(decodeViewFilter('{}')?.includeSubprojects, isFalse);
+    });
   });
 
   group('task', () {

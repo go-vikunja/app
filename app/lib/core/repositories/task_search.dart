@@ -15,13 +15,15 @@ abstract interface class TaskSearch {
   /// the server's `GET /tasks`.
   Stream<SearchResults> watch(String query);
 
-  /// How many tasks [filter] (its text, search and include-nulls flag)
-  /// matches here: those of the project [projectId] (archived included),
-  /// as a view of it would list them, or without one those a saved filter
-  /// would (outside archived projects, favourite tasks included). Relative
-  /// dates are rounded in [timezone], else in the user's timezone setting,
-  /// else in the device's zone. Null when the device cannot evaluate the
-  /// filter: the engine refuses it, or it names `bucket_id`.
+  /// How many tasks [filter] (its text, search, include-nulls and
+  /// include-subprojects flags) matches here: those of the project
+  /// [projectId] (archived included) and with the include-subprojects flag
+  /// of those below it that are not archived themselves, as a view of it
+  /// would list them, or without one those a saved filter would (outside
+  /// archived projects, favourite tasks included). Relative dates are
+  /// rounded in [timezone], else in the user's timezone setting, else in
+  /// the device's zone. Null when the device cannot evaluate the filter:
+  /// the engine refuses it, or it names `bucket_id`.
   Future<int?> countMatches(
     ViewFilter filter, {
     int? projectId,

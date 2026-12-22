@@ -450,6 +450,22 @@ void main() {
     );
   });
 
+  testWidgets('such a table downloads again once a subproject joins it, '
+      'however fresh its download', (tester) async {
+    data.tasks.setSnapshot(
+      'view:16',
+      ListSnapshot(positions: const {1: 1, 4: 2}, loadedAt: now),
+    );
+    await pumpProject(tester, viewId: 16);
+    expect(data.tasks.projectListRefreshes, isEmpty);
+
+    data.tasks.listedSubprojects = {
+      16: {6},
+    };
+    await tester.pumpAndSettle();
+    expect(data.tasks.projectListRefreshes, [(1, 16)]);
+  });
+
   testWidgets('such a table never downloaded says it loads once online', (
     tester,
   ) async {

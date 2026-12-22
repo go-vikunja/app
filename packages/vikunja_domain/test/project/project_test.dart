@@ -85,6 +85,33 @@ void main() {
         expect(other, isNot(view()), reason: name);
       }
     });
+
+    test('a view includes subprojects only as a list, table or Gantt view '
+        'of a project whose filter says so', () {
+      ProjectView view({
+        int projectId = 2,
+        ProjectViewKind kind = ProjectViewKind.list,
+        ViewFilter? filter = const ViewFilter(includeSubprojects: true),
+      }) => ProjectView(
+        id: 1,
+        projectId: projectId,
+        title: 'List',
+        kind: kind,
+        filter: filter,
+      );
+
+      for (final kind in [
+        ProjectViewKind.list,
+        ProjectViewKind.table,
+        ProjectViewKind.gantt,
+      ]) {
+        expect(view(kind: kind).includesSubprojects, isTrue, reason: '$kind');
+      }
+      expect(view(kind: ProjectViewKind.kanban).includesSubprojects, isFalse);
+      expect(view(filter: null).includesSubprojects, isFalse);
+      expect(view(filter: const ViewFilter()).includesSubprojects, isFalse);
+      expect(view(projectId: -2).includesSubprojects, isFalse);
+    });
   });
 
   test('equality ignores owner and views', () {

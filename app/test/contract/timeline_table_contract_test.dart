@@ -102,6 +102,15 @@ final List<_Fixture> _fixture = [
   _task('x', start: '2026-12-20T05:00:00Z'),
 ];
 
+/// A project with a child, a grandchild and an archived child, whose
+/// Table (`priority >= 3`) and Gantt views include subprojects.
+typedef _Tree = ({
+  int projectId,
+  int tableId,
+  int ganttId,
+  Map<String, int> tasks,
+});
+
 const _subtasks = {
   'q': ['q1'],
   'r': ['r1', 'r2'],
@@ -156,6 +165,7 @@ void main() {
       late int projectId;
       late int openGanttId;
       final ids = <String, int>{};
+      _Tree? tree;
 
       Future<T> paced<T>(Future<T> Function() write) async {
         await Future<void>.delayed(const Duration(milliseconds: 500));
@@ -207,6 +217,9 @@ void main() {
         await paced(() => seeder.patch('/tasks/${ids['w']}', {'done': true}));
         await Future<void>.delayed(const Duration(milliseconds: 1500));
         await paced(() => seeder.patch('/tasks/${ids['a']}', {'done': true}));
+        if (connection.info.version!.isAtLeast(2, 9)) {
+          tree = await _seedTree(seeder, paced);
+        }
       });
 
       tearDownAll(() => dio.close(force: true));
@@ -220,12 +233,16 @@ void main() {
           late ProjectView openGantt;
           late ProjectView table;
 
-          Future<List<int>> serverIds(int viewId, TaskQuery query) async {
+          Future<List<int>> serverIds(
+            int viewId,
+            TaskQuery query, {
+            int? inProject,
+          }) async {
             final listed = <int>[];
             for (var page = 1; ; page++) {
               final result = await despiteWriteRaces(
                 () => reads.tasks.listInView(
-                  projectId,
+                  inProject ?? projectId,
                   viewId,
                   query.copyWith(page: page),
                 ),
@@ -472,6 +489,96 @@ void main() {
             }
           });
 
+          bool before29() {
+            if (connection.info.version!.isAtLeast(2, 9)) return false;
+            markTestSkipped('views include subprojects from 2.9');
+            return true;
+          }
+
+          test("from 2.9 a Table view's filter over subprojects matches on "
+              'the device what the server lists', () async {
+            if (before29()) return;
+            final seeded = tree!;
+            final table = (await db.projectsDao.loadView(seeded.tableId))!;
+            expect(table.includesSubprojects, isTrue);
+
+            final source = await tasks
+                .watchProjectList(seeded.projectId, viewId: table.id)
+                .first;
+            final server = await serverIds(
+              table.id,
+              const TaskQuery(perPage: 50),
+              inProject: seeded.projectId,
+            );
+
+            expect(source.matchingIds, server.toSet());
+            expect(server.toSet(), {
+              for (final title in const [
+                'tree p in range',
+                'tree c in range',
+                'tree c done',
+                'tree c later',
+                'tree g in range',
+              ])
+                seeded.tasks[title],
+            });
+          });
+
+          test('from 2.9 a Gantt view over subprojects answers the '
+              "web's range request as the server does", () async {
+            if (before29()) return;
+            final seeded = tree!;
+            final gantt = (await db.projectsDao.loadView(seeded.ganttId))!;
+            expect(gantt.includesSubprojects, isTrue);
+            await db.syncStateDao.write({
+              SyncStateKeys.userSettings: encodeUserSettings(
+                const UserSettings(timezone: 'UTC'),
+              ),
+            });
+            for (final withoutDates in [false, true]) {
+              final request = ViewFilter(
+                filter: ganttFilterText(_ranges.last),
+                includeNulls: withoutDates,
+              );
+              final server = await serverIds(
+                gantt.id,
+                TaskQuery(
+                  filter: request.filter,
+                  includeNulls: withoutDates,
+                  filterTimezone: 'UTC',
+                  expand: const {TaskExpand.subtasks},
+                  perPage: 50,
+                ),
+                inProject: seeded.projectId,
+              );
+              final source = await tasks
+                  .watchProjectList(
+                    seeded.projectId,
+                    viewId: gantt.id,
+                    includeDone: false,
+                    request: request,
+                  )
+                  .first;
+
+              final reason = 'without dates: $withoutDates';
+              expect(source.matchingIds, server.toSet(), reason: reason);
+              expect(
+                server,
+                containsAll([
+                  seeded.tasks['tree c in range'],
+                  seeded.tasks['tree c due'],
+                  seeded.tasks['tree g in range'],
+                ]),
+                reason: reason,
+              );
+              expect(
+                server,
+                isNot(contains(seeded.tasks['tree a in range'])),
+                reason: reason,
+              );
+            }
+          });
+
           test('a table or Gantt view without a filter is never downloaded, '
               'a refresh only syncs', () async {
             await tasks.refreshProjectList(projectId, viewId: gantt.id);
@@ -487,5 +594,91 @@ void main() {
         });
       }
     },
+  );
+}
+
+/// Archived after its tasks were made, as the server takes no task into an
+/// archived project.
+Future<_Tree> _seedTree(
+  Seeder seeder,
+  Future<T> Function<T>(Future<T> Function() write) paced,
+) async {
+  Future<int> project(String title, [int parent = 0]) => paced(
+    () => seeder.create('/projects', {
+      'title': title,
+      if (parent != 0) 'parent_project_id': parent,
+    }),
+  );
+  final tasks = <String, int>{};
+  Future<int> task(
+    int projectId,
+    String title,
+    Map<String, Object?> more,
+  ) async => tasks[title] = await paced(
+    () =>
+        seeder.create('/projects/$projectId/tasks', {'title': title, ...more}),
+  );
+  final projectId = await project('Timeline tree');
+  final childId = await project('Timeline child', projectId);
+  final grandchildId = await project('Timeline grandchild', childId);
+  final archivedId = await project('Timeline shelved', projectId);
+  await task(projectId, 'tree p in range', {
+    'start_date': '2026-11-03T10:00:00Z',
+    'priority': 4,
+  });
+  await task(projectId, 'tree p dateless', {'priority': 1});
+  await task(childId, 'tree c in range', {
+    'start_date': '2026-11-10T10:00:00Z',
+    'end_date': '2026-11-12T10:00:00Z',
+    'priority': 5,
+  });
+  await task(childId, 'tree c due', {
+    'due_date': '2026-11-12T10:00:00Z',
+    'priority': 2,
+  });
+  await task(childId, 'tree c done', {
+    'start_date': '2026-11-05T10:00:00Z',
+    'priority': 4,
+    'done': true,
+  });
+  await task(childId, 'tree c later', {
+    'start_date': '2027-02-01T10:00:00Z',
+    'priority': 3,
+  });
+  await task(grandchildId, 'tree g in range', {
+    'start_date': '2026-11-15T10:00:00Z',
+    'priority': 3,
+  });
+  await task(archivedId, 'tree a in range', {
+    'start_date': '2026-11-04T10:00:00Z',
+    'priority': 5,
+  });
+  await paced(
+    () => seeder.patch('/projects/$archivedId', {'is_archived': true}),
+  );
+  final tableId = await paced(
+    () => seeder.create('/projects/$projectId/views', {
+      'title': 'Urgent table',
+      'view_kind': 'table',
+      'filter': {'filter': 'priority >= 3', 'filter_include_nulls': false},
+    }),
+  );
+  final views =
+      ((await seeder.get('/projects/$projectId'))['views']! as List<Object?>)
+          .cast<Map<String, Object?>>();
+  final ganttId =
+      views.firstWhere((view) => view['view_kind'] == 'gantt')['id']! as int;
+  for (final viewId in [tableId, ganttId]) {
+    await paced(
+      () => seeder.patch('/projects/$projectId/views/$viewId', {
+        'filter': {'include_subprojects': true},
+      }),
+    );
+  }
+  return (
+    projectId: projectId,
+    tableId: tableId,
+    ganttId: ganttId,
+    tasks: tasks,
   );
 }

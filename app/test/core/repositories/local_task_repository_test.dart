@@ -554,6 +554,7 @@ void main() {
         repeatAfter: const Duration(days: 30),
         repeatMode: RepeatMode.afterAmount,
         projectId: 8,
+        projectBase: 7,
       );
 
       expect(await repository.updateTask(1, changes), isTrue);

@@ -133,4 +133,78 @@ void main() {
     expect(list.snapshot.taskIds, [1, 2]);
     expect(await db.outboxDao.count(), 0);
   });
+
+  test('a task sent to a subproject leaves its place on the downloaded '
+      'lists, as on the server, but not on a board nor in a view that shows '
+      'only its download', () async {
+    await db.projectsDao.upsertAll([
+      sampleProject(
+        id: 7,
+        title: 'Work',
+        views: [
+          sampleListView(id: 70, projectId: 7),
+          sampleListView(id: 71, projectId: 7, filter: 'bucket_id = 3'),
+          sampleKanbanView(id: 80, projectId: 7),
+        ],
+      ),
+      sampleProject(id: 8, title: 'Child', parent: 7),
+    ]);
+    await db.listSnapshotsDao.replace('view:71', {1: 5, 2: 6}, loadedAt: now);
+    await db.kanbanDao.replaceBoard(
+      80,
+      buckets: const [Bucket(id: 5, viewId: 80, title: 'To-Do', position: 1)],
+      slots: {2: (bucketId: 5, position: 1)},
+      loadedPages: const {},
+      loadedAt: now,
+    );
+    await queue(2, const TaskChanges(projectId: 8));
+    expect((await db.listSnapshotsDao.load('view:70')).taskIds, [1, 2]);
+
+    await sender.drain();
+
+    expect((await db.tasksDao.find(2))!.projectId, 8);
+    expect((await db.listSnapshotsDao.load('view:70')).taskIds, [1]);
+    expect((await db.listSnapshotsDao.load('view:71')).taskIds, [1, 2]);
+    expect((await db.kanbanDao.load(80)).slots.keys, [2]);
+  });
+
+  test('a move to another project taken back before it was sent keeps the '
+      "task's place, as on the server", () async {
+    await queue(2, const TaskChanges(projectId: 8));
+    await queue(2, const TaskChanges(projectId: 7));
+
+    await sender.drain();
+
+    expect(await db.outboxDao.count(), 0);
+    expect((await db.listSnapshotsDao.load('view:70')).positions, {
+      1: 65536.0,
+      2: 131072.0,
+    });
+  });
+
+  test('a move sent and then taken back drops the place both times', () async {
+    await queue(2, const TaskChanges(projectId: 8));
+    await sender.drain();
+    await db.listSnapshotsDao.replace('view:70', {
+      1: 65536,
+      2: 131072,
+    }, loadedAt: now);
+    await queue(2, const TaskChanges(projectId: 7));
+
+    await sender.drain();
+
+    expect((await db.listSnapshotsDao.load('view:70')).taskIds, [1]);
+  });
+
+  test('a position given in the project it was sent to stays', () async {
+    await queue(2, const TaskChanges(projectId: 8));
+    await queue(2, const TaskChanges(positions: {70: 32768}));
+
+    await sender.drain();
+
+    expect((await db.listSnapshotsDao.load('view:70')).positions, {
+      2: 32768.0,
+      1: 65536.0,
+    });
+  });
 }

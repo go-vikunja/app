@@ -223,7 +223,9 @@ abstract interface class ProjectViewsWritePort {
   /// Writes the draft's fields and returns the view as stored; kind changes
   /// keep the board's buckets. v2 sends a merge-patch (an unchanged view
   /// answers 304 and is read), v1 reads the view and posts every field back
-  /// with the draft overlaid.
+  /// with the draft overlaid, the filter key by key, which keeps what the
+  /// app does not edit (`include_subprojects`). A draft without a filter
+  /// drops the view's whole.
   Future<ProjectView> update(int projectId, int viewId, ViewDraft view);
 
   /// Changes only the view's position (any value, never renumbered) and

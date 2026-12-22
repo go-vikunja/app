@@ -397,7 +397,7 @@ class _ProjectTasksScreenState extends ConsumerState<ProjectTasksScreen>
     );
     if (showing.settled case final content?) {
       _lastShown = (repository: repository, content: content);
-      refreshWhenStale(view, content.loadedAt, board: delegate.board);
+      refreshWhenStale(content, board: delegate.board, pendingIds: pendingIds);
     }
     final tabs = views.length > 1
         ? ProjectViewTabs(

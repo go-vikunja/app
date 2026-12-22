@@ -39,6 +39,7 @@ Map<String, Object?> taskChangesToJson(TaskChanges changes) => {
   'repeat_after': ?changes.repeatAfter?.inSeconds,
   'repeat_mode': ?changes.repeatMode?.value,
   'project_id': ?changes.projectId,
+  'project_base': ?changes.projectBase,
   if (changes.labels case final labels?) 'labels': _idSetJson(labels),
   if (changes.assignees case final assignees?)
     'assignees': _idSetJson(assignees),
@@ -75,6 +76,7 @@ TaskChanges taskChangesFromJson(Map<String, Object?> json) => TaskChanges(
     _ => null,
   },
   projectId: json['project_id'] as int?,
+  projectBase: json['project_base'] as int?,
   labels: _idSetChange(json['labels']),
   assignees: _idSetChange(json['assignees']),
   reminders: switch (json['reminders']) {

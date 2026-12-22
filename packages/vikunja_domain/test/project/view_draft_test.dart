@@ -29,6 +29,14 @@ void main() {
     );
     expect(const ViewFilter(), isNot(const ViewFilter(includeNulls: true)));
     expect(const ViewFilter(), isNot(const ViewFilter(search: 's')));
+    expect(
+      const ViewFilter(),
+      isNot(const ViewFilter(includeSubprojects: true)),
+    );
+    expect(
+      const ViewFilter(includeSubprojects: true).hashCode,
+      isNot(const ViewFilter().hashCode),
+    );
   });
 
   group('ViewDraft', () {
@@ -83,6 +91,35 @@ void main() {
           bucketConfigurationMode: BucketConfigurationMode.filter,
           unchanged: {ViewDraftField.filter, ViewDraftField.kind},
         ),
+      );
+    });
+
+    test("as an update, a filter that carries the view's "
+        'include-subprojects with the same text leaves the filter '
+        'unchanged', () {
+      const view = ProjectView(
+        id: 8,
+        projectId: 2,
+        title: 'List',
+        kind: ProjectViewKind.list,
+        filter: ViewFilter(filter: 'done = false', includeSubprojects: true),
+      );
+
+      expect(
+        const ViewDraft(
+          title: 'List',
+          kind: ProjectViewKind.list,
+          filter: ViewFilter(filter: 'done = false', includeSubprojects: true),
+        ).changedFrom(view).unchanged,
+        contains(ViewDraftField.filter),
+      );
+      expect(
+        const ViewDraft(
+          title: 'List',
+          kind: ProjectViewKind.list,
+          filter: ViewFilter(includeSubprojects: true),
+        ).changedFrom(view).unchanged,
+        isNot(contains(ViewDraftField.filter)),
       );
     });
 

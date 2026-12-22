@@ -625,6 +625,7 @@ final class _ProjectViewsWriteApi implements ProjectViewsWritePort {
           '/projects/$projectId/views/$viewId',
           'project view',
           encodeViewChanges(view),
+          mergedObjects: const {'filter'},
         ),
       );
 

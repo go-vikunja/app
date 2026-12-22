@@ -330,9 +330,17 @@ final class ListViewDelegate extends ProjectViewDelegate {
       preferences: preferences,
       leaving: leaving,
     );
-    // Before its first download the view's order is made up.
+    // Before its first download the view's order is made up, and so is a
+    // subproject's before the first one that has it: a move would queue a
+    // position for each of its tasks, over the order the server keeps.
     final reorderView =
         content.loadedAt != null &&
+            subprojectsNotDownloaded(
+              content.source,
+              projectId: frame.projectId,
+              kind: content.kind,
+              pendingIds: frame.pendingIds,
+            ).isEmpty &&
             listIsReorderable(
               projectId: frame.projectId,
               view: view,

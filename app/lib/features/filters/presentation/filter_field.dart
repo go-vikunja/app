@@ -53,6 +53,7 @@ class FilterField extends ConsumerStatefulWidget {
     required this.onChanged,
     this.projectId,
     this.includeNulls = false,
+    this.includeSubprojects = false,
     this.search = '',
     this.timezone = '',
     this.completeFilter,
@@ -76,6 +77,10 @@ class FilterField extends ConsumerStatefulWidget {
   /// filter, over every project that is not archived.
   final int? projectId;
   final bool includeNulls;
+
+  /// Counts the tasks of the projects below [projectId] that are not
+  /// archived themselves too.
+  final bool includeSubprojects;
   final String search;
   final String timezone;
 
@@ -270,9 +275,9 @@ class _FilterFieldState extends ConsumerState<FilterField>
   }
 
   /// Counts again, shortly, whenever what is counted changed: the text,
-  /// the switch the views form adds to it, search or include-nulls. Each
-  /// of them changes only before a build: an edit, the lookups adopted
-  /// after a frame, or new widget settings.
+  /// the switch the views form adds to it, search, include-nulls or
+  /// include-subprojects. Each of them changes only before a build: an
+  /// edit, the lookups adopted after a frame, or new widget settings.
   void _countWhenChanged() {
     final input = _reported;
     if (input == null) return;
@@ -283,6 +288,7 @@ class _FilterFieldState extends ConsumerState<FilterField>
       filter,
       widget.search,
       widget.includeNulls,
+      widget.includeSubprojects,
       widget.projectId,
       widget.timezone,
     );
@@ -296,6 +302,7 @@ class _FilterFieldState extends ConsumerState<FilterField>
     }
     final search = widget.search;
     final includeNulls = widget.includeNulls;
+    final includeSubprojects = widget.includeSubprojects;
     final projectId = widget.projectId;
     final timezone = widget.timezone;
     _countTimer = Timer(
@@ -307,6 +314,7 @@ class _FilterFieldState extends ConsumerState<FilterField>
             filter: filter,
             search: search,
             includeNulls: includeNulls,
+            includeSubprojects: includeSubprojects,
           ),
           projectId: projectId,
           timezone: timezone,

@@ -76,6 +76,7 @@ ViewFilter parseViewFilter(Map<String, Object?> json) => ViewFilter(
   sortBy: stringListOf(json['sort_by']),
   orderBy: stringListOf(json['order_by']),
   includeNulls: boolOr(json, 'filter_include_nulls', fallback: false),
+  includeSubprojects: boolOr(json, 'include_subprojects', fallback: false),
 );
 
 /// v1 and v2 create body; empty optional fields are left out, so the server
@@ -112,9 +113,10 @@ Map<String, Object?> encodeNewView(ViewDraft view) => {
   'position': ?view.position,
 };
 
-/// The update body: a draft without a filter clears the view's. A field
-/// the draft left unchanged is not sent, which keeps the server's on v2's
-/// merge-patch and on v1's write over a fresh read alike.
+/// The update body: a draft without a filter sends none, which drops the
+/// view's whole. A field the draft left unchanged is not sent, which keeps
+/// the server's on v2's merge-patch and on v1's write over a fresh read
+/// alike.
 Map<String, Object?> encodeViewChanges(ViewDraft view) {
   bool sends(ViewDraftField field) => !view.unchanged.contains(field);
   return {
@@ -131,8 +133,9 @@ Map<String, Object?> encodeViewChanges(ViewDraft view) {
   };
 }
 
-/// Every key, so that a v2 merge-patch replaces the stored filter instead
-/// of merging into it.
+/// Every key the app edits, so that a v2 merge-patch replaces them; never
+/// `include_subprojects`, which 2.4 to 2.8 refuse in a body (422, even
+/// false) and which the merge keeps.
 Map<String, Object?> encodeViewFilter(ViewFilter filter) => {
   'filter': filter.filter,
   's': filter.search,

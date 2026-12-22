@@ -3,6 +3,7 @@ import 'package:vikunja_mobile/core/db/app_database.dart';
 import 'package:vikunja_mobile/core/db/sent_view_moves.dart';
 import 'package:vikunja_mobile/core/db/tables/lists.dart';
 import 'package:vikunja_mobile/core/db/watch_tables.dart';
+import 'package:vikunja_mobile/core/filters/local_filters.dart';
 import 'package:vikunja_mobile/core/repositories/task_lists.dart';
 
 part 'list_snapshots_dao.g.dart';
@@ -88,6 +89,30 @@ final class ListSnapshotsDao extends DatabaseAccessor<AppDatabase>
           SentViewMoves.of(attachedDatabase).record(viewId, taskId);
         }
       });
+
+  /// The server dropped the task's positions with its project change, and
+  /// puts it on top of every list that still has it: without a downloaded
+  /// position it sorts there here too. Boards keep the card's place, and so
+  /// does a view whose filter the device cannot evaluate, which lists only
+  /// what its download has. A download that read the view before leaves the
+  /// position out ([SentViewMoves]).
+  Future<void> forgetPositionsOf(int taskId) => transaction(() async {
+    final inLists =
+        await (select(listSnapshotTasks)..where(
+              (t) =>
+                  t.taskId.equals(taskId) &
+                  t.listKey.like('view:%') &
+                  t.bucketId.isNull(),
+            ))
+            .get();
+    SentViewMoves.of(attachedDatabase).recordProjectChange(taskId);
+    for (final row in inLists) {
+      final viewId = int.parse(row.listKey.substring('view:'.length));
+      final view = await attachedDatabase.projectsDao.loadView(viewId);
+      if (refusesViewFilter(view?.filter)) continue;
+      await delete(listSnapshotTasks).delete(row);
+    }
+  });
 
   Future<void> remove(String listKey) => transaction(() async {
     await (delete(

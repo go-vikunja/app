@@ -184,7 +184,7 @@ void main() {
   });
 
   testWidgets("editing a list view shows the web's default filter as the "
-      'switch; showing done tasks drops it', (tester) async {
+      'switch; showing done tasks empties it', (tester) async {
     await pumpViews(tester, 1);
 
     await openView(tester, en.projectViewList);
@@ -205,7 +205,86 @@ void main() {
     await submit(tester, en.projectSave);
 
     expect(data.views.calls, ['updateView 1 10 List']);
+    // Not none: that would also drop what only the server keeps in it.
+    expect(data.views.drafts.single.filter, const ViewFilter());
+  });
+
+  group('a view that includes subprojects', () {
+    const including = ProjectView(
+      id: 30,
+      projectId: 3,
+      title: 'All',
+      kind: ProjectViewKind.list,
+      filter: ViewFilter(
+        filter: 'done = false',
+        sortBy: ['position'],
+        orderBy: ['asc'],
+        includeSubprojects: true,
+      ),
+    );
+
+    setUp(() {
+      data.projects.all = [
+        ...data.projects.all,
+        sampleProject(id: 3, title: 'Studio', views: const [including]),
+      ];
+    });
+
+    testWidgets('cleared, saves an empty filter that keeps them', (
+      tester,
+    ) async {
+      await pumpViews(tester, 3);
+
+      await openView(tester, 'All');
+      await tester.tap(find.text(en.projectViewShowDone));
+      await tester.pumpAndSettle();
+      await submit(tester, en.projectSave);
+
+      expect(
+        data.views.drafts.single.filter,
+        const ViewFilter(
+          sortBy: ['position'],
+          orderBy: ['asc'],
+          includeSubprojects: true,
+        ),
+      );
+    });
+
+    testWidgets('with a changed text keeps them in the draft', (tester) async {
+      await pumpViews(tester, 3);
+
+      await openView(tester, 'All');
+      await tester.enterText(sheetField(en.filterLabel), 'priority >= 3');
+      await tester.pump();
+      await submit(tester, en.projectSave);
+
+      final filter = data.views.drafts.single.filter!;
+      expect(filter.filter, 'done = false && priority >= 3');
+      expect(filter.includeSubprojects, isTrue);
+    });
+  });
+
+  testWidgets('without filter text a new view, and one that had no filter, '
+      'saves none', (tester) async {
+    await pumpViews(tester, 1);
+
+    await tester.tap(find.byTooltip(en.projectViewNew));
+    await tester.pumpAndSettle();
+    await tester.enterText(sheetField(en.projectTitleLabel), 'Everything');
+    await tester.tap(find.text(en.projectViewShowDone));
+    await tester.pumpAndSettle();
+    await submit(tester, en.projectCreate);
+    expect(data.views.calls, ['createView 1 Everything']);
     expect(data.views.drafts.single.filter, isNull);
+
+    await openView(tester, en.projectViewTable);
+    await tester.enterText(sheetField(en.filterLabel), 'priority >= 3');
+    await tester.pump();
+    await tester.enterText(sheetField(en.filterLabel), '');
+    await tester.pump();
+    await submit(tester, en.projectSave);
+    expect(data.views.calls.last, 'updateView 1 12 Table');
+    expect(data.views.drafts.last.filter, isNull);
   });
 
   testWidgets('a view whose filter was left alone keeps it as it was', (

@@ -66,6 +66,51 @@ void main() {
       (row.task.id, row.depth),
   ];
 
+  group('subprojects not downloaded', () {
+    final tasks = [
+      sampleTask(id: 1, title: 'Own'),
+      sampleTask(id: 2, title: 'Downloaded', projectId: 2),
+      sampleTask(id: 3, title: 'Added since', projectId: 2),
+      sampleTask(id: 4, title: 'Joined', projectId: 3),
+    ];
+
+    Set<int> notDownloaded({
+      Set<int>? matchingIds,
+      Set<int> pendingIds = const {},
+      ViewFilterKind kind = ViewFilterKind.other,
+    }) => subprojectsNotDownloaded(
+      ProjectListSource(
+        projectIds: const {1, 2, 3},
+        projectTasks: tasks,
+        snapshot: const ListSnapshot(positions: {2: 1}),
+        matchingIds: matchingIds,
+      ),
+      projectId: 1,
+      kind: kind,
+      pendingIds: pendingIds,
+    );
+
+    test('are those with no task in the download, never the project itself '
+        'nor one with a task added since', () {
+      expect(notDownloaded(kind: ViewFilterKind.none), {3});
+      expect(notDownloaded(matchingIds: {1, 2, 3, 4}), {3});
+    });
+
+    test('are none whose tasks the view does not show or the server may not '
+        'have yet', () {
+      expect(notDownloaded(matchingIds: {1, 2, 3}), isEmpty);
+      expect(notDownloaded(matchingIds: {1, 4}, pendingIds: {4}), isEmpty);
+    });
+
+    test('are not vouched for by a task whose own move there is queued', () {
+      expect(notDownloaded(matchingIds: {2, 3}, pendingIds: {2}), {2});
+    });
+
+    test('are none in a view that shows only its download', () {
+      expect(notDownloaded(), isEmpty);
+    });
+  });
+
   group('openOnly', () {
     test('nests every subtask under its open parent, an open child of a '
         'done parent at the top, newest first without positions', () {

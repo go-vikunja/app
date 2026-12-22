@@ -175,16 +175,18 @@ final class LocalFilters {
     (await _db.syncStateDao.readAll())[SyncStateKeys.userSettings],
   ).timezone;
 
-  /// The ids of the project's tasks a view with [filter] lists; null when
-  /// the filter does not restrict anything or the device cannot evaluate
-  /// it. With a [request] (a timeline's range), what the view's tasks
-  /// endpoint answers to it: both filters, as
-  /// [LocalFilter.compileWithRequest] combines them.
+  /// The ids of the tasks of the project and of [subprojectIds]
+  /// ([subprojectsListedBy]) a view with [filter] lists; null when the
+  /// filter does not restrict anything or the device cannot evaluate it.
+  /// With a [request] (a timeline's range), what the view's tasks endpoint
+  /// answers to it: both filters, as [LocalFilter.compileWithRequest]
+  /// combines them.
   Future<Set<int>?> matchingInProject(
     int projectId,
     ViewFilter? filter, {
     required String timezoneSetting,
     ViewFilter? request,
+    Set<int> subprojectIds = const {},
   }) async {
     final location = locationForFilters([timezoneSetting]);
     final LocalFilter? compiled;
@@ -203,13 +205,15 @@ final class LocalFilters {
     return compiled.matchingIds(
       await _db.tasksDao.loadFilterRowsInProject(
         projectId,
+        subprojectIds: subprojectIds,
         openOnly: compiled.onlyOpenTasks,
       ),
     );
   }
 
-  /// [matchingInProject] for a kanban [view]; null also for a board whose
-  /// columns come from filters, which only its download can fill.
+  /// [matchingInProject] for a kanban [view], which never includes
+  /// subprojects; null also for a board whose columns come from filters,
+  /// which only its download can fill.
   Future<Set<int>?> matchingOnBoard(
     int projectId,
     ProjectView? view, {
@@ -281,11 +285,21 @@ final class LocalFilters {
           )
         : await _db.tasksDao.loadFilterRowsInProject(
             projectId,
+            subprojectIds: filter.includeSubprojects
+                ? await _db.projectsDao.listedSubprojectsOf(projectId)
+                : const {},
             openOnly: compiled.onlyOpenTasks,
           );
     return compiled.matchingIds(rows).length;
   }
 }
+
+/// The projects below [view]'s own whose tasks it lists too
+/// (`listedSubprojectIds`): none unless it includes subprojects.
+Future<Set<int>> subprojectsListedBy(AppDatabase db, ProjectView? view) async =>
+    view != null && view.includesSubprojects
+    ? await db.projectsDao.listedSubprojectsOf(view.projectId)
+    : const {};
 
 /// Whether what [filter] matches changes with time alone (`due_date <
 /// now`), so a list of it has to be evaluated again as the clock moves.

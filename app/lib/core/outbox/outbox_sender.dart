@@ -1804,9 +1804,10 @@ final class OutboxSender {
   /// The server's task replaces the row, except for the fields a later op
   /// of the task still carries, and the sent kanban placements and list
   /// positions move the task on the downloaded boards and lists, which no
-  /// sync would. Nothing is written after dispose: sign-out closes the
-  /// database behind a request in flight, and an op left in `sending` is
-  /// reset at the next start and sent again.
+  /// sync would; a move to another project first takes it out of its place
+  /// on the lists, as the server does. Nothing is written after dispose:
+  /// sign-out closes the database behind a request in flight, and an op
+  /// left in `sending` is reset at the next start and sent again.
   Future<void> _applyUpdate(OutboxRow op, Task task, TaskChanges sent) async {
     if (_disposed) return;
     await _db.transaction(() async {
@@ -1814,6 +1815,9 @@ final class OutboxSender {
       await _db.tasksDao.upsertAll([task]);
       if (sent.kanban case final placements? when placements.isNotEmpty) {
         await _db.kanbanDao.applySentPlacements(task.id, placements);
+      }
+      if (sent.projectId != null && sent.projectId != sent.projectBase) {
+        await _db.listSnapshotsDao.forgetPositionsOf(task.id);
       }
       if (sent.positions case final positions? when positions.isNotEmpty) {
         await _db.listSnapshotsDao.applySentPositions(task.id, positions);

@@ -382,8 +382,8 @@ final class _AccountBuild {
   ]..sort((a, b) => a.$2.compareTo(b.$2));
 
   /// The project's first list view, in its filter and the sort the user
-  /// left it in, the open top-level rows; a project without a list view
-  /// lists its open tasks.
+  /// left it in, the open top-level rows, with those of subprojects where
+  /// it includes them; a project without a list view lists its open tasks.
   Future<WidgetSnapshot> _project(WidgetKind kind, int projectId) async {
     final project = projectsById[projectId];
     if (project == null) return _gone(kind, l10n.projectGoneTitle);
@@ -391,14 +391,19 @@ final class _AccountBuild {
         .where((view) => view.kind == ProjectViewKind.list)
         .firstOrNull;
     final viewId = view?.id ?? 0;
+    final subprojectIds = view != null && view.includesSubprojects
+        ? listedSubprojectIds(projects, projectId)
+        : const <int>{};
     final source = await db.tasksDao.loadProjectList(
       projectId,
       viewId: viewId,
       includeDone: false,
+      subprojectIds: subprojectIds,
       matchingIds: await filters.matchingInProject(
         projectId,
         view?.filter,
         timezoneSetting: settings.timezone,
+        subprojectIds: subprojectIds,
       ),
     );
     final preferences = await LocalListPreferences(db)

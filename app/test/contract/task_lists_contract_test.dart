@@ -36,6 +36,19 @@ typedef _Seed = ({
   int sharedXId,
 });
 
+/// A project with a child and a grandchild, an archived child and an
+/// unrelated project, its List view and board including subprojects.
+typedef _Tree = ({
+  int projectId,
+  int childId,
+  int grandchildId,
+  int listViewId,
+  int boardViewId,
+  bool boardIncludes,
+  Set<int> listed,
+  Set<int> notListed,
+});
+
 List<int> _flatten(Iterable<TaskTreeNode> nodes) => [
   for (final node in nodes) ...[node.task.id, ..._flatten(node.children)],
 ];
@@ -65,6 +78,13 @@ void main() {
     late _Seed seed;
     late int pseudoId;
     late int movedId;
+    _Tree? tree;
+
+    bool before29() {
+      if (connection.info.version!.isAtLeast(2, 9)) return false;
+      markTestSkipped('views include subprojects from 2.9');
+      return true;
+    }
 
     Future<List<Map<String, Object?>>> v2Items(
       String path,
@@ -87,6 +107,92 @@ void main() {
 
     Future<void> assignMe(int taskId) =>
         seeder.post('/tasks/$taskId/assignees', {'user_id': user.id});
+
+    /// Subtasks across the projects in both directions: a child's task
+    /// under a task of the project, and the project's and a grandchild's
+    /// task under a child's.
+    Future<_Tree> seedTree() async {
+      final projectId = await seeder.create('/projects', {'title': 'Tree'});
+      final childId = await seeder.create('/projects', {
+        'title': 'Tree child',
+        'parent_project_id': projectId,
+      });
+      final grandchildId = await seeder.create('/projects', {
+        'title': 'Tree grandchild',
+        'parent_project_id': childId,
+      });
+      final shelvedId = await seeder.create('/projects', {
+        'title': 'Tree shelved',
+        'parent_project_id': projectId,
+      });
+      final unrelatedId = await seeder.create('/projects', {
+        'title': 'Unrelated',
+      });
+      final ownParent = await task(projectId, 'Tree parent');
+      final childUnderOwn = await task(childId, 'Child under the tree');
+      final childParent = await task(childId, 'Child parent');
+      final ownUnderChild = await task(projectId, 'Tree under a child');
+      final grandchildUnderChild = await task(
+        grandchildId,
+        'Grandchild under a child',
+      );
+      final ownOpen = await task(projectId, 'Tree open');
+      final ownDone = await task(projectId, 'Tree done', {'done': true});
+      final childOpen = await task(childId, 'Child open', {'priority': 4});
+      final childDone = await task(childId, 'Child done', {'done': true});
+      final grandchildOpen = await task(grandchildId, 'Grandchild open');
+      final shelved = await task(shelvedId, 'Shelved open');
+      final unrelated = await task(unrelatedId, 'Unrelated open');
+      await subtask(ownParent, childUnderOwn);
+      await subtask(childParent, ownUnderChild);
+      await subtask(childParent, grandchildUnderChild);
+      await seeder.patch('/projects/$shelvedId', {'is_archived': true});
+
+      final views =
+          ((await seeder.get('/projects/$projectId'))['views']!
+                  as List<Object?>)
+              .cast<Map<String, Object?>>();
+      int viewOf(String kind) =>
+          views.firstWhere((view) => view['view_kind'] == kind)['id']! as int;
+      final listViewId = viewOf('list');
+      final boardViewId = viewOf('kanban');
+      const including = {
+        'filter': {'include_subprojects': true},
+      };
+      await seeder.patch('/projects/$projectId/views/$listViewId', including);
+      final v2 = connection.apiBaseUri(ApiVersion.v2);
+      final board = await despiteWriteRaces(
+        () => dio.requestUri<Object?>(
+          v2.replace(path: '${v2.path}/projects/$projectId/views/$boardViewId'),
+          data: including,
+          options: Options(
+            method: 'PATCH',
+            contentType: 'application/merge-patch+json',
+            headers: {'Authorization': 'Bearer ${user.jwt}'},
+            validateStatus: (status) => status == 200 || status == 422,
+          ),
+        ),
+      );
+      return (
+        projectId: projectId,
+        childId: childId,
+        grandchildId: grandchildId,
+        listViewId: listViewId,
+        boardViewId: boardViewId,
+        boardIncludes: board.statusCode == 200,
+        listed: {
+          ownParent,
+          childUnderOwn,
+          childParent,
+          ownUnderChild,
+          grandchildUnderChild,
+          ownOpen,
+          childOpen,
+          grandchildOpen,
+        },
+        notListed: {ownDone, childDone, shelved, unrelated},
+      );
+    }
 
     setUpAll(() async {
       dio = contractDio();
@@ -194,6 +300,8 @@ void main() {
         'project_view_id': importantViewId,
         'position': 1.5,
       });
+
+      if (connection.info.version!.isAtLeast(2, 9)) tree = await seedTree();
 
       // The web stores the saved filter's pseudo project id.
       final projects = await v2Items('/projects', {'per_page': '50'});
@@ -407,6 +515,91 @@ void main() {
           expect(_ids(listed), hasLength(3));
           expect(listed.first.id, seed.importantDone);
           expect(listed.first.done, isTrue);
+        });
+
+        test('from 2.9 a List view that includes subprojects lists the open '
+            'tasks of the project and of those below it that are not '
+            "archived, nested and in the order of the server's list of "
+            'it', () async {
+          if (before29()) return;
+          final seeded = tree!;
+          await tasks.refreshProjectList(
+            seeded.projectId,
+            viewId: seeded.listViewId,
+          );
+          final view = (await db.projectsDao.loadView(seeded.listViewId))!;
+          expect(view.includesSubprojects, isTrue);
+          final source = await tasks
+              .watchProjectList(
+                seeded.projectId,
+                viewId: view.id,
+                includeDone: false,
+              )
+              .first;
+          expect(source.projectIds, {
+            seeded.projectId,
+            seeded.childId,
+            seeded.grandchildId,
+          });
+          final matching =
+              [
+                for (final task in source.projectTasks)
+                  if (source.matchingIds!.contains(task.id)) task,
+              ]..sort(
+                (a, b) => compareTasksForList(
+                  a,
+                  b,
+                  TaskListSort.manual,
+                  positions: source.snapshot.positions,
+                ),
+              );
+          final local = buildTaskTree(
+            matching: matching,
+            tasksById: source.tasksById,
+          );
+
+          final server = await v2Items(
+            '/projects/${seeded.projectId}/views/${view.id}/tasks',
+            {'expand': 'subtasks', 'per_page': '50'},
+          );
+          final serverIds = [for (final item in server) item['id']! as int];
+          final roots = _ids(local.map((node) => node.task));
+          expect(serverIds.take(roots.length), roots);
+          expect(serverIds.toSet(), _flatten(local).toSet());
+          expect(serverIds.toSet(), seeded.listed);
+          expect(source.snapshot.taskIds.toSet(), seeded.listed);
+        });
+
+        test('from 2.9 a board ignores include_subprojects, here as on the '
+            'server', () async {
+          if (before29()) return;
+          final seeded = tree!;
+          if (!seeded.boardIncludes) {
+            markTestSkipped(
+              'the server refuses include_subprojects on a board',
+            );
+            return;
+          }
+          final board = (await db.projectsDao.loadView(seeded.boardViewId))!;
+          expect(board.filter?.includeSubprojects, isTrue);
+          expect(board.includesSubprojects, isFalse);
+
+          await tasks.refreshBoard(seeded.projectId, board.id);
+          final source = await tasks
+              .watchBoard(seeded.projectId, board.id)
+              .first;
+          final server = await v2Items(
+            '/projects/${seeded.projectId}/views/${board.id}/tasks',
+            {'per_page': '50'},
+          );
+          expect(
+            {for (final item in server) item['project_id']},
+            {seeded.projectId},
+          );
+          expect(
+            {for (final task in source.projectTasks) task.projectId},
+            {seeded.projectId},
+          );
         });
 
         test("the Overview shows the user's saved filter", () async {

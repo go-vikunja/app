@@ -552,6 +552,29 @@ void main() {
     });
   });
 
+  group('TaskChanges.projectBase', () {
+    test('stays the one of the first unsent move', () {
+      const moved = TaskChanges(projectId: 8, projectBase: 7);
+
+      expect(
+        moved.merge(const TaskChanges(projectId: 7, projectBase: 8)),
+        const TaskChanges(projectId: 7, projectBase: 7),
+      );
+      expect(
+        const TaskChanges(title: 't').merge(moved),
+        const TaskChanges(title: 't', projectId: 8, projectBase: 7),
+      );
+      expect(
+        const TaskChanges(projectId: 9).merge(moved),
+        const TaskChanges(projectId: 8),
+      );
+    });
+
+    test('alone is no change', () {
+      expect(const TaskChanges(projectBase: 7).isEmpty, isTrue);
+    });
+  });
+
   group('TaskChanges.merge of the cover', () {
     test('the later cover wins, a clear included', () {
       const earlier = TaskChanges(coverImageAttachmentId: 5);
@@ -750,6 +773,10 @@ void main() {
       expect(
         const TaskChanges(projectId: 1),
         isNot(const TaskChanges(projectId: 2)),
+      );
+      expect(
+        const TaskChanges(projectId: 1, projectBase: 3),
+        isNot(const TaskChanges(projectId: 1)),
       );
     });
 

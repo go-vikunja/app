@@ -8,6 +8,7 @@ import 'package:vikunja_mobile/core/db/mappers/user_mappers.dart';
 import 'package:vikunja_mobile/core/db/tables/projects.dart';
 import 'package:vikunja_mobile/core/db/tables/users.dart';
 import 'package:vikunja_mobile/core/db/watch_tables.dart';
+import 'package:vikunja_mobile/core/sync/archived_projects.dart';
 
 part 'projects_dao.g.dart';
 
@@ -112,24 +113,30 @@ final class ProjectsDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// [projectId] and every stored project below it.
-  Future<Set<int>> subtreeOf(int projectId) async {
-    final query = selectOnly(projects)
-      ..addColumns([projects.id, projects.parentProjectId]);
-    final rows = [
+  Future<Set<int>> subtreeOf(int projectId) async => {
+    projectId,
+    for (final project in projectsBelow(await loadTree(), projectId))
+      project.id,
+  };
+
+  /// [listedSubprojectIds] among the stored projects.
+  Future<Set<int>> listedSubprojectsOf(int projectId) async =>
+      listedSubprojectIds(await loadTree(), projectId);
+
+  /// Every stored project with only its id, parent and archived flag.
+  Future<List<Project>> loadTree() async {
+    final query = selectOnly(
+      projects,
+    )..addColumns([projects.id, projects.parentProjectId, projects.isArchived]);
+    return [
       for (final row in await query.get())
-        (
+        Project(
           id: row.read(projects.id)!,
-          parent: row.read(projects.parentProjectId)!,
+          title: '',
+          parentProjectId: row.read(projects.parentProjectId)!,
+          isArchived: row.read(projects.isArchived)!,
         ),
     ];
-    final ids = {projectId};
-    for (var grew = true; grew;) {
-      grew = false;
-      for (final row in rows) {
-        if (ids.contains(row.parent) && ids.add(row.id)) grew = true;
-      }
-    }
-    return ids;
   }
 
   /// Changes only the given fields of the stored project, as an edit

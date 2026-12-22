@@ -694,6 +694,260 @@ void main() {
               expect(await viewsOf(viewsProject), isEmpty);
               await paced(() => projects().delete(viewsProject));
             });
+
+            Future<ProjectView> storedView(int projectId, int viewId) async =>
+                (await viewsOf(projectId))
+                    .firstWhere((view) => view.id == viewId);
+
+            /// What the form sends when its filter text is cleared: the
+            /// view's filter emptied, not dropped.
+            ViewFilter emptied(ViewFilter filter) => ViewFilter(
+              sortBy: filter.sortBy,
+              orderBy: filter.orderBy,
+              includeNulls: filter.includeNulls,
+              includeSubprojects: filter.includeSubprojects,
+            );
+
+            test(
+              'an emptied filter lists the same tasks as no filter',
+              () async {
+                final projectId = (await create(
+                  NewProject(title: 'Emptied $segment'),
+                )).id;
+                final open = (await paced(
+                  () => writes().tasks.create(
+                    NewTask(projectId: projectId, title: 'Open'),
+                  ),
+                )).id;
+                final done = (await paced(
+                  () => writes().tasks.create(
+                    NewTask(projectId: projectId, title: 'Done'),
+                  ),
+                )).id;
+                await paced(
+                  () =>
+                      RetryingTasksWrites(writes().tasks)
+                          .update(done, const TaskChanges(done: true)),
+                );
+                final filtered = await paced(
+                  () => views().create(
+                    projectId,
+                    const ViewDraft(
+                      title: 'Filtered',
+                      kind: ProjectViewKind.list,
+                      filter: ViewFilter(filter: 'done = false'),
+                    ),
+                  ),
+                );
+                final unfiltered = await paced(
+                  () => views().create(
+                    projectId,
+                    const ViewDraft(title: 'All', kind: ProjectViewKind.list),
+                  ),
+                );
+                Future<Set<int>> listed(int viewId) async => {
+                  for (final task in (await patiently(
+                    () => reads().tasks.listInView(
+                      projectId,
+                      viewId,
+                      const TaskQuery(perPage: 50),
+                    ),
+                  )).items)
+                    task.id,
+                };
+                expect(await listed(filtered.id), {open});
+
+                await paced(
+                  () => views().update(
+                    projectId,
+                    filtered.id,
+                    ViewDraft(
+                      title: 'Filtered',
+                      kind: ProjectViewKind.list,
+                      filter: emptied(filtered.filter!),
+                    ).changedFrom(filtered),
+                  ),
+                );
+
+                expect(await listed(filtered.id), {open, done});
+                expect(await listed(filtered.id), await listed(unfiltered.id));
+                await paced(() => projects().delete(projectId));
+              },
+            );
+
+            test("from 2.9 a view's include_subprojects stays through every "
+                'edit the app makes: its filter changed, left alone or '
+                'emptied, a move and a list turned into a table', () async {
+              if (!connection.info.version!.isAtLeast(2, 9)) {
+                markTestSkipped('views include subprojects from 2.9');
+                return;
+              }
+              final projectId = (await create(
+                NewProject(title: 'Including $segment'),
+              )).id;
+              final viewId = (await paced(
+                () => views().create(
+                  projectId,
+                  const ViewDraft(
+                    title: 'All',
+                    kind: ProjectViewKind.list,
+                    filter: ViewFilter(filter: 'done = false'),
+                  ),
+                ),
+              )).id;
+              await paced(
+                () => despiteWriteRaces(
+                  () => seedRequest<Object?>(
+                    dio,
+                    connection,
+                    user.jwt,
+                    'PATCH',
+                    '/projects/$projectId/views/$viewId',
+                    data: {
+                      'filter': {'include_subprojects': true},
+                    },
+                    contentType: 'application/merge-patch+json',
+                  ),
+                ),
+              );
+              // The v1 merge keeps only what a v1 read returns.
+              expect(
+                (await send(
+                  'GET',
+                  '/projects/$projectId/views/$viewId',
+                ))['filter'],
+                containsPair('include_subprojects', true),
+              );
+
+              var current = await storedView(projectId, viewId);
+              expect(current.filter?.includeSubprojects, isTrue);
+              Future<void> expectKept(String edit) async {
+                current = await storedView(projectId, viewId);
+                expect(
+                  current.filter?.includeSubprojects,
+                  isTrue,
+                  reason: edit,
+                );
+              }
+
+              await paced(
+                () => views().update(
+                  projectId,
+                  viewId,
+                  ViewDraft(
+                    title: 'All',
+                    kind: ProjectViewKind.list,
+                    filter: ViewFilter(
+                      filter: 'priority >= 3',
+                      sortBy: current.filter!.sortBy,
+                      orderBy: current.filter!.orderBy,
+                      includeSubprojects: true,
+                    ),
+                  ).changedFrom(current),
+                ),
+              );
+              await expectKept('a changed filter');
+              expect(current.filter?.filter, 'priority >= 3');
+
+              await paced(
+                () => views().update(
+                  projectId,
+                  viewId,
+                  ViewDraft(
+                    title: 'Everything',
+                    kind: ProjectViewKind.list,
+                    filter: current.filter,
+                  ).changedFrom(current),
+                ),
+              );
+              await expectKept('a filter left alone');
+              expect(current.title, 'Everything');
+
+              await paced(
+                () => views().move(
+                  projectId,
+                  viewId,
+                  position: current.position / 2,
+                ),
+              );
+              await expectKept('a move');
+
+              await paced(
+                () => views().update(
+                  projectId,
+                  viewId,
+                  ViewDraft(
+                    title: 'Everything',
+                    kind: ProjectViewKind.table,
+                    filter: current.filter,
+                  ).changedFrom(current),
+                ),
+              );
+              await expectKept('a list turned into a table');
+              expect(current.kind, ProjectViewKind.table);
+
+              await paced(
+                () => views().update(
+                  projectId,
+                  viewId,
+                  ViewDraft(
+                    title: 'Everything',
+                    kind: ProjectViewKind.table,
+                    filter: emptied(current.filter!),
+                  ).changedFrom(current),
+                ),
+              );
+              await expectKept('an emptied filter');
+              expect(current.filter?.filter, '');
+              await paced(() => projects().delete(projectId));
+            });
+
+            test('before 2.9 a view body with include_subprojects is refused '
+                'on v2 and dropped on v1, so the app never sends it', () async {
+              if (connection.info.version!.isAtLeast(2, 9)) {
+                markTestSkipped('servers from 2.9 store include_subprojects');
+                return;
+              }
+              final projectId = (await create(
+                NewProject(title: 'Refusing $segment'),
+              )).id;
+              const body = {
+                'title': 'All',
+                'view_kind': 'list',
+                'filter': {'filter': '', 'include_subprojects': true},
+              };
+              switch (apiVersion) {
+                case ApiVersion.v2:
+                  final base = connection.apiBaseUri(ApiVersion.v2);
+                  final answer = await dio.requestUri<Object?>(
+                    base.replace(
+                      path: '${base.path}/projects/$projectId/views',
+                    ),
+                    data: body,
+                    options: Options(
+                      method: 'POST',
+                      headers: {'Authorization': 'Bearer ${user.jwt}'},
+                      validateStatus: (_) => true,
+                    ),
+                  );
+                  expect(answer.statusCode, 422);
+                case ApiVersion.v1:
+                  final created = await send(
+                    'PUT',
+                    '/projects/$projectId/views',
+                    body: body,
+                  );
+                  final read = await send(
+                    'GET',
+                    '/projects/$projectId/views/${created['id']}',
+                  );
+                  expect(
+                    read['filter'],
+                    isNot(containsPair('include_subprojects', anything)),
+                  );
+              }
+              await paced(() => projects().delete(projectId));
+            });
           });
         }
       });

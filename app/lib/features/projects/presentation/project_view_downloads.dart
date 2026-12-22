@@ -7,14 +7,16 @@ import 'package:vikunja_mobile/core/filters/local_filters.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/time/clock_provider.dart';
 import 'package:vikunja_mobile/features/common/presentation/refreshable_list.dart';
+import 'package:vikunja_mobile/features/projects/application/project_list_model.dart';
 import 'package:vikunja_mobile/features/projects/presentation/project_view_content.dart';
 
 /// The downloads of a project's views: the refresh the user starts, and
 /// quiet ones beside it for a view that has a download, once when it opens
-/// stale, shortly after its own queued moves left the queue, and back
-/// online. A quiet download's failure is kept by view; it picks the words
-/// of a view never downloaded, and only one the connection settings
-/// stopped, which the user alone can fix, has a notice.
+/// stale, when subprojects join its list, shortly after its own queued
+/// moves left the queue, and back online. A quiet download's failure is
+/// kept by view; it picks the words of a view never downloaded, and only
+/// one the connection settings stopped, which the user alone can fix, has a
+/// notice.
 mixin ProjectViewDownloads<W extends ConsumerStatefulWidget>
     on RefreshableList<W> {
   /// A view's tasks and positions older than this download again when the
@@ -34,6 +36,10 @@ mixin ProjectViewDownloads<W extends ConsumerStatefulWidget>
   /// out of one has its downloads dropped (`KanbanDao.forgetKindChanges`),
   /// so its new kind downloads as if opened anew.
   final _quietlyRefreshed = <int, bool>{};
+
+  /// The projects each view opened listed last, and those of them its
+  /// download had no task of.
+  final _listed = <int, ({Set<int> projects, Set<int> notDownloaded})>{};
   final _quietlyRefreshing = <int>{};
   final _quietAgain = <int>{};
   final _quietFailures = <int, Object>{};
@@ -114,20 +120,45 @@ mixin ProjectViewDownloads<W extends ConsumerStatefulWidget>
 
   /// Only for a view that has a download: a list view's snapshot, a
   /// board, or a table or Gantt view whose filter the device cannot
-  /// evaluate.
+  /// evaluate. However fresh, one without the tasks of a subproject that
+  /// joined the list is made again.
   void refreshWhenStale(
-    ProjectView? view,
-    DateTime? loadedAt, {
+    ProjectViewContent content, {
     required bool board,
+    required Set<int> pendingIds,
   }) {
+    final view = content.view;
     final viewId = view?.id ?? 0;
     if (viewId == 0 || !(board || downloadsSnapshot(view!))) return;
-    if (_quietlyRefreshed[viewId] == board) return;
+    final joined =
+        content is TaskViewContent &&
+        _subprojectsJoined(viewId, content, pendingIds);
+    final opened = _quietlyRefreshed[viewId] != board;
     _quietlyRefreshed[viewId] = board;
-    if (!_isStale(loadedAt)) return;
+    if (!joined && !(opened && _isStale(content.loadedAt))) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(_refreshQuietly(viewId, board: board));
     });
+  }
+
+  /// Whether the view lists a project it did not when it was built last, or
+  /// now shows tasks of one its download has none of.
+  bool _subprojectsJoined(
+    int viewId,
+    TaskViewContent content,
+    Set<int> pendingIds,
+  ) {
+    final before = _listed[viewId];
+    final projects = content.source.projectIds;
+    final notDownloaded = subprojectsNotDownloaded(
+      content.source,
+      projectId: projectId,
+      kind: content.kind,
+      pendingIds: pendingIds,
+    );
+    _listed[viewId] = (projects: projects, notDownloaded: notDownloaded);
+    return !(before?.projects ?? projects).containsAll(projects) ||
+        !(before?.notDownloaded ?? const {}).containsAll(notDownloaded);
   }
 
   /// Shortly after one of the view's own queued moves (the board's

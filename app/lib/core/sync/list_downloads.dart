@@ -160,9 +160,15 @@ Future<void> downloadViewSnapshot({
   final positions = {for (final task in tasks.values) task.id: task.position};
   final written = await db.transaction(() async {
     if (!await _stillOfKind(db, viewId, board: false)) return false;
-    final moved = SentViewMoves.of(db).since(viewId, mark);
-    if (moved.isNotEmpty) {
+    final moves = SentViewMoves.of(db);
+    final moved = moves.since(viewId, mark);
+    final changedProject = moves.projectChangesSince(mark);
+    if (moved.isNotEmpty || changedProject.isNotEmpty) {
       final stored = (await db.listSnapshotsDao.load(key)).positions;
+      final view = await db.projectsDao.loadView(viewId);
+      if (!refusesViewFilter(view?.filter)) {
+        changedProject.forEach(positions.remove);
+      }
       for (final taskId in moved) {
         if (stored[taskId] case final position?) positions[taskId] = position;
       }

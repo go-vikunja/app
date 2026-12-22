@@ -823,12 +823,13 @@ final class FakeTaskRepository implements TaskRepository, PendingTaskIdsSource {
     ViewFilter? request,
   }) {
     final byId = {for (final task in _all) task.id: task};
+    final projectIds = {projectId, ...?_listedSubprojects[viewId]};
     final snapshot =
         _snapshots[listKeyFor(projectId: projectId, viewId: viewId)] ??
         const ListSnapshot();
     final matches = request == null
         ? _viewMatches[viewId]
-        : _requestMatches(projectId, viewId, request, snapshot);
+        : _requestMatches(projectIds, viewId, request, snapshot);
     bool loaded(Task task) =>
         includeDone ||
         !task.done ||
@@ -836,7 +837,7 @@ final class FakeTaskRepository implements TaskRepository, PendingTaskIdsSource {
         (matches?.contains(task.id) ?? false);
     final inProject = [
       for (final task in _all)
-        if (task.projectId == projectId) task,
+        if (projectIds.contains(task.projectId)) task,
     ];
     final projectTasks = inProject.where(loaded).toList()..sort(_newestFirst);
     final reachable = {for (final task in projectTasks) task.id: task};
@@ -854,6 +855,7 @@ final class FakeTaskRepository implements TaskRepository, PendingTaskIdsSource {
       frontier = next;
     }
     return ProjectListSource(
+      projectIds: projectIds,
       projectTasks: projectTasks,
       tasksById: reachable,
       snapshot: snapshot,
@@ -869,7 +871,7 @@ final class FakeTaskRepository implements TaskRepository, PendingTaskIdsSource {
   }
 
   Set<int> _requestMatches(
-    int projectId,
+    Set<int> projectIds,
     int viewId,
     ViewFilter request,
     ListSnapshot snapshot,
@@ -884,7 +886,7 @@ final class FakeTaskRepository implements TaskRepository, PendingTaskIdsSource {
         : _viewMatches[viewId];
     return {
       for (final task in _all)
-        if (task.projectId == projectId &&
+        if (projectIds.contains(task.projectId) &&
             (viewMatches?.contains(task.id) ?? true) &&
             (compiled?.matches(FilterableTask.fromTask(task)) ?? false))
           task.id,
@@ -933,6 +935,17 @@ final class FakeTaskRepository implements TaskRepository, PendingTaskIdsSource {
 
   /// Every `watchProjectList` as `(projectId, viewId, includeDone)`.
   final List<(int, int, bool)> projectListWatches = [];
+
+  /// The projects below its own whose tasks a view lists too, by view id,
+  /// as one that includes subprojects; the test names them.
+  Map<int, Set<int>> get listedSubprojects => _listedSubprojects;
+
+  set listedSubprojects(Map<int, Set<int>> byView) {
+    _listedSubprojects = Map.unmodifiable(byView);
+    _notify();
+  }
+
+  Map<int, Set<int>> _listedSubprojects = const {};
 
   /// The request of every `watchProjectList`, in order (null: none).
   final List<ViewFilter?> projectListRequests = [];

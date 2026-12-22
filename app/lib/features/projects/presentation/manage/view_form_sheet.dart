@@ -143,20 +143,24 @@ class _ViewFormSheetState extends ConsumerState<ViewFormSheet> {
   }
 
   /// The original filter while it was left alone, so that its search and
-  /// sort and its own spelling stay.
+  /// sort and its own spelling stay. Emptied, a view's filter stays as an
+  /// empty one: none at all would also drop what only the server keeps in
+  /// it, 2.9's include-subprojects even when set since the last sync.
   ViewFilter? _viewFilter() {
     final original = widget.view?.filter;
     if (widget.view != null && !_filterTouched) return original;
     final text = _filterText;
     if (original != null && text == original.filter.trim()) return original;
     final search = original?.search ?? '';
-    if (text.isEmpty && search.trim().isEmpty) return null;
+    final empty = text.isEmpty && search.trim().isEmpty;
+    if (empty && original == null) return null;
     return ViewFilter(
       filter: text,
-      search: search,
+      search: empty ? '' : search,
       sortBy: original?.sortBy ?? const [],
       orderBy: original?.orderBy ?? const [],
       includeNulls: original?.includeNulls ?? false,
+      includeSubprojects: original?.includeSubprojects ?? false,
     );
   }
 
@@ -336,6 +340,9 @@ class _ViewFormSheetState extends ConsumerState<ViewFormSheet> {
               initialFilter: _filter.apiText,
               projectId: widget.projectId,
               includeNulls: widget.view?.filter?.includeNulls ?? false,
+              includeSubprojects:
+                  _kind != ProjectViewKind.kanban &&
+                  (widget.view?.filter?.includeSubprojects ?? false),
               search: widget.view?.filter?.search ?? '',
               completeFilter: _withSwitch,
               enabled: !_saving,

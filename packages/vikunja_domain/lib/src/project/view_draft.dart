@@ -4,7 +4,7 @@ import 'package:vikunja_domain/src/project/project_view.dart';
 /// The fields of a project view the app creates or edits. On an update a
 /// null [bucketConfigurationMode] or [position] is left as it is, and so is
 /// every field in [unchanged]; the title, the kind and the filter are sent
-/// otherwise, a null filter clearing the view's.
+/// otherwise.
 @immutable
 final class ViewDraft {
   const new({
@@ -20,7 +20,10 @@ final class ViewDraft {
   final String title;
   final ProjectViewKind kind;
 
-  /// Null for none: the view shows every task, done ones included.
+  /// Null for none: the view shows every task, done ones included. On an
+  /// update null drops the view's filter whole, with what only the server
+  /// keeps in it (`include_subprojects`), so an emptied filter is an empty
+  /// [ViewFilter] instead.
   final ViewFilter? filter;
 
   /// Kanban only; the server stores `none` for the other kinds. A new board

@@ -291,6 +291,78 @@ void main() {
       });
     });
 
+    test('a download that read the view before a task changed its project '
+        'does not bring its old position back', () async {
+      read
+        ..allTasks = [
+          for (var id = 1; id <= 3; id++)
+            sampleTask(id: id, title: 'Task $id', projectId: 7),
+        ]
+        ..viewPositions[70] = {1: 10, 2: 20, 3: 30};
+      await repository.refreshProjectList(7, viewId: 70);
+      final held = Completer<void>();
+      var holding = true;
+      read.beforeRequest = (request) async {
+        if (holding && request.endsWith(' page=2')) {
+          holding = false;
+          await held.future;
+        }
+      };
+
+      final pull = repository.refreshProjectList(7, viewId: 70);
+      await pumpEventQueue();
+      await db.listSnapshotsDao.forgetPositionsOf(2);
+      held.complete();
+      await pull;
+
+      expect((await db.listSnapshotsDao.load('view:70')).positions, {
+        1: 10,
+        3: 30,
+      });
+    });
+
+    test("neither does a view's first download, which has no place to drop "
+        'yet, but one of a view that shows only its download keeps the '
+        'task', () async {
+      await db.projectsDao.putView(sampleListView(id: 71, projectId: 7));
+      await db.projectsDao.putView(
+        sampleListView(id: 72, projectId: 7, filter: 'bucket_id = 3'),
+      );
+      read
+        ..allProjects = [
+          sampleProject(
+            id: 7,
+            title: 'Work',
+            views: [
+              sampleListView(id: 71, projectId: 7),
+              sampleListView(id: 72, projectId: 7),
+            ],
+          ),
+        ]
+        ..allTasks = [
+          for (var id = 1; id <= 3; id++)
+            sampleTask(id: id, title: 'Task $id', projectId: 7),
+        ]
+        ..viewPositions[71] = {1: 10, 2: 20, 3: 30}
+        ..viewPositions[72] = {1: 10, 2: 20, 3: 30};
+      final held = Completer<void>();
+      read.beforeRequest = (request) async {
+        if (request.endsWith(' page=2')) await held.future;
+      };
+
+      final downloads = [
+        repository.refreshProjectList(7, viewId: 71),
+        repository.refreshProjectList(7, viewId: 72),
+      ];
+      await pumpEventQueue();
+      await db.listSnapshotsDao.forgetPositionsOf(2);
+      held.complete();
+      await downloads.wait;
+
+      expect((await db.listSnapshotsDao.load('view:71')).taskIds, [1, 3]);
+      expect((await db.listSnapshotsDao.load('view:72')).taskIds, [1, 2, 3]);
+    });
+
     test('a view download that ends after the view became a board stores '
         'nothing', () async {
       read.viewPositions[70] = {1: 10, 2: 20};
@@ -366,6 +438,110 @@ void main() {
       source = await repository.watchProjectList(7, viewId: 70).first;
       expect(source.queuedPositions, isEmpty);
       expect(source.snapshot.taskIds, [1, 2]);
+    });
+
+    group('of a view that includes subprojects', () {
+      const including = ViewFilter(
+        filter: 'done = false',
+        includeSubprojects: true,
+      );
+      const subprojectsView = ProjectView(
+        id: 71,
+        projectId: 7,
+        title: 'All',
+        kind: ProjectViewKind.list,
+        filter: including,
+      );
+      const board = ProjectView(
+        id: 72,
+        projectId: 7,
+        title: 'Board',
+        kind: ProjectViewKind.kanban,
+        filter: including,
+      );
+      final below = [
+        sampleTask(id: 20, title: 'Child', projectId: 10),
+        sampleTask(id: 21, title: 'Grandchild', projectId: 11),
+        sampleTask(id: 22, title: 'Archived child', projectId: 12),
+        sampleTask(id: 23, title: 'Below archived', projectId: 13),
+        sampleTask(id: 24, title: 'Child done', projectId: 10, done: true),
+      ];
+
+      setUp(() async {
+        await db.projectsDao.upsertAll([
+          sampleProject(
+            id: 7,
+            title: 'Work',
+            views: [listView, subprojectsView, board],
+          ),
+          sampleProject(id: 10, title: 'Child', parent: 7),
+          sampleProject(id: 11, title: 'Grandchild', parent: 10),
+          sampleProject(id: 12, title: 'Archived', parent: 7, archived: true),
+          sampleProject(id: 13, title: 'Below archived', parent: 12),
+        ]);
+        await db.tasksDao.upsertAll(below, syncRunId: 'run');
+      });
+
+      test('holds the tasks of the projects below that are not archived '
+          'themselves, matched by its filter, with their queued '
+          'positions', () async {
+        sender.pause();
+        await repository.positionTask(21, viewId: 71, position: 0.5);
+
+        final source = await repository
+            .watchProjectList(7, viewId: 71, includeDone: false)
+            .first;
+
+        expect(source.projectIds, {7, 10, 11, 13});
+        expect(ids(source.projectTasks), [23, 21, 20, 2, 1]);
+        expect(source.matchingIds, {1, 2, 20, 21, 23});
+        expect(source.omitsDoneTasks, isTrue);
+        expect(source.queuedPositions, {21: 0.5});
+      });
+
+      test("a board and a view without the flag hold the project's own "
+          'tasks only', () async {
+        for (final viewId in [70, 72]) {
+          final source = await repository
+              .watchProjectList(7, viewId: viewId)
+              .first;
+
+          expect(source.projectIds, {7}, reason: 'view $viewId');
+          expect(ids(source.projectTasks), [3, 2, 1], reason: 'view $viewId');
+        }
+      });
+
+      test('a subproject added, archived or moved away changes the list at '
+          'once', () async {
+        final seen = <List<int>>[];
+        final subscription = repository
+            .watchProjectList(7, viewId: 71, includeDone: false)
+            .listen((source) => seen.add(ids(source.projectTasks)));
+        addTearDown(subscription.cancel);
+        await pumpEventQueue();
+        expect(seen.last, [23, 21, 20, 2, 1]);
+
+        await db.projectsDao.upsertAll([
+          sampleProject(id: 14, title: 'New', parent: 7),
+        ]);
+        await db.tasksDao.upsertAll([
+          sampleTask(id: 25, title: 'New child', projectId: 14),
+        ], syncRunId: 'run');
+        await pumpEventQueue();
+        expect(seen.last, [25, 23, 21, 20, 2, 1]);
+
+        await db.projectsDao.upsertAll([
+          sampleProject(id: 10, title: 'Child', parent: 7, archived: true),
+        ]);
+        await pumpEventQueue();
+        expect(seen.last, [25, 23, 21, 2, 1]);
+
+        await db.projectsDao.upsertAll([
+          sampleProject(id: 11, title: 'Grandchild', parent: 9),
+        ]);
+        await pumpEventQueue();
+        expect(seen.last, [25, 23, 2, 1]);
+      });
     });
 
     test('a refresh without a list view only syncs', () async {
