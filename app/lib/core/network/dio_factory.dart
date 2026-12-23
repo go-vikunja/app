@@ -5,6 +5,7 @@ import 'package:logging/logging.dart';
 import 'package:native_dio_adapter/native_dio_adapter.dart';
 import 'package:vikunja_api/vikunja_api.dart'
     show BodyCapAdapter, defaultMaxBodyBytes;
+import 'package:vikunja_mobile/core/network/close_when_idle_adapter.dart';
 import 'package:vikunja_mobile/core/network/network_profile_adapter.dart';
 import 'package:vikunja_mobile/core/network/network_profiles.dart';
 import 'package:vikunja_mobile/core/network/request_log_interceptor.dart';
@@ -48,7 +49,10 @@ HttpClientAdapter _withProfiles(
 
 /// Cronet on Android and NSURLSession on iOS honour system proxies, VPNs and
 /// user-installed CAs, which dart:io does not on Android.
-HttpClientAdapter createPlatformHttpAdapter() {
+HttpClientAdapter createPlatformHttpAdapter() =>
+    CloseWhenIdleAdapter(_createPlatformHttpAdapter());
+
+HttpClientAdapter _createPlatformHttpAdapter() {
   try {
     return NativeAdapter(
       // Auth handles cookies explicitly and tokens live only in secure
