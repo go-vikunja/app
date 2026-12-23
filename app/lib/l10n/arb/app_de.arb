@@ -955,6 +955,66 @@
     }
   },
   "projectMoveFailed": "Das Projekt konnte nicht verschoben werden.",
+  "projectMoveAccessLossTitle": "„{project}“ verschieben?",
+  "@projectMoveAccessLossTitle": {
+    "description": "Title of the question before a project moves under another parent, shown when people who lose access through the move own webhooks or created share links in what moves (Vikunja 2.9 and later). project is the moved project's title, for example Garden.",
+    "placeholders": {
+      "project": {
+        "type": "String",
+        "example": "Garden"
+      }
+    }
+  },
+  "projectMoveAccessLossBody": "Durch das Verschieben verlieren einige Personen den Zugriff auf dieses Projekt oder die Projekte darunter.",
+  "@projectMoveAccessLossBody": {
+    "description": "First line of the question before moving a project under another parent. Followed by the list of what the server also deletes in the projects they can no longer reach (shareCleanupOthersIntro with its assignments and subscriptions items), then the choices about their webhooks and share links."
+  },
+  "projectMoveAccessLossWebhookCount": "{count, plural, one{{count} Webhook} other{{count} Webhooks}}",
+  "@projectMoveAccessLossWebhookCount": {
+    "description": "Under Delete their webhooks in the move question: how many webhooks of the people who lose access the move affects. count is the number, for example 2.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "projectMoveAccessLossLinkCount": "{count, plural, one{{count} Freigabelink} other{{count} Freigabelinks}}",
+  "@projectMoveAccessLossLinkCount": {
+    "description": "Under Delete the share links they created in the move question: how many share links the move affects. count is the number, for example 1.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "projectMoveAccessLossConfirm": "Verschieben",
+  "@projectMoveAccessLossConfirm": {
+    "description": "Confirm button of the question before moving a project under another parent. It moves the project with the choices checked; Cancel changes nothing."
+  },
+  "accessLossDeleteWebhooks": "Auch ihre Webhooks löschen",
+  "@accessLossDeleteWebhooks": {
+    "description": "Checkbox, checked at first, in the question before a change that costs people access to projects: moving a project under another parent, removing a person's or a team's access to a project, removing someone from a team or deleting a team (Vikunja 2.9 and later). The server deletes the webhooks of the people who lose access, in the projects they lose. Its name does not change when checked or unchecked."
+  },
+  "accessLossKeptWebhooks": "Behältst du sie, gehören sie danach dir und senden weiter an dieselbe Adresse. Wo du das Projekt dann nicht mehr bearbeiten kannst, werden sie deaktiviert.",
+  "@accessLossKeptWebhooks": {
+    "description": "Under Delete their webhooks: what happens to the webhooks when the checkbox is unchecked. The server makes the person who confirms their owner, and turns them off in projects that person cannot edit after the change."
+  },
+  "accessLossOwnWebhooks": "Deine eigenen werden gelöscht, wenn du den Zugriff verlierst.",
+  "@accessLossOwnWebhooks": {
+    "description": "Under Delete their webhooks, on its own line after accessLossKeptWebhooks, when the person who confirms may lose access too: the server always deletes that person's own webhooks in the projects they lose, whether the checkbox is checked or not."
+  },
+  "accessLossRevokeLinks": "Auch die von ihnen erstellten Freigabelinks löschen",
+  "@accessLossRevokeLinks": {
+    "description": "Checkbox, unchecked at first, in the same questions as Delete their webhooks: the server deletes the share links that the people who lose access created in the projects they lose. Its name does not change when checked or unchecked."
+  },
+  "accessLossRevokeOwnLinks": "Auch die von dir erstellten Freigabelinks löschen",
+  "@accessLossRevokeOwnLinks": {
+    "description": "Checkbox, unchecked at first, in the question before the user removes their own access to a project or leaves a team: the server deletes the share links the user created in the projects they lose."
+  },
+  "accessLossKeptLinks": "Behältst du sie, funktionieren sie weiter.",
+  "@accessLossKeptLinks": {
+    "description": "Under Delete the share links they (or you) created: what happens to the share links when the checkbox is unchecked."
+  },
   "projectUnknownTitle": "Projekt",
   "@projectUnknownTitle": {
     "description": "App bar title while the project of a task list is not in the local project list."
@@ -4703,12 +4763,15 @@
   "projectEditSaved": "Projekt gespeichert",
   "projectEditDiscardBody": "Deine Änderungen an diesem Projekt gehen verloren.",
   "projectIdentifierLabel": "Projektbezeichner",
-  "projectIdentifierHelp": "Bis zu 10 Zeichen, eindeutig auf dem Server. Wird in Aufgabenlinks wie PROJ-12 verwendet. Lass das Feld leer, wenn das Projekt keinen haben soll.",
+  "projectIdentifierHelp": "Bis zu 10 Zeichen. Wird in Aufgabenlinks wie PROJ-12 verwendet. Lass das Feld leer, wenn das Projekt keinen haben soll.",
   "@projectIdentifierHelp": {
     "description": "Helper text under the identifier field of the project edit page. The web's task links name a task by the project's identifier followed by the task's number; the app does not show them."
   },
-  "projectIdentifierTaken": "Dieser Bezeichner wird schon verwendet. Bezeichner sind auf dem ganzen Server eindeutig.",
-  "projectIdentifierTakenTrash": "Dieser Bezeichner wird schon verwendet. Bezeichner sind auf dem ganzen Server eindeutig, und ein Projekt im Papierkorb behält seinen Bezeichner 30 Tage lang.",
+  "projectIdentifierTaken": "Ein anderes Projekt verwendet diesen Bezeichner schon, vielleicht eines, das du nicht siehst.",
+  "@projectIdentifierTaken": {
+    "description": "Error of the identifier field of the project edit page. The other project can be one the user has no access to: before Vikunja 2.9 any project on the server, from 2.9 one that this project's owner can open."
+  },
+  "projectIdentifierTakenTrash": "Ein anderes Projekt verwendet diesen Bezeichner schon, vielleicht eines, das du nicht siehst. Ein Projekt im Papierkorb behält seinen Bezeichner 30 Tage lang.",
   "@projectIdentifierTakenTrash": {
     "description": "Error of the identifier field of the project edit page on servers that support the trash; also announced."
   },
@@ -5106,7 +5169,16 @@
   },
   "savedFilterFilterRequired": "Filter angeben.",
   "@savedFilterFilterRequired": {
-    "description": "Error under the filter field of the saved filter form when it is empty."
+    "description": "Error under the filter field of the saved filter form when the user emptied it."
+  },
+  "savedFilterStoredSearch": "Suchtext: „{search}“. Er lässt sich in der App nicht ändern.",
+  "@savedFilterStoredSearch": {
+    "description": "Under the filter field of the saved filter form, when the saved filter has a search text stored, as the web saves plain words; the filter field above may be empty then. search is the text as the user wrote it, for example milk.",
+    "placeholders": {
+      "search": {
+        "type": "String"
+      }
+    }
   },
   "savedFilterCreated": "Gespeicherter Filter erstellt",
   "savedFilterSaved": "Gespeicherter Filter gespeichert",
@@ -6118,6 +6190,10 @@
       }
     }
   },
+  "caldavTokenPasswordOff": "Die Anmeldung mit Passwort ist auf diesem Server deaktiviert, nimm daher ein CalDAV-Token als Passwort.",
+  "@caldavTokenPasswordOff": {
+    "description": "On the CalDAV page on Vikunja 2.9 and newer whose administrator turned off signing in with a username and password: the account password does not work for CalDAV apps there either."
+  },
   "caldavTokenUnknown": "Nimm ein CalDAV-Token als Passwort. Dein Account-Passwort geht auch, außer die Zwei-Faktor-Authentifizierung ist an.",
   "caldavTokenRecommended": "Nimm als Passwort lieber ein CalDAV-Token statt deines Account-Passworts: Eine Kalender-App, die es weiter mit einem alten Passwort versucht, etwa nach einer Passwortänderung, sperrt deinen Account nach zehn Versuchen.",
   "@caldavTokenRecommended": {
@@ -6146,6 +6222,10 @@
     }
   },
   "caldavNewToken": "Neues CalDAV-Token",
+  "caldavTokenLimit": "Du kannst höchstens 20 CalDAV-Tokens haben. Lösche zuerst eins.",
+  "@caldavTokenLimit": {
+    "description": "Snackbar on the CalDAV page when the server refuses a new token because the account already has 20 (Vikunja 2.9 and newer). The tokens and their Delete buttons are listed on the same page."
+  },
   "caldavDeleteToken": "Token {id} löschen",
   "@caldavDeleteToken": {
     "description": "Tooltip of the delete button on a CalDAV token; id is the token's number, for example 3.",
@@ -6765,7 +6845,18 @@
   "linkShareFormName": "Name (optional)",
   "linkShareFormNameHelper": "Änderungen über den Link erscheinen mit diesem Namen",
   "linkShareFormPassword": "Passwort (optional)",
-  "linkShareFormPasswordHelper": "Wer den Link öffnet, muss es eingeben",
+  "linkShareFormPasswordHelper": "8–72 Zeichen. Wer den Link öffnet, muss es eingeben.",
+  "@linkShareFormPasswordHelper": {
+    "description": "Helper under the optional password field of the New link form. The server counts the password in bytes: A–Z, digits and ASCII punctuation count as one character, other letters and emoji as more (see linkShareFormPasswordTooLong)."
+  },
+  "linkShareFormPasswordTooShort": "Gib mindestens 8 Zeichen ein.",
+  "@linkShareFormPasswordTooShort": {
+    "description": "Error under the New link form's password field when Create is tapped with a password of fewer than 8 bytes. An empty field makes a link without a password."
+  },
+  "linkShareFormPasswordTooLong": "Gib höchstens 72 Zeichen ein. Umlaute, ß und Emojis zählen mehrfach.",
+  "@linkShareFormPasswordTooLong": {
+    "description": "Error under the New link form's password field as soon as the typed password is longer than the server takes, 72 bytes in UTF-8: A–Z, digits and ASCII punctuation are 1 byte each, most accented, Cyrillic and Greek letters 2, CJK characters 3, emoji 4. Word the second sentence for the letters of your language."
+  },
   "linkShareFormShowPassword": "Passwort anzeigen",
   "@linkShareFormShowPassword": {
     "description": "Tooltip and screen reader label of the button that shows the typed password, in the link share form and when opening a password-protected shared link."
@@ -9961,11 +10052,11 @@
   },
   "attachmentDownloadTooLarge": "Die Datei ist zu groß für die App: Sie lädt Dateien bis zu {limit} herunter. Sie können sie im Web herunterladen.",
   "@attachmentDownloadTooLarge": {
-    "description": "Snackbar after opening, sharing or saving an attachment failed because the file is larger than the most the app downloads; limit is that size, for example 1024 MB. The web is Vikunja's web app.",
+    "description": "Snackbar after opening, sharing or saving an attachment failed because the file is larger than the most the app downloads; limit is that size, for example 1 GB. The web is Vikunja's web app.",
     "placeholders": {
       "limit": {
         "type": "String",
-        "example": "1024 MB"
+        "example": "1 GB"
       }
     }
   },
