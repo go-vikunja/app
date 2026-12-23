@@ -1,0 +1,12 @@
+This beta supports Vikunja 2.9. Your server still needs 2.3.0 or newer.
+
+With 2.9:
+• Views that include subprojects (set on the web) list their tasks too.
+• Before people lose access to a project, you choose what happens to their webhooks and share links.
+
+On every server:
+• Overview and Upcoming: at the same due date, highest priority first.
+• New language: Polish.
+• Fixed: some keyboards could not delete a whole description.
+
+Coming from the previous app? Tap each widget to set it up again.
