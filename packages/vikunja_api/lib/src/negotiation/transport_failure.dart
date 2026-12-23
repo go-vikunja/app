@@ -91,10 +91,10 @@ final class ConnectTimedOut {
   };
 }
 
-/// The cause of a request refused by a Dio that was closed before the
-/// request started: Dio checks before its interceptors run, so nothing of
-/// the request left the device. One that started before the close goes
-/// on over the adapter and fails, if at all, with another cause.
+/// The cause of a request refused because its Dio was closed: by Dio before
+/// its interceptors run, or by the app's transport for one that had not
+/// reached it yet, so nothing of this attempt left the device. One already
+/// on its way at the close goes on and fails, if at all, with another cause.
 final class ClientClosed {
   const new();
 

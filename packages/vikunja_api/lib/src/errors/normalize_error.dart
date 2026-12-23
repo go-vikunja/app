@@ -67,8 +67,8 @@ VikunjaFailure _fromDioException(DioException exception) {
   }
 }
 
-/// Dio's own refusal of a request started after its `close`, before any
-/// interceptor or adapter: it carries no error of its own, only its text.
+/// The refusal of a request after its Dio's `close`, by Dio itself or by the
+/// app's transport: it carries no error of its own, only its text.
 bool _refusedAsClosed(DioException exception) =>
     exception.error == null &&
     (exception.message?.contains('after it was closed') ?? false);
