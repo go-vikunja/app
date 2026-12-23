@@ -31,7 +31,7 @@ The listings live in `fastlane/` in the layout of fastlane's [supply][fastlane-s
 | `fastlane/metadata/android/<locale>/title.txt` | Play app name | 30 characters |
 | `…/short_description.txt` | Play short description | 80 characters |
 | `…/full_description.txt` | Play full description | 4000 characters |
-| `…/changelogs/<version code>.txt` | Play "What's new" of a release, which `tool/ci/play_upload.py` sends with it; required in en-US for production, in both languages or neither; 1000001 (1.0.0-beta.1) and 1000099 (1.0.0) exist | 500 characters |
+| `…/changelogs/<version code>.txt` | Play "What's new" of a release, which `tool/ci/play_upload.py` sends with it; required in en-US for production, in both languages or neither; 1000099 (1.0.0) is written already | 500 characters |
 | `…/images/phoneScreenshots/`, `tenInchScreenshots/` | Play screenshots, from `tool/store_screenshots.sh`, uploaded in file-name order | 8 per type |
 | `…/images/icon.png`, `…/images/featureGraphic.png` | a language's own Play icon and feature graphic, which the upload takes in place of `branding/png/play-icon-512.png` and `branding/png/feature-graphic-1024x500.png`, the ones of every language otherwise ([Graphics](#graphics)); neither exists | 512 × 512, 1024 × 500 |
 | `fastlane/metadata/<locale>/name.txt` | App Store name | 30 characters |
@@ -216,7 +216,7 @@ Play's closed test, at least 12 testers opted in for 14 days in a row before a n
 | Opt-in link | `https://play.google.com/apps/testing/io.vikunja.app` |
 | Feedback URL or email | `hello@vikunja.io`; shown on the opt-in page |
 | Countries | as for production (all), the track kept in sync with it |
-| Release notes | the committed `changelogs/<version code>.txt` of en-US and de-DE, which the release workflow sends with the upload; written with the version bump ([releasing.md](releasing.md#cutting-a-release)); 1.0.0-beta.1's exists |
+| Release notes | the committed `changelogs/<version code>.txt` of en-US and de-DE, which the release workflow sends with the upload; written with the version bump ([releasing.md](releasing.md#cutting-a-release)) |
 | Internal testing | optional, for the maintainers' own devices before a beta |
 
 ## App Store Connect

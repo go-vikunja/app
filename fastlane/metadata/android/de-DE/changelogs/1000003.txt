@@ -1,0 +1,12 @@
+Diese Beta unterstützt Vikunja 2.9. Dein Server braucht weiter 2.3.0 oder neuer.
+
+Mit 2.9:
+• Ansichten zeigen Aufgaben aus Unterprojekten, wenn im Web so eingestellt.
+• Verlieren Personen den Projektzugriff, wählst du, was mit ihren Webhooks und Freigabelinks passiert.
+
+Auf jedem Server:
+• Überblick, Anstehend: bei gleicher Fälligkeit höchste Priorität zuerst.
+• Neu: Polnisch.
+• Behoben: Manche Tastaturen löschten Beschreibungen nicht ganz.
+
+Von der bisherigen App? Tippe jedes Widget einmal an.
