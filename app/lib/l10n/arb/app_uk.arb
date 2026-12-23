@@ -4703,15 +4703,6 @@
   "projectEditSaved": "Проєкт збережено",
   "projectEditDiscardBody": "Ваші зміни в цьому проєкті буде втрачено.",
   "projectIdentifierLabel": "Ідентифікатор проєкту",
-  "projectIdentifierHelp": "До 10 символів, унікальний на сервері. Використовується в посиланнях на завдання, як-от PROJ-12. Залиште порожнім, якщо він не потрібен.",
-  "@projectIdentifierHelp": {
-    "description": "Helper text under the identifier field of the project edit page. The web's task links name a task by the project's identifier followed by the task's number; the app does not show them."
-  },
-  "projectIdentifierTaken": "Цей ідентифікатор уже використовується. Ідентифікатори унікальні на всьому сервері.",
-  "projectIdentifierTakenTrash": "Цей ідентифікатор уже використовується. Ідентифікатори унікальні на всьому сервері, а проєкт у кошику зберігає свій ідентифікатор протягом 30 днів.",
-  "@projectIdentifierTakenTrash": {
-    "description": "Error of the identifier field of the project edit page on servers that support the trash; also announced."
-  },
   "projectGoneTitle": "Цього проєкту більше не існує",
   "projectGoneBody": "Його могли видалити тут або у вебверсії.",
   "projectViews": "Подання",
@@ -5106,7 +5097,7 @@
   },
   "savedFilterFilterRequired": "Введіть фільтр.",
   "@savedFilterFilterRequired": {
-    "description": "Error under the filter field of the saved filter form when it is empty."
+    "description": "Error under the filter field of the saved filter form when the user emptied it."
   },
   "savedFilterCreated": "Вибірку створено",
   "savedFilterSaved": "Вибірку збережено",
@@ -6765,7 +6756,6 @@
   "linkShareFormName": "Назва (необов’язково)",
   "linkShareFormNameHelper": "Зміни, внесені за посиланням, показуватимуть цю назву",
   "linkShareFormPassword": "Пароль (необов’язково)",
-  "linkShareFormPasswordHelper": "Той, хто відкриває посилання, має його ввести",
   "linkShareFormShowPassword": "Показати пароль",
   "@linkShareFormShowPassword": {
     "description": "Tooltip and screen reader label of the button that shows the typed password, in the link share form and when opening a password-protected shared link."
@@ -9625,6 +9615,20 @@
       }
     }
   },
+  "signInOtherAddressBody": "{server} вказує {signInHost} як свою вебадресу, тому вхід відкривається там. Якщо Vikunja немає за наступною адресою {signInHost}, публічна URL-адреса сервера (service.publicurl) неправильна: виправте її на сервері та увійдіть знову.",
+  "@signInOtherAddressBody": {
+    "description": "Instead of signInOtherHostBody when the sign-in page is on the same host as the server but another port or scheme, most often because the server's public URL setting lacks the port. service.publicurl is the server's setting name: keep it as it is.",
+    "placeholders": {
+      "server": {
+        "type": "String",
+        "example": "tasks.example.org:8443"
+      },
+      "signInHost": {
+        "type": "String",
+        "example": "tasks.example.org"
+      }
+    }
+  },
   "connectionForgetCheckbox": "Також забути налаштування з’єднання з цим сервером",
   "@connectionForgetCheckbox": {
     "description": "Checkbox in the sign-out or remove dialog of the last account on a server that has connection settings."
@@ -9947,11 +9951,11 @@
   },
   "attachmentDownloadTooLarge": "Файл завеликий для застосунку: він завантажує файли до {limit}. Ви можете завантажити його у вебверсії.",
   "@attachmentDownloadTooLarge": {
-    "description": "Snackbar after opening, sharing or saving an attachment failed because the file is larger than the most the app downloads; limit is that size, for example 1024 MB. The web is Vikunja's web app.",
+    "description": "Snackbar after opening, sharing or saving an attachment failed because the file is larger than the most the app downloads; limit is that size, for example 1 GB. The web is Vikunja's web app.",
     "placeholders": {
       "limit": {
         "type": "String",
-        "example": "1024 MB"
+        "example": "1 GB"
       }
     }
   },
