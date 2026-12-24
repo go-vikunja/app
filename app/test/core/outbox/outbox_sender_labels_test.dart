@@ -41,6 +41,7 @@ void main() {
     int? processId,
     DateTime Function()? clock,
     Duration? serverClockOffset,
+    Future<VikunjaFailure?> Function()? ownAccountFailure,
   }) {
     final sender = OutboxSender(
       db: db,
@@ -53,6 +54,7 @@ void main() {
       currentUserId: () => userId,
       headless: headless,
       serverClockOffset: () async => serverClockOffset,
+      ownAccountFailure: ownAccountFailure,
       processId: processId,
     );
     addTearDown(sender.dispose);
@@ -581,6 +583,34 @@ void main() {
     },
   );
 
+  test("a search refused for the user's own unavailable account holds the "
+      'create, which looks again after the sign-in', () async {
+    loseCreateAnswers();
+    final outbox = sender(
+      userId: me.id,
+      ownAccountFailure: () async =>
+          const SessionEnded(SessionEndReason.accountLocked, code: 1040),
+    );
+    await queueLabel('Errand');
+    await outbox.drain();
+    write.afterRequest = null;
+    read.beforeRequest = (_) async => throw const DomainError(412, code: 1040);
+
+    now = now.add(const Duration(minutes: 1));
+    await outbox.sendNow();
+
+    expect(outbox.state, OutboxSenderState.paused);
+    final held = (await db.labelOpsDao.createOf(-1))!;
+    expect(held.state, OutboxState.pending.name);
+    expect(held.sentAt, isNotNull);
+
+    read.beforeRequest = null;
+    await outbox.resume();
+
+    expect(write.requests, ['create label Errand']);
+    expect(await db.labelsDao.resolveId(-1), 900);
+  });
+
   test('a search the server refuses before a create that may have reached '
       'it is no refusal of the create: Retry looks again and takes the '
       'label the lost request made', () async {
@@ -1043,6 +1073,97 @@ void main() {
     expect(await labelsOf(1), {50});
     expect(await labelsOf(2), {50});
     expect(await db.outboxDao.count(), 0);
+  });
+
+  group('Discard of a change refused because the label belongs to a disabled '
+      'account', () {
+    late Label errand;
+
+    setUp(() async {
+      errand = Label(
+        id: 50,
+        title: 'Errand',
+        hexColor: '000000',
+        createdBy: ana,
+        created: now,
+      );
+      write.serverLabels[50] = errand;
+      read.allLabels = [errand];
+      // The server reads the label with its creator for every one of these.
+      write.beforeRequest = (request) async {
+        if (request.contains('label 50')) {
+          throw const DomainError(412, code: 1020);
+        }
+      };
+      final carrying = sampleTask(
+        id: 1,
+        title: 'One',
+        projectId: 7,
+        labels: [errand],
+      );
+      await db.tasksDao.upsertAll([carrying], syncRunId: 'run 2');
+      await db.labelsDao.upsertAll([errand]);
+    });
+
+    Future<void> queueEdit() => db.outboxDao.queueLabelOp(
+      kind: OutboxOperationKind.updateLabel,
+      labelId: 50,
+      payload: encodeLabelChanges(const LabelChanges(hexColor: 'e69f00')),
+      now: now,
+    );
+
+    Future<void> discardTheProblem() async {
+      final outbox = sender();
+      await outbox.drain();
+      final problem = (await db.outboxDao.loadProblems()).single;
+      expect(problem.failure.code, 1020);
+      await outbox.discard(problem.operationId);
+      expect(await db.outboxDao.count(), 0);
+    }
+
+    test('takes an edited label back from the list', () async {
+      await queueEdit();
+      await db.labelsDao.upsertAll([
+        Label(
+          id: 50,
+          title: 'Errand',
+          hexColor: 'e69f00',
+          createdBy: ana,
+          created: now,
+        ),
+      ]);
+
+      await discardTheProblem();
+
+      expect((await db.labelsDao.find(50))!.hexColor, '000000');
+    });
+
+    test('gives a deleted label back to its tasks', () async {
+      await queueEdit();
+      await db.labelOpsDao.queueDelete(50, now: now);
+      expect(await labelsOf(1), isEmpty);
+
+      await discardTheProblem();
+
+      expect(await db.labelsDao.find(50), isNotNull);
+      expect(await labelsOf(1), {50});
+    });
+
+    test('changes nothing while the list cannot be read', () async {
+      await queueEdit();
+      final outbox = sender();
+      await outbox.drain();
+      final problem = (await db.outboxDao.loadProblems()).single;
+      read.beforeRequest = (_) async =>
+          throw const NetworkFailure(NetworkProblem.unreachable);
+
+      await expectLater(
+        outbox.discard(problem.operationId),
+        throwsA(isA<NetworkFailure>()),
+      );
+
+      expect(await db.outboxDao.count(), 1);
+    });
   });
 
   test('a task update that an edit merged in between the queue read and the '

@@ -14,7 +14,8 @@ String accountSecurityFailureText(AppLocalizations l10n, Object error) {
     NetworkFailure() => l10n.accountSecurityNeedsConnection,
     SessionEnded() ||
     TokenRejected() ||
-    RefreshRaceLost() => l10n.accountSecuritySignInAgain,
+    RefreshRaceLost() ||
+    DomainError(accountUnavailable: true) => l10n.accountSecuritySignInAgain,
     NotFound(routeAbsent: true) => l10n.accountSecurityNotOffered,
     RateLimited() => l10n.accountSecurityRateLimited,
     VikunjaFailure(code: 1042) => l10n.caldavTokenLimit,

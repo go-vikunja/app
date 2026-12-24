@@ -9,6 +9,10 @@ String withPostedAt(String payload, DateTime at) => jsonEncode({
   _postedAtKey: at.toUtc().toIso8601String(),
 });
 
+String withoutPostedAt(String payload) => jsonEncode(
+  {...jsonDecode(payload) as Map<String, Object?>}..remove(_postedAtKey),
+);
+
 /// When the request of the queued create or upload [payload] last left the
 /// device; null when it never did, and for a task create or upload an
 /// earlier version sent.

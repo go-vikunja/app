@@ -319,6 +319,18 @@ void main() {
       expect(await db.serverNotificationsDao.pendingReads(), isEmpty);
     });
 
+    test("a mark refused for the user's disabled account stays for the next "
+        'run', () async {
+      read.serverNotifications = server([1]);
+      await sync.run();
+      await db.serverNotificationsDao.markAllRead(at: noon);
+      write.beforeRequest = (_) => throw const DomainError(412, code: 1020);
+
+      await sync.run();
+
+      expect(await db.serverNotificationsDao.pendingReads(), hasLength(1));
+    });
+
     test('a Mark all read the server did not take stays chosen for the next '
         'run', () async {
       read.serverNotifications = server([1, 2]);

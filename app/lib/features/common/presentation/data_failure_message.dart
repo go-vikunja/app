@@ -75,6 +75,12 @@ FailureMessage describeDataFailure(
     SessionEnded() ||
     TokenRejected() ||
     RefreshRaceLost() => message(sessionEnded(), null),
+    // Only a guest reads with a request that loads another person, the
+    // shared project's owner.
+    DomainError(accountUnavailable: true) => message(
+      guest ? l10n.actionFailureAccountUnavailable : sessionEnded(),
+      null,
+    ),
     Forbidden() => message(l10n.dataFailureForbidden(host), null),
     NotFound() => message(l10n.dataFailureNotFound(host), null),
     RateLimited() => message(

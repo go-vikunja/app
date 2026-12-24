@@ -69,6 +69,8 @@ void main() {
     int? maxUploadBytes,
     Duration? serverClockOffset,
     VikunjaWriteClient Function()? writeClient,
+    Future<VikunjaFailure?> Function()? ownAccountFailure,
+    int? processId,
   }) {
     final sender = OutboxSender.following(
       db: db,
@@ -84,6 +86,8 @@ void main() {
       currentUserId: () => me.id,
       maxUploadBytes: () => maxUploadBytes,
       serverClockOffset: () async => serverClockOffset,
+      ownAccountFailure: ownAccountFailure,
+      processId: processId,
     );
     addTearDown(sender.dispose);
     return sender;
@@ -1291,6 +1295,89 @@ void main() {
         expect(await storedCopies(), isEmpty);
       });
     }
+
+    test('an upload refused for an unavailable account is sent again, not '
+        'looked up, when the process ended during the check', () async {
+      await queueUpload(1);
+      write.beforeRequest = (_) async =>
+          throw const DomainError(412, code: 1020);
+      final check = Completer<VikunjaFailure?>();
+      final first = sender(processId: 1, ownAccountFailure: () => check.future);
+      final drained = first.drain();
+      await pumpEventQueue();
+      final refused = (await db.outboxDao.all()).single;
+      expect(refused.state, OutboxState.sending.name);
+
+      write.beforeRequest = null;
+      await sender(processId: 2).drain();
+
+      expect(write.requests.where((r) => r.startsWith('upload')), hasLength(2));
+      expect(write.serverAttachments[1], hasLength(1));
+      expect(await db.outboxDao.count(), 0);
+      unawaited(first.dispose());
+      check.complete(null);
+      await drained;
+    });
+
+    test("an upload refused for the user's own unavailable account is held "
+        'and goes after the sign-in', () async {
+      await queueUpload(1);
+      write.beforeRequest = (_) async =>
+          throw const DomainError(412, code: 1020);
+      final outbox = sender(
+        ownAccountFailure: () async =>
+            const SessionEnded(SessionEndReason.accountDisabled, code: 1020),
+      );
+
+      await outbox.drain();
+
+      expect(outbox.state, OutboxSenderState.paused);
+      expect(await db.outboxDao.loadProblems(), isEmpty);
+
+      write.beforeRequest = null;
+      await outbox.resume();
+
+      expect(write.serverAttachments[1], hasLength(1));
+      expect(await db.outboxDao.count(), 0);
+    });
+
+    test("a lookup refused for the user's own unavailable account holds the "
+        'upload, which looks again after the sign-in', () async {
+      await queueUpload(1, bytes: const [1, 2, 3, 4]);
+      write.afterRequest = (request) async =>
+          throw const NetworkFailure(NetworkProblem.timeout);
+      final outbox = sender(
+        // Reads the database, which a check inside the claim's transaction
+        // would wait for forever.
+        ownAccountFailure: () async {
+          await db.outboxDao.count();
+          return const SessionEnded(
+            SessionEndReason.accountDisabled,
+            code: 1020,
+          );
+        },
+      );
+      await outbox.drain();
+      write.afterRequest = null;
+      read.beforeRequest = (_) async =>
+          throw const DomainError(412, code: 1020);
+
+      await outbox.sendNow();
+
+      expect(outbox.state, OutboxSenderState.paused);
+      final held = (await db.outboxDao.all()).single;
+      expect(held.state, OutboxState.pending.name);
+      expect(held.sentAt, isNotNull);
+
+      read.beforeRequest = null;
+      final stored = write.serverAttachments[1]!.single;
+      serverHasBytes(stored, [1, 2, 3, 4]);
+      read.taskDetails[1] = TaskDetails(attachments: [stored]);
+      await outbox.resume();
+
+      expect(write.requests.where((r) => r.startsWith('upload')), hasLength(1));
+      expect(await db.outboxDao.count(), 0);
+    });
 
     test('too large, archived, no permission and a gone task are sync problems '
         'that keep the stored copy', () async {

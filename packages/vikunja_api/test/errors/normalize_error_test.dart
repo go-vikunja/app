@@ -344,10 +344,25 @@ void main() {
       (1020, SessionEndReason.accountDisabled),
       (1040, SessionEndReason.accountLocked),
     ]) {
-      test('412 code $code ends the session', () async {
+      test('412 code $code may be about anyone, and ends the session only '
+          "where the request is about the caller's own account", () async {
+        final failure = await _failureFor(
+          body(412, {'code': code, 'message': 'x'}),
+        );
+
         expect(
-          await _failureFor(body(412, {'code': code, 'message': 'x'})),
-          isA<SessionEnded>().having((f) => f.reason, 'reason', reason),
+          failure,
+          isA<DomainError>()
+              .having((f) => f.accountUnavailable, 'unavailable', isTrue)
+              .having((f) => f.code, 'code', code)
+              .having((f) => f.message, 'message', 'x'),
+        );
+        expect(
+          ofOwnAccount(failure),
+          isA<SessionEnded>()
+              .having((f) => f.reason, 'reason', reason)
+              .having((f) => f.code, 'code', code)
+              .having((f) => f.message, 'message', 'x'),
         );
       });
     }

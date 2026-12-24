@@ -13,6 +13,8 @@ String? actionFailureText(AppLocalizations l10n, Object error) =>
     switch (error) {
       RateLimited() => l10n.actionFailureRateLimited,
       ServerFailure() => l10n.actionFailureServerError,
+      DomainError(accountUnavailable: true) =>
+        l10n.actionFailureAccountUnavailable,
       _ => null,
     };
 

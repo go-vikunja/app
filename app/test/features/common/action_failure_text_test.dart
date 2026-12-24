@@ -6,9 +6,14 @@ import 'package:vikunja_mobile/features/account_settings/presentation/account_se
 import 'package:vikunja_mobile/features/attachments/presentation/attachment_messages.dart';
 import 'package:vikunja_mobile/features/common/presentation/action_failure_text.dart';
 import 'package:vikunja_mobile/features/labels/presentation/label_change_failure.dart';
+import 'package:vikunja_mobile/features/projects/presentation/board/column_changes.dart';
+import 'package:vikunja_mobile/features/projects/presentation/manage/project_change_failure.dart';
+import 'package:vikunja_mobile/features/sharing/presentation/share_texts.dart';
+import 'package:vikunja_mobile/features/smart_lists/presentation/saved_filter_failure.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/details/comments_section.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/details/details_notice.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/rich_text/attachment_image_view.dart';
+import 'package:vikunja_mobile/features/teams/presentation/team_failure.dart';
 
 import '../../helpers/pump_app.dart';
 
@@ -78,6 +83,47 @@ void main() {
           RefreshRaceLost(message: 'Refresh already used.'),
         ]) {
           expect(text(error), l10n.actionFailureSessionEnded);
+        }
+      });
+
+      test('a disabled or locked account, whose the server does not say, is '
+          "no ended session, except where only the user's own is "
+          'concerned', () {
+        for (final code in [1020, 1040]) {
+          final error = DomainError(
+            412,
+            code: code,
+            message: 'This account is disabled.',
+          );
+          expect(failedAsSessionEnd(error), isFalse);
+          expect(text(error), l10n.actionFailureAccountUnavailable);
+          expect(
+            shareFailureText(l10n, error, ShareChange.addPerson),
+            l10n.actionFailureAccountUnavailable,
+          );
+          expect(
+            projectChangeFailureText(l10n, error, ProjectChange.edit),
+            l10n.actionFailureAccountUnavailable,
+          );
+          expect(
+            teamFailureText(l10n, error, TeamChange.addMember),
+            l10n.actionFailureAccountUnavailable,
+          );
+          expect(
+            accountSettingsFailureText(l10n, error),
+            l10n.accountSettingsSignInAgain,
+          );
+          expect(
+            accountSecurityFailureText(l10n, error),
+            l10n.accountSecuritySignInAgain,
+          );
+          for (final own in [
+            labelChangeFailureText(l10n, error),
+            columnChangeFailureText(l10n, error, ColumnChange.create),
+            savedFilterFailureText(l10n, error, fromForm: true),
+          ]) {
+            expect(own, l10n.actionFailureSessionEnded);
+          }
         }
       });
 

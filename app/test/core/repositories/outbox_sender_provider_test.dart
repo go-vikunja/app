@@ -110,10 +110,10 @@ void main() {
 
   /// Signs Alice in, builds her repository as the shell would and seeds her
   /// database with [task].
-  Future<(String, TaskRepository)> signedIn() async {
+  Future<(String, TaskRepository)> signedIn({DateTime? issuedAt}) async {
     final alice = await auth.seedAccount(
       fullServer270(),
-      tokens: issueTokens(issuedAt: now),
+      tokens: issueTokens(issuedAt: issuedAt ?? now),
     );
     await container.read(accountsProvider.future);
     final repository = container.listen(taskRepositoryProvider, (_, _) {});
@@ -287,6 +287,63 @@ void main() {
 
     expect(write.requests, isEmpty);
     expect(await opened.single.outboxDao.count(), 1);
+  });
+
+  group('a change the server refuses for a disabled account', () {
+    // The session managers run on the real clock.
+    final issuedAt = DateTime.now().toUtc();
+    const disabled = SessionEnded(SessionEndReason.accountDisabled, code: 1020);
+
+    Future<bool> needsReauth(String accountId) async =>
+        (await auth.registry.find(accountId))!.account.needsReauth;
+
+    test("is a sync problem when the account is another person's, and the "
+        'next change goes out', () async {
+      final (accountId, repository) = await signedIn(issuedAt: issuedAt);
+      final sender = container.read(outboxSenderProvider(accountId));
+      auth.accountGateway.onCurrentUser = (_) async =>
+          const User(id: 1, username: 'alice');
+      write.beforeRequest = (_) => throw const DomainError(412, code: 1020);
+
+      await repository.updateTask(
+        task.id,
+        const TaskChanges(assignees: IdSetChange(added: {9})),
+      );
+      await pumpEventQueue();
+
+      expect(await opened.single.outboxDao.loadProblems(), hasLength(1));
+      expect(sender.state, OutboxSenderState.idle);
+      expect(await needsReauth(accountId), isFalse);
+
+      write.beforeRequest = null;
+      await repository.createTask(const NewTask(projectId: 7, title: 'Milk'));
+      await pumpEventQueue();
+
+      expect(write.requests, ['update 1', 'create Milk']);
+    });
+
+    test("asks for a new sign-in when the account is the user's own, and "
+        'sends the change after it', () async {
+      final (accountId, repository) = await signedIn(issuedAt: issuedAt);
+      final sender = container.read(outboxSenderProvider(accountId));
+      auth.accountGateway.onCurrentUser = (_) async => throw disabled;
+      auth.tokenGateway.onRefresh = (_) async => throw disabled;
+      write.beforeRequest = (_) => throw const DomainError(412, code: 1020);
+
+      await repository.setDone(task.id, done: true);
+      await pumpEventQueue();
+
+      expect(await needsReauth(accountId), isTrue);
+      expect(sender.state, OutboxSenderState.paused);
+      expect(await opened.single.outboxDao.loadProblems(), isEmpty);
+
+      write.beforeRequest = null;
+      await container.read(accountRegistryProvider).clearNeedsReauth(accountId);
+      await pumpEventQueue();
+
+      expect(write.updates, [(1, const TaskChanges(done: true))]);
+      expect(await opened.single.outboxDao.count(), 0);
+    });
   });
 
   group('a stored server upgrade', () {

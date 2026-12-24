@@ -74,7 +74,7 @@ final class OAuthTokenClient {
       );
     } on DioException catch (error) {
       if (error.type == DioExceptionType.cancel) rethrow;
-      final failure = normalizeError(error);
+      final failure = ofOwnAccount(normalizeError(error));
       throw isRefresh ? _refreshFailure(failure) : failure;
     }
     return _tokenSet(response);
@@ -134,8 +134,8 @@ final class OAuthTokenClient {
       code: failure.code,
       message: failure.message,
     ),
-    // A locked account before 2.7.0; a refresh cannot hit 2.7.0's reserved
-    // username error, which reuses the code.
+    // A locked account before 2.7.0, 1040 since; a refresh cannot hit 2.7.0's
+    // reserved username error, which reuses the code.
     DomainError(statusCode: 412, code: 1026) => SessionEnded(
       SessionEndReason.accountLocked,
       code: failure.code,

@@ -187,6 +187,12 @@ final class _AttachmentsWriteApi implements AttachmentsWritePort {
       // An error without a code is the server's own, e.g. its storage.
       throw switch (body?.code) {
         _fileTooLarge => FileTooLarge(code: _fileTooLarge, message: message),
+        // A disabled or locked account, a 412 on every other request.
+        final code? when code == 1020 || code == 1040 => DomainError(
+          412,
+          code: code,
+          message: message,
+        ),
         final code? => DomainError(400, code: code, message: message),
         null => ServerFailure(500, message: message),
       };

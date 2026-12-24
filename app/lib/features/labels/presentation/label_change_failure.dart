@@ -15,6 +15,8 @@ String labelChangeFailureText(AppLocalizations l10n, Object error) {
     Forbidden() => l10n.labelsNotCreator,
     NotFound() => l10n.labelsGone,
     ValidationFailed() || VikunjaFailure(code: 2002) => l10n.labelsInvalid,
+    // These requests load no other person.
+    DomainError(accountUnavailable: true) => l10n.actionFailureSessionEnded,
     _ when shared != null => shared,
     VikunjaFailure(:final message) when message.trim().isNotEmpty =>
       l10n.labelsRefused(message.trim()),

@@ -14,6 +14,15 @@ void main() {
     expect(const NetworkFailure(NetworkProblem.timeout).code, isNull);
   });
 
+  test('an account is unavailable when disabled or locked', () {
+    for (final code in [1020, 1040]) {
+      expect(DomainError(412, code: code).accountUnavailable, isTrue);
+      expect(DomainError(400, code: code).accountUnavailable, isFalse);
+    }
+    // A locked account before 2.7.0, a reserved username since.
+    expect(const DomainError(412, code: 1026).accountUnavailable, isFalse);
+  });
+
   test('a task or project is gone when deleted or in the trash', () {
     for (final code in [4002, 4040]) {
       expect(NotFound(code: code).taskGone, isTrue, reason: '$code');

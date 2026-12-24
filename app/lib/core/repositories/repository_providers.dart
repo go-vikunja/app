@@ -16,6 +16,7 @@ import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/core/auth/deleted_account.dart';
 import 'package:vikunja_mobile/core/auth/link_share_providers.dart';
 import 'package:vikunja_mobile/core/auth/link_share_session.dart';
+import 'package:vikunja_mobile/core/auth/own_account_failure.dart';
 import 'package:vikunja_mobile/core/auth/session_manager.dart';
 import 'package:vikunja_mobile/core/avatar/avatar_providers.dart';
 import 'package:vikunja_mobile/core/db/account_database_files.dart';
@@ -459,6 +460,17 @@ OutboxSender outboxSender(Ref ref, String accountId) {
         },
     serverClockOffset: () =>
         ref.read(serverClockOffsetsProvider).read(accountId),
+    ownAccountFailure: () async {
+      final entry = ref.read(accountsProvider).value?.find(accountId);
+      // A guest has no account of its own the server could refuse.
+      if (entry == null || entry.account.isLinkShare) return null;
+      final session = ref.read(sessionManagersProvider).forAccount(accountId);
+      final gateway = ref.read(accountGatewayProvider);
+      return await ownAccountFailure(
+        session,
+        () => gateway.currentUser(entry.connection, session),
+      );
+    },
   );
   final needsReauth = accountsProvider.select(
     (accounts) => accounts.value?.find(accountId)?.account.needsReauth,

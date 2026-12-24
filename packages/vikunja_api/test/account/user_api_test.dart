@@ -106,6 +106,28 @@ void main() {
       );
     });
 
+    for (final (code, reason) in [
+      (1020, SessionEndReason.accountDisabled),
+      (1040, SessionEndReason.accountLocked),
+    ]) {
+      test('412 code $code is about the own account: the session '
+          'ends', () async {
+        final dio = fakeDio({
+          '$_root/api/v2/user': json({
+            'code': code,
+            'message': 'x',
+          }, status: 412),
+        });
+
+        await expectLater(
+          AccountApi(dio, _connection(hasV2: true)).currentUser(),
+          throwsA(
+            isA<SessionEnded>().having((f) => f.reason, 'reason', reason),
+          ),
+        );
+      });
+    }
+
     test('network failures are normalized', () async {
       await expectLater(
         AccountApi(fakeDio({}), _connection(hasV2: true)).currentUser(),
