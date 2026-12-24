@@ -7,14 +7,14 @@
 # Raising FLUTTER_VERSION means updating both Flutter checksums.
 # https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz
 # (about 1.52 GB), sha256 from releases_linux.json.
-# 3.50.1 (the earlier pin): 4ad17fc8462fbcef2ba19ff4a78c0a16b7147fde1add8578e267ea62cdb92678
-FLUTTER_VERSION=3.50.2
-FLUTTER_LINUX_SHA256=7a625ddf6a3370342e36e9a8b81092150f02455457ba81a17286e1ad0fd71462
+# 3.50.2 (the earlier pin): 7a625ddf6a3370342e36e9a8b81092150f02455457ba81a17286e1ad0fd71462
+FLUTTER_VERSION=3.50.4
+FLUTTER_LINUX_SHA256=42e2c5ae1fb14b1653570b17d5f7b30d11cc3fb412d03e695ef8150bb8abf468
 
 # https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_arm64_${FLUTTER_VERSION}-stable.zip
 # (GitHub's macOS runners), sha256 from releases_macos.json.
-# 3.50.1 (the earlier pin): 872883d49965e0cc1d8e477d2d87f2f45930d13f94b34889e53783586f04c715
-FLUTTER_MACOS_ARM64_SHA256=b68ccf5b6632f71ab0c8c7071e9e5017880933a311c164a51c7d03719f7d9578
+# 3.50.2 (the earlier pin): b68ccf5b6632f71ab0c8c7071e9e5017880933a311c164a51c7d03719f7d9578
+FLUTTER_MACOS_ARM64_SHA256=1a2b7f8d79929ac65234d9e779f88be6f7ef94b1244abd694637c371ed72f8ed
 
 # https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}/osv-scanner_<os>_<arch>
 OSV_SCANNER_VERSION=2.7.0
