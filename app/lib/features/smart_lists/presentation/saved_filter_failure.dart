@@ -26,6 +26,8 @@ String savedFilterFailureText(
     NotFound() => l10n.savedFilterGone,
     ValidationFailed() ||
     VikunjaFailure(code: 2002) => l10n.savedFilterChangeInvalid,
+    // These requests load no other person.
+    DomainError(accountUnavailable: true) => l10n.actionFailureSessionEnded,
     _ when shared != null => shared,
     VikunjaFailure(:final message) when message.trim().isNotEmpty =>
       l10n.projectChangeRefused(message.trim()),

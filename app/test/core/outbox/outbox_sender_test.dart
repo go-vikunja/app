@@ -60,6 +60,7 @@ void main() {
     int? processId,
     VikunjaWriteClient Function()? writeClient,
     bool headless = false,
+    Future<VikunjaFailure?> Function()? ownAccountFailure,
   }) {
     final sender = writeClient == null
         ? OutboxSender(
@@ -72,6 +73,7 @@ void main() {
             random: ZeroRandom(),
             headless: headless,
             currentUserId: () => userId,
+            ownAccountFailure: ownAccountFailure,
             processId: processId,
           )
         : OutboxSender.following(
@@ -940,6 +942,168 @@ void main() {
         OutboxSenderState.draining,
         OutboxSenderState.idle,
       ]);
+    });
+
+    for (final code in [1020, 1040]) {
+      final refused = DomainError(412, code: code);
+
+      test("another person's account behind a 412 code $code fails that "
+          'change alone: the later ones go out', () async {
+        write.beforeRequest = (request) async {
+          if (request == 'update 1') throw refused;
+        };
+        write.serverUsers[9] = const User(id: 9, username: 'ben');
+        await queue(1, const TaskChanges(assignees: IdSetChange(added: {9})));
+        await queue(2, favorite);
+        var checks = 0;
+        final outbox = sender(
+          ownAccountFailure: () async {
+            checks++;
+            return null;
+          },
+        );
+
+        await outbox.drain();
+
+        expect(write.requests, ['update 1', 'update 2']);
+        expect(checks, 1);
+        expect(outbox.state, OutboxSenderState.idle);
+        final problem = (await db.outboxDao.loadProblems()).single;
+        expect(problem.taskId, 1);
+        expect(problem.failure.code, code);
+
+        write.beforeRequest = null;
+        await outbox.retry(problem.operationId);
+
+        expect(write.requests, ['update 1', 'update 2', 'update 1']);
+        expect(await db.outboxDao.count(), 0);
+      });
+
+      test("the user's own account behind a 412 code $code pauses the sender "
+          'and keeps the change', () async {
+        write.beforeRequest = (_) => fail(refused);
+        await queue(1, done);
+        await queue(2, favorite);
+        final outbox = sender(
+          ownAccountFailure: () async =>
+              SessionEnded(SessionEndReason.accountDisabled, code: code),
+        );
+
+        await outbox.drain();
+
+        expect(write.requests, ['update 1']);
+        expect(outbox.state, OutboxSenderState.paused);
+        expect(await db.outboxDao.loadProblems(), isEmpty);
+
+        write.beforeRequest = null;
+        await outbox.resume();
+
+        expect(write.requests, ['update 1', 'update 1', 'update 2']);
+        expect(await db.outboxDao.count(), 0);
+      });
+    }
+
+    test('a refusal for an unavailable account waits while nothing says whose '
+        'it is, a create too', () async {
+      write.beforeRequest = (_) => fail(const DomainError(412, code: 1020));
+      await db.outboxDao.queueCreate(
+        const NewTask(projectId: 7, title: 'Milk'),
+        now: now,
+      );
+      VikunjaFailure? own = const NetworkFailure(NetworkProblem.timeout);
+      final outbox = sender(ownAccountFailure: () async => own);
+
+      await outbox.drain();
+
+      expect(outbox.state, OutboxSenderState.waiting);
+      final op = (await ops()).single;
+      expect(op.state, OutboxState.pending.name);
+      expect(op.sentAt, isNull);
+      expect(await db.outboxDao.loadProblems(), isEmpty);
+
+      own = null;
+      await outbox.sendNow();
+
+      expect(write.requests, ['create Milk', 'create Milk']);
+      final problem = (await db.outboxDao.loadProblems()).single;
+      expect(problem.failure.code, 1020);
+    });
+
+    for (final (how, ends) in [
+      ('disposed', true),
+      ('with its process', false),
+    ]) {
+      test('a create refused for an unavailable account goes again when the '
+          'sender ended $how during the check', () async {
+        write.beforeRequest = (_) => fail(const DomainError(412, code: 1020));
+        await db.outboxDao.queueCreate(
+          const NewTask(projectId: 7, title: 'Milk'),
+          now: now,
+        );
+        final check = Completer<VikunjaFailure?>();
+        final first = sender(
+          processId: 1,
+          ownAccountFailure: () => check.future,
+        );
+        final drained = first.drain();
+        await pumpEventQueue();
+        expect(write.requests, ['create Milk']);
+        if (ends) {
+          unawaited(first.dispose());
+          check.complete(null);
+          await drained;
+          expect((await ops()).single.state, OutboxState.pending.name);
+        }
+
+        write.beforeRequest = null;
+        await sender(processId: ends ? 1 : 2).drain();
+
+        expect(write.requests, ['create Milk', 'create Milk']);
+        expect(await db.outboxDao.count(), 0);
+        if (!ends) {
+          unawaited(first.dispose());
+          check.complete(null);
+          await drained;
+        }
+      });
+    }
+
+    test('a sender that ends during the check leaves the op alone once '
+        'another one sends it', () async {
+      write.beforeRequest = (_) => fail(const DomainError(412, code: 1020));
+      await queue(1, done);
+      final check = Completer<VikunjaFailure?>();
+      final first = sender(processId: 1, ownAccountFailure: () => check.future);
+      final drained = first.drain();
+      await pumpEventQueue();
+
+      final answer = Completer<void>();
+      write.beforeRequest = (_) => answer.future;
+      final second = sender(
+        processId: 2,
+        clock: () => now.add(const Duration(minutes: 6)),
+      );
+      final sent = second.drain();
+      await pumpEventQueue();
+      expect(write.requests, ['update 1', 'update 1']);
+      unawaited(first.dispose());
+      check.complete(null);
+      await drained;
+
+      expect((await ops()).single.state, OutboxState.sending.name);
+      answer.complete();
+      await sent;
+      expect(await db.outboxDao.count(), 0);
+    });
+
+    test('a check that fails for good leaves the refusal as it is', () async {
+      write.beforeRequest = (_) => fail(const DomainError(412, code: 1040));
+      await queue(1, done);
+
+      await sender(ownAccountFailure: () async => const Forbidden()).drain();
+
+      final problem = (await db.outboxDao.loadProblems()).single;
+      expect(problem.failure.code, 1040);
     });
 
     test('a rejected token after the interceptor gave up is retried: the '
@@ -2730,6 +2894,18 @@ void main() {
         expect(await db.tasksDao.resolveId(id), 100);
       });
     }
+
+    test('a project whose owner is disabled answers the read before a '
+        'create, so the create goes out', () async {
+      final id = await create();
+      read.beforeRequest = (_) => fail(const DomainError(412, code: 1020));
+
+      await sender().drain();
+
+      expect(read.requests, ['project 7']);
+      expect(write.requests, ['create Buy milk']);
+      expect(await db.tasksDao.resolveId(id), 100);
+    });
 
     test('a create whose sender is disposed during the read before it is '
         'sent by the next start, not blocked', () async {

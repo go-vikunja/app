@@ -69,10 +69,10 @@ enum SessionEndReason {
   /// 16003: the session was idle longer than the server allows.
   expired,
 
-  /// 1020: the account is disabled.
+  /// 1020 about the user's own account: it is disabled.
   accountDisabled,
 
-  /// 1040: the account is locked.
+  /// 1040 about the user's own account: it is locked.
   accountLocked,
 
   /// A guest's link share is gone, see [LinkShareGone].
@@ -231,6 +231,12 @@ final class DomainError extends VikunjaFailure {
   const new(this.statusCode, {required int super.code, super.message});
 
   final int statusCode;
+
+  /// An account the request loads is disabled (412 code 1020) or, from
+  /// Vikunja 2.7.0 on, locked (1040). The server does not say whose: the
+  /// user's own, a new assignee's or the project owner's.
+  bool get accountUnavailable =>
+      statusCode == 412 && (code == 1020 || code == 1040);
 
   @override
   String toString() => 'DomainError($statusCode, code: $code)';

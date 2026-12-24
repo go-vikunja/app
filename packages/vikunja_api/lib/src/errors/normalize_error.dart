@@ -123,13 +123,6 @@ VikunjaFailure failureFromResponse(Response<Object?> response) {
     if (code == LinkShareCodes.tokenInvalid) {
       return LinkShareGone(code: code, message: message);
     }
-    if (status == 412 && _accountStatusReasons[code] != null) {
-      return SessionEnded(
-        _accountStatusReasons[code]!,
-        code: code,
-        message: message,
-      );
-    }
     if (status == 401 && code == _invalidToken) {
       return TokenRejected(message: message);
     }
@@ -190,10 +183,18 @@ const Map<int, SessionEndReason> _sessionEndReasons = {
   16005: SessionEndReason.invalidRefreshToken,
 };
 
-// 1040 since 2.7.0. Before, a locked account was 1026, which 2.7.0 reuses
-// for a reserved username, so 1026 is mapped only where it cannot be the
-// latter (see OAuthTokenClient).
-const Map<int, SessionEndReason> _accountStatusReasons = {
-  1020: SessionEndReason.accountDisabled,
-  1040: SessionEndReason.accountLocked,
+/// [failure] of a request that loads no account but the caller's own (the
+/// token endpoint, `GET /user`): a disabled or locked account there ends the
+/// session. Anywhere else it may be another person's
+/// ([DomainError.accountUnavailable]).
+VikunjaFailure ofOwnAccount(VikunjaFailure failure) => switch (failure) {
+  DomainError(accountUnavailable: true, :final code, :final message) =>
+    SessionEnded(
+      code == 1020
+          ? SessionEndReason.accountDisabled
+          : SessionEndReason.accountLocked,
+      code: code,
+      message: message,
+    ),
+  _ => failure,
 };

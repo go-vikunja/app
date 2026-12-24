@@ -41,6 +41,8 @@ String columnChangeFailureText(
     NotFound(projectGone: true) => l10n.projectGone,
     VikunjaFailure(code: 3008) => l10n.boardColumnArchived,
     ValidationFailed() || VikunjaFailure(code: 2002) => l10n.boardColumnInvalid,
+    // These requests load no other person.
+    DomainError(accountUnavailable: true) => l10n.actionFailureSessionEnded,
     _ when shared != null => shared,
     VikunjaFailure(:final message) when message.trim().isNotEmpty =>
       l10n.boardColumnChangeRefused(message.trim()),

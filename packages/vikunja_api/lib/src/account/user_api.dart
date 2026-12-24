@@ -71,7 +71,7 @@ final class AccountApi {
       );
     } on DioException catch (error) {
       if (error.type == DioExceptionType.cancel) rethrow;
-      throw normalizeError(error);
+      throw ofOwnAccount(normalizeError(error));
     }
     final json = response.data;
     if (json is Map<String, Object?>) return json;

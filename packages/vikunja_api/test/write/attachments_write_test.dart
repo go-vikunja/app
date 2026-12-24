@@ -445,6 +445,29 @@ void main() {
       );
     });
 
+    test('a per-file error for a disabled or locked account is the 412 other '
+        'requests answer', () async {
+      for (final (hasV2, code) in [(true, 1020), (false, 1040)]) {
+        final dio = fakeDio({
+          '${hasV2 ? _v2 : _v1}/tasks/1/attachments': json({
+            'errors': [
+              {'code': code, 'message': 'This account is not available.'},
+            ],
+            'success': null,
+          }, status: hasV2 ? 201 : 200),
+        });
+
+        await expectLater(
+          _upload(_attachments(dio, hasV2: hasV2), 1, 'a.txt', const [0]),
+          throwsA(
+            isA<DomainError>()
+                .having((f) => f.code, 'code', code)
+                .having((f) => f.accountUnavailable, 'unavailable', isTrue),
+          ),
+        );
+      }
+    });
+
     test('a per-file error with another code is a DomainError, one without '
         'a code a ServerFailure', () async {
       final dio = fakeDio({

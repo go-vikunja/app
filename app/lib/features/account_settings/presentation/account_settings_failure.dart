@@ -56,7 +56,9 @@ String accountSettingsFailureText(AppLocalizations l10n, Object error) {
     NetworkFailure() when mayHaveApplied(error) =>
       l10n.accountSettingsUnconfirmed,
     NetworkFailure() => l10n.accountSettingsNeedsConnection,
-    SessionEnded() || TokenRejected() => l10n.accountSettingsSignInAgain,
+    SessionEnded() ||
+    TokenRejected() ||
+    DomainError(accountUnavailable: true) => l10n.accountSettingsSignInAgain,
     _ when shared != null => shared,
     VikunjaFailure(:final message) when message.trim().isNotEmpty =>
       l10n.accountSettingsRefused(message.trim()),

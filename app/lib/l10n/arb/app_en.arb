@@ -10018,6 +10018,10 @@
   "@actionFailureServerError": {
     "description": "Snackbar or inline error after a change, download or search failed because the server answered with an internal error (HTTP 5xx). Shown instead of the server's English detail."
   },
+  "actionFailureAccountUnavailable": "The account of someone involved, such as an assignee or the project's owner, is disabled or locked on the server.",
+  "@actionFailureAccountUnavailable": {
+    "description": "Snackbar or inline error after a change failed, explanation of a failed read, and entry in the Sync problems section of the Account tab: the request concerned a person whose user account the server has disabled or locked. The server does not say whose; a new assignee, the owner of the project or the creator of a label, not normally the user's own account."
+  },
   "actionFailureSessionEnded": "Your session has ended. Sign in again on the Account tab.",
   "@actionFailureSessionEnded": {
     "description": "Snackbar or inline error after an action failed because the account's session on the server has ended; the Account tab has the way to sign in again. Like dataFailureSessionEnded without the server's name. Also on a line of its own after the task sheet's note on what it could not load, such as taskDetailDetailsFailed."

@@ -219,6 +219,24 @@ void main() {
       describe(const DomainError(412, code: 3008)),
       endsWith(en.syncProblemProjectArchived),
     );
+    for (final kind in [
+      OutboxOperationKind.updateTask,
+      OutboxOperationKind.updateLabel,
+      OutboxOperationKind.uploadAttachment,
+    ]) {
+      expect(
+        describeSyncProblem(
+          en,
+          problem(
+            const DomainError(412, code: 1040),
+            kind: kind,
+            fileName: 'note.txt',
+          ),
+        ),
+        endsWith(en.actionFailureAccountUnavailable),
+        reason: kind.name,
+      );
+    }
     for (final code in [4002, 4040, 3018]) {
       expect(
         describe(RelatedTaskMissing(7, code: code)),

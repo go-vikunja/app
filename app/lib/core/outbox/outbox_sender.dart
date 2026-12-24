@@ -178,6 +178,7 @@ final class OutboxSender {
     int? Function()? currentUserId,
     int? Function()? maxUploadBytes,
     Future<Duration?> Function()? serverClockOffset,
+    Future<VikunjaFailure?> Function()? ownAccountFailure,
     int? processId,
   }) : this.following(
          db: db,
@@ -193,6 +194,7 @@ final class OutboxSender {
          currentUserId: currentUserId,
          maxUploadBytes: maxUploadBytes,
          serverClockOffset: serverClockOffset,
+         ownAccountFailure: ownAccountFailure,
          processId: processId,
        );
 
@@ -214,6 +216,7 @@ final class OutboxSender {
     int? Function()? currentUserId,
     int? Function()? maxUploadBytes,
     Future<Duration?> Function()? serverClockOffset,
+    Future<VikunjaFailure?> Function()? ownAccountFailure,
     int? processId,
   }) : _syncEngine = sync,
        _now = now ?? DateTime.now,
@@ -221,6 +224,7 @@ final class OutboxSender {
        _currentUserId = currentUserId ?? _unknownUser,
        _maxUploadBytes = maxUploadBytes ?? _unknownLimit,
        _serverClockOffset = serverClockOffset ?? _unknownOffset,
+       _ownAccountFailure = ownAccountFailure ?? _ownAccountWorks,
        _process = processId ?? pid {
     _syncStatus = syncStatus.listen(_onSyncStatus);
   }
@@ -228,6 +232,7 @@ final class OutboxSender {
   static int? _unknownUser() => null;
   static int? _unknownLimit() => null;
   static Future<Duration?> _unknownOffset() async => null;
+  static Future<VikunjaFailure?> _ownAccountWorks() async => null;
 
   static const initialBackoff = Duration(seconds: 2);
   static const maxBackoff = Duration(minutes: 15);
@@ -294,6 +299,7 @@ final class OutboxSender {
   final int? Function() _currentUserId;
   final int? Function() _maxUploadBytes;
   final Future<Duration?> Function() _serverClockOffset;
+  final Future<VikunjaFailure?> Function() _ownAccountFailure;
   final int _process;
   final _uploading = <String, CancelToken>{};
   final _uploadingChanges = StreamController<Set<String>>.broadcast(sync: true);
@@ -529,6 +535,13 @@ final class OutboxSender {
       gone = true;
     } on Forbidden {
       // Someone else's: it stays as it is.
+    } on DomainError catch (failure) {
+      if (!failure.accountUnavailable) rethrow;
+      // The server reads a label with its creator, whose account may be
+      // disabled, but lists it all the same.
+      fresh = (await _read.labels.listAll())
+          .where((label) => label.id == labelId)
+          .firstOrNull;
     }
     await _db.transaction(() async {
       if (await _db.outboxDao.find(op.id) == null) return;
@@ -941,7 +954,7 @@ final class OutboxSender {
       if (changes == null) {
         // An edit merged in after the queue was read names a task whose
         // create is still on its way; the queue skips the op until then.
-        await _db.outboxDao.unclaim(op.id);
+        await _db.outboxDao.unclaim(op.id, claimedAt: op.lastAttemptAt);
         return false;
       }
     }
@@ -951,7 +964,7 @@ final class OutboxSender {
       if (_disposed) {
         // Nothing went out: the next start sends it rather than block it.
         try {
-          await _db.outboxDao.unclaim(op.id);
+          await _db.outboxDao.unclaim(op.id, claimedAt: op.lastAttemptAt);
         } on Object catch (error) {
           _log.info('Returning an unsent create failed: ${error.runtimeType}');
         }
@@ -1077,8 +1090,9 @@ final class OutboxSender {
         _log.info('Label $labelId was gone from the server');
         return true;
       }
-      if (looking && await _refusedLookup(op, failure)) return false;
-      await _handleSendFailure(op, kind, failure, clients);
+      final cause = looking ? await _forWhoseAccount(op, failure) : failure;
+      if (looking && await _refusedLookup(op, cause)) return false;
+      await _handleSendFailure(op, kind, cause, clients);
       return false;
     } on Object catch (error) {
       await _handleSendFailure(
@@ -1475,7 +1489,11 @@ final class OutboxSender {
       }
     } on VikunjaFailure catch (failure) {
       if (looking) {
-        await _handleUploadRecoveryFailure(op, failure, clients);
+        await _handleUploadRecoveryFailure(
+          op,
+          await _forWhoseAccount(op, failure),
+          clients,
+        );
         return;
       }
       // Before [postedAt] is set, only the read of the fence has been sent.
@@ -1500,7 +1518,7 @@ final class OutboxSender {
         _log.warning('Upload to task ${op.taskId} refused: no attachments');
         return;
       }
-      await _handleFailure(op, failure);
+      await _handleFailure(op, await _forWhoseAccount(op, failure));
       return;
     } on FileSystemException {
       await _failMissingCopy(op);
@@ -1861,7 +1879,43 @@ final class OutboxSender {
       }
     }
     if (await _retryOverRebuiltClients(op, failure, clients)) return;
-    await _handleFailure(op, failure);
+    // Awaited only when needed: an edit made before the failure is stored
+    // becomes an op of its own instead of merging into this one.
+    await _handleFailure(
+      op,
+      failure is DomainError && failure.accountUnavailable
+          ? await _forWhoseAccount(op, failure)
+          : failure,
+    );
+  }
+
+  /// The server refuses a request for a disabled or locked account without
+  /// saying whose. Another person's (a new assignee's, the project owner's)
+  /// is its last word on [op] alone; the user's own holds the queue as that
+  /// account's failure does, so the edit is kept.
+  Future<VikunjaFailure> _forWhoseAccount(
+    OutboxRow op,
+    VikunjaFailure failure,
+  ) async {
+    if (_disposed || failure is! DomainError || !failure.accountUnavailable) {
+      return failure;
+    }
+    // The check can take long enough for the app to be killed during it.
+    await _db.outboxDao.forgetPosted(op);
+    final own = await _ownAccountFailure();
+    if (_disposed) {
+      try {
+        await _db.outboxDao.unclaim(op.id, claimedAt: op.lastAttemptAt);
+      } on Object catch (error) {
+        _log.info('Returning a refused change failed: ${error.runtimeType}');
+      }
+      return failure;
+    }
+    if (own == null ||
+        (own is! SessionEnded && _retryOf(op, own) == FailureRetry.never)) {
+      return failure;
+    }
+    return own;
   }
 
   /// A changed server version rebuilds the account's clients and closes the
@@ -1883,7 +1937,7 @@ final class OutboxSender {
       '${op.kind} for task ${op.taskId} went over replaced clients; sent '
       'again over the new ones',
     );
-    await _db.outboxDao.unclaim(op.id);
+    await _db.outboxDao.unclaim(op.id, claimedAt: op.lastAttemptAt);
     return true;
   }
 

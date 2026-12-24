@@ -78,6 +78,8 @@ String describeSyncProblem(
     DomainError(code: 4010) => l10n.syncProblemRelationToItself,
     DomainError(code: 4029) => l10n.syncProblemRepeatTooLong,
     DomainError(code: 4007) => l10n.syncProblemRejected,
+    DomainError(accountUnavailable: true) =>
+      l10n.actionFailureAccountUnavailable,
     ValidationFailed() => l10n.syncProblemRejected,
     DescriptionConflict() => l10n.syncProblemDescriptionConflict,
     ServerFailure() => l10n.syncProblemServerKeptFailing,
@@ -156,6 +158,8 @@ String _whyLabelOpFailed(AppLocalizations l10n, SyncProblem problem) =>
       NotFound(routeAbsent: true) => l10n.syncProblemUnexpected,
       NotFound() => l10n.labelsGone,
       ValidationFailed() || VikunjaFailure(code: 2002) => l10n.labelsInvalid,
+      DomainError(accountUnavailable: true) =>
+        l10n.actionFailureAccountUnavailable,
       Forbidden() || DomainError() => l10n.syncProblemRejected,
       ServerFailure() => l10n.syncProblemServerKeptFailing,
       _ => l10n.syncProblemUnexpected,
@@ -165,6 +169,8 @@ String _whyUploadFailed(AppLocalizations l10n, VikunjaFailure failure) =>
     switch (failure) {
       NotFound(code: 3018) => l10n.syncProblemProjectInTrash,
       NotFound(code: 4040) => l10n.syncProblemTaskInTrash,
+      DomainError(accountUnavailable: true) =>
+        l10n.actionFailureAccountUnavailable,
       ServerFailure() => l10n.syncProblemServerKeptFailing,
       _ => switch (uploadProblemReason(failure)) {
         UploadProblemReason.tooLarge => l10n.syncProblemUploadTooLarge,

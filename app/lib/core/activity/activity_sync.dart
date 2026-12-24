@@ -221,7 +221,9 @@ final class ActivitySync {
     RateLimited() ||
     RefreshRaceLost() ||
     TokenRejected() ||
-    SessionEnded() => true,
+    SessionEnded() ||
+    // The user's own account: a read mark loads no other.
+    DomainError(accountUnavailable: true) => true,
     NotFound(:final routeAbsent) => routeAbsent,
     UnexpectedResponse(:final statusCode) =>
       statusCode == null || statusCode < 400,

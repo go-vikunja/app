@@ -11,13 +11,15 @@ void main() {
   final root = Uri.parse('https://tasks.example.org');
   const host = 'tasks.example.org';
 
-  String explanationOf(Object error) => describeDataFailure(
-    en,
-    error,
-    serverRoot: root,
-    platform: TargetPlatform.android,
-    stale: true,
-  ).explanation;
+  String explanationOf(Object error, {bool guest = false}) =>
+      describeDataFailure(
+        en,
+        error,
+        serverRoot: root,
+        platform: TargetPlatform.android,
+        stale: true,
+        guest: guest,
+      ).explanation;
 
   test('secure storage that refused to read is not told as an outage', () {
     const failure = NetworkFailure(
@@ -54,6 +56,18 @@ void main() {
 
     expect(message.explanation, en.failureRenewalDeferredExplanation(host));
     expect(message.suggestion, en.failureRenewalDeferredSuggestion);
+  });
+
+  test("a disabled or locked account is the user's own, whose session ended, "
+      "but for a guest that of the project's owner", () {
+    for (final code in [1020, 1040]) {
+      final failure = DomainError(412, code: code);
+      expect(explanationOf(failure), en.dataFailureSessionEnded(host));
+      expect(
+        explanationOf(failure, guest: true),
+        en.actionFailureAccountUnavailable,
+      );
+    }
   });
 
   test('an ended session points to the banner above where one shows, and '

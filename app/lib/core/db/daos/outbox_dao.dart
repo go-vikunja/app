@@ -893,10 +893,17 @@ final class OutboxDao extends DatabaseAccessor<AppDatabase>
     await apply();
   });
 
-  /// A claimed op that cannot go yet goes back to the queue as it was.
-  Future<void> unclaim(String id) =>
+  /// A claimed op that cannot go yet goes back to the queue as it was; with
+  /// [claimedAt], its `last_attempt_at`, only while no other sender has
+  /// claimed it since.
+  Future<void> unclaim(String id, {DateTime? claimedAt}) =>
       (update(outbox)..where(
-            (o) => o.id.equals(id) & o.state.equals(OutboxState.sending.name),
+            (o) =>
+                o.id.equals(id) &
+                o.state.equals(OutboxState.sending.name) &
+                (claimedAt == null
+                    ? const Constant(true)
+                    : o.lastAttemptAt.equalsValue(claimedAt)),
           ))
           .write(OutboxCompanion(state: Value(OutboxState.pending.name)));
 
@@ -1094,6 +1101,25 @@ final class OutboxDao extends DatabaseAccessor<AppDatabase>
         );
         return true;
       });
+
+  /// The server refused the request of the task create or upload [claim],
+  /// which it therefore never made: a reset before the refusal is stored
+  /// sends the op again. Nothing for an op an earlier attempt may have made.
+  Future<void> forgetPosted(OutboxRow claim) => transaction(() async {
+    final op = await find(claim.id);
+    if (op == null ||
+        op.sentAt != null ||
+        op.state != OutboxState.sending.name ||
+        op.lastAttemptAt != claim.lastAttemptAt ||
+        (op.kind != OutboxOperationKind.createTask.name &&
+            op.kind != OutboxOperationKind.uploadAttachment.name)) {
+      return;
+    }
+    await _write(
+      op.id,
+      OutboxCompanion(payload: Value(withoutPostedAt(op.payload))),
+    );
+  });
 
   /// Whether the claim of the task create or upload [op] left `sending`
   /// may have reached the server: only once it reached [markPosted] or
