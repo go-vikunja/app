@@ -1430,7 +1430,7 @@
       }
     }
   },
-  "dataFailureSessionEndedOnAccountTab": "Ihre Sitzung auf {host} ist beendet. Melden Sie sich erneut oben auf diesem Tab an.",
+  "dataFailureSessionEndedOnAccountTab": "Deine Sitzung auf {host} ist beendet. Melde dich oben in diesem Tab erneut an.",
   "@dataFailureSessionEndedOnAccountTab": {
     "description": "Like dataFailureSessionEnded, in the Account tab's Sync section, whose banner at the top of the tab has the way to sign in again; host is the server's address, for example vikunja.example.com.",
     "placeholders": {
@@ -1671,7 +1671,7 @@
   "@accountBackgroundSyncIdle": {
     "description": "In the Account tab's Sync section on Android, when no background run came for over a day (or none since the account was added)."
   },
-  "accountLastSessionEnd": "Die Sitzung funktioniert wieder, nachdem Sie zuletzt {when} beendet wurde.",
+  "accountLastSessionEnd": "Funktioniert wieder, nachdem die Sitzung {when} beendet wurde.",
   "@accountLastSessionEnd": {
     "description": "In the Account tab's Sync section for two weeks after the account's session ended, whatever ended it, but only once the account works again (signed in again, or the stored sign-in was accepted again), so it tells of a problem that is over; its cause (a sessionEndCause… text) and what became of it (a sessionEndResolved… text) follow.",
     "placeholders": {
@@ -1681,7 +1681,7 @@
       }
     }
   },
-  "accountLastSessionEndJustNow": "Die Sitzung funktioniert wieder, nachdem Sie eben beendet wurde.",
+  "accountLastSessionEndJustNow": "Funktioniert wieder, nachdem die Sitzung gerade eben beendet wurde.",
   "@accountLastSessionEndJustNow": {
     "description": "accountLastSessionEnd for an end less than 45 seconds ago."
   },
@@ -5567,7 +5567,7 @@
   "accountSettingsTimeAndLanguage": "Zeit und Sprache",
   "accountSettingsTimezone": "Zeitzone",
   "accountSettingsTimezoneServerDefault": "Standard des Servers",
-  "accountSettingsTimezoneHelp": "Für gespeicherte Filter, E-Mails und Erinnerungen des Servers. Die App zeigt Zeiten in der Zeitzone dieses Geräts.",
+  "accountSettingsTimezoneHelp": "Für Datumsangaben in Filtern sowie für E-Mails und Erinnerungen des Servers. Ist keine gewählt, nutzen Filter die Zeitzone dieses Geräts. Die App zeigt Zeiten in der Zeitzone dieses Geräts.",
   "@accountSettingsTimezoneHelp": {
     "description": "Help line under the Time zone row in Account settings. The app places a filter's dates (now/d, bare dates) in this zone, on the device and in what it asks the server for; while the setting is empty (The server's default), in the device's zone. The server uses the setting for its emails and reminders."
   },
@@ -5685,7 +5685,7 @@
   "avatarChanged": "Avatar geändert",
   "avatarUploaded": "Foto hochgeladen",
   "avatarCropTitle": "Dein neuer Avatar",
-  "avatarCropHint": "Ziehe das Foto, um es zu verschieben, und zoome mit zwei Fingern. Das Quadrat wird dein Avatar.",
+  "avatarCropHint": "Ziehe das Foto, um es zu verschieben, und zoome mit zwei Fingern, oder nutze die Schaltflächen. Das Quadrat wird dein Avatar.",
   "@avatarCropHint": {
     "description": "Hint below the photo and its zoom and arrow buttons on the page that crops a new avatar."
   },
@@ -6203,11 +6203,11 @@
   "caldavDocs": "Mehr über CalDAV in Vikunja",
   "caldavTokens": "CalDAV-Tokens",
   "caldavTokensLoading": "CalDAV-Tokens werden geladen …",
-  "caldavTokensEmptyTitle": "Keine CalDAV Token",
+  "caldavTokensEmptyTitle": "Keine CalDAV-Tokens",
   "@caldavTokensEmptyTitle": {
     "description": "Title of the empty state under CalDAV tokens on the CalDAV page."
   },
-  "caldavTokensEmptyBody": "Erstellen Sie ein Passwort für einen Kalender oder eine Task-App.",
+  "caldavTokensEmptyBody": "Erstelle eins, um es in einer Kalender- oder Aufgaben-App als Passwort zu verwenden.",
   "@caldavTokensEmptyBody": {
     "description": "Body of the empty state under CalDAV tokens on the CalDAV page (caldavTokensEmptyTitle); the page's floating button New CalDAV token creates one."
   },
@@ -6718,7 +6718,7 @@
       }
     }
   },
-  "shareRemoveOwnTeamBody": "Die Mitglieder von {name}, Sie eingeschlossen, verlieren den Zugang zu diesem Projekt und seinen Projekten auf einmal, es sei denn, sie haben es auf andere Weise.",
+  "shareRemoveOwnTeamBody": "Die Mitglieder von {name}, auch du, verlieren sofort den Zugriff auf dieses Projekt und die Projekte darunter, wenn sie ihn nicht auf anderem Weg haben.",
   "@shareRemoveOwnTeamBody": {
     "description": "Body of the confirmation for removing the access of a team the user is in to a project; name is the team's name, for example Design.",
     "placeholders": {
@@ -6869,7 +6869,7 @@
   "linkShareQrTooLong": "Dieser Link ist zu lang für einen QR-Code",
   "linkShareQrHint": "Scanne ihn mit der Kamera eines Smartphones, um das Projekt zu öffnen.",
   "shareFailureOffline": "Dafür braucht es eine Verbindung.",
-  "shareFailureUnconfirmed": "Der Server hat nicht rechtzeitig geantwortet. Prüf die Liste, bevor du es noch einmal versuchst.",
+  "shareFailureUnconfirmed": "Die Änderung ließ sich nicht bestätigen. Prüf die Liste, bevor du es noch einmal versuchst.",
   "@shareFailureUnconfirmed": {
     "description": "A change to a project's shares (a person, a team or a link) timed out or lost its connection before the answer arrived; the server may have made it, and the list is read again."
   },
@@ -7002,7 +7002,7 @@
   },
   "labelsColour": "Farbe",
   "labelsCustomColour": "Eigene Farbe",
-  "labelsCustomColourHelper": "Sechs Hex-Ziffern, etwa 1973ff",
+  "labelsCustomColourHelper": "Drei oder sechs Hex-Ziffern, etwa 1973ff",
   "@labelsCustomColourHelper": {
     "description": "Helper under the Custom color field of the label form; 1973ff is an example value and stays as it is."
   },
@@ -7419,7 +7419,7 @@
       }
     }
   },
-  "trashDeletedForGoodIn": "{days, plural, =0{Wird heute endgültig gelöscht} one{Wird in {days} Tag endgültig gelöscht} other{Wird in {days} Tagen endgültig gelöscht}}",
+  "trashDeletedForGoodIn": "{days, plural, =0{Wird bald endgültig gelöscht} one{Wird in {days} Tag endgültig gelöscht} other{Wird in {days} Tagen endgültig gelöscht}}",
   "@trashDeletedForGoodIn": {
     "description": "Line of a task or project on the trash page: the whole days left until the server deletes it forever. 0: the 30 days are over and the server deletes it at its next hourly cleanup; it can still be restored until then.",
     "placeholders": {
@@ -7795,7 +7795,7 @@
       }
     }
   },
-  "projectTimelineEmptyBody": "Wähle einen anderen Zeitraum oder zeige Aufgaben ohne Datum an.",
+  "projectTimelineEmptyBody": "Wähle einen anderen Zeitraum oder schalte „Ohne Datum anzeigen“ ein.",
   "@projectTimelineEmptyBody": {
     "description": "Below the empty timeline's title while tasks without dates are hidden. Show undated is the name of the filter chip above the timeline (projectTimelineShowUndated)."
   },
@@ -8021,7 +8021,7 @@
       }
     }
   },
-  "guestRemoveActiveDialogPendingChangesOpenLinkFirst": "{count, plural, one{{count} Änderung wurde noch nicht an den Server gesendet und wird verloren gehen; Öffne den Link erneut und tippe auf \"Jetzt senden\", um ihn zu behalten.} other{{count} Änderungen wurden noch nicht an den Server gesendet und werden verloren gehen; öffnen Sie den Link erneut und tippen Sie auf \"Jetzt senden\", um ihn zu behalten.}}",
+  "guestRemoveActiveDialogPendingChangesOpenLinkFirst": "{count, plural, one{{count} Änderung wurde noch nicht an den Server gesendet und geht verloren. Um sie zu behalten, öffne den Link erneut und tippe zuerst auf „Jetzt senden“.} other{{count} Änderungen wurden noch nicht an den Server gesendet und gehen verloren. Um sie zu behalten, öffne den Link erneut und tippe zuerst auf „Jetzt senden“.}}",
   "@guestRemoveActiveDialogPendingChangesOpenLinkFirst": {
     "description": "Like guestRemoveDialogPendingChangesOpenLinkFirst, for the current guest access after the server ended it, removed from its own Account tab: it must open the shared link again before Send now can send; count is how many, for example 3.",
     "placeholders": {
@@ -8348,7 +8348,7 @@
       }
     }
   },
-  "guestDataFailureAccessEndedOnAccountTab": "Dein Gastzugang auf {host} ist beendet. Öffnen Sie den Link oben auf diesem Tab erneut.",
+  "guestDataFailureAccessEndedOnAccountTab": "Dein Gastzugang auf {host} ist beendet. Öffne den Link oben in diesem Tab erneut.",
   "@guestDataFailureAccessEndedOnAccountTab": {
     "description": "Like guestDataFailureAccessEnded, in the Account tab's Sync section, whose banner at the top of the tab has the way to open the shared link again; host is the server's address.",
     "placeholders": {
@@ -9100,7 +9100,7 @@
   "@connectionSaveFailed": {
     "description": "Snackbar when writing the connection settings failed."
   },
-  "connectionOptions": "Verbindungsoptionen",
+  "connectionOptions": "Verbindungseinstellungen",
   "@connectionOptions": {
     "description": "Text button under the server address field on the connect screen that opens the connection settings (certificate, client certificate and access headers) of the typed address; the same name as the page's title (connectionTitle)."
   },
@@ -9626,7 +9626,7 @@
   "@connectionHeaderNameEmpty": {
     "description": "Header name validation."
   },
-  "connectionHeaderNameInvalid": "Kein gültiger Header-Name.",
+  "connectionHeaderNameInvalid": "Gib einen gültigen Header-Namen ein.",
   "@connectionHeaderNameInvalid": {
     "description": "Header name validation: not an HTTP token."
   },
@@ -9646,11 +9646,11 @@
   "@connectionHeaderValueNonAscii": {
     "description": "Header value validation."
   },
-  "connectionHeaderValueTooLong": "Höchstens 4 KB.",
+  "connectionHeaderValueTooLong": "Kürze den Wert auf höchstens 4 KB.",
   "@connectionHeaderValueTooLong": {
     "description": "Header value validation."
   },
-  "connectionHeadersTooMany": "Höchstens 10 Header.",
+  "connectionHeadersTooMany": "Entferne Header, bis es höchstens 10 sind.",
   "@connectionHeadersTooMany": {
     "description": "Header list validation."
   },
@@ -10038,7 +10038,7 @@
   "@actionFailureRenewalDeferred": {
     "description": "Snackbar or inline error after an action, download or search failed because the app's renewal of the sign-in had to wait for another part of the app (a background sync) that was renewing it at the same time, so the request was never sent; this is not a missing connection and the server changed nothing. The app adds failureRenewalDeferredSuggestion after it. Like failureRenewalDeferredExplanation without the server name."
   },
-  "actionFailureConnectionSettings": "Die Verbindungseinstellungen dieses Servers haben die Anfrage gestoppt. Prüfe sie im Tab „Account“ unter „Verbindung“.",
+  "actionFailureConnectionSettings": "Die Verbindungseinstellungen dieses Servers haben die Anfrage gestoppt. Prüfe sie im Tab „Account“ unter „Verbindungseinstellungen“.",
   "@actionFailureConnectionSettings": {
     "description": "Snackbar or inline note after a change, a search or a read failed because the server's stored connection settings stopped the request: a client certificate the server refused or that is missing, unencrypted connections not allowed, or settings not available yet, incomplete or unreadable. Not a missing connection; trying again at once does not help. After a read (a task's attachments, reactions or comments, an image, the assignee search) it follows on a line of its own the note that says what could not be loaded; on the account settings and avatar pages it stands alone above the settings. Connection settings (connectionTitle) is the Account tab's entry to the settings."
   },
@@ -10050,7 +10050,7 @@
   "@attachmentDownloadForbidden": {
     "description": "Snackbar after downloading an attachment failed because the user no longer has access to its task."
   },
-  "attachmentDownloadTooLarge": "Die Datei ist zu groß für die App: Sie lädt Dateien bis zu {limit} herunter. Sie können sie im Web herunterladen.",
+  "attachmentDownloadTooLarge": "Die Datei ist zu groß für die App: Sie lädt Dateien bis {limit} herunter. Im Web kannst du die Datei herunterladen.",
   "@attachmentDownloadTooLarge": {
     "description": "Snackbar after opening, sharing or saving an attachment failed because the file is larger than the most the app downloads; limit is that size, for example 1 GB. The web is Vikunja's web app.",
     "placeholders": {
