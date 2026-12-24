@@ -156,12 +156,15 @@ void main() {
       diagnosticsDirectory: () async => diagnosticsFolder,
     );
     addTearDown(() async {
+      final log = currentDiagnosticsLog;
       resetLoggingForTest();
       await subscription.cancel();
       debugPrint = debugPrintBefore;
       FlutterError.onError = flutterErrorBefore;
       PlatformDispatcher.instance.onError = uncaughtBefore;
       Logger.root.level = levelBefore;
+      // A write still running could add a file while the folder is deleted.
+      await log?.idle;
       await diagnosticsFolder.delete(recursive: true);
     });
   }
