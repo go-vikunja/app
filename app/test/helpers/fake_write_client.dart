@@ -52,6 +52,9 @@ final class FakeWriteClient implements VikunjaWriteClient {
   /// what another update changed meanwhile.
   bool replacesWholeTask = false;
 
+  /// Whether a repeating task's Done clears its checklist, as from 2.4 on.
+  bool resetsChecklists = true;
+
   /// The id the next upload gets, and who the server names as uploader.
   int nextAttachmentId = 300;
   User? uploader;
@@ -394,8 +397,13 @@ final class FakeTasksWritePort implements TasksWritePort {
       labels: _client.serverLabels,
       users: _client.serverUsers,
     );
-    if (changes.done ?? false) {
-      if (current.repeats) next = reopenRepeating(next, now: now);
+    if ((changes.done ?? false) && !current.done && current.repeats) {
+      next = completeOccurrence(
+        current,
+        next,
+        now: now,
+        resetsChecklist: _client.resetsChecklists,
+      );
     }
     _client.serverTasks[id] = next;
     if (changes.done case final done? when done != current.done) {

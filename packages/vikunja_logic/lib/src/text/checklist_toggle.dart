@@ -71,15 +71,38 @@ ChecklistToggle checklistToggleFor(
   if (ordinal < 0) {
     throw ArgumentError.value(item, 'item', 'is not part of the document');
   }
-  if (item.taskId case final id?) {
-    return ChecklistToggle.byId(id, checked: checked);
-  }
-  return ChecklistToggle.byPosition(
+  return _toggleOf(item, ordinal, checked: checked);
+}
+
+ChecklistToggle _toggleOf(
+  RichTaskItem item,
+  int ordinal, {
+  required bool checked,
+}) => switch (item.taskId) {
+  final id? => ChecklistToggle.byId(id, checked: checked),
+  null => ChecklistToggle.byPosition(
     ordinal: ordinal,
     text: checklistItemText(item),
     checked: checked,
-  );
-}
+  ),
+};
+
+/// The taps that tick every item ticked in [html], for
+/// [rebaseChecklistToggles].
+List<ChecklistToggle> checklistTicksOf(String html) => [
+  for (final (ordinal, item) in _itemsOf(html).indexed)
+    if (item.checked) _toggleOf(item, ordinal, checked: true),
+];
+
+/// [html] with every checkbox cleared, byte for byte as the server stores a
+/// repeating task's description with its Done (from Vikunja 2.4 on).
+String withoutChecklistTicks(String html) => html
+    .replaceAll('${_attributePrefix}true"', '${_attributePrefix}false"')
+    .replaceAllMapped(_checkedCheckbox, (match) => match[1]!);
+
+final _checkedCheckbox = RegExp(
+  r'''(<input[^>]*type=["']checkbox["'][^>]*?)[\t\n\f\r ]+checked(?:=["'][^"']*["'])?''',
+);
 
 /// [serverHtml] with [toggles] applied in order, each to the first item
 /// with its `data-task-id`, else to the item at its position when the text
