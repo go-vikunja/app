@@ -427,7 +427,7 @@ void main() {
         decodeTaskChanges(kept.payload),
         TaskChanges(done: true, doneBase: base),
       );
-      expect(kept.sentAt, later);
+      expect(kept.sentAt, isNull, reason: 'the conflict kept the Done here');
     });
   });
 

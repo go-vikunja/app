@@ -20,6 +20,7 @@ import 'package:vikunja_mobile/core/outbox/outbox_sender.dart';
 import 'package:vikunja_mobile/core/outbox/sync_problem.dart';
 import 'package:vikunja_mobile/core/outbox/task_changes_json.dart';
 import 'package:vikunja_mobile/core/outbox/task_deletion.dart';
+import 'package:vikunja_mobile/core/repositories/task_lists.dart';
 import 'package:vikunja_mobile/core/sync/sync_checkpoint.dart';
 import 'package:vikunja_mobile/core/sync/sync_engine_impl.dart';
 import 'package:vikunja_mobile/core/sync/sync_status.dart';
@@ -2061,6 +2062,45 @@ void main() {
         expect(write.serverTasks[3]!.description, '<p>Mine</p>');
         expect(write.serverTasks[3]!.isFavorite, isFalse);
         expect(await db.outboxDao.hasQueuedOps(3), isFalse);
+      });
+    }
+
+    for (final keepsMine in [false, true]) {
+      test('held by a description conflict stays taken back by its Undo once '
+          "the user chose ${keepsMine ? 'their' : "the web's"} "
+          'version', () async {
+        final previous = (await db.tasksDao.find(3))!;
+        const web = '<p>Web</p>';
+        write.serverTasks[3] = write.serverTasks[3]!.copyWith(description: web);
+        await queue(
+          3,
+          TaskChanges(
+            done: true,
+            description: '<p>Mine</p>',
+            descriptionBase: previous.description,
+          ),
+        );
+        final outbox = sender();
+        await outbox.drain();
+        expect(
+          (await db.outboxDao.loadProblems()).single.failure,
+          isA<DescriptionConflict>(),
+        );
+
+        await db.outboxDao.queueUndoDone(previous, unknownPlaces, now: now);
+        expect((await db.tasksDao.find(3))!.done, isFalse);
+        await outbox.sendNow();
+        final problem = (await db.outboxDao.loadProblems()).single;
+        await (keepsMine
+            ? outbox.keepMyDescription(problem.operationId, webDescription: web)
+            : outbox.useWebDescription(problem.operationId));
+
+        final server = write.serverTasks[3]!;
+        expect(server.dueDate, monday);
+        expect(server.done, isFalse);
+        expect(server.description, keepsMine ? '<p>Mine</p>' : web);
+        expect((await db.tasksDao.find(3))!.done, isFalse);
+        expect(await db.outboxDao.count(), 0);
       });
     }
 
