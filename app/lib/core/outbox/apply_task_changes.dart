@@ -103,6 +103,34 @@ TaskChanges withoutDoneAndSchedule(TaskChanges changes) => _rebuilt(
   dropSchedule: true,
 );
 
+/// What of [changes] the server overwrites when they come with the Done of a
+/// repeating task: it moves on the dates and reminders it had before the
+/// request and repeats by the interval it had.
+TaskChanges scheduleOf(TaskChanges changes) => TaskChanges(
+  dueDate: changes.dueDate,
+  startDate: changes.startDate,
+  endDate: changes.endDate,
+  repeatAfter: changes.repeatAfter,
+  repeatMode: changes.repeatMode,
+  reminders: changes.reminders,
+);
+
+/// [changes] without [scheduleOf] them, their Done taken for [base].
+TaskChanges withoutSentSchedule(
+  TaskChanges changes, {
+  required DoneBase? base,
+}) => _rebuilt(
+  changes,
+  labels: changes.labels,
+  relations: changes.relations,
+  kanban: changes.kanban,
+  positions: changes.positions,
+  doneBase: base,
+  dropDoneBase: base == null,
+  dropSchedule: true,
+  dropRepeat: true,
+);
+
 /// The occurrence-specific edits not reflected in [current]. A completed
 /// occurrence does not prove these landed: the server may have advanced
 /// its old dates and reminders even if it took our combined request.
@@ -452,6 +480,7 @@ TaskChanges _rebuilt(
   bool dropDone = false,
   bool dropDoneBase = false,
   bool dropSchedule = false,
+  bool dropRepeat = false,
   bool dropCover = false,
   bool dropBody = false,
 }) => TaskChanges(
@@ -471,8 +500,8 @@ TaskChanges _rebuilt(
   dueDate: dropSchedule ? null : changes.dueDate,
   startDate: dropSchedule ? null : changes.startDate,
   endDate: dropSchedule ? null : changes.endDate,
-  repeatAfter: dropBody ? null : changes.repeatAfter,
-  repeatMode: dropBody ? null : changes.repeatMode,
+  repeatAfter: dropRepeat || dropBody ? null : changes.repeatAfter,
+  repeatMode: dropRepeat || dropBody ? null : changes.repeatMode,
   projectId: dropBody ? null : changes.projectId,
   projectBase: dropBody ? null : projectBase ?? changes.projectBase,
   labels: labels,

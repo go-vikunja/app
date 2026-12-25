@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io' show SocketException;
 
 import 'package:drift/drift.dart'
-    show ApplyInterceptor, QueryExecutor, QueryInterceptor;
+    show ApplyInterceptor, QueryExecutor, QueryInterceptor, Value;
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +13,7 @@ import 'package:vikunja_mobile/core/auth/session_manager.dart';
 import 'package:vikunja_mobile/core/auth/token_store.dart';
 import 'package:vikunja_mobile/core/db/app_database.dart';
 import 'package:vikunja_mobile/core/db/daos/outbox_dao.dart';
+import 'package:vikunja_mobile/core/outbox/apply_task_changes.dart';
 import 'package:vikunja_mobile/core/outbox/failure_json.dart';
 import 'package:vikunja_mobile/core/outbox/new_task_json.dart';
 import 'package:vikunja_mobile/core/outbox/outbox_sender.dart';
@@ -1651,6 +1652,25 @@ void main() {
       await pumpEventQueue();
     }
 
+    /// The op as an app version before the schedule went out on its own left
+    /// it: the Done and [changes] sent in one request, its answer lost.
+    Future<void> leaveSentTogether(TaskChanges changes) async {
+      await queue(3, changes);
+      final op = (await ops()).single;
+      await (db.update(db.outbox)..where((o) => o.id.equals(op.id))).write(
+        OutboxCompanion(
+          payload: Value(
+            encodeTaskChanges(
+              withDoneBase(changes, DoneBase.of(write.serverTasks[3]!)),
+            ),
+          ),
+          sentAt: Value(now),
+          lastAttemptAt: Value(now),
+          attempts: const Value(1),
+        ),
+      );
+    }
+
     test('whose answer was lost after the server applied it is not applied '
         'again', () async {
       await queue(3, done);
@@ -1682,8 +1702,8 @@ void main() {
       expect(sync.refreshAfterWriteCalls, 1);
     });
 
-    test('a lost Done whose schedule advanced back to the old date keeps '
-        'the server date, retries the label and saves the date edit', () async {
+    test('a lost Done that moved the date edited here back to the old one is '
+        'recognised by its done time: only the label goes again', () async {
       final before = copyTask(
         write.serverTasks[3]!,
         doneAt: now.subtract(const Duration(days: 1)),
@@ -1692,11 +1712,11 @@ void main() {
       write.serverTasks[3] = before;
       write.serverLabels[5] = sampleLabel(id: 5, title: 'urgent');
       const label = TaskChanges(labels: IdSetChange(added: {5}));
-      final schedule = TaskChanges(
-        dueDate: DateChange.set(monday.subtract(const Duration(days: 1))),
-      );
+      final sunday = monday.subtract(const Duration(days: 1));
+      final schedule = TaskChanges(dueDate: DateChange.set(sunday));
       await queue(3, schedule.merge(done).merge(label));
-      write.afterRequest = (_) {
+      write.afterRequest = (_) async {
+        if (write.updates.length < 2) return;
         // The body landed (moving Sunday's due date back to Monday), but
         // the label request did not.
         write.serverTasks[3] = write.serverTasks[3]!.copyWith(labels: []);
@@ -1710,9 +1730,19 @@ void main() {
       write.afterRequest = null;
       await retry();
 
-      expect(write.updates, hasLength(2));
-      expect(write.updates.first.$2.done, isTrue);
-      expect(write.updates.last, (3, label));
+      expect(write.updates, [
+        (3, schedule),
+        (
+          3,
+          label.merge(
+            TaskChanges(
+              done: true,
+              doneBase: DoneBase(dueDate: sunday, doneAt: before.doneAt),
+            ),
+          ),
+        ),
+        (3, label),
+      ]);
       final server = write.serverTasks[3]!;
       expect(server.dueDate, monday);
       expect(server.doneAt, completedAt);
@@ -1720,14 +1750,12 @@ void main() {
       final local = (await db.tasksDao.find(3))!;
       expect(local.dueDate, monday);
       expect(local.done, isFalse);
-      final notice = (await db.outboxDao.loadProblems()).single;
-      expect(isRecurringScheduleConflict(notice.failure), isTrue);
-      expect(notice.changes, schedule);
-      expect(await db.outboxDao.hasQueuedOps(3), isFalse);
+      expect(await db.outboxDao.count(), 0);
     });
 
-    test('a lost answer to Done with dates and reminders keeps the '
-        'server schedule and retains unmatched edits as a notice', () async {
+    test("a lost answer to an earlier version's Done sent with dates and "
+        'reminders keeps the server schedule and retains unmatched edits as a '
+        'notice', () async {
       const day = Duration(days: 1);
       const hour = Duration(hours: 1);
       final before = copyTask(
@@ -1744,23 +1772,15 @@ void main() {
         endDate: const DateChange.clear(),
         reminders: const [],
       );
-      await queue(
-        3,
+      await leaveSentTogether(
         schedule.merge(const TaskChanges(done: true, title: 'New')),
       );
-      write.afterRequest = (_) {
-        // The server can advance from the original schedule, not the
-        // companion schedule in the accepted request.
-        write.serverTasks[3] = reopenRepeating(
-          before.copyWith(title: 'New'),
-          now: now,
-        );
-        fail(const NetworkFailure(NetworkProblem.timeout));
-      };
+      write.serverTasks[3] = reopenRepeating(
+        before.copyWith(title: 'New'),
+        now: now,
+      );
       final outbox = sender();
       await outbox.drain();
-      write.afterRequest = null;
-      await retry();
 
       final server = write.serverTasks[3]!;
       expect(server.dueDate, tuesday);
@@ -1772,7 +1792,7 @@ void main() {
       );
       expect(server.title, 'New');
       // The title landed with the Done.
-      expect(write.updates, hasLength(1));
+      expect(write.updates, isEmpty);
       final local = (await db.tasksDao.find(3))!;
       expect(local.dueDate, server.dueDate);
       expect(local.startDate, server.startDate);
@@ -1788,7 +1808,7 @@ void main() {
       // Neither manual retry nor a later edit can pick up the old dates.
       await outbox.retry(notice.operationId);
       await outbox.retryAll([notice.operationId]);
-      expect(write.requests, ['update 3']);
+      expect(write.requests, isEmpty);
       await queue(3, favorite);
       await outbox.drain();
       expect(write.updates.last, (3, favorite));
@@ -1805,22 +1825,19 @@ void main() {
     });
 
     test('an already reflected schedule does not get replayed or leave a '
-        'notice after a lost answer', () async {
-      await queue(
-        3,
+        "notice after an earlier version's lost answer", () async {
+      await leaveSentTogether(
         const TaskChanges(
           done: true,
           startDate: DateChange.clear(),
           reminders: [],
         ),
       );
-      loseAnswers();
-      final outbox = sender();
-      await outbox.drain();
-      write.afterRequest = null;
-      await retry();
+      write.serverTasks[3] = reopenRepeating(write.serverTasks[3]!, now: now);
 
-      expect(write.requests, ['update 3']);
+      await sender().drain();
+
+      expect(write.requests, isEmpty);
       expect((await db.tasksDao.find(3))!.dueDate, tuesday);
       expect(await db.outboxDao.count(), 0);
     });
@@ -1863,8 +1880,7 @@ void main() {
           : 'sends a held title as a new edit';
       test('Keep my version $what, and never the dates held for the previous '
           'occurrence', () async {
-        await queue(
-          3,
+        await leaveSentTogether(
           done.merge(
             TaskChanges(
               title: 'Mine',
@@ -1872,14 +1888,12 @@ void main() {
             ),
           ),
         );
-        write.afterRequest = (_) {
-          write.serverTasks[3] = write.serverTasks[3]!.copyWith(title: 'Web');
-          fail(const NetworkFailure(NetworkProblem.timeout));
-        };
+        write.serverTasks[3] = reopenRepeating(
+          write.serverTasks[3]!.copyWith(title: 'Web'),
+          now: now,
+        );
         final outbox = sender();
         await outbox.drain();
-        write.afterRequest = null;
-        await retry();
         final notice = (await db.outboxDao.loadProblems()).single;
         expect(notice.changes!.title, 'Mine');
         expect(notice.changes!.dueDate, isNotNull);
@@ -2088,7 +2102,7 @@ void main() {
       final notice = problems.singleWhere(
         (problem) => isRecurringScheduleConflict(problem.failure),
       );
-      expect(notice.changes, schedule.merge(const TaskChanges(title: 'Mine')));
+      expect(notice.changes, schedule);
       expect((await db.tasksDao.find(3))!.dueDate, tuesday);
       expect(write.serverTasks[3]!.description, '<p>Web</p>');
 
@@ -2098,7 +2112,7 @@ void main() {
       );
 
       final server = write.serverTasks[3]!;
-      expect(server.title, before.title);
+      expect(server.title, 'Mine');
       expect(server.description, '<p>Mine</p>');
       expect(server.dueDate, tuesday);
       expect(write.updates.single.$2.dueDate, isNull);
@@ -2309,6 +2323,319 @@ void main() {
         thursday.add(const Duration(days: 1)),
       );
       expect(await db.outboxDao.count(), 0);
+    });
+
+    group('queued with edits of its schedule: they go first, as the server '
+        'moves on what it has', () {
+      const day = Duration(days: 1);
+      final wednesday = monday.add(const Duration(days: 2));
+
+      test('a new date and reminder move on with the Done', () async {
+        final reminder = TaskReminder(
+          reminder: wednesday.subtract(const Duration(hours: 1)),
+        );
+        final schedule = TaskChanges(
+          dueDate: DateChange.set(wednesday),
+          reminders: [reminder],
+        );
+        await queue(3, schedule);
+        await queue(3, const TaskChanges(title: 'Moved'));
+        await queue(3, done);
+        expect(await ops(), hasLength(1));
+
+        await sender().drain();
+
+        expect(write.updates, [
+          (3, schedule),
+          (
+            3,
+            TaskChanges(
+              done: true,
+              title: 'Moved',
+              doneBase: DoneBase(dueDate: wednesday),
+            ),
+          ),
+        ]);
+        final server = write.serverTasks[3]!;
+        expect(server.dueDate, wednesday.add(day));
+        expect(server.reminders.single.reminder, reminder.reminder!.add(day));
+        expect(server.done, isFalse);
+        expect(server.title, 'Moved');
+        final local = (await db.tasksDao.find(3))!;
+        expect(local.dueDate, server.dueDate);
+        expect(local.reminders, server.reminders);
+        expect(local.done, isFalse);
+        expect(await db.outboxDao.count(), 0);
+      });
+
+      test('a date changed after the Done counts for the occurrence it was '
+          'for', () async {
+        await queue(3, done);
+        await queue(3, TaskChanges(dueDate: DateChange.set(wednesday)));
+
+        await sender().drain();
+
+        expect(write.serverTasks[3]!.dueDate, wednesday.add(day));
+        expect(await db.outboxDao.count(), 0);
+      });
+
+      test('a repeat set on a task without one brings it back', () async {
+        const daily = TaskChanges(repeatAfter: day);
+        await queue(1, daily);
+        await queue(1, done);
+
+        await sender().drain();
+
+        expect(write.updates, [
+          (1, daily),
+          (1, TaskChanges(done: true, doneBase: DoneBase(dueDate: monday))),
+        ]);
+        final server = write.serverTasks[1]!;
+        expect(server.done, isFalse);
+        expect(server.dueDate, tuesday);
+        final local = (await db.tasksDao.find(1))!;
+        expect(local.done, isFalse);
+        expect(local.dueDate, tuesday);
+      });
+
+      test('a repeat taken off leaves it done', () async {
+        const once = TaskChanges(repeatAfter: Duration.zero);
+        await queue(3, once);
+        await queue(3, done);
+
+        await sender().drain();
+
+        expect(write.updates, [(3, once), (3, done)]);
+        final server = write.serverTasks[3]!;
+        expect(server.done, isTrue);
+        expect(server.dueDate, monday);
+        final local = (await db.tasksDao.find(3))!;
+        expect(local.done, isTrue);
+        expect(local.dueDate, monday);
+        expect(await db.outboxDao.count(), 0);
+      });
+
+      test('Done, Undo and Done again after the first Done was sent moves it '
+          'on once', () async {
+        final outbox = sender();
+        await queue(3, done);
+        await outbox.drain();
+        expect(write.serverTasks[3]!.dueDate, tuesday);
+        await queue(
+          3,
+          TaskChanges(done: false, dueDate: DateChange.set(monday)),
+        );
+        await queue(3, done);
+
+        await outbox.drain();
+
+        expect(write.serverTasks[3]!.dueDate, tuesday);
+        expect((await db.tasksDao.find(3))!.dueDate, tuesday);
+        expect(await db.outboxDao.count(), 0);
+      });
+
+      test('a Done that did not get through keeps the schedule out of its '
+          'retry', () async {
+        await queue(
+          3,
+          TaskChanges(done: true, dueDate: DateChange.set(wednesday)),
+        );
+        write.beforeRequest = (_) async {
+          if (write.updates.isEmpty) return;
+          fail(const NetworkFailure(NetworkProblem.timeout));
+        };
+        write.serverTasks[3] = copyTask(
+          write.serverTasks[3]!,
+          title: 'On the web',
+        );
+        await sender().drain();
+
+        final op = (await ops()).single;
+        final left = TaskChanges(
+          done: true,
+          doneBase: DoneBase(dueDate: wednesday),
+        );
+        expect(decodeTaskChanges(op.payload), left);
+        expect(op.sentAt, now);
+        final row = (await db.tasksDao.findRow(3))!;
+        expect(decodeTaskChanges(row.pendingChanges!), left);
+        expect(row.dueDate, wednesday);
+        expect(row.done, isTrue);
+        expect(row.title, 'On the web');
+
+        write.beforeRequest = null;
+        await retry();
+
+        expect(write.updates.skip(1), [(3, left)]);
+        expect(write.serverTasks[3]!.dueDate, wednesday.add(day));
+        expect(await db.outboxDao.count(), 0);
+      });
+
+      test('a Done whose answer was lost is not sent again', () async {
+        await queue(
+          3,
+          TaskChanges(done: true, dueDate: DateChange.set(wednesday)),
+        );
+        write.afterRequest = (_) async {
+          if (write.updates.length < 2) return;
+          fail(const NetworkFailure(NetworkProblem.timeout));
+        };
+        await sender().drain();
+        write.afterRequest = null;
+
+        await retry();
+
+        expect(write.updates, hasLength(2));
+        expect(write.serverTasks[3]!.dueDate, wednesday.add(day));
+        expect((await db.tasksDao.find(3))!.dueDate, wednesday.add(day));
+        expect(await db.outboxDao.count(), 0);
+      });
+
+      test('a schedule that did not get through goes again before the Done, '
+          'with an edit made meanwhile', () async {
+        await queue(
+          3,
+          TaskChanges(done: true, dueDate: DateChange.set(wednesday)),
+        );
+        write.beforeRequest = (_) =>
+            fail(const NetworkFailure(NetworkProblem.timeout));
+        final outbox = sender();
+        await outbox.drain();
+        expect((await ops()).single.sentAt, isNull);
+        final thursday = wednesday.add(day);
+        await queue(3, TaskChanges(dueDate: DateChange.set(thursday)));
+        expect(await ops(), hasLength(1));
+
+        write.beforeRequest = null;
+        await outbox.sendNow();
+
+        expect(write.serverTasks[3]!.dueDate, thursday.add(day));
+        expect(await db.outboxDao.count(), 0);
+      });
+
+      for (final landed in [false, true]) {
+        test('a Done made elsewhere before the retry of a schedule that '
+            '${landed ? 'lost its answer' : 'did not get through'} is not '
+            'repeated', () async {
+          const everyOther = Duration(days: 2);
+          await queue(3, const TaskChanges(repeatAfter: everyOther));
+          await queue(3, done);
+          Future<void> drop(String _) =>
+              fail(const NetworkFailure(NetworkProblem.timeout));
+          landed ? write.afterRequest = drop : write.beforeRequest = drop;
+          await sender().drain();
+          final op = (await ops()).single;
+          expect(op.sentAt, isNull);
+          expect(
+            decodeTaskChanges(op.payload).doneBase,
+            DoneBase(dueDate: monday),
+          );
+          write
+            ..beforeRequest = null
+            ..afterRequest = null;
+          final elsewhere = reopenRepeating(write.serverTasks[3]!, now: now);
+          write.serverTasks[3] = elsewhere;
+
+          await retry();
+
+          final server = write.serverTasks[3]!;
+          expect(server.dueDate, elsewhere.dueDate);
+          expect(server.repeatAfter, everyOther);
+          expect((await db.tasksDao.find(3))!.dueDate, elsewhere.dueDate);
+          expect(await db.outboxDao.count(), 0);
+        });
+      }
+
+      test(
+        'nor one made elsewhere while the schedule was on its way',
+        () async {
+          await queue(3, const TaskChanges(repeatAfter: Duration(days: 2)));
+          await queue(3, done);
+          write.beforeRequest = (_) async {
+            write.beforeRequest = null;
+            write.serverTasks[3] = reopenRepeating(
+              write.serverTasks[3]!,
+              now: now,
+            );
+          };
+
+          await sender().drain();
+
+          expect(write.updates, hasLength(1));
+          expect(write.serverTasks[3]!.dueDate, tuesday);
+          expect((await db.tasksDao.find(3))!.dueDate, tuesday);
+          expect(await db.outboxDao.count(), 0);
+        },
+      );
+
+      test('nor when the repeat was taken off after the Done', () async {
+        await queue(3, done);
+        await queue(3, const TaskChanges(repeatAfter: Duration.zero));
+        write.serverTasks[3] = reopenRepeating(write.serverTasks[3]!, now: now);
+
+        await sender().drain();
+
+        final server = write.serverTasks[3]!;
+        expect(server.dueDate, tuesday);
+        expect(server.done, isFalse);
+        expect(server.repeats, isFalse);
+        expect(await db.outboxDao.count(), 0);
+      });
+
+      test('a refused schedule keeps the Done back with it', () async {
+        await queue(
+          3,
+          TaskChanges(done: true, dueDate: DateChange.set(wednesday)),
+        );
+        write.beforeRequest = (_) => fail(const Forbidden());
+
+        await sender().drain();
+
+        expect(write.requests, ['update 3']);
+        final problem = (await db.outboxDao.loadProblems()).single;
+        expect(problem.changes!.done, isTrue);
+        expect(problem.changes!.dueDate, DateChange.set(wednesday));
+      });
+
+      test('an op taken by another sender meanwhile is left to it', () async {
+        await queue(
+          3,
+          TaskChanges(done: true, dueDate: DateChange.set(wednesday)),
+        );
+        write.afterRequest = (_) async {
+          write.afterRequest = null;
+          final op = (await ops()).single;
+          await db.outboxDao.unclaim(op.id, claimedAt: op.lastAttemptAt);
+          await queue(3, const TaskChanges(title: 'Meanwhile'));
+        };
+        final outbox = sender();
+
+        await outbox.drain();
+
+        final server = write.serverTasks[3]!;
+        expect(server.title, 'Meanwhile');
+        expect(server.dueDate, wednesday.add(day));
+        expect(await db.outboxDao.count(), 0);
+      });
+
+      test('a sender disposed between the two leaves the op to the '
+          'next', () async {
+        await queue(
+          3,
+          TaskChanges(done: true, dueDate: DateChange.set(wednesday)),
+        );
+        final first = sender();
+        write.afterRequest = (_) => first.dispose();
+        await first.drain();
+        expect(write.updates, hasLength(1));
+        write.afterRequest = null;
+
+        now = now.add(OutboxSender.staleSendingAfter);
+        await sender().drain();
+
+        expect(write.serverTasks[3]!.dueDate, wednesday.add(day));
+        expect(await db.outboxDao.count(), 0);
+      });
     });
 
     test('of a task that does not repeat costs no read', () async {

@@ -964,6 +964,54 @@ final class OutboxDao extends DatabaseAccessor<AppDatabase>
     return true;
   });
 
+  /// The occurrence the Done of [op] is for, before its dates, reminders or
+  /// repeat go out ahead of it: without `sent_at`, as the Done itself has not
+  /// been sent and an edit may still join it.
+  Future<void> noteOccurrence(OutboxRow op, DoneBase base) =>
+      transaction(() async {
+        final stored = await find(op.id);
+        if (stored == null || !_sameClaim(stored, op)) return;
+        await _write(
+          op.id,
+          OutboxCompanion(
+            payload: Value(
+              encodeTaskChanges(
+                withDoneBase(decodeTaskChanges(stored.payload), base),
+              ),
+            ),
+          ),
+        );
+      });
+
+  static bool _sameClaim(OutboxRow stored, OutboxRow claimed) =>
+      stored.state == OutboxState.sending.name &&
+      stored.lastAttemptAt == claimed.lastAttemptAt;
+
+  /// The server took the dates, reminders and repeat of [op] as [current]
+  /// shows; its Done and what else is left goes next, as [rest]. With a done
+  /// base in it that is a repeating task's first Done attempt, made at
+  /// [sentAt] (see [markDoneAttempt]). False, with nothing written, when the
+  /// claim [op] no longer holds: an edit made since may be in its payload.
+  Future<bool> settleSchedule(
+    OutboxRow op,
+    TaskChanges rest,
+    Task current, {
+    required DateTime sentAt,
+  }) => transaction(() async {
+    final stored = await find(op.id);
+    if (stored == null || !_sameClaim(stored, op)) return false;
+    await _write(
+      op.id,
+      OutboxCompanion(
+        payload: Value(encodeTaskChanges(rest)),
+        sentAt: Value(rest.doneBase == null ? null : sentAt.toUtc()),
+      ),
+    );
+    await _refreshPendingChanges(op.taskId);
+    await attachedDatabase.tasksDao.upsertAll([current]);
+    return true;
+  });
+
   /// The occurrence moved on. Retire its Done before sending [rest], so
   /// another failure (including a description conflict) never revives it.
   /// Keep [unmatched] separately, as a notice rather than a pending edit:

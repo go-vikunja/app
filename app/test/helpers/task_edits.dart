@@ -1,4 +1,5 @@
 import 'package:vikunja_domain/vikunja_domain.dart';
+import 'package:vikunja_logic/vikunja_logic.dart';
 import 'package:vikunja_mobile/core/outbox/task_relation_inverse.dart';
 
 const _unset = Object();
@@ -255,6 +256,40 @@ Task reopenRepeating(Task task, {required DateTime now}) {
       due: reopened.dueDate,
       start: reopened.startDate,
       end: reopened.endDate,
+    ),
+  );
+}
+
+/// What the server stores for an update with a Done of [stored], a repeating
+/// task: it moves on the dates and reminders it had, whatever the request
+/// says of them, and clears the checklist unless [resetsChecklist] is false
+/// (before 2.4). A date it did not have is taken from [edited], the task with
+/// the request's fields.
+Task completeOccurrence(
+  Task stored,
+  Task edited, {
+  required DateTime now,
+  bool resetsChecklist = true,
+}) {
+  final moved = reopenRepeating(stored, now: now);
+  final next = copyTask(
+    edited,
+    done: false,
+    doneAt: now,
+    dueDate: moved.dueDate ?? edited.dueDate,
+    startDate: moved.startDate ?? edited.startDate,
+    endDate: moved.endDate ?? edited.endDate,
+    description: resetsChecklist
+        ? withoutChecklistTicks(edited.description)
+        : edited.description,
+    updated: now,
+  );
+  return next.copyWith(
+    reminders: _withInstants(
+      moved.reminders,
+      due: next.dueDate,
+      start: next.startDate,
+      end: next.endDate,
     ),
   );
 }

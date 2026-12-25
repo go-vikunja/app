@@ -1292,34 +1292,38 @@ final class OutboxSender {
   /// task's Done whose occurrence is already complete. The first attempt
   /// checks the shown occurrence if known; a retry checks the state before
   /// the first send. Neither proves that our companion edits were applied.
-  /// A null task means the server's state was already stored with a notice.
+  /// Dates, reminders and the repeat go in a request of their own before the
+  /// Done ([_sendSchedule]). A null task means there is nothing to store: the
+  /// server's state already was, with a notice, or the op is another
+  /// sender's by now.
   Future<(TaskChanges, Task?)> _updateOnce(
     OutboxRow op,
     TaskChanges changes,
   ) async {
     if (changes.done != true) return (changes, await _update(op, changes));
     final base = changes.doneBase;
+    Task? fresh;
     if (op.sentAt == null) {
-      if ((await _db.tasksDao.find(op.taskId))?.repeats ?? false) {
-        final fresh = await _readOrGone(op.taskId);
-        if (fresh != null && fresh.repeats && !fresh.done) {
-          if (base != null && _doneLanded(fresh, base)) {
-            _log.info(
-              'Task ${op.taskId} was marked done elsewhere for the occurrence '
-              'shown here; that done is not sent again',
-            );
-            return await _updateWithoutDone(op, changes, fresh);
-          }
-          await _db.outboxDao.markDoneAttempt(
-            op.id,
-            base: DoneBase.of(fresh),
-            sentAt: op.lastAttemptAt ?? _now(),
+      if (base != null ||
+          changes.repeatAfter != null ||
+          changes.repeatMode != null ||
+          ((await _db.tasksDao.find(op.taskId))?.repeats ?? false)) {
+        fresh = await _readOrGone(op.taskId);
+        if (fresh != null &&
+            fresh.repeats &&
+            !fresh.done &&
+            base != null &&
+            _doneLanded(fresh, base)) {
+          _log.info(
+            'Task ${op.taskId} was marked done elsewhere for the occurrence '
+            'shown here; that done is not sent again',
           );
+          return await _updateWithoutDone(op, changes, fresh);
         }
       }
     } else if (base != null) {
-      final fresh = await _readOrGone(op.taskId);
-      if (fresh != null && _doneLanded(fresh, base)) {
+      final current = await _readOrGone(op.taskId);
+      if (current != null && _doneLanded(current, base)) {
         _log.info(
           'The occurrence of task ${op.taskId} is already complete; '
           'not sending Done again',
@@ -1327,12 +1331,62 @@ final class OutboxSender {
         return await _updateWithoutDone(
           op,
           changes,
-          fresh,
+          current,
           mayHaveLanded: true,
         );
       }
     }
+    final before = fresh != null && fresh.repeats && !fresh.done
+        ? DoneBase.of(fresh)
+        : null;
+    if (!scheduleOf(changes).isEmpty) {
+      return await _sendSchedule(op, changes, before: base ?? before);
+    }
+    if (before != null) {
+      await _db.outboxDao.markDoneAttempt(
+        op.id,
+        base: before,
+        sentAt: op.lastAttemptAt ?? _now(),
+      );
+    }
     return (changes, await _update(op, changes));
+  }
+
+  /// The dates, reminders and repeat of [changes], then the rest with the
+  /// Done: in one request the server would move on the schedule it had and
+  /// drop ours. What the first request stored leaves the op before the second
+  /// goes, so that no retry sends it against the next occurrence. The op
+  /// keeps the occurrence [before] them for a retry of the first.
+  Future<(TaskChanges, Task?)> _sendSchedule(
+    OutboxRow op,
+    TaskChanges changes, {
+    required DoneBase? before,
+  }) async {
+    if (before != null && changes.doneBase == null) {
+      await _db.outboxDao.noteOccurrence(op, before);
+    }
+    final scheduled = await _update(op, scheduleOf(changes));
+    if (before != null && _doneLanded(scheduled, before)) {
+      return await _updateWithoutDone(
+        op,
+        withoutSentSchedule(changes, base: null),
+        scheduled,
+      );
+    }
+    final rest = withoutSentSchedule(
+      changes,
+      base: scheduled.repeats && !scheduled.done
+          ? DoneBase.of(scheduled)
+          : null,
+    );
+    if (_disposed) return (rest, scheduled);
+    final settled = await _db.outboxDao.settleSchedule(
+      op,
+      rest,
+      scheduled,
+      sentAt: op.lastAttemptAt ?? _now(),
+    );
+    return (rest, settled ? await _update(op, rest) : null);
   }
 
   /// When our request [mayHaveLanded], fields without a conflict check of
