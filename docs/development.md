@@ -122,7 +122,7 @@ tool/build_editor.sh --check                     # as the CI job editor: fails w
 
 ```sh
 (cd app && flutter test)
-(cd app && flutter test test/a11y)   # only the accessibility sweep (phones and tablets), the 3.12× text check and the static rules, about a minute and a half
+(cd app && flutter test test/a11y)   # only the accessibility sweep (phones and tablets), the 3.12× text check, the navigation bar check and the static rules, about two minutes
 (cd packages/vikunja_domain && flutter test)
 (cd packages/vikunja_logic && flutter test)
 (cd packages/vikunja_api && flutter test --exclude-tags contract)

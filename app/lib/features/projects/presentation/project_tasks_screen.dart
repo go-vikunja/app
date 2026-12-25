@@ -589,7 +589,9 @@ class _ProjectTasksScreenState extends ConsumerState<ProjectTasksScreen>
                 now: now,
                 minimumPriority: minimumPriority,
                 pendingIds: pendingIds,
-                bottomPadding: addsTasks ? _fabRoom : 0,
+                bottomPadding:
+                    MediaQuery.paddingOf(context).bottom +
+                    (addsTasks ? _fabRoom : 0),
                 leavingIn: leavingTasksIn,
                 rows: _rows,
                 onDoneChanged: (task, {required done}) =>

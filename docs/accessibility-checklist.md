@@ -9,7 +9,7 @@ A sign-off goes through section 1 on the tree being signed off, section 2 on And
 ## 1. Automated
 
 ```sh
-(cd app && flutter test test/a11y)    # the sweep, the 3.12× check, the completeness checks, the static rules
+(cd app && flutter test test/a11y)    # the sweep, the 3.12× check, the navigation bar check, the completeness checks, the static rules
 (cd app && flutter test)              # everything, the sweep included, as CI runs it
 ```
 

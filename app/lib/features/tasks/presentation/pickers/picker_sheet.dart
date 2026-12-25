@@ -4,12 +4,12 @@ import 'package:vikunja_mobile/app/layout/readable_sheet.dart';
 import 'package:vikunja_mobile/app/widgets/sheet_title.dart';
 
 /// A picker over the page: a Cupertino sheet on iOS, a modal bottom sheet
-/// elsewhere, both above the keyboard. With [heightFactor] the content gets
-/// that share of the room on Android and must fill it (a search field over
-/// a list); without, it takes the height it needs and scrolls itself.
-/// [builder] gets the Cupertino sheet's scroll controller, which the
-/// content's main scrollable should use so that dragging it down closes
-/// the sheet; null on Android.
+/// elsewhere, both above the keyboard and the system's navigation bar or
+/// home indicator. With [heightFactor] the content gets that share of the
+/// room on Android and must fill it (a search field over a list); without,
+/// it takes the height it needs and scrolls itself. [builder] gets the
+/// Cupertino sheet's scroll controller, which the content's main scrollable
+/// should use so that dragging it down closes the sheet; null on Android.
 Future<T?> showPickerSheet<T>(
   BuildContext context, {
   required Widget Function(
@@ -19,9 +19,12 @@ Future<T?> showPickerSheet<T>(
   builder,
   double? heightFactor,
 }) {
-  Widget aboveKeyboard(BuildContext context, Widget child) => Padding(
-    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-    child: child,
+  Widget aboveKeyboard(BuildContext context, Widget child) => SafeArea(
+    top: false,
+    child: Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: child,
+    ),
   );
 
   switch (Theme.of(context).platform) {
@@ -31,10 +34,7 @@ Future<T?> showPickerSheet<T>(
         showDragHandle: true,
         scrollableBuilder: (context, scrollController) => Material(
           color: Theme.of(context).colorScheme.surface,
-          child: SafeArea(
-            top: false,
-            child: aboveKeyboard(context, builder(context, scrollController)),
-          ),
+          child: aboveKeyboard(context, builder(context, scrollController)),
         ),
       );
     case _:

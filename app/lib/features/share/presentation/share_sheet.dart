@@ -72,9 +72,12 @@ Future<ShareOutcome?> showShareSheet(
   ValueChanged<Future<void> Function()>? onPrepare,
   ValueChanged<Future<ShareOutcome?>>? onSubmit,
 }) {
-  Widget aboveKeyboard(BuildContext context, Widget child) => Padding(
-    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-    child: child,
+  Widget aboveKeyboard(BuildContext context, Widget child) => SafeArea(
+    top: false,
+    child: Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: child,
+    ),
   );
   const settings = RouteSettings(name: shareSheetRouteName);
   switch (Theme.of(context).platform) {
@@ -85,16 +88,13 @@ Future<ShareOutcome?> showShareSheet(
         showDragHandle: true,
         scrollableBuilder: (context, scrollController) => Material(
           color: Theme.of(context).colorScheme.surface,
-          child: SafeArea(
-            top: false,
-            child: aboveKeyboard(
-              context,
-              ShareSheet(
-                share: share,
-                scrollController: scrollController,
-                onPrepare: onPrepare,
-                onSubmit: onSubmit,
-              ),
+          child: aboveKeyboard(
+            context,
+            ShareSheet(
+              share: share,
+              scrollController: scrollController,
+              onPrepare: onPrepare,
+              onSubmit: onSubmit,
             ),
           ),
         ),

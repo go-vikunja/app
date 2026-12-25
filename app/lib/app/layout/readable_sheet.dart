@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart' show MaterialLocalizations;
 import 'package:vikunja_mobile/app/layout/readable_width.dart';
@@ -20,11 +22,40 @@ Future<T?> showReadableCupertinoSheet<T>({
   context: context,
   settings: settings,
   showDragHandle: showDragHandle,
-  scrollableBuilder: (context, scrollController) => ReadableSheetWidth(
-    closesOnTapBeside: true,
-    child: scrollableBuilder(context, scrollController),
+  scrollableBuilder: (_, scrollController) => _SystemInsets(
+    child: ReadableSheetWidth(
+      closesOnTapBeside: true,
+      child: Builder(
+        builder: (context) => scrollableBuilder(context, scrollController),
+      ),
+    ),
   ),
 );
+
+/// Adds what `showCupertinoSheet` drops from the padding when it shows a
+/// drag handle, so that a SafeArea in [child] clears the home indicator
+/// and the notch.
+class _SystemInsets extends StatelessWidget {
+  const new({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final system = media.viewPadding;
+    return MediaQuery(
+      data: media.copyWith(
+        padding: media.padding.copyWith(
+          left: system.left,
+          right: system.right,
+          bottom: math.max(0, system.bottom - media.viewInsets.bottom),
+        ),
+      ),
+      child: child,
+    );
+  }
+}
 
 /// The content of an iOS sheet or bottom popup: at most
 /// [ReadableWidth.sheet] wide and centred on large windows, a card with the

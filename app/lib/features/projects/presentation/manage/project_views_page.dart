@@ -160,8 +160,13 @@ class _ProjectViewsPageState extends ConsumerState<ProjectViewsPage> {
       body: switch ((project, projects.hasValue)) {
         (final project?, _) => ReadableWidth.builder(
           maxWidth: ReadableWidth.form,
-          builder: (_, _, inset) => ListView(
-            padding: EdgeInsets.fromLTRB(inset, 0, inset, 32),
+          builder: (context, _, inset) => ListView(
+            padding: EdgeInsets.fromLTRB(
+              inset,
+              0,
+              inset,
+              32 + MediaQuery.paddingOf(context).bottom,
+            ),
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
