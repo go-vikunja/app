@@ -6,8 +6,10 @@ import 'package:logging/logging.dart';
 import 'package:vikunja_api/vikunja_api.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_logic/vikunja_logic.dart';
+import 'package:vikunja_mobile/core/auth/failed_without_token.dart';
 import 'package:vikunja_mobile/core/db/app_database.dart';
 import 'package:vikunja_mobile/core/db/daos/tasks_dao.dart';
+import 'package:vikunja_mobile/core/outbox/failure_retry.dart';
 import 'package:vikunja_mobile/core/repositories/local/local_list_preferences.dart';
 import 'package:vikunja_mobile/core/repositories/project_repository.dart';
 import 'package:vikunja_mobile/core/repositories/repository_helpers.dart';
@@ -35,7 +37,8 @@ const _parentArchived = 3016;
 /// changed. Without `trash` a restore is refused as on a server without
 /// the trash. `serverVersion`, null when the app cannot read it, decides
 /// whether a project moved to another parent is marked to be pulled whole
-/// ([moveRemovesLostAccess]).
+/// ([moveRemovesLostAccess]). `sendQueue` sends the account's queued task
+/// changes at once (`OutboxSender.sendQueueNow`).
 final class LocalProjectRepository implements ProjectRepository {
   new(
     this._db,
@@ -43,6 +46,7 @@ final class LocalProjectRepository implements ProjectRepository {
     this._write, {
     required this._readProject,
     required this._readTask,
+    required this._sendQueue,
     this._trash,
     ServerVersion? serverVersion,
   }) : _marksMovedProjects = moveRemovesLostAccess(serverVersion);
@@ -52,6 +56,7 @@ final class LocalProjectRepository implements ProjectRepository {
   final VikunjaWriteClient _write;
   final Future<Project> Function(int) _readProject;
   final Future<Task> Function(int) _readTask;
+  final Future<VikunjaFailure?> Function() _sendQueue;
   final TrashPort? _trash;
   final bool _marksMovedProjects;
 
@@ -188,6 +193,7 @@ final class LocalProjectRepository implements ProjectRepository {
     final stored = await _db.projectsDao.loadProject(projectId);
     if (requested.isArchived case final archived?) {
       await _checkArchiving(stored, projectId, archived: archived);
+      if (archived) await _sendMovesOutOf(projectId);
     }
     final sent = stored != null && stored.position < _lowestPosition
         ? _withPosition(
@@ -294,8 +300,61 @@ final class LocalProjectRepository implements ProjectRepository {
     }
   }
 
+  /// The server deletes or archives a project with the tasks it still has in
+  /// it, also those whose move elsewhere has not reached it.
+  Future<void> _sendMovesOutOf(int projectId) async {
+    final subtree = await _db.projectsDao.subtreeOf(projectId);
+    final queued = await _db.outboxDao.queuedMovesOutside(subtree);
+    if (queued.isEmpty) return;
+    final blockedBy = await _sendQueue();
+    final left = await _db.outboxDao.queuedMovesOutside(subtree);
+    for (final move in left) {
+      if (move.underWay || await _serverMayHaveIn(subtree, move.taskId)) {
+        _refuseWithMoved(move.taskId, projectId, blockedBy);
+      }
+    }
+    // A move held back meanwhile, as in a repeating task's notice, leaves
+    // the task here.
+    final settled = {for (final move in queued) move.taskId}
+        .difference({for (final move in left) move.taskId});
+    for (final taskId in settled) {
+      final id = await _db.tasksDao.resolveId(taskId);
+      if (subtree.contains((await _db.tasksDao.findRow(id))?.projectId)) {
+        _refuseWithMoved(id, projectId, blockedBy);
+      }
+    }
+  }
+
+  Never _refuseWithMoved(int taskId, int projectId, VikunjaFailure? blockedBy) {
+    _log.info(
+      'Project $projectId stays as it is: the server may still have task '
+      '$taskId in it (${blockedBy.runtimeType})',
+    );
+    throw const MovedTasksNotSynced();
+  }
+
+  /// Rethrows a missing connection or an ended session, which stop the
+  /// change of the project as well.
+  Future<bool> _serverMayHaveIn(Set<int> projectIds, int taskId) async {
+    try {
+      return projectIds.contains((await _readTask(taskId)).projectId);
+    } on Forbidden {
+      // Who may delete or archive a project may read every task in it.
+      return false;
+    } on NotFound catch (failure) {
+      return !failure.taskGone && !failure.projectGone;
+    } on VikunjaFailure catch (failure) {
+      if (failedAsSessionEnd(failure) ||
+          (failure is NetworkFailure && !mayHaveReachedServer(failure))) {
+        rethrow;
+      }
+      return true;
+    }
+  }
+
   @override
   Future<void> deleteProject(int projectId) async {
+    await _sendMovesOutOf(projectId);
     final descendants = (await _db.projectsDao.subtreeOf(projectId))
       ..remove(projectId);
     await _write.projects.delete(projectId);

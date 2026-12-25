@@ -4950,6 +4950,10 @@
   },
   "projectChangeForbidden": "You don't have permission to change this project.",
   "projectCreateForbidden": "You don't have permission to add a project there.",
+  "projectMovedTasksNotSynced": "Some moved tasks aren't synced yet, so the server may still have them in this project. Check the Account tab, then try again.",
+  "@projectMovedTasksNotSynced": {
+    "description": "Snackbar after deleting or archiving a project was stopped before anything was sent: tasks the user moved to another project on this device may still be in this one on the server, because the change is waiting or was refused (the Account tab lists it), and would be deleted or archived with it. Also when the server gave no answer where they are; without a connection another text shows."
+  },
   "projectDeleteAdminOnly": "Only project admins can delete a project.",
   "projectViewsAdminOnly": "Only project admins can change views.",
   "projectDeleteDefault": "This is a user's default project. Only its owner can delete it.",

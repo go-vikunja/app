@@ -138,6 +138,7 @@ void main() {
               readProject: reads.projects.read,
               readTask: reads.tasks.read,
               serverVersion: only.info.version,
+              sendQueue: () async => null,
             );
             addTearDown(projects.dispose);
             views = LocalProjectViewRepository(

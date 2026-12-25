@@ -1495,7 +1495,7 @@ final class AccountProjectRepositoryProvider
 }
 
 String _$accountProjectRepositoryHash() =>
-    r'b04f961551c184b0f60e2be3a5bd60106f94818a';
+    r'414eb245430581a5344643a042372bb1c1b73592';
 
 /// One account's repositories over its database. Kept alive by the
 /// active-account providers below, so they go when another account takes

@@ -364,7 +364,7 @@ How the code carries this out: [architecture 5.3](architecture.md#53-outbox) and
 ### What stays online
 Applied at once on success, nothing queued, a message offline:
 - Kanban columns, projects and views ([Projects](#projects) says why).
-- Deleting a project, which drops queued work only for what the server confirms gone; a create that may already have made its task in a surviving project stays, and moved or unverified tasks keep their queued edits and uploads.
+- Deleting a project, which drops queued work only for what the server confirms gone; a create that may already have made its task in a surviving project stays, and moved or unverified tasks keep their queued edits and uploads. Queued moves are sent first, and while one cannot go, its sync problem included, the server is asked where it has the task: the delete is refused if that is the project or a subproject, or if the server gives no answer; archiving does the same (why: the server would delete those tasks with the project, before 2.8 for good, or refuse their moves once it is archived; the device cannot tell where a task is after a move without an answer).
 - Duplicating a task, after draining its queued ops (why: the server copies its own state, and a lost answer could not be told apart).
 - Comments and reactions (why: the server orders the thread and gives a comment its id; the kept draft loses nothing).
 - Following a task or project; unfollowing one that a followed project covers stores an opt-out from Vikunja 2.6.0 on ([Servers](#servers) for older ones).

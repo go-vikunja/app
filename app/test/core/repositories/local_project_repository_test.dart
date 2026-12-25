@@ -30,6 +30,7 @@ void main() {
       readProject: (id) async => server.serverProjects[id]!,
       readTask: (id) async => server.serverTasks[id]!,
       serverVersion: const ServerVersion(2, 9, 1),
+      sendQueue: () async => null,
     );
     addTearDown(repository.dispose);
   });
@@ -204,6 +205,7 @@ void main() {
         readProject: (id) async => server.serverProjects[id]!,
         readTask: (id) async => server.serverTasks[id]!,
         serverVersion: ServerVersion.tryParse('v2.8.0'),
+        sendQueue: () async => null,
       );
       addTearDown(older.dispose);
 

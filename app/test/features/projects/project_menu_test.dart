@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/router/app_router.dart';
+import 'package:vikunja_mobile/core/repositories/project_repository.dart';
 import 'package:vikunja_mobile/features/projects/presentation/manage/duplicate_project_sheet.dart';
 import 'package:vikunja_mobile/features/projects/presentation/manage/new_project_sheet.dart';
 import 'package:vikunja_mobile/features/projects/presentation/manage/project_edit_page.dart';
@@ -529,6 +530,19 @@ void main() {
       expect(find.text(en.projectDeleteAdminOnly), findsOneWidget);
       expect(find.byType(ProjectTasksScreen), findsOneWidget);
       expect(find.widgetWithText(AppBar, 'Home'), findsOneWidget);
+    });
+
+    testWidgets('stopped for moves not synced yet, it says so and the project '
+        'stays', (tester) async {
+      data.projects.failures['deleteProject'] = const MovedTasksNotSynced();
+      await pumpProject(tester, 2);
+
+      await choose(tester, en.projectDelete);
+      await tester.tap(find.text(en.projectDelete).last);
+      await tester.pumpAndSettle();
+
+      expect(find.text(en.projectMovedTasksNotSynced), findsOneWidget);
+      expect(find.byType(ProjectTasksScreen), findsOneWidget);
     });
   });
 

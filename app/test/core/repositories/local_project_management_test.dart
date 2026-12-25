@@ -85,6 +85,7 @@ void main() {
       readTask: readTask,
       trash: trash,
       serverVersion: const ServerVersion(2, 9, 1),
+      sendQueue: () async => null,
     );
     addTearDown(repository.dispose);
     final all = [work, reports, drafts, home];
@@ -424,6 +425,7 @@ void main() {
           readProject: readProject,
           readTask: readTask,
           serverVersion: ServerVersion.tryParse('v2.8.0'),
+          sendQueue: () async => null,
         );
         addTearDown(older.dispose);
         await older.updateProject(2, const ProjectChanges(parentProjectId: 4));
@@ -746,6 +748,7 @@ void main() {
         readProject: readProject,
         readTask: readTask,
         serverVersion: ServerVersion.tryParse('v2.8.0'),
+        sendQueue: () async => null,
       );
       addTearDown(older.dispose);
 
@@ -896,6 +899,7 @@ void main() {
           server,
           readProject: readProject,
           readTask: readTask,
+          sendQueue: () async => null,
         );
 
         await expectLater(

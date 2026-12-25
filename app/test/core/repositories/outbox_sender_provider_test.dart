@@ -346,6 +346,30 @@ void main() {
     });
   });
 
+  test('deleting a project sends the queued move of a task out of it '
+      'first', () async {
+    final (accountId, repository) = await signedIn();
+    await opened.single.projectsDao.upsertAll([
+      sampleProject(id: 7, title: 'Garden'),
+      sampleProject(id: 8, title: 'Home'),
+    ]);
+    final gate = Completer<void>();
+    write.beforeRequest = (request) async {
+      if (request.startsWith('update')) await gate.future;
+    };
+    await repository.updateTask(task.id, const TaskChanges(projectId: 8));
+
+    final deleting = container
+        .read(accountProjectRepositoryProvider(accountId))
+        .deleteProject(7);
+    await pumpEventQueue();
+    expect(write.requests, ['update 1']);
+    gate.complete();
+    await deleting;
+
+    expect(write.requests, ['update 1', 'delete project 7']);
+  });
+
   group('a stored server upgrade', () {
     Future<void> upgrade(String accountId) async {
       await container

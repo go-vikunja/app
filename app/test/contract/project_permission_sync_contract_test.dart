@@ -200,6 +200,7 @@ void main() {
             createWriteClient(dio: memberDio, connection: only),
             readProject: reads.projects.read,
             readTask: reads.tasks.read,
+            sendQueue: () async => null,
           );
           addTearDown(projects.dispose);
           await engine.ensureInitialSync();

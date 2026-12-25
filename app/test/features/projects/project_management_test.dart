@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
+import 'package:vikunja_mobile/core/repositories/project_repository.dart';
 import 'package:vikunja_mobile/core/repositories/project_view_repository.dart';
 import 'package:vikunja_mobile/features/projects/application/project_management.dart';
 import 'package:vikunja_mobile/features/projects/presentation/manage/project_change_failure.dart';
@@ -279,6 +280,15 @@ void main() {
         text(const LastViewNotDeletable(), ProjectChange.view),
         en.projectViewLastOne,
       );
+    });
+
+    test('tasks moved out here that the server still has in it', () {
+      for (final change in [ProjectChange.delete, ProjectChange.archive]) {
+        expect(
+          text(const MovedTasksNotSynced(), change),
+          en.projectMovedTasksNotSynced,
+        );
+      }
     });
 
     test('another refusal with its message, else a fallback', () {
