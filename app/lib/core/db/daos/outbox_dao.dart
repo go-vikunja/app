@@ -1391,6 +1391,9 @@ final class OutboxDao extends DatabaseAccessor<AppDatabase>
         withoutRelatedTasks(decodeTaskChanges(payload), {otherTaskId}),
       );
     }
+    // Found before the body goes out, so the Done of this op is still here:
+    // an Undo must be able to take it back.
+    final neverSent = failure is DescriptionConflict;
     final newer = await _newerUnsent(op);
     if (op.kind == OutboxOperationKind.createTask.name) {
       if (await hasQueuedDelete(op.taskId)) {
@@ -1413,8 +1416,11 @@ final class OutboxDao extends DatabaseAccessor<AppDatabase>
     }
     if (newer == null ||
         (newer.kind == OutboxOperationKind.updateTask.name &&
-            (op.sentAt != null || newer.sentAt != null))) {
-      await _write(id, failedWith(failure, payload: payload));
+            (op.sentAt != null && !neverSent || newer.sentAt != null))) {
+      await _write(
+        id,
+        failedWith(failure, payload: payload, forgetSentAt: neverSent),
+      );
       await _refreshPendingChanges(op.taskId);
       return;
     }
