@@ -661,6 +661,42 @@ void main() {
       expect(_items(rebased).where((item) => item.checked), hasLength(100));
     });
   });
+
+  group('checklistTicksOf and withoutChecklistTicks', () {
+    test('clear every tick as the server does, and put them back', () {
+      final nested = _taskList([_tipTapItem('nested', checked: true)]);
+      final items = [
+        _tipTapItem('one', checked: true, id: 'a1', nested: nested),
+        _tipTapItem('two', id: 'b2'),
+        _tipTapItem('three', checked: true),
+      ];
+      final html = '<p>Before</p>${_taskList(items)}';
+      final cleared = withoutChecklistTicks(html);
+
+      expect(checklistStatistics(cleared).checked, 0);
+      expect(cleared, isNot(contains('checked="checked"')));
+      expect(checklistTicksOf(cleared), isEmpty);
+      expect(checklistTicksOf(html), hasLength(3));
+      expect(rebaseChecklistToggles(cleared, checklistTicksOf(html)), html);
+    });
+
+    test('leave a description without a checklist alone', () {
+      const html = '<p>data-checked and <input type="text" checked></p>';
+
+      expect(withoutChecklistTicks(html), html);
+      expect(checklistTicksOf(html), isEmpty);
+    });
+
+    test('drop the checked attribute in each form', () {
+      for (final attribute in const ['checked', 'checked=""', "checked='x'"]) {
+        expect(
+          withoutChecklistTicks('<input type="checkbox" $attribute disabled>'),
+          '<input type="checkbox" disabled>',
+          reason: attribute,
+        );
+      }
+    });
+  });
 }
 
 /// How `rebaseChecklistToggles` worked before it read the HTML only once:

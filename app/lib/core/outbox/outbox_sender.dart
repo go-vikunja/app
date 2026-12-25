@@ -1400,6 +1400,11 @@ final class OutboxSender {
     bool mayHaveLanded = false,
   }) async {
     var rest = withoutDoneAndSchedule(changes);
+    // The next occurrence starts with an unticked checklist (from 2.4 on).
+    if (changes.description case final sent?
+        when withoutChecklistTicks(sent) == fresh.description) {
+      rest = withoutDescription(rest);
+    }
     var unmatched = unmatchedSchedule(changes, fresh);
     var heldBase = const TaskChanges();
     if (mayHaveLanded) {
