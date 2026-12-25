@@ -152,7 +152,15 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Undo reopens the task in place', (tester) async {
+  testWidgets('Undo reopens the task in place, and its card where it '
+      'was', (tester) async {
+    const places = (
+      stored: TaskChanges(
+        kanban: {80: BucketPlacement(bucketId: 2, position: 5)},
+      ),
+      queued: TaskChanges(),
+    );
+    data.tasks.places[3] = places;
     await pumpOverview(tester);
     await tester.tap(markDone('Write report'));
     await tester.pumpAndSettle();
@@ -161,6 +169,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(data.tasks.writes, ['setDone 3 true', 'undoDone 3']);
+    expect(data.tasks.restoredPlaces, [(3, places)]);
     expect(data.tasks.find(3)?.done, isFalse);
     expect(find.text('Write report'), findsOneWidget);
     expect(decorationOf(tester, 'Write report'), isNull);

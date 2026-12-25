@@ -415,7 +415,7 @@ How the code carries this out: [architecture 3](architecture.md#3-inside-the-app
 - **Dates and reminders set on the device are stored in whole seconds,** as the server keeps them (why: a finer instant reads as moved once the server's copy syncs, and its reminder is withdrawn or ignored).
 - **Date rules follow the web:** a day without a time takes `default_due_time` from the web's `frontend_settings`, else the next of 9, 12, 15, 18 and 21 o'clock, and the default relation kind comes from there too; a date shortcut on a day other than today takes `default_due_time` or 9:00, as on the web; a default time today that has passed becomes 23:59 ([QA-8](#quick-add)), and Today is no shortcut from 21:00; repeats over the server's 10 years are refused.
 - **Undo after Done** in the detail passes to the screen below or beside it when the detail goes: a sheet closes, or the pane closes or shows another task (why: in a list of open tasks the row has already left). Beside the pane it waits for what the list shows there (why: that may be newer).
-- **Reopening a task whose Undo is still up is that Undo,** in a list and in the detail (why: a bare not-done after a Done already sent leaves a repeating task on its next occurrence). An Undo puts back what the server changed with a repeating task's Done, the dates and reminders it moved and the checklist ticks it cleared, but nothing while the Done has not left the device and nothing a queued edit made since (why: what the user set last stands). The ticks go as taps (why: a description changed on the web meanwhile keeps its text).
+- **Reopening a task whose Undo is still up is that Undo,** in a list and in the detail (why: a bare not-done after a Done already sent leaves a repeating task on its next occurrence). An Undo puts back what the server changed with the Done, the column its card was in and, for a repeating task, the dates and reminders it moved and the checklist ticks it cleared, but nothing a queued edit made since (why: what the user set last stands). While the Done has not left the device it changed nothing there, and the Undo only queues a card move again that had given way to it. The ticks go as taps (why: a description changed on the web meanwhile keeps its text).
 - **Leaving the New task sheet with a title or description typed asks "Discard the new task?"** on every way out, also before a notification, widget, link or share opens something in the active account; Keep editing keeps the sheet and its text and drops that opening (why: an opening from outside comes unasked, and what was typed would be gone without a word).
 
 ### Swipes and selection
@@ -424,7 +424,7 @@ How the code carries this out: [architecture 3](architecture.md#3-inside-the-app
 - **No delete by swipe** (why: a swipe is easy to make by mistake).
 - In a list sorted by hand, a long press held still selects and one followed by a drag moves the row.
 - **On Android, Back ends a selection first,** also on the first tab (why: with predictive back, Android closed the app there). On iOS the edge swipe goes back and ends the selection (why: holding Back would turn the swipe off).
-- **Each action writes one queued change per task,** with Undo, never through the server's bulk endpoints (why: one refused task fails them all).
+- **Each action writes one queued change per task,** with Undo, never through the server's bulk endpoints (why: one refused task fails them all). The Undo of a move also puts each task back into its columns and its places in the lists of its project and those above it (server fact: a change of project drops them all).
 - **Reschedule** on the Overdue heading gives every overdue task the user may change a new due date, as the selection's Due date does.
 
 ### The trash (Vikunja 2.8.0)
@@ -441,6 +441,7 @@ Limits:
 - *App:* Upcoming uses the phone's zone, which can differ from the account's timezone setting.
 - *App:* Search does not write out the symbols and letter forms that unaccent does, such as “ ” as ", – as - or fullwidth letters as plain ones, so the web on a server with it can find a task by them that the device does not.
 - *App:* A trash list shows at most 200 pages (10,000 items at the server's default page size), the most recently deleted, and says so below its last row; older items show only once newer ones have left the trash.
+- *App:* An Undo knows a task's columns and list places only from what the board or list last downloaded here, and never those in a saved filter's list; without them the task stays where the server put it, and so it does when the server refuses the old place, as the column is gone or full (why: a sync problem over a place the user did not choose now helps nobody), and when the answer to the Done of a task that does not repeat, or to the move, was lost.
 - *App:* What is typed in the New task sheet or on the edit page is lost when Android ends the app in the background; only descriptions and comments keep drafts ([The editor](#the-editor), [Comments](#comments)).
 - *Not built:* The server's full-text search; searching comments and attachments; selecting on a board, in the timeline or in search.
 

@@ -99,6 +99,7 @@ final class TaskChanges {
     this.relations,
     this.kanban,
     this.positions,
+    this.restoredViews,
     this.coverImageAttachmentId,
     this.doneBase,
   });
@@ -158,6 +159,11 @@ final class TaskChanges {
   /// List positions by project view id, sent through the task's position
   /// endpoint after [kanban]; the server bumps no `updated` for them.
   final Map<int, double>? positions;
+
+  /// Never sent itself: the views on which [kanban] or [positions] only put
+  /// the task back for an Undo, so a place the server refuses is left out
+  /// instead of failing the update.
+  final Set<int>? restoredViews;
 
   /// Any attachment of the task, or 0 to clear the cover. The server keeps
   /// the id of a deleted cover and then refuses every update that does not
@@ -252,10 +258,23 @@ final class TaskChanges {
       (final earlier, null) => earlier,
       (null, final later) => later,
     },
+    restoredViews: _restoredUnder(later),
     coverImageAttachmentId:
         later.coverImageAttachmentId ?? coverImageAttachmentId,
     doneBase: doneBase ?? later.doneBase,
   );
+
+  Set<int>? _restoredUnder(TaskChanges later) {
+    final views = {
+      ...?restoredViews?.where(
+        (view) =>
+            !(later.kanban?.containsKey(view) ?? false) &&
+            !(later.positions?.containsKey(view) ?? false),
+      ),
+      ...?later.restoredViews,
+    };
+    return views.isEmpty ? null : views;
+  }
 
   /// What of these placements [merge] keeps under [later]'s; null for none.
   Map<int, BucketPlacement>? _placementsKeptBy(
@@ -301,6 +320,7 @@ final class TaskChanges {
       other.relations == relations &&
       _sameMaps(other.kanban, kanban) &&
       _sameMaps(other.positions, positions) &&
+      _sameSets(other.restoredViews, restoredViews) &&
       other.coverImageAttachmentId == coverImageAttachmentId &&
       other.doneBase == doneBase;
 
@@ -312,6 +332,10 @@ final class TaskChanges {
     }
     return true;
   }
+
+  static bool _sameSets(Set<int>? a, Set<int>? b) => a == null || b == null
+      ? a == b
+      : a.length == b.length && a.containsAll(b);
 
   static bool _sameMaps<V>(Map<int, V>? a, Map<int, V>? b) {
     if (a == null || b == null) return a == b;
@@ -353,7 +377,10 @@ final class TaskChanges {
     relations,
     _hashMap(kanban),
     _hashMap(positions),
-    Object.hash(coverImageAttachmentId, doneBase),
+    Object.hash(coverImageAttachmentId, doneBase, switch (restoredViews) {
+      final views? => Object.hashAllUnordered(views),
+      null => null,
+    }),
   );
 
   /// Names the fields set, without user text such as the title.
@@ -383,6 +410,7 @@ final class TaskChanges {
       if (relations != null) 'relations',
       if (kanban != null) 'kanban: $kanban',
       if (positions != null) 'positions: $positions',
+      if (restoredViews != null) 'restoredViews: $restoredViews',
       if (coverImageAttachmentId != null)
         'coverImageAttachmentId: $coverImageAttachmentId',
       if (doneBase != null) 'doneBase',

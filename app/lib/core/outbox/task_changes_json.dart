@@ -8,7 +8,8 @@ import 'package:vikunja_domain/vikunja_domain.dart';
 /// relation deltas as `{"added": [{"kind", "other"}], "removed": [...]}`,
 /// kanban placements as `{"<view id>": {"bucket_id", "position"}}`
 /// (`position` absent to keep the server's), list positions as
-/// `{"<view id>": <position>}`, the description's base and checkbox
+/// `{"<view id>": <position>}`, the views an Undo puts back as
+/// `restored_views`, the description's base and checkbox
 /// taps as `description_base` and `checklist_toggles`
 /// (`[{"item_id", "checked"}]` or `[{"ordinal", "text", "checked"}]`),
 /// and a repeating task's done base as
@@ -50,6 +51,8 @@ Map<String, Object?> taskChangesToJson(TaskChanges changes) => {
   if (changes.kanban case final kanban?) 'kanban': _kanbanJson(kanban),
   if (changes.positions case final positions?)
     'positions': _positionsJson(positions),
+  if (changes.restoredViews case final views?)
+    'restored_views': views.toList()..sort(),
   'cover_image_attachment_id': ?changes.coverImageAttachmentId,
   if (changes.doneBase case final base?) 'done_base': _doneBaseJson(base),
 };
@@ -86,6 +89,10 @@ TaskChanges taskChangesFromJson(Map<String, Object?> json) => TaskChanges(
   relations: _relationChange(json['relations']),
   kanban: _kanban(json['kanban']),
   positions: _positions(json['positions']),
+  restoredViews: switch (json['restored_views']) {
+    final List<Object?> views => views.whereType<int>().toSet(),
+    _ => null,
+  },
   coverImageAttachmentId: json['cover_image_attachment_id'] as int?,
   doneBase: _doneBase(json['done_base']),
 );

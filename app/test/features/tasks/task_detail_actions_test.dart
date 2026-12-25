@@ -181,6 +181,13 @@ void main() {
         repeatAfter: const Duration(days: 1),
       ),
     ];
+    const places = (
+      stored: TaskChanges(
+        kanban: {80: BucketPlacement(bucketId: 2, position: 5)},
+      ),
+      queued: TaskChanges(),
+    );
+    data.tasks.places[3] = places;
     await openDetail(tester, 'Water the plants');
     Finder markDone() =>
         inSheet(find.widgetWithText(FilledButton, en.taskDetailMarkDone));
@@ -193,6 +200,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(data.tasks.writes, ['setDone 3 true', 'undoDone 3']);
+    expect(data.tasks.restoredPlaces, [(3, places)]);
     final reopened = data.tasks.find(3)!;
     expect(reopened.done, isFalse);
     expect(reopened.dueDate, due);

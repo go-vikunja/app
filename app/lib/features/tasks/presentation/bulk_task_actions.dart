@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
+import 'package:vikunja_mobile/core/repositories/task_lists.dart';
 import 'package:vikunja_mobile/core/repositories/task_repository.dart';
 import 'package:vikunja_mobile/core/repositories/trash_repository_providers.dart';
 import 'package:vikunja_mobile/core/text/project_titles.dart';
@@ -57,11 +58,17 @@ Future<bool> markTasksDone(
   final messenger = ScaffoldMessenger.maybeOf(context);
   final persist = MediaQuery.accessibleNavigationOf(context);
   unawaited(HapticFeedback.selectionClick());
+  final placesBefore = <int, TaskPlaces?>{};
   final (:written, :failed) = await _writeEach(
     messenger,
     l10n,
     changed,
-    (task) => repository.setDone(task.id, done: done),
+    (task) async =>
+        (placesBefore[task.id] = await repository.setDone(
+          task.id,
+          done: done,
+        )) !=
+        null,
     action: 'Marking tasks done',
   );
   if (written.isEmpty) return false;
@@ -78,7 +85,10 @@ Future<bool> markTasksDone(
       for (final task in written) {
         // A repeating task gets the dates back that its done moved on.
         await (done
-            ? repository.undoDone(task)
+            ? repository.undoDone(
+                task,
+                places: placesBefore[task.id] ?? unknownPlaces,
+              )
             : repository.setDone(task.id, done: true));
       }
     },
@@ -312,11 +322,17 @@ Future<bool> moveTasks(
   final messenger = ScaffoldMessenger.maybeOf(context);
   final persist = MediaQuery.accessibleNavigationOf(context);
   unawaited(HapticFeedback.selectionClick());
+  final placesBefore = <int, TaskPlaces?>{};
   final (:written, :failed) = await _writeEach(
     messenger,
     l10n,
     changed,
-    (task) => repository.updateTask(task.id, TaskChanges(projectId: picked.id)),
+    (task) async =>
+        (placesBefore[task.id] = await repository.moveTask(
+          task.id,
+          projectId: picked.id,
+        )) !=
+        null,
     action: 'Moving several tasks',
   );
   if (written.isEmpty) return false;
@@ -329,9 +345,9 @@ Future<bool> moveTasks(
         : l10n.tasksMovedTo(written.length, picked.displayTitle(l10n)),
     undo: () async {
       for (final task in written) {
-        await repository.updateTask(
-          task.id,
-          TaskChanges(projectId: task.projectId),
+        await repository.undoMove(
+          task,
+          places: placesBefore[task.id] ?? unknownPlaces,
         );
       }
     },

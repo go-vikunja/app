@@ -184,13 +184,24 @@ abstract interface class TaskRepository {
   });
 
   /// A repeating task shows done until the server answers with its next
-  /// occurrence. False, with nothing changed, as for [updateTask].
-  Future<bool> setDone(int taskId, {required bool done});
+  /// occurrence. Answers where the task was before, for [undoDone]; null,
+  /// with nothing changed, when [updateTask] answers false.
+  Future<TaskPlaces?> setDone(int taskId, {required bool done});
 
   /// Takes back a done of [previous], which may already have been answered:
   /// a repeating task gets back the dates, reminders and checklist ticks it
-  /// had before the server moved it on.
-  Future<void> undoDone(Task previous);
+  /// had before the server moved it on, and its card the columns in [places],
+  /// as [setDone] answered them.
+  Future<void> undoDone(Task previous, {required TaskPlaces places});
+
+  /// Moves the task to another project. Answers where it was before, for
+  /// [undoMove]; null like [setDone].
+  Future<TaskPlaces?> moveTask(int taskId, {required int projectId});
+
+  /// Takes back a move of [previous] out of its project, which may already
+  /// have been answered: the task gets back its [places] there, as
+  /// [moveTask] answered them.
+  Future<void> undoMove(Task previous, {required TaskPlaces places});
 
   Future<void> setFavorite(int taskId, {required bool favorite});
 

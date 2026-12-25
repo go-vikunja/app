@@ -298,6 +298,71 @@ final class KanbanDao extends DatabaseAccessor<AppDatabase>
     }
   });
 
+  /// The server answered an update that set [done] with [task], and moves
+  /// its card with it: to the done column, a repeating task's to the default
+  /// one, and out of the done column when reopened. The downloaded boards
+  /// that have the card follow.
+  Future<void> followDone(Task task, {required bool done}) async {
+    final moved = <int, BucketPlacement>{};
+    for (final (view, card) in await _cardsOf(task.id)) {
+      if (view.projectId != task.projectId) continue;
+      final from = card.bucketId!;
+      final to = switch ((done, task.done)) {
+        (true, true) when from != view.doneBucketId => view.doneBucketId,
+        (true, false) when view.defaultBucketId == 0 => from,
+        (true, false) => view.defaultBucketId,
+        (false, _) when view.doneBucketId != 0 && from == view.doneBucketId =>
+          view.defaultBucketId != 0
+              ? view.defaultBucketId
+              : (await buckets(view.id)).firstOrNull?.id ?? 0,
+        _ => 0,
+      };
+      if (to == 0) continue;
+      moved[view.id] = BucketPlacement(
+        bucketId: to,
+        position: task.index * calculateItemPosition(null, null),
+      );
+    }
+    await applySentPlacements(task.id, moved);
+  }
+
+  /// The server took the task's cards off every board with its project
+  /// change: back in the project, it starts in the default column. Only
+  /// [onView] is for a board downloaded just before that.
+  Future<void> forgetCardsOf(int taskId, {int? onView}) =>
+      transaction(() async {
+        for (final (view, card) in await _cardsOf(taskId)) {
+          if (onView != null && view.id != onView) continue;
+          await delete(listSnapshotTasks).delete(card);
+          if (await _bucket(view.id, card.bucketId!) case final bucket?) {
+            await _setCount(bucket, max(bucket.taskCount - 1, 0));
+          }
+        }
+      });
+
+  /// The task's cards on the downloaded boards whose columns the server does
+  /// not work out from a filter.
+  Future<List<(ProjectView, ListSnapshotTaskRow)>> _cardsOf(int taskId) async {
+    final cards =
+        await (select(listSnapshotTasks)..where(
+              (t) =>
+                  t.taskId.equals(taskId) &
+                  t.listKey.like('view:%') &
+                  t.bucketId.isNotNull(),
+            ))
+            .get();
+    return [
+      for (final card in cards)
+        if (await attachedDatabase.projectsDao.loadView(
+              int.parse(card.listKey.substring('view:'.length)),
+            )
+            case final view?
+            when view.kind == ProjectViewKind.kanban &&
+                view.bucketConfigurationMode == BucketConfigurationMode.manual)
+          (view, card),
+    ];
+  }
+
   /// Before [views] are stored over the stored ones: drops the downloads of
   /// those that turn into a board or stop being one, as the board and the
   /// list snapshot share the key `view:<id>` and the new kind then counts

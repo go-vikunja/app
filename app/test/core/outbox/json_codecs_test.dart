@@ -299,6 +299,26 @@ void main() {
     });
   });
 
+  test('the views an Undo puts back round-trip, absent for none', () {
+    const changes = TaskChanges(
+      kanban: {80: BucketPlacement(bucketId: 2, position: 5)},
+      positions: {82: 3},
+      restoredViews: {82, 80},
+    );
+
+    final json = encodeTaskChanges(changes);
+
+    expect((jsonDecode(json) as Map<String, Object?>)['restored_views'], [
+      80,
+      82,
+    ]);
+    expect(decodeTaskChanges(json), changes);
+    expect(
+      encodeTaskChanges(const TaskChanges(positions: {82: 3})),
+      isNot(contains('restored_views')),
+    );
+  });
+
   group('done base', () {
     test('round-trips with dates and nulls, instants in UTC', () {
       final changes = TaskChanges(

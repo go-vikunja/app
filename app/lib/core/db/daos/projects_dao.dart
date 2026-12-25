@@ -119,6 +119,20 @@ final class ProjectsDao extends DatabaseAccessor<AppDatabase>
       project.id,
   };
 
+  /// The ids of the stored projects [projectId] is below.
+  Future<Set<int>> projectsAbove(int projectId) async {
+    final parents = {
+      for (final project in await loadTree())
+        project.id: project.parentProjectId,
+    };
+    final above = <int>{};
+    var id = parents[projectId] ?? 0;
+    while (id != 0 && above.add(id)) {
+      id = parents[id] ?? 0;
+    }
+    return above;
+  }
+
   /// [listedSubprojectIds] among the stored projects.
   Future<Set<int>> listedSubprojectsOf(int projectId) async =>
       listedSubprojectIds(await loadTree(), projectId);

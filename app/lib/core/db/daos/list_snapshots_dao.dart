@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/core/db/app_database.dart';
 import 'package:vikunja_mobile/core/db/sent_view_moves.dart';
 import 'package:vikunja_mobile/core/db/tables/lists.dart';
@@ -62,6 +63,51 @@ final class ListSnapshotsDao extends DatabaseAccessor<AppDatabase>
   Stream<ListSnapshot> watch(String listKey) =>
       watchTables({listSnapshots, listSnapshotTasks}, () => load(listKey));
 
+  /// Where the last downloads have the task, as the changes of an Undo that
+  /// puts it back: its columns on the manual boards of its project, and its
+  /// positions in the lists of the project and of those above it, which can
+  /// include its tasks.
+  Future<TaskChanges> placesOf(int taskId, {required int projectId}) async {
+    final rows = await (select(
+      listSnapshotTasks,
+    )..where((t) => t.taskId.equals(taskId) & t.listKey.like('view:%'))).get();
+    final columns = <int, BucketPlacement>{};
+    final positions = <int, double>{};
+    Set<int>? above;
+    for (final row in rows) {
+      final view = await attachedDatabase.projectsDao.loadView(
+        int.parse(row.listKey.substring('view:'.length)),
+      );
+      if (view == null) continue;
+      // 0 is the server's "none yet".
+      final position = row.position == 0 ? null : row.position;
+      if (view.kind == ProjectViewKind.kanban) {
+        if (row.bucketId case final bucketId?
+            when view.projectId == projectId &&
+                view.bucketConfigurationMode ==
+                    BucketConfigurationMode.manual) {
+          columns[view.id] = BucketPlacement(
+            bucketId: bucketId,
+            position: position,
+          );
+        }
+      } else if (position != null &&
+          (view.projectId == projectId ||
+              (above ??= await attachedDatabase.projectsDao.projectsAbove(
+                projectId,
+              )).contains(view.projectId))) {
+        positions[view.id] = position;
+      }
+    }
+    return TaskChanges(
+      kanban: columns.isEmpty ? null : columns,
+      positions: positions.isEmpty ? null : positions,
+      restoredViews: columns.isEmpty && positions.isEmpty
+          ? null
+          : {...columns.keys, ...positions.keys},
+    );
+  }
+
   /// The server accepted these list positions of the task, by view id:
   /// each downloaded view takes its position until the next download,
   /// which brings the server's (it may have spread equal positions apart).
@@ -92,10 +138,10 @@ final class ListSnapshotsDao extends DatabaseAccessor<AppDatabase>
 
   /// The server dropped the task's positions with its project change, and
   /// puts it on top of every list that still has it: without a downloaded
-  /// position it sorts there here too. Boards keep the card's place, and so
-  /// does a view whose filter the device cannot evaluate, which lists only
-  /// what its download has. A download that read the view before leaves the
-  /// position out ([SentViewMoves]).
+  /// position it sorts there here too. A view whose filter the device cannot
+  /// evaluate keeps the place, as it lists only what its download has. A
+  /// download that read the view before leaves the position out
+  /// ([SentViewMoves]). The boards follow in `KanbanDao.forgetCardsOf`.
   Future<void> forgetPositionsOf(int taskId) => transaction(() async {
     final inLists =
         await (select(listSnapshotTasks)..where(

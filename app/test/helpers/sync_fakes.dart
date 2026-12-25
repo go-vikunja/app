@@ -1355,6 +1355,12 @@ final class FakeTaskRepository implements TaskRepository, PendingTaskIdsSource {
   final List<String> writes = [];
   Future<void> Function()? beforeWrite;
 
+  /// Where [setDone] and [moveTask] say a task was, by id.
+  final Map<int, TaskPlaces> places = {};
+
+  /// What `undoDone` and `undoMove` were given, in order.
+  final List<(int, TaskPlaces)> restoredPlaces = [];
+
   /// What `createTask` and `updateTask` were given, in order.
   final List<NewTask> creates = [];
   final List<(int, TaskChanges)> updates = [];
@@ -1579,36 +1585,52 @@ final class FakeTaskRepository implements TaskRepository, PendingTaskIdsSource {
   /// task is not in [all] once written ([beforeWrite] has run); [writes]
   /// records the call all the same.
   @override
-  Future<bool> setDone(int taskId, {required bool done}) async {
+  Future<TaskPlaces?> setDone(int taskId, {required bool done}) async {
     await _write(
       'setDone $taskId $done',
       (task) => task.id == (remaps[taskId] ?? taskId)
           ? copyTask(task, done: done, doneAt: done ? _doneAt : null)
           : task,
     );
-    return find(taskId) != null;
+    return find(taskId) == null ? null : places[taskId] ?? unknownPlaces;
   }
 
   /// The previous dates come back, like the real repository restores them,
   /// and a repeating task's reminders and description with them; a remapped
   /// temporary id is followed like in [setDone].
   @override
-  Future<void> undoDone(Task previous) => _write(
-    'undoDone ${previous.id}',
-    (task) => task.id == (remaps[previous.id] ?? previous.id)
-        ? task.copyWith(
-            done: false,
-            doneAt: null,
-            dueDate: previous.dueDate ?? task.dueDate,
-            startDate: previous.startDate ?? task.startDate,
-            endDate: previous.endDate ?? task.endDate,
-            reminders: previous.repeats && previous.reminders.isNotEmpty
-                ? previous.reminders
-                : null,
-            description: previous.repeats ? previous.description : null,
-          )
-        : task,
-  );
+  Future<void> undoDone(Task previous, {required TaskPlaces places}) {
+    restoredPlaces.add((previous.id, places));
+    return _write(
+      'undoDone ${previous.id}',
+      (task) => task.id == (remaps[previous.id] ?? previous.id)
+          ? task.copyWith(
+              done: false,
+              doneAt: null,
+              dueDate: previous.dueDate ?? task.dueDate,
+              startDate: previous.startDate ?? task.startDate,
+              endDate: previous.endDate ?? task.endDate,
+              reminders: previous.repeats && previous.reminders.isNotEmpty
+                  ? previous.reminders
+                  : null,
+              description: previous.repeats ? previous.description : null,
+            )
+          : task,
+    );
+  }
+
+  /// Recorded like the [updateTask] it is.
+  @override
+  Future<TaskPlaces?> moveTask(int taskId, {required int projectId}) async =>
+      await updateTask(taskId, TaskChanges(projectId: projectId))
+      ? places[taskId] ?? unknownPlaces
+      : null;
+
+  @override
+  Future<void> undoMove(Task previous, {required TaskPlaces places}) async {
+    restoredPlaces.add((previous.id, places));
+    await updateTask(previous.id, TaskChanges(projectId: previous.projectId));
+  }
 
   @override
   Future<void> setFavorite(int taskId, {required bool favorite}) => _write(

@@ -556,15 +556,26 @@ final class LocalTaskRepository
   static final Uri _anyApiRoot = Uri.parse('https://task-items.invalid');
 
   @override
-  Future<bool> setDone(int taskId, {required bool done}) =>
-      _queue(taskId, TaskChanges(done: done));
+  Future<TaskPlaces?> setDone(int taskId, {required bool done}) =>
+      _queueMoving(taskId, TaskChanges(done: done));
 
   /// On an open task the server does not move on again, so what it changed
   /// goes back with `done: false` whether the done is in flight or answered;
   /// see `OutboxDao.queueUndoDone`.
   @override
-  Future<void> undoDone(Task previous) async {
-    if (await _db.outboxDao.queueUndoDone(previous, now: _now())) {
+  Future<void> undoDone(Task previous, {required TaskPlaces places}) async {
+    if (await _db.outboxDao.queueUndoDone(previous, places, now: _now())) {
+      _drainQuietly();
+    }
+  }
+
+  @override
+  Future<TaskPlaces?> moveTask(int taskId, {required int projectId}) =>
+      _queueMoving(taskId, TaskChanges(projectId: projectId));
+
+  @override
+  Future<void> undoMove(Task previous, {required TaskPlaces places}) async {
+    if (await _db.outboxDao.queueUndoMove(previous, places, now: _now())) {
       _drainQuietly();
     }
   }
@@ -865,6 +876,16 @@ final class LocalTaskRepository
     );
     if (queued) _drainQuietly();
     return queued;
+  }
+
+  Future<TaskPlaces?> _queueMoving(int taskId, TaskChanges changes) async {
+    final places = await _db.outboxDao.queueMoving(
+      taskId,
+      changes,
+      now: _now(),
+    );
+    if (places != null) _drainQuietly();
+    return places;
   }
 
   VikunjaReadClient _readClient(String purpose) =>

@@ -135,7 +135,7 @@ void main() {
   });
 
   test('a task sent to a subproject leaves its place on the downloaded '
-      'lists, as on the server, but not on a board nor in a view that shows '
+      'lists and boards, as on the server, but not in a view that shows '
       'only its download', () async {
     await db.projectsDao.upsertAll([
       sampleProject(
@@ -152,8 +152,10 @@ void main() {
     await db.listSnapshotsDao.replace('view:71', {1: 5, 2: 6}, loadedAt: now);
     await db.kanbanDao.replaceBoard(
       80,
-      buckets: const [Bucket(id: 5, viewId: 80, title: 'To-Do', position: 1)],
-      slots: {2: (bucketId: 5, position: 1)},
+      buckets: const [
+        Bucket(id: 5, viewId: 80, title: 'To-Do', position: 1, count: 2),
+      ],
+      slots: {1: (bucketId: 5, position: 2), 2: (bucketId: 5, position: 1)},
       loadedPages: const {},
       loadedAt: now,
     );
@@ -165,7 +167,8 @@ void main() {
     expect((await db.tasksDao.find(2))!.projectId, 8);
     expect((await db.listSnapshotsDao.load('view:70')).taskIds, [1]);
     expect((await db.listSnapshotsDao.load('view:71')).taskIds, [1, 2]);
-    expect((await db.kanbanDao.load(80)).slots.keys, [2]);
+    expect((await db.kanbanDao.load(80)).slots.keys, [1]);
+    expect((await db.kanbanDao.buckets(80)).single.count, 1);
   });
 
   test('a move to another project taken back before it was sent keeps the '

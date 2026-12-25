@@ -606,6 +606,51 @@ void main() {
     });
   });
 
+  group('TaskChanges.restoredViews', () {
+    const undo = TaskChanges(
+      done: false,
+      kanban: {80: BucketPlacement(bucketId: 2)},
+      positions: {82: 3},
+      restoredViews: {80, 82},
+    );
+
+    test("a later move on such a view is the user's own", () {
+      expect(
+        undo
+            .merge(
+              const TaskChanges(kanban: {80: BucketPlacement(bucketId: 4)}),
+            )
+            .restoredViews,
+        const {82},
+      );
+      expect(
+        undo.merge(const TaskChanges(positions: {82: 9})).restoredViews,
+        const {80},
+      );
+      expect(undo.merge(const TaskChanges(title: 't')).restoredViews, const {
+        80,
+        82,
+      });
+    });
+
+    test('an Undo merged onto a move marks the view', () {
+      expect(
+        const TaskChanges(kanban: {80: BucketPlacement(bucketId: 4)})
+            .merge(undo)
+            .restoredViews,
+        const {80, 82},
+      );
+    });
+
+    test('takes part in equality, the hash and toString, not in isEmpty', () {
+      const marked = TaskChanges(restoredViews: {80});
+      expect(marked.isEmpty, isTrue);
+      expect(marked, isNot(const TaskChanges()));
+      expect(marked.hashCode, const TaskChanges(restoredViews: {80}).hashCode);
+      expect('$marked', 'TaskChanges(restoredViews: {80})');
+    });
+  });
+
   group('TaskChanges.doneBase', () {
     final base = DoneBase(dueDate: monday, doneAt: friday);
     final later = DoneBase(dueDate: friday);

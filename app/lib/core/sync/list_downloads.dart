@@ -243,15 +243,17 @@ Future<void> downloadBoard({
   }
   final written = await db.transaction(() async {
     if (!await _stillOfKind(db, viewId, board: true)) return false;
-    final moved = SentViewMoves.of(db).since(viewId, mark);
-    if (moved.isNotEmpty) {
-      final bucketIds = {for (final column in columns) column.bucket.id};
-      final stored = (await db.kanbanDao.load(viewId)).slots;
-      for (final taskId in moved) {
-        if (stored[taskId] case final slot?
-            when bucketIds.contains(slot.bucketId)) {
-          slots[taskId] = slot;
-        }
+    final moves = SentViewMoves.of(db);
+    final moved = moves.since(viewId, mark);
+    final changedProject = moves.projectChangesSince(mark);
+    final stored = moved.isEmpty && changedProject.isEmpty
+        ? const <int, BoardSlot>{}
+        : (await db.kanbanDao.load(viewId)).slots;
+    // A card the download did not list may be on a page not read, and counted.
+    for (final taskId in moved) {
+      if (stored[taskId] case final slot?
+          when columns.any((column) => column.bucket.id == slot.bucketId)) {
+        slots.putIfAbsent(taskId, () => slot);
       }
     }
     await db.kanbanDao.replaceBoard(
@@ -261,6 +263,18 @@ Future<void> downloadBoard({
       loadedPages: loadedPages,
       loadedAt: startedAt,
     );
+    for (final taskId in changedProject) {
+      if ((await db.tasksDao.find(taskId))?.projectId != projectId) {
+        await db.kanbanDao.forgetCardsOf(taskId, onView: viewId);
+      }
+    }
+    for (final taskId in moved) {
+      if (stored[taskId] case (:final bucketId, :final position)) {
+        await db.kanbanDao.applySentPlacements(taskId, {
+          viewId: BucketPlacement(bucketId: bucketId, position: position),
+        });
+      }
+    }
     return true;
   });
   if (!written) return;

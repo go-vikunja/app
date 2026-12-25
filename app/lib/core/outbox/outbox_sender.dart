@@ -1300,7 +1300,7 @@ final class OutboxSender {
     OutboxRow op,
     TaskChanges changes,
   ) async {
-    if (changes.done != true) return (changes, await _update(op, changes));
+    if (changes.done != true) return await _update(op, changes);
     final base = changes.doneBase;
     Task? fresh;
     if (op.sentAt == null) {
@@ -1349,7 +1349,7 @@ final class OutboxSender {
         sentAt: op.lastAttemptAt ?? _now(),
       );
     }
-    return (changes, await _update(op, changes));
+    return await _update(op, changes);
   }
 
   /// The dates, reminders and repeat of [changes], then the rest with the
@@ -1365,7 +1365,7 @@ final class OutboxSender {
     if (before != null && changes.doneBase == null) {
       await _db.outboxDao.noteOccurrence(op, before);
     }
-    final scheduled = await _update(op, scheduleOf(changes));
+    final (_, scheduled) = await _updateDespiteCover(op, scheduleOf(changes));
     if (before != null && _doneLanded(scheduled, before)) {
       return await _updateWithoutDone(
         op,
@@ -1380,13 +1380,13 @@ final class OutboxSender {
           : null,
     );
     if (_disposed) return (rest, scheduled);
-    final settled = await _db.outboxDao.settleSchedule(
+    final settled = await _db.outboxDao.settleSentPart(
       op,
       rest,
       scheduled,
       sentAt: op.lastAttemptAt ?? _now(),
     );
-    return (rest, settled ? await _update(op, rest) : null);
+    return settled ? await _update(op, rest) : (rest, null);
   }
 
   /// When our request [mayHaveLanded], fields without a conflict check of
@@ -1420,7 +1420,6 @@ final class OutboxSender {
       if (body.projectId != null) rest = withoutPlacements(rest);
     }
     if (_disposed) return (rest, fresh);
-    if (rest.isEmpty && unmatched.isEmpty) return (rest, fresh);
     // Retire Done and the old schedule before a companion edit can fail.
     await _db.outboxDao.settleDone(
       op,
@@ -1429,7 +1428,7 @@ final class OutboxSender {
       unmatched: unmatched,
       heldBase: heldBase,
     );
-    return (rest, rest.isEmpty ? null : await _update(op, rest));
+    return rest.isEmpty ? (rest, null) : await _update(op, rest);
   }
 
   /// A new `done_at` indicates a completion even when the dates look
@@ -1439,14 +1438,79 @@ final class OutboxSender {
   static bool _doneLanded(Task task, DoneBase base) =>
       task.doneAt != null && !sameSecond(task.doneAt, base.doneAt);
 
-  /// The update of [op]. One refused with code 4020 that sets a cover the
-  /// task no longer has (its attachment was deleted meanwhile) is sent once
-  /// more without it, and when that leaves nothing the task is read
-  /// instead; one whose task still points at a deleted cover is sent once
-  /// more with the cover cleared, as the server refuses every update of
-  /// that task until then. So it goes at most three times: with the cover
-  /// it sets, without it, and with it cleared.
-  Future<Task> _update(OutboxRow op, TaskChanges changes) async {
+  /// The update of [op], and what of [changes] the server took. The places
+  /// an Undo puts back go after the rest: refused, they must not take it
+  /// along nor send a Done twice. The rest leaves the op before they go, so
+  /// that no retry sends it over a later change on the web. A null task means
+  /// the op is another sender's by now.
+  Future<(TaskChanges, Task?)> _update(
+    OutboxRow op,
+    TaskChanges changes,
+  ) async {
+    final places = restoredPlacesOf(changes);
+    if (places.isEmpty) return await _updateDespiteCover(op, changes);
+    final rest = withoutRestoredPlaces(changes);
+    var sent = const TaskChanges();
+    Task task;
+    if (rest.isEmpty) {
+      task = await _read.tasks.read(op.taskId);
+    } else {
+      (sent, task) = await _updateDespiteCover(op, rest);
+      if (_disposed) return (sent, task);
+      final settled = await _db.transaction(() async {
+        final settled = await _db.outboxDao.settleSentPart(
+          op,
+          places,
+          task,
+          sentAt: op.lastAttemptAt ?? _now(),
+        );
+        if (settled) await _followOnLists(task, sent);
+        return settled;
+      });
+      sent = const TaskChanges();
+      if (!settled) return (sent, null);
+    }
+    Future<bool> putBack(TaskChanges places) async {
+      try {
+        task = await _write.tasks.update(op.taskId, places);
+        sent = sent.merge(places);
+        return true;
+      } on VikunjaFailure catch (failure) {
+        if (!_refusesPlace(failure)) rethrow;
+        _log.info(
+          'The server refused to put task ${op.taskId} back into its place on '
+          'views ${places.restoredViews} ($failure)',
+        );
+        return false;
+      }
+    }
+
+    final views = places.restoredViews!;
+    if (!await putBack(places) && views.length > 1) {
+      for (final viewId in views) {
+        await putBack(restoredPlacesOf(places, on: viewId));
+      }
+    }
+    return (sent, task);
+  }
+
+  /// A column that is gone, of another view or full, a view that is gone or
+  /// no longer takes the task.
+  static bool _refusesPlace(VikunjaFailure failure) =>
+      failure is Forbidden ||
+      const {10001, 10002, 10004, 3014}.contains(failure.code);
+
+  /// The update of [op], and what of [changes] went out with it. One refused
+  /// with code 4020 that sets a cover the task no longer has (its attachment
+  /// was deleted meanwhile) is sent once more without it, and when that
+  /// leaves nothing the task is read instead; one whose task still points at
+  /// a deleted cover is sent once more with the cover cleared, as the server
+  /// refuses every update of that task until then. So it goes at most three
+  /// times.
+  Future<(TaskChanges, Task)> _updateDespiteCover(
+    OutboxRow op,
+    TaskChanges changes,
+  ) async {
     Future<Task> send(TaskChanges changes) => _write.tasks.update(
       op.taskId,
       changes,
@@ -1457,7 +1521,7 @@ final class OutboxSender {
     var sending = changes;
     while (true) {
       try {
-        return await send(sending);
+        return (sending, await send(sending));
       } on VikunjaFailure catch (failure) {
         final cover = sending.coverImageAttachmentId;
         if (failure.code != _foreignCoverCode || cover == 0) rethrow;
@@ -1473,7 +1537,9 @@ final class OutboxSender {
             'the update goes without it',
           );
           sending = withoutCover(sending);
-          if (sending.isEmpty) return await _read.tasks.read(op.taskId);
+          if (sending.isEmpty) {
+            return (sending, await _read.tasks.read(op.taskId));
+          }
         }
       }
     }
@@ -1777,14 +1843,17 @@ final class OutboxSender {
     final kanban = changes.kanban;
     if (done == null || kanban == null || kanban.isEmpty) return const {};
     final doneBuckets = await _db.projectsDao.doneBucketIds(kanban.keys);
-    if (doneBuckets.values.every((id) => id == 0)) return const {};
-    final staysDone =
-        done && !((await _db.tasksDao.find(op.taskId))?.repeats ?? false);
+    final comesBack =
+        done && ((await _db.tasksDao.find(op.taskId))?.repeats ?? false);
+    final staysDone = done && !comesBack;
     final undoing = {
       for (final MapEntry(key: viewId, value: placement) in kanban.entries)
-        if (doneBuckets[viewId] case final doneBucket?
-            when doneBucket != 0 &&
-                (placement.bucketId == doneBucket) != staysDone)
+        if (switch (doneBuckets[viewId] ?? 0) {
+          _ when comesBack && (changes.restoredViews ?? {}).contains(viewId) =>
+            true,
+          0 => false,
+          final doneBucket => (placement.bucketId == doneBucket) != staysDone,
+        })
           viewId,
     };
     if (undoing.isNotEmpty) {
@@ -1879,27 +1948,36 @@ final class OutboxSender {
   }
 
   /// The server's task replaces the row, except for the fields a later op
-  /// of the task still carries, and the sent kanban placements and list
-  /// positions move the task on the downloaded boards and lists, which no
-  /// sync would; a move to another project first takes it out of its place
-  /// on the lists, as the server does. Nothing is written after dispose:
-  /// sign-out closes the database behind a request in flight, and an op
-  /// left in `sending` is reset at the next start and sent again.
+  /// of the task still carries. Nothing is written after dispose: sign-out
+  /// closes the database behind a request in flight, and an op left in
+  /// `sending` is reset at the next start and sent again.
   Future<void> _applyUpdate(OutboxRow op, Task task, TaskChanges sent) async {
     if (_disposed) return;
     await _db.transaction(() async {
       await _db.outboxDao.remove(op.id);
       await _db.tasksDao.upsertAll([task]);
-      if (sent.kanban case final placements? when placements.isNotEmpty) {
-        await _db.kanbanDao.applySentPlacements(task.id, placements);
-      }
-      if (sent.projectId != null && sent.projectId != sent.projectBase) {
-        await _db.listSnapshotsDao.forgetPositionsOf(task.id);
-      }
-      if (sent.positions case final positions? when positions.isNotEmpty) {
-        await _db.listSnapshotsDao.applySentPositions(task.id, positions);
-      }
+      await _followOnLists(task, sent);
     });
+  }
+
+  /// A done change, the [sent] kanban placements and the list positions move
+  /// [task] on the downloaded boards and lists, which no sync would; a move to
+  /// another project first takes it out of its place there, as the server
+  /// does.
+  Future<void> _followOnLists(Task task, TaskChanges sent) async {
+    if (sent.projectId != null && sent.projectId != sent.projectBase) {
+      await _db.listSnapshotsDao.forgetPositionsOf(task.id);
+      await _db.kanbanDao.forgetCardsOf(task.id);
+    }
+    if (sent.done case final done?) {
+      await _db.kanbanDao.followDone(task, done: done);
+    }
+    if (sent.kanban case final placements? when placements.isNotEmpty) {
+      await _db.kanbanDao.applySentPlacements(task.id, placements);
+    }
+    if (sent.positions case final positions? when positions.isNotEmpty) {
+      await _db.listSnapshotsDao.applySentPositions(task.id, positions);
+    }
   }
 
   /// Every op of the task goes with the row: an update that failed while
