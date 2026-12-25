@@ -178,6 +178,7 @@ void main() {
         await tester.pump();
 
         expect(removedBefore, [_iosPhoto, _iosVideo]);
+        expect(removal.asPictures, isEmpty);
         expect(files?.map((file) => (file.path, file.name, file.mimeType)), [
           (_iosPhoto, 'IMG_20261029_091542.jpg', 'image/jpeg'),
           (_iosVideo, 'IMG_0042.MOV', 'video/quicktime'),
@@ -396,6 +397,8 @@ void main() {
           'clip.mp4',
           'logo.svg',
           'raw.dng',
+          'DSC_0042.NEF',
+          'photo.jfif',
         ];
         String path(String name) =>
             android ? '/data/cache/picked/$name' : '/tmp/$name';
@@ -414,6 +417,8 @@ void main() {
                     'application/pdf',
                     'video/mp4',
                     'image/svg+xml',
+                    null,
+                    'application/octet-stream',
                     null,
                   ][index],
                 },
@@ -440,11 +445,16 @@ void main() {
           locations: removal,
         ).pickFiles(maxBytes: 100);
 
-        expect(removal.paths, [
+        final maybePictures = [
           path('IMG_0042.jpg'),
           path('scan.png'),
+          if (!android) ...[path('notes.pdf'), path('logo.svg')],
           path('raw.dng'),
-        ]);
+          path('DSC_0042.NEF'),
+          path('photo.jfif'),
+        ];
+        expect(removal.paths, maybePictures);
+        expect(removal.asPictures, maybePictures);
         expect(picked.files.map((file) => (file.name, file.keptLocation)), [
           ('IMG_0042.jpg', false),
           ('scan.png', true),
@@ -452,6 +462,8 @@ void main() {
           ('clip.mp4', false),
           ('logo.svg', false),
           ('raw.dng', false),
+          ('DSC_0042.NEF', false),
+          ('photo.jfif', false),
         ]);
       },
     );

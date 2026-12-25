@@ -620,7 +620,7 @@ Limits:
 - *Server:* On v2 a web change that lands between the check and the write is still overwritten; the server offers no preconditions.
 - *App:* A misleading link whose text does not read like an address opens on a tap ([threat model](threat-model.md) R31).
 - *Server:* Attachment lists are not synced (why: before 2.7.1 an upload does not bump `updated`).
-- *App:* Location removal misses some places, such as place names (on iOS those outside IPTC's location structures), maker notes, a video's GPS track, and the parts after a JPEG's first image; videos picked as files keep their location. On iOS, PNG text chunks named for GPS are removed without changing the other chunks.
+- *App:* Location removal misses some places, such as place names (on iOS those outside IPTC's location structures), maker notes, a video's GPS track, and the parts after a JPEG's first image; videos picked as files keep their location. On iOS the location of a raw photo, a TIFF or a Photoshop file is found but not removed, so the app asks, and PNG text chunks named for GPS are removed without changing the other chunks.
 - *Platform:* An Android share or picker provider that never answers keeps its thread until its process ends; while all four of the picker's calls are held so, a picked file fails at once.
 - *Not built:* Image paste, Markdown paste, collaborative editing, images and attachments in comments.
 

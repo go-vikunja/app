@@ -6,9 +6,10 @@ final _log = Logger('LocationRemoval');
 
 /// Takes the location out of a photo or video on Android and iOS, in place
 /// and without encoding it again. A file without a location stays
-/// untouched. Throws when the location stays in the file.
+/// untouched, and with `picturesOnly` a video as well. Throws when the
+/// location stays in the file.
 abstract interface class LocationRemoval {
-  Future<void> removeFrom(String path);
+  Future<void> removeFrom(String path, {bool picturesOnly = false});
 }
 
 final class PlatformLocationRemoval implements LocationRemoval {
@@ -17,19 +18,25 @@ final class PlatformLocationRemoval implements LocationRemoval {
   final MethodChannel _channel;
 
   @override
-  Future<void> removeFrom(String path) =>
-      _channel.invokeMethod<void>('removeLocation', {'path': path});
+  Future<void> removeFrom(String path, {bool picturesOnly = false}) =>
+      _channel.invokeMethod<void>('removeLocation', {
+        'path': path,
+        'picturesOnly': picturesOnly,
+      });
 }
 
 extension RemoveLocations on LocationRemoval {
   /// One file after the other; answers the paths of the files that keep
   /// their location, for the user to decide on before they are uploaded.
   /// The log names why, never the file.
-  Future<Set<String>> removeFromAll(Iterable<String> paths) async {
+  Future<Set<String>> removeFromAll(
+    Iterable<String> paths, {
+    bool picturesOnly = false,
+  }) async {
     final kept = <String>{};
     for (final path in paths) {
       try {
-        await removeFrom(path);
+        await removeFrom(path, picturesOnly: picturesOnly);
       } on PlatformException catch (error) {
         kept.add(path);
         // The platforms' messages name a reason or a type, never a path.
