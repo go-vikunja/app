@@ -1,5 +1,6 @@
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
+import 'package:vikunja_mobile/core/repositories/project_repository.dart';
 import 'package:vikunja_mobile/core/repositories/project_view_repository.dart';
 import 'package:vikunja_mobile/features/common/presentation/action_failure_text.dart';
 
@@ -45,6 +46,7 @@ String projectChangeFailureText(
   final noOutage = noOutageFailureText(l10n, error);
   return switch (error) {
     LastViewNotDeletable() => l10n.projectViewLastOne,
+    MovedTasksNotSynced() => l10n.projectMovedTasksNotSynced,
     _ when noOutage != null => noOutage,
     // The server may have made the change before the answer was lost.
     NetworkFailure() when mayHaveApplied(error) && fromProjectScreen =>

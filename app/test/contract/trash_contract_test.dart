@@ -104,6 +104,7 @@ void main() {
         readProject: reads.projects.read,
         readTask: reads.tasks.read,
         trash: trash,
+        sendQueue: () async => null,
       );
       addTearDown(projects.dispose);
       await engine.ensureInitialSync();

@@ -522,6 +522,9 @@ ProjectRepository accountProjectRepository(Ref ref, String accountId) {
     ref.watch(writeClientProvider(accountId)),
     readProject: read.projects.read,
     readTask: read.tasks.read,
+    // Read when needed: the widget setup lists the projects of accounts
+    // whose sender it must not start.
+    sendQueue: () => ref.read(outboxSenderProvider(accountId)).sendQueueNow(),
     trash: ref.watch(trashPortProvider(accountId)),
     serverVersion: ref.watch(
       accountsProvider.select(

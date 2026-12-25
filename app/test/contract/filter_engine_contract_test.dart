@@ -436,6 +436,7 @@ void main() {
               writes,
               readProject: reads.projects.read,
               readTask: reads.tasks.read,
+              sendQueue: () async => null,
             );
             addTearDown(projectRepository.dispose);
             savedFilters = LocalSavedFilterRepository(db, engine, writes);

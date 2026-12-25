@@ -41,6 +41,7 @@ void main() {
     server,
     readProject: (id) async => server.serverProjects[id]!,
     readTask: (id) async => server.serverTasks[id]!,
+    sendQueue: () async => null,
   ).watchSavedFilters().first;
 
   test('a new saved filter is stored with its definition at once and a sync '

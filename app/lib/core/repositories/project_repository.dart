@@ -60,7 +60,8 @@ abstract interface class ProjectRepository {
   /// its neighbours with the changes, else the server would renumber its
   /// siblings, and the answered position is stored. A new
   /// [ProjectChanges.parentProjectId] is asked about with [accessLoss] and
-  /// marked as for [moveProject].
+  /// marked as for [moveProject]. Archiving sends queued moves first, as
+  /// [deleteProject] does.
   Future<void> updateProject(
     int projectId,
     ProjectChanges changes, {
@@ -88,6 +89,10 @@ abstract interface class ProjectRepository {
   /// queued work, as does one whose membership could not be verified.
   /// A [restoreProject] does not bring dropped work back: the tasks come
   /// back as the server has them, including tasks whose delete was queued.
+  /// Queued moves of tasks are sent first; throws [MovedTasksNotSynced],
+  /// with nothing deleted, while the server may still have a task in the
+  /// subtree that was moved out of it here, or the failure that kept it from
+  /// being asked: no connection or an ended session.
   Future<void> deleteProject(int projectId);
 
   /// Restores the project from the server's trash (Vikunja 2.8.0 and
@@ -117,4 +122,14 @@ abstract interface class ProjectRepository {
   });
 
   void dispose();
+}
+
+/// The server may still have tasks in the project that were moved elsewhere
+/// here, and would delete or archive them with it: their moves wait or were
+/// refused.
+final class MovedTasksNotSynced implements Exception {
+  const new();
+
+  @override
+  String toString() => 'MovedTasksNotSynced';
 }

@@ -1599,6 +1599,51 @@ final class OutboxDao extends DatabaseAccessor<AppDatabase>
     return op != null;
   }
 
+  /// The tasks with a queued move, a refused one included, to a project
+  /// outside [projectIds]. Which project the server has them in, only the
+  /// server knows: an attempt without an answer or the web may have moved
+  /// them. It cannot be asked while a request of the task's is under way,
+  /// nor for a new task of [projectIds] before its create is through. Not
+  /// for a task whose delete is queued, nor for one whose refused or
+  /// unconfirmed create keeps it here.
+  Future<List<({int taskId, bool underWay})>> queuedMovesOutside(
+    Set<int> projectIds,
+  ) => transaction(() async {
+    final updates =
+        await (select(outbox)..where(
+              (o) =>
+                  o.kind.equals(OutboxOperationKind.updateTask.name) &
+                  _isNotScheduleNotice(o),
+            ))
+            .get();
+    final moved = <({int taskId, bool underWay})>[];
+    for (final taskId in {for (final op in updates) op.taskId}) {
+      final target = (await pendingChangesFor(taskId))?.projectId;
+      if (target == null ||
+          projectIds.contains(target) ||
+          await hasQueuedDelete(taskId)) {
+        continue;
+      }
+      if (taskId < 0) {
+        final create = await _createOf(taskId);
+        if (create == null ||
+            create.state == OutboxState.failed.name ||
+            !projectIds.contains(decodeNewTask(create.payload).projectId)) {
+          continue;
+        }
+        moved.add((taskId: taskId, underWay: true));
+        continue;
+      }
+      moved.add((
+        taskId: taskId,
+        underWay: updates.any(
+          (op) => op.taskId == taskId && op.state == OutboxState.sending.name,
+        ),
+      ));
+    }
+    return moved;
+  });
+
   Future<void> clearPendingDelete(int taskId) =>
       (update(tasks)..where((t) => t.id.equals(taskId))).write(
         const TasksCompanion(pendingDelete: Value(false)),
