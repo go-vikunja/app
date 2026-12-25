@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:drift/drift.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
+import 'package:vikunja_logic/vikunja_logic.dart';
 import 'package:vikunja_mobile/core/attachments/pending_upload.dart';
 import 'package:vikunja_mobile/core/db/app_database.dart';
 import 'package:vikunja_mobile/core/db/epoch_millis.dart';
@@ -275,32 +276,75 @@ final class OutboxDao extends DatabaseAccessor<AppDatabase>
     return true;
   });
 
-  /// Queues the Undo of a Done as [queueUpdate] does, with [restored] the
-  /// dates and reminders from before the Done, which the server moves on a
-  /// repeating task's Done. None are restored while the Done has not left
-  /// the device (it moved nothing), nor one that an edit queued since has
-  /// set (it is what the user set last).
-  Future<bool> queueUndoDone(
-    int localOrServerId,
-    TaskChanges restored, {
-    required DateTime now,
-  }) => transaction(() async {
-    final taskId = await attachedDatabase.tasksDao.resolveId(localOrServerId);
-    final unsent = switch (await _unsentUpdate(taskId)) {
-      final op? => decodeTaskChanges(op.payload),
-      null => const TaskChanges(),
-    };
-    final undo = unsent.done == true
-        ? const TaskChanges(done: false)
-        : TaskChanges(
+  /// Queues the Undo of a Done as [queueUpdate] does, with what the server
+  /// changes with a repeating task's Done as it was in [previous]: the dates
+  /// and reminders it moves on and the checklist it clears. Nothing of that
+  /// goes along while the Done has not left the device (it changed nothing),
+  /// nor what an edit queued since has set (it is what the user set last).
+  Future<bool> queueUndoDone(Task previous, {required DateTime now}) =>
+      transaction(() async {
+        final taskId = await attachedDatabase.tasksDao.resolveId(previous.id);
+        final row = await _row(taskId);
+        if (row == null) return false;
+        final unsent = switch (await _unsentUpdate(taskId)) {
+          final op? => decodeTaskChanges(op.payload),
+          null => const TaskChanges(),
+        };
+        var undo = const TaskChanges(done: false);
+        if (unsent.done != true && previous.repeats) {
+          undo = TaskChanges(
             done: false,
-            dueDate: unsent.dueDate == null ? restored.dueDate : null,
-            startDate: unsent.startDate == null ? restored.startDate : null,
-            endDate: unsent.endDate == null ? restored.endDate : null,
-            reminders: unsent.reminders == null ? restored.reminders : null,
+            dueDate: unsent.dueDate == null ? _setTo(previous.dueDate) : null,
+            startDate: unsent.startDate == null
+                ? _setTo(previous.startDate)
+                : null,
+            endDate: unsent.endDate == null ? _setTo(previous.endDate) : null,
+            reminders: unsent.reminders == null && previous.reminders.isNotEmpty
+                ? previous.reminders
+                : null,
           );
-    return await queueUpdate(localOrServerId, undo, now: now);
-  });
+          if (unsent.description == null) {
+            undo = undo.merge(
+              _ticksRestored(
+                previous.description,
+                shown: row.description,
+                answered: _pendingOf(row).done != true,
+              ),
+            );
+          }
+        }
+        return await queueUpdate(taskId, undo, now: now);
+      });
+
+  /// Only a date the task had: the server never moves an unset one.
+  static DateChange? _setTo(DateTime? date) =>
+      date == null ? null : DateChange.set(date);
+
+  /// The checklist ticks of [previous] put back. While the Done is not
+  /// [answered], the server's description is taken to be [previous] without
+  /// them, or [shown] when that is neither. Once it is, [shown] still being
+  /// [previous] means a server before 2.4, which keeps them.
+  static TaskChanges _ticksRestored(
+    String previous, {
+    required String shown,
+    required bool answered,
+  }) {
+    final ticks = checklistTicksOf(previous);
+    if (ticks.isEmpty || (answered && shown == previous)) {
+      return const TaskChanges();
+    }
+    final cleared = withoutChecklistTicks(previous);
+    final edited = shown != previous && shown != cleared;
+    final base = edited ? shown : cleared;
+    final restored = edited ? rebaseChecklistToggles(shown, ticks) : previous;
+    return restored == base
+        ? const TaskChanges()
+        : TaskChanges(
+            description: restored,
+            descriptionBase: base,
+            checklistToggles: ticks,
+          );
+  }
 
   /// A move carries the project the row shows as its base; merged into an
   /// unsent move it keeps that one's, so the sender can tell a move taken

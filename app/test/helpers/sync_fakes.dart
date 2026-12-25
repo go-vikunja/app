@@ -1590,8 +1590,8 @@ final class FakeTaskRepository implements TaskRepository, PendingTaskIdsSource {
   }
 
   /// The previous dates come back, like the real repository restores them,
-  /// and a repeating task's reminders with them; a remapped temporary id
-  /// is followed like in [setDone].
+  /// and a repeating task's reminders and description with them; a remapped
+  /// temporary id is followed like in [setDone].
   @override
   Future<void> undoDone(Task previous) => _write(
     'undoDone ${previous.id}',
@@ -1605,6 +1605,7 @@ final class FakeTaskRepository implements TaskRepository, PendingTaskIdsSource {
             reminders: previous.repeats && previous.reminders.isNotEmpty
                 ? previous.reminders
                 : null,
+            description: previous.repeats ? previous.description : null,
           )
         : task,
   );

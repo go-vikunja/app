@@ -2325,6 +2325,36 @@ void main() {
       expect(await db.outboxDao.count(), 0);
     });
 
+    test('whose answer was lost leaves the next occurrence without the ticks '
+        'sent with it', () async {
+      String item({required bool checked}) =>
+          '<ul data-type="taskList"><li data-checked="$checked" '
+          'data-type="taskItem"><p>Water</p></li></ul>';
+      write.serverTasks[3] = write.serverTasks[3]!.copyWith(
+        description: item(checked: false),
+      );
+      await queue(
+        3,
+        TaskChanges(
+          done: true,
+          description: item(checked: true),
+          descriptionBase: item(checked: false),
+        ),
+      );
+      write.afterRequest = (_) =>
+          fail(const NetworkFailure(NetworkProblem.timeout));
+      await sender().drain();
+      write.afterRequest = null;
+
+      await retry();
+
+      final server = write.serverTasks[3]!;
+      expect(server.dueDate, tuesday);
+      expect(server.description, item(checked: false));
+      expect((await db.tasksDao.find(3))!.description, item(checked: false));
+      expect(await db.outboxDao.count(), 0);
+    });
+
     group('queued with edits of its schedule: they go first, as the server '
         'moves on what it has', () {
       const day = Duration(days: 1);

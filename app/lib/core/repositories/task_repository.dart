@@ -188,7 +188,8 @@ abstract interface class TaskRepository {
   Future<bool> setDone(int taskId, {required bool done});
 
   /// Takes back a done of [previous], which may already have been answered:
-  /// a repeating task gets the dates it had before the server moved them on.
+  /// a repeating task gets back the dates, reminders and checklist ticks it
+  /// had before the server moved it on.
   Future<void> undoDone(Task previous);
 
   Future<void> setFavorite(int taskId, {required bool favorite});
