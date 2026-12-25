@@ -348,7 +348,7 @@ void main() {
 
           // A repeating task comes back open with the server's next date.
           final repeatingBefore = (await db.tasksDao.find(seed.repeatingId))!;
-          await repository.setDone(seed.repeatingId, done: true);
+          final places = await repository.setDone(seed.repeatingId, done: true);
           expect((await db.tasksDao.find(seed.repeatingId))!.done, isTrue);
           await _drainFully(sender, db);
 
@@ -365,7 +365,7 @@ void main() {
 
           // Undo takes the previous occurrence back: the server does not
           // shift an open task again, on either version.
-          await repository.undoDone(repeatingBefore);
+          await repository.undoDone(repeatingBefore, places: places!);
           expect(
             (await db.tasksDao.find(seed.repeatingId))!.dueDate,
             _within1s(seed.repeatingDue),
@@ -738,7 +738,7 @@ void main() {
           final previous = (await db.tasksDao.find(dailyId))!;
           expect(previous.reminders.single.reminder, _within1s(reminderAt));
 
-          await repository.setDone(dailyId, done: true);
+          final places = await repository.setDone(dailyId, done: true);
           await _drainFully(sender, db);
 
           final shifted = await reads.tasks.read(dailyId);
@@ -748,7 +748,7 @@ void main() {
             _within1s(reminderAt.add(const Duration(days: 1))),
           );
 
-          await repository.undoDone(previous);
+          await repository.undoDone(previous, places: places!);
           expect(
             (await db.tasksDao.find(dailyId))!.reminders.single.reminder,
             _within1s(reminderAt),

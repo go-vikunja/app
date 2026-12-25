@@ -78,7 +78,8 @@ final class FakeWriteClient implements VikunjaWriteClient {
   /// task done, and a repeating one comes back open into the default
   /// bucket, which the move's answer names; a move out of it marks the
   /// task undone; a done update puts the task into every done bucket and
-  /// fails as a whole when one of them is refused, an undone one takes it
+  /// fails as a whole when one of them is refused, a repeating one's into
+  /// every default bucket, an undone one takes it
   /// from the done bucket to the default bucket.
   final Map<int, ({int doneBucketId, int defaultBucketId})> kanbanViews = {};
 
@@ -406,7 +407,9 @@ final class FakeTasksWritePort implements TasksWritePort {
       );
     }
     _client.serverTasks[id] = next;
-    if (changes.done case final done? when done != current.done) {
+    if (next.projectId != current.projectId) {
+      _moveForProject(next);
+    } else if (changes.done case final done? when done != current.done) {
       _moveForDone(id, done: done, repeats: current.repeats);
     }
     if (applied.relations case final sent?) {
@@ -456,13 +459,43 @@ final class FakeTasksWritePort implements TasksWritePort {
       final slot = slots[id];
       final target = switch ((done, repeats)) {
         (true, false) when view.doneBucketId != 0 => view.doneBucketId,
-        (true, true) => view.defaultBucketId,
+        (true, true) when view.defaultBucketId != 0 => view.defaultBucketId,
+        (true, true) => slot?.bucketId,
         (false, _) when slot != null && slot.bucketId == view.doneBucketId =>
           view.defaultBucketId,
         _ => null,
       };
       if (target == null || target == 0) continue;
-      slots[id] = (bucketId: target, position: slot?.position ?? 0);
+      slots[id] = (
+        bucketId: target,
+        position: _positionOf(_client.serverTasks[id]!),
+      );
+    }
+  }
+
+  /// The server's default position of a task moved by an update.
+  static double _positionOf(Task task) => task.index * 65536;
+
+  /// The task leaves every view, and enters the boards of its new project
+  /// that [FakeWriteClient.serverViews] names, in the default column or,
+  /// when done, the done one.
+  void _moveForProject(Task task) {
+    for (final places in [
+      ..._client.bucketSlots.values,
+      ..._client.listPositions.values,
+    ]) {
+      places.remove(task.id);
+    }
+    for (final MapEntry(key: viewId, value: view)
+        in _client.kanbanViews.entries) {
+      if (_client.serverViews[viewId]?.projectId != task.projectId) continue;
+      final bucketId = task.done && view.doneBucketId != 0
+          ? view.doneBucketId
+          : view.defaultBucketId;
+      (_client.bucketSlots[viewId] ??= {})[task.id] = (
+        bucketId: bucketId,
+        position: _positionOf(task),
+      );
     }
   }
 
@@ -479,6 +512,10 @@ final class FakeTasksWritePort implements TasksWritePort {
     final slots = _client.bucketSlots[viewId] ??= {};
     final previous = slots[id];
     if (previous?.bucketId != bucketId) {
+      if (_client.serverBuckets[viewId] case final buckets?
+          when !buckets.containsKey(bucketId)) {
+        throw const NotFound(code: 10001);
+      }
       if (_client.refusedBuckets[bucketId] case final failure?) throw failure;
     }
     var answered = bucketId;

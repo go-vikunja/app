@@ -12,6 +12,7 @@ import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/repositories/subscription_repository.dart';
 import 'package:vikunja_mobile/core/repositories/subscription_repository_providers.dart';
 import 'package:vikunja_mobile/core/repositories/task_details_repository_providers.dart';
+import 'package:vikunja_mobile/core/repositories/task_lists.dart';
 import 'package:vikunja_mobile/core/repositories/task_repository.dart';
 import 'package:vikunja_mobile/core/repositories/trash_repository_providers.dart';
 import 'package:vikunja_mobile/features/common/presentation/action_failure_text.dart';
@@ -83,8 +84,8 @@ final class TaskDetailActions extends ChangeNotifier {
   final _pendingCommentReactions = <int, Set<String>>{};
   bool _duplicating = false;
 
-  /// As it was before the done whose Undo is up.
-  Task? _undoTask;
+  /// As it was before the done whose Undo is up, and where.
+  ({Task task, TaskPlaces places})? _undoable;
 
   /// Shows the Undo that is up below or beside the detail once it goes.
   Future<void> Function()? _handOverUndo;
@@ -130,9 +131,9 @@ final class TaskDetailActions extends ChangeNotifier {
     final messenger = _messenger.currentState;
     final l10n = _context.l10n;
     if (!done) {
-      final before = _undoTask?.id == task.id ? _undoTask : null;
+      final before = _undoable?.task.id == task.id ? _undoable : null;
       if (before != null) {
-        _undoTask = null;
+        _undoable = null;
         _handOverUndo = null;
         messenger?.hideCurrentSnackBar();
       }
@@ -141,14 +142,15 @@ final class TaskDetailActions extends ChangeNotifier {
       await _save(
         'Reopening a task',
         () => before != null
-            ? writeTaskUndo(repository, before)
+            ? writeTaskUndo(repository, before.task, before.places)
             : writeTaskDone(repository, task, done: false),
       );
       return;
     }
+    var places = unknownPlaces;
     final saved = await _save(
       'Marking a task done',
-      () => writeTaskDone(repository, task, done: true),
+      () async => places = await writeTaskDone(repository, task, done: true),
     );
     if (!saved || !_context.mounted || messenger == null) return;
     // The sheet may have gone by the time Undo is tapped below it.
@@ -156,18 +158,18 @@ final class TaskDetailActions extends ChangeNotifier {
       saveLocalChangeIn(
         messenger,
         l10n,
-        () => writeTaskUndo(repository, task),
+        () => writeTaskUndo(repository, task, places),
         action: 'Undoing a done',
       ),
     );
     void undone() {
-      if (identical(_undoTask, task)) {
-        _undoTask = null;
+      if (identical(_undoable?.task, task)) {
+        _undoable = null;
         _handOverUndo = null;
       }
     }
 
-    _undoTask = task;
+    _undoable = (task: task, places: places);
     _handOverUndo = _undoBelow(repository, task.id, undo);
     // Its closed future completes only once the snackbar has slid away,
     // and a detail that goes meanwhile must not offer the Undo again.

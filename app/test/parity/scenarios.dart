@@ -94,7 +94,7 @@ void parityScenarios(ParityBackend Function() backend) {
     final previous = (await world.db.tasksDao.find(dailyId))!;
     expect(previous.repeats, isTrue);
 
-    await world.tasks.setDone(dailyId, done: true);
+    final places = await world.tasks.setDone(dailyId, done: true);
     await world.drainFully();
 
     for (final task in [
@@ -110,7 +110,7 @@ void parityScenarios(ParityBackend Function() backend) {
       );
     }
 
-    await world.tasks.undoDone(previous);
+    await world.tasks.undoDone(previous, places: places!);
     await world.drainFully();
 
     for (final task in [

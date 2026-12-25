@@ -264,6 +264,13 @@ void main() {
         repeatAfter: const Duration(days: 7),
       ),
     ];
+    const places = (
+      stored: TaskChanges(
+        kanban: {80: BucketPlacement(bucketId: 2, position: 5)},
+      ),
+      queued: TaskChanges(),
+    );
+    data.tasks.places[7] = places;
     usePhoneSurface(tester, logicalSize: const Size(360, 1800));
     await pumpSignedInApp(tester, sync: data, now: now);
     await tester.tap(
@@ -283,6 +290,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(data.tasks.writes, ['setDone 7 true', 'undoDone 7']);
+    expect(data.tasks.restoredPlaces, [(7, places)]);
     final reopened = data.tasks.find(7)!;
     expect(reopened.done, isFalse);
     expect(reopened.dueDate, due);

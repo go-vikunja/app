@@ -137,7 +137,7 @@ void main() {
       final gate = RequestGate()..pattern = 'update';
       write.beforeRequest = gate.call;
 
-      expect(await repository.setDone(2, done: true), isTrue);
+      expect(await repository.setDone(2, done: true), isNotNull);
       await pumpEventQueue();
 
       expect(open.last.map((t) => t.id), [4, 1]);
@@ -200,7 +200,7 @@ void main() {
         await pumpEventQueue();
         expect((await db.tasksDao.find(5))!.description, cleared);
 
-        await repository.undoDone(previous);
+        await repository.undoDone(previous, places: unknownPlaces);
         expect((await db.tasksDao.find(5))!.description, ticked);
         await pumpEventQueue();
 
@@ -222,7 +222,7 @@ void main() {
         await repository.setDone(5, done: true);
         await reached.future;
 
-        await repository.undoDone(previous);
+        await repository.undoDone(previous, places: unknownPlaces);
         held.complete();
         await pumpEventQueue();
 
@@ -237,7 +237,7 @@ void main() {
         await repository.setDone(5, done: true);
         await pumpEventQueue();
 
-        await repository.undoDone(previous);
+        await repository.undoDone(previous, places: unknownPlaces);
         await pumpEventQueue();
 
         expect(write.serverTasks[5]!.description, ticked);
@@ -252,7 +252,7 @@ void main() {
         await repository.setDone(5, done: true);
         await pumpEventQueue();
         sender.pause();
-        await repository.undoDone(previous);
+        await repository.undoDone(previous, places: unknownPlaces);
         await repository.updateDescription(
           5,
           '<p>Here</p>$ticked',
@@ -273,7 +273,7 @@ void main() {
           description: '<p>Web</p>$cleared',
         );
 
-        await repository.undoDone(previous);
+        await repository.undoDone(previous, places: unknownPlaces);
         await pumpEventQueue();
 
         expect(write.serverTasks[5]!.description, '<p>Web</p>$ticked');
@@ -291,7 +291,7 @@ void main() {
         );
         await pumpEventQueue();
 
-        await repository.undoDone(previous);
+        await repository.undoDone(previous, places: unknownPlaces);
         expect((await db.tasksDao.find(5))!.description, '<p>Here</p>$ticked');
         await pumpEventQueue();
 
@@ -307,7 +307,7 @@ void main() {
         const mine = '<p>Mine</p>';
         await repository.updateDescription(5, mine, base: cleared);
 
-        await repository.undoDone(previous);
+        await repository.undoDone(previous, places: unknownPlaces);
 
         expect((await db.tasksDao.find(5))!.description, mine);
       });
@@ -317,14 +317,14 @@ void main() {
         await start(cleared);
         await repository.setDone(5, done: true);
         await pumpEventQueue();
-        await repository.undoDone(previous);
+        await repository.undoDone(previous, places: unknownPlaces);
         await pumpEventQueue();
         expect(write.updates.last.$2.description, isNull);
 
         await start(ticked);
         sender.pause();
         await repository.setDone(5, done: true);
-        await repository.undoDone(previous);
+        await repository.undoDone(previous, places: unknownPlaces);
         final row = (await db.tasksDao.findRow(5))!;
         expect(row.description, ticked);
         final pending = decodeTaskChanges(row.pendingChanges!);
@@ -345,7 +345,7 @@ void main() {
       expect(shifted.done, isFalse);
       expect(shifted.dueDate, monday.add(const Duration(days: 1)));
 
-      await repository.undoDone(previous);
+      await repository.undoDone(previous, places: unknownPlaces);
       final restored = (await db.tasksDao.find(5))!;
       expect(restored.dueDate, monday);
       expect(restored.startDate, previous.startDate);
@@ -400,7 +400,7 @@ void main() {
         reminderAt.add(const Duration(days: 1)),
       );
 
-      await repository.undoDone(previous);
+      await repository.undoDone(previous, places: unknownPlaces);
       expect((await db.tasksDao.find(6))!.reminders, previous.reminders);
       await pumpEventQueue();
 
@@ -430,7 +430,7 @@ void main() {
         TaskChanges(dueDate: DateChange.set(friday)),
       );
 
-      await repository.undoDone(previous);
+      await repository.undoDone(previous, places: unknownPlaces);
       expect((await db.tasksDao.find(5))!.dueDate, friday);
       await sender.resume();
 
@@ -456,7 +456,7 @@ void main() {
         TaskChanges(dueDate: DateChange.set(friday)),
       );
 
-      await repository.undoDone(previous);
+      await repository.undoDone(previous, places: unknownPlaces);
       await sender.resume();
 
       expect(write.updates.last, (
@@ -475,7 +475,7 @@ void main() {
     test('undoing a task that does not repeat sends done only', () async {
       final previous = (await db.tasksDao.find(2))!;
       await repository.setDone(2, done: true);
-      await repository.undoDone(previous);
+      await repository.undoDone(previous, places: unknownPlaces);
       await pumpEventQueue();
 
       expect(write.updates.single, (2, const TaskChanges(done: false)));
@@ -496,7 +496,7 @@ void main() {
 
     test('a write for a task that is gone here, or queued for deletion, '
         'changes nothing and says so', () async {
-      expect(await repository.setDone(99, done: true), isFalse);
+      expect(await repository.setDone(99, done: true), isNull);
       expect(
         await repository.updateTask(99, const TaskChanges(priority: 3)),
         isFalse,
@@ -506,7 +506,7 @@ void main() {
       sender.pause();
       expect(await repository.deleteTask(4), TaskDeletion.queued);
       final deleting = await db.tasksDao.findRow(4);
-      expect(await repository.setDone(4, done: true), isFalse);
+      expect(await repository.setDone(4, done: true), isNull);
       expect(
         await repository.updateTask(4, const TaskChanges(title: 'Late')),
         isFalse,

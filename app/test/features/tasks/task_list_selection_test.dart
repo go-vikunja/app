@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/core/outbox/task_deletion.dart';
+import 'package:vikunja_mobile/core/repositories/task_lists.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_row.dart';
 import 'package:vikunja_mobile/features/tasks/presentation/task_selection.dart';
 
@@ -14,6 +15,12 @@ import '../../helpers/sync_fakes.dart';
 /// Swipes, the rows' screen reader actions, selecting several tasks and
 /// the Overdue heading's Reschedule, on the Overview (decision log: Tasks).
 void main() {
+  const inDoing = (
+    stored: TaskChanges(
+      kanban: {80: BucketPlacement(bucketId: 2, position: 5)},
+    ),
+    queued: TaskChanges(),
+  );
   // Saturday noon.
   final now = DateTime(2026, 10, 10, 12);
   final yesterday = DateTime(2026, 10, 9);
@@ -338,6 +345,7 @@ void main() {
     ) async {
       await pumpOverview(tester);
       await select(tester, ['Call mum', 'Write report']);
+      data.tasks.places[5] = inDoing;
 
       await act(tester, en.selectionMarkDone);
 
@@ -348,6 +356,7 @@ void main() {
       await tester.tap(find.text(en.undo));
       await tester.pumpAndSettle();
       expect(data.tasks.writes.skip(2), ['undoDone 3', 'undoDone 5']);
+      expect(data.tasks.restoredPlaces, [(3, unknownPlaces), (5, inDoing)]);
     });
 
     testWidgets('Due date keeps each task its time of day', (tester) async {
@@ -506,7 +515,11 @@ void main() {
     });
 
     testWidgets('Move puts them in the project picked, named in the '
-        'snackbar', (tester) async {
+        'snackbar; Undo puts them back where they were', (tester) async {
+      data.tasks.places[5] = inDoing;
+      final before = [
+        for (final id in [3, 5]) data.tasks.find(id)!.projectId,
+      ];
       await pumpOverview(tester);
       await select(tester, ['Call mum', 'Write report']);
 
@@ -519,6 +532,13 @@ void main() {
         (5, const TaskChanges(projectId: 3)),
       ]);
       expect(find.text(en.tasksMovedTo(2, 'Home')), findsOneWidget);
+
+      await tester.tap(find.text(en.undo));
+      await tester.pumpAndSettle();
+      expect([
+        for (final id in [3, 5]) data.tasks.find(id)!.projectId,
+      ], before);
+      expect(data.tasks.restoredPlaces, [(3, unknownPlaces), (5, inDoing)]);
     });
 
     testWidgets('Delete asks first; on a server with the trash Undo '

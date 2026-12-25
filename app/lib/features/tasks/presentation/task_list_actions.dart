@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
+import 'package:vikunja_mobile/core/repositories/task_lists.dart';
 import 'package:vikunja_mobile/core/repositories/task_repository.dart';
 import 'package:vikunja_mobile/core/time/clock_provider.dart';
 import 'package:vikunja_mobile/features/common/presentation/local_change.dart';
@@ -203,7 +204,7 @@ mixin TaskListActions<W extends ConsumerStatefulWidget> on ConsumerState<W> {
         messenger,
         l10n,
         () => before != null
-            ? writeTaskUndo(repository, before)
+            ? writeTaskUndo(repository, before, leaving!.places)
             : writeTaskDone(repository, task, done: false),
         action: 'Reopening a task',
       );
@@ -217,7 +218,8 @@ mixin TaskListActions<W extends ConsumerStatefulWidget> on ConsumerState<W> {
     final saved = await saveLocalChangeIn(
       messenger,
       l10n,
-      () => writeTaskDone(repository, task, done: true),
+      () async =>
+          row.places = await writeTaskDone(repository, task, done: true),
       action: 'Marking a task done',
     );
     if (!mounted) return;
@@ -267,7 +269,7 @@ mixin TaskListActions<W extends ConsumerStatefulWidget> on ConsumerState<W> {
           saveLocalChangeIn(
             messenger,
             l10n,
-            () => writeTaskUndo(repository, task),
+            () => writeTaskUndo(repository, task, row.places),
             action: 'Undoing a done',
           ).then((saved) => _undone(row, saved: saved)),
         );
@@ -323,6 +325,9 @@ final class _LeavingRow {
 
   /// As tapped; under its server id once a temporary one was remapped.
   Task task;
+
+  /// Where it was when tapped, once its done is stored.
+  TaskPlaces places = unknownPlaces;
 
   /// What the list shows: done while Undo is offered, open after Undo.
   Task copy;

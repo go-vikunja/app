@@ -67,6 +67,7 @@ TaskChanges changesAfterCreate(TaskChanges changes) => TaskChanges(
   relations: changes.relations,
   kanban: changes.kanban,
   positions: changes.positions,
+  restoredViews: changes.restoredViews,
   coverImageAttachmentId: changes.coverImageAttachmentId,
   doneBase: changes.doneBase,
 );
@@ -409,6 +410,42 @@ TaskChanges withoutPlacementsOn(TaskChanges changes, Set<int> viewIds) {
   );
 }
 
+/// Only the places of [changes] an Undo puts back
+/// ([TaskChanges.restoredViews]), on every view or [on] one.
+TaskChanges restoredPlacesOf(TaskChanges changes, {int? on}) {
+  bool wanted(int viewId) =>
+      (on == null || on == viewId) &&
+      (changes.restoredViews?.contains(viewId) ?? false);
+  final kanban = {...?changes.kanban}
+    ..removeWhere((viewId, _) => !wanted(viewId));
+  final positions = {...?changes.positions}
+    ..removeWhere((viewId, _) => !wanted(viewId));
+  return kanban.isEmpty && positions.isEmpty
+      ? const TaskChanges()
+      : TaskChanges(
+          kanban: kanban.isEmpty ? null : kanban,
+          positions: positions.isEmpty ? null : positions,
+          restoredViews: {...kanban.keys, ...positions.keys},
+        );
+}
+
+/// [changes] without the places an Undo puts back
+/// ([TaskChanges.restoredViews]).
+TaskChanges withoutRestoredPlaces(TaskChanges changes) {
+  final views = changes.restoredViews ?? const <int>{};
+  final kanban = {...?changes.kanban}
+    ..removeWhere((viewId, _) => views.contains(viewId));
+  final positions = {...?changes.positions}
+    ..removeWhere((viewId, _) => views.contains(viewId));
+  return _rebuilt(
+    changes,
+    labels: changes.labels,
+    relations: changes.relations,
+    kanban: kanban.isEmpty ? null : kanban,
+    positions: positions.isEmpty ? null : positions,
+  );
+}
+
 /// [changes] without any edge to the tasks in [taskIds].
 TaskChanges withoutRelatedTasks(TaskChanges changes, Set<int> taskIds) {
   final relations = changes.relations;
@@ -510,11 +547,26 @@ TaskChanges _rebuilt(
   relations: relations,
   kanban: kanban,
   positions: positions,
+  restoredViews: _stillPlaced(changes.restoredViews, kanban, positions),
   coverImageAttachmentId: dropCover || dropBody
       ? null
       : changes.coverImageAttachmentId,
   doneBase: dropDone || dropDoneBase ? null : doneBase ?? changes.doneBase,
 );
+
+Set<int>? _stillPlaced(
+  Set<int>? views,
+  Map<int, BucketPlacement>? kanban,
+  Map<int, double>? positions,
+) {
+  final placed = {
+    for (final view in views ?? const <int>{})
+      if ((kanban?.containsKey(view) ?? false) ||
+          (positions?.containsKey(view) ?? false))
+        view,
+  };
+  return placed.isEmpty ? null : placed;
+}
 
 bool changesDates(TaskChanges changes) =>
     changes.dueDate != null ||

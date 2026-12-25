@@ -4,25 +4,31 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vikunja_domain/vikunja_domain.dart';
 import 'package:vikunja_mobile/app/l10n/l10n.dart';
+import 'package:vikunja_mobile/core/repositories/task_lists.dart';
 import 'package:vikunja_mobile/core/repositories/task_repository.dart';
 
 const markedDoneSnackBarDuration = Duration(seconds: 3);
 
-/// The done toggle's write with its haptic.
-Future<void> writeTaskDone(
+/// The done toggle's write with its haptic; answers where the task was
+/// before, for [writeTaskUndo].
+Future<TaskPlaces> writeTaskDone(
   TaskRepository repository,
   Task task, {
   required bool done,
-}) {
+}) async {
   unawaited(HapticFeedback.selectionClick());
-  return repository.setDone(task.id, done: done);
+  return await repository.setDone(task.id, done: done) ?? unknownPlaces;
 }
 
-/// The Undo of a done: [task] as it was before, so a repeating task gets
-/// its dates back.
-Future<void> writeTaskUndo(TaskRepository repository, Task task) {
+/// The Undo of a done: [task] and its [places] as they were before, so a
+/// repeating task gets its dates back and a card its column.
+Future<void> writeTaskUndo(
+  TaskRepository repository,
+  Task task,
+  TaskPlaces places,
+) {
   unawaited(HapticFeedback.selectionClick());
-  return repository.undoDone(task);
+  return repository.undoDone(task, places: places);
 }
 
 Future<void> writeTaskFavorite(

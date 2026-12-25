@@ -208,6 +208,13 @@ final class ProjectListSource {
 
 typedef BoardSlot = ({int bucketId, double position});
 
+/// Where a task is in its project's views, as the changes that put it back
+/// there: `stored` as the boards and lists last downloaded here have it,
+/// `queued` as still to be sent.
+typedef TaskPlaces = ({TaskChanges stored, TaskChanges queued});
+
+const TaskPlaces unknownPlaces = (stored: TaskChanges(), queued: TaskChanges());
+
 /// How many of a project's own tasks there are, and how many are done.
 typedef ProjectProgress = ({int done, int total});
 
