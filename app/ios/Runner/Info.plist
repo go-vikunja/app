@@ -16,6 +16,7 @@
 		<string>de</string>
 		<string>uk</string>
 		<string>pl</string>
+		<string>ru</string>
 	</array>
 	<key>CFBundleDisplayName</key>
 	<string>Vikunja</string>

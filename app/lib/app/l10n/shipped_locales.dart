@@ -10,6 +10,7 @@ const List<Locale> shippedLocales = [
   Locale('de'),
   Locale('uk'),
   Locale('pl'),
+  Locale('ru'),
 ];
 
 /// The shipped locale MaterialApp's default resolution picks for a device
