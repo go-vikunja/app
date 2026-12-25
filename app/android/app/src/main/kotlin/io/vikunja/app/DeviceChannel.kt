@@ -65,7 +65,11 @@ internal class DeviceChannel(
             "openAppLocaleSettings" -> result.success(openAppLocaleSettings())
             "openAppSettings" -> result.success(openAppSettings())
             "openSecuritySettings" -> result.success(openSecuritySettings())
-            "removeLocation" -> removeLocation(call.argument<String>("path"), result)
+            "removeLocation" -> removeLocation(
+                call.argument<String>("path"),
+                call.argument<Boolean>("picturesOnly") ?: false,
+                result,
+            )
             "backgroundState" -> result.success(backgroundState())
             "previousAppTraces" -> offMain(result) { PreviousApp.traces(context) }
             "clearPreviousApp" -> offMain(result) {
@@ -190,13 +194,13 @@ internal class DeviceChannel(
     }
 
     // Dart waits for the answer, so it comes whatever goes wrong.
-    private fun removeLocation(path: String?, result: MethodChannel.Result) {
+    private fun removeLocation(path: String?, picturesOnly: Boolean, result: MethodChannel.Result) {
         if (path == null) {
             result.error("invalid_arguments", "path is missing", null)
             return
         }
         removals.execute {
-            val failure = LocationRemoval.failureOf { LocationRemoval.removeFrom(File(path)) }
+            val failure = LocationRemoval.failureOf { LocationRemoval.removeFrom(File(path), picturesOnly) }
             main.post {
                 if (failure == null) {
                     result.success(null)

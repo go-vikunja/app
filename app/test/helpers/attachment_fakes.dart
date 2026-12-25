@@ -233,11 +233,12 @@ final class FakeShareIntentSource implements ShareIntentSource {
   }
 }
 
-/// Every path asked for in [paths], and in [removed] once its removal is
-/// done; a removal waits while [block]ed and throws the path's entry in
-/// [failures], if it has one.
+/// Every path asked for in [paths], those asked for as pictures only also in
+/// [asPictures], and in [removed] once its removal is done; a removal waits
+/// while [block]ed and throws the path's entry in [failures], if it has one.
 final class RecordingLocationRemoval implements LocationRemoval {
   final List<String> paths = [];
+  final List<String> asPictures = [];
   final List<String> removed = [];
   final Map<String, Exception> failures = {};
   Future<void>? _blocked;
@@ -249,8 +250,9 @@ final class RecordingLocationRemoval implements LocationRemoval {
   }
 
   @override
-  Future<void> removeFrom(String path) async {
+  Future<void> removeFrom(String path, {bool picturesOnly = false}) async {
     paths.add(path);
+    if (picturesOnly) asPictures.add(path);
     await _blocked;
     if (failures[path] case final failure?) throw failure;
     removed.add(path);

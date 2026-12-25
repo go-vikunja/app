@@ -74,7 +74,7 @@ final class PluginAttachmentPicker implements AttachmentPicker {
       picked = PickedFiles(files: files.map(_picked).toList());
     }
     final files = await _unlessCancelled(
-      await _withoutLocations(picked.files, only: _isPicture),
+      await _withoutLocations(picked.files, picturesOnly: true),
       cancel,
     );
     return files == null ? const PickedFiles() : picked.withFiles(files);
@@ -153,32 +153,34 @@ final class PluginAttachmentPicker implements AttachmentPicker {
     return null;
   }
 
-  /// [files] in their order, each that [only] takes without its location
-  /// or marked as keeping it.
+  /// [files] in their order, each photo and, unless [picturesOnly], each
+  /// video without its location or marked as keeping it.
   Future<List<PickedFile>> _withoutLocations(
     List<PickedFile> files, {
-    bool Function(PickedFile file)? only,
+    bool picturesOnly = false,
   }) async {
     final locations = this.locations;
     if (locations == null) return files;
     final kept = await locations.removeFromAll([
       for (final file in files)
-        if (only?.call(file) ?? true) file.path,
-    ]);
+        if (!picturesOnly || _mayBePicture(file)) file.path,
+    ], picturesOnly: picturesOnly);
     return [
       for (final file in files)
         if (kept.contains(file.path)) file.withKeptLocation() else file,
     ];
   }
 
-  // By the picker's type, or by the name where it gives a generic one. An
-  // SVG holds no location, and iOS cannot read one as an image.
-  static bool _isPicture(PickedFile file) {
+  // By the picker's type, or by the name where it gives a generic one. A
+  // file neither tells anything about goes to the platform, which looks at
+  // its content: iOS names no types, and cameras' raw formats are many. An
+  // SVG holds no location.
+  static bool _mayBePicture(PickedFile file) {
     final type = switch (file.mimeType) {
       final String type when type != 'application/octet-stream' => type,
       _ => mediaTypeOf(file.name) ?? mediaTypeOf(file.path),
     };
-    return type != null && type.startsWith('image/') && type != 'image/svg+xml';
+    return type == null || type.startsWith('image/') && type != 'image/svg+xml';
   }
 
   // image_picker keeps lost picks on Android only, and iOS does not

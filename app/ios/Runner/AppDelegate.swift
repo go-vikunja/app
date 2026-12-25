@@ -121,15 +121,21 @@ private enum DeviceChannel {
           result(FlutterError(code: "invalid_arguments", message: "path is missing", details: nil))
           return
         }
+        let picturesOnly = arguments?["picturesOnly"] as? Bool ?? false
         DispatchQueue.global(qos: .userInitiated).async {
-          LocationRemoval.remove(from: URL(fileURLWithPath: path)) { failure in
-            DispatchQueue.main.async {
+          let removal = Result {
+            try LocationRemoval.remove(
+              from: URL(fileURLWithPath: path), picturesOnly: picturesOnly)
+          }
+          DispatchQueue.main.async {
+            switch removal {
+            case .success:
+              result(nil)
+            case .failure(let error):
               result(
-                failure.map {
-                  FlutterError(
-                    code: "remove_location_failed", message: String(describing: type(of: $0)),
-                    details: nil)
-                })
+                FlutterError(
+                  code: "remove_location_failed", message: String(describing: type(of: error)),
+                  details: nil))
             }
           }
         }

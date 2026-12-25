@@ -198,7 +198,10 @@ void main() {
     await PlatformLocationRemoval().removeFrom('/tmp/image_picker_1.jpg');
 
     expect(deviceCalls.single.method, 'removeLocation');
-    expect(deviceCalls.single.arguments, {'path': '/tmp/image_picker_1.jpg'});
+    expect(deviceCalls.single.arguments, {
+      'path': '/tmp/image_picker_1.jpg',
+      'picturesOnly': false,
+    });
   });
 
   group('the Recents screenshot', () {

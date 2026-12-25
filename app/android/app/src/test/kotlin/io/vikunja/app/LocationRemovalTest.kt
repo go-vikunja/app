@@ -637,12 +637,13 @@ class LocationRemovalTest {
         assertEquals(FileFormat.HEIF, FileFormat.of(ftyp("heic", "mif1", "heic")))
         assertEquals(FileFormat.HEIF, FileFormat.of(ftyp("mif1", "heic")))
         assertEquals(FileFormat.HEIF, FileFormat.of(ftyp("avif", "mif1", "miaf")))
-        assertEquals(FileFormat.BOXES, FileFormat.of(ftyp("isom", "isom", "iso2", "avc1", "mp41")))
-        assertEquals(FileFormat.BOXES, FileFormat.of(ftyp("qt  ", "qt  ")))
-        assertEquals(FileFormat.BOXES, FileFormat.of(ftyp("3gp4", "isom", "3gp4")))
-        assertEquals(FileFormat.BOXES, FileFormat.of(box("wide", ByteArray(0)) + box("mdat", ByteArray(4))))
+        assertEquals(FileFormat.VIDEO, FileFormat.of(ftyp("isom", "isom", "iso2", "avc1", "mp41")))
+        assertEquals(FileFormat.VIDEO, FileFormat.of(ftyp("qt  ", "qt  ")))
+        assertEquals(FileFormat.VIDEO, FileFormat.of(ftyp("3gp4", "isom", "3gp4")))
+        assertEquals(FileFormat.VIDEO, FileFormat.of(box("wide", ByteArray(0)) + box("mdat", ByteArray(4))))
         assertEquals(FileFormat.BOXES, FileFormat.of(ftyp("crx ", "crx ", "isom")))
         assertEquals(FileFormat.BOXES, FileFormat.of(jxl()))
+        assertEquals(FileFormat.VIDEO, FileFormat.of(box("ftyp", ByteArray(0))))
         assertEquals(FileFormat.OTHER, FileFormat.of("MM\u0000\u002A".latin1()))
         assertEquals(FileFormat.OTHER, FileFormat.of("GIF89a".latin1()))
         assertEquals(FileFormat.OTHER, FileFormat.of(ByteArray(0)))
@@ -679,6 +680,23 @@ class LocationRemovalTest {
             video(free(xyz.size), free(loci.size), free(16), ByteArray(iso6709.size), blankedXmp),
             file.readBytes(),
         )
+    }
+
+    @Test
+    fun `a video stays as it is where only pictures lose their location, and a CR3 loses it`() {
+        val video = ftyp("isom", "isom") +
+            container("moov", container("udta", box("\u00A9xyz", "+52.5200+013.4050/".latin1())))
+        val picked = write(video)
+
+        LocationRemoval.removeFrom(picked, picturesOnly = true)
+
+        assertArrayEquals(video, picked.readBytes())
+
+        val photo = write(cr3(gpsIfd(located = true)))
+
+        LocationRemoval.removeFrom(photo, picturesOnly = true)
+
+        assertArrayEquals(cr3(gpsIfd(located = false)), photo.readBytes())
     }
 
     @Test

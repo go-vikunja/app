@@ -72,8 +72,9 @@ internal object LocationRemoval {
         ExifInterface.TAG_GPS_H_POSITIONING_ERROR,
     )
 
-    fun removeFrom(file: File) {
+    fun removeFrom(file: File, picturesOnly: Boolean = false) {
         when (val format = FileFormat.of(head(file))) {
+            FileFormat.VIDEO -> if (!picturesOnly) IsoLocation.removeFrom(file)
             FileFormat.BOXES -> IsoLocation.removeFrom(file)
             else -> PhotoLocation.removeFrom(file, format)
         }
@@ -986,13 +987,16 @@ internal enum class FileFormat {
     PNG,
     WEBP,
     HEIF, // and AVIF
-    BOXES, // MP4, 3GP and QuickTime videos, and CR3 and JPEG XL photos
+    BOXES, // CR3 and JPEG XL photos
+    VIDEO, // MP4, 3GP and QuickTime
     OTHER;
 
     companion object {
         private val HEIF_BRANDS = setOf(
             "heic", "heix", "heim", "heis", "hevc", "hevx", "mif1", "mif2", "msf1", "avif", "avis",
         )
+
+        private const val CR3_BRAND = "crx "
 
         // QuickTime files older than ftyp start with one of these.
         private val QUICKTIME_BOXES = setOf("moov", "mdat", "wide", "free", "skip", "pnot")
@@ -1008,9 +1012,14 @@ internal enum class FileFormat {
                 text(4, 4) == "ftyp" -> {
                     val boxEnd = minOf(head.size, ByteBuffer.wrap(head).getInt(0))
                     val brands = listOfNotNull(text(8, 4)) + (16..boxEnd - 4 step 4).mapNotNull { text(it, 4) }
-                    if (brands.any { it in HEIF_BRANDS }) HEIF else BOXES
+                    when {
+                        brands.any { it in HEIF_BRANDS } -> HEIF
+                        brands.firstOrNull() == CR3_BRAND -> BOXES
+                        else -> VIDEO
+                    }
                 }
-                text(4, 4) == "JXL " || text(4, 4) in QUICKTIME_BOXES -> BOXES
+                text(4, 4) == "JXL " -> BOXES
+                text(4, 4) in QUICKTIME_BOXES -> VIDEO
                 else -> OTHER
             }
         }
