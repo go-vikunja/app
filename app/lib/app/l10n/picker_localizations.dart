@@ -68,6 +68,7 @@ final class _MaterialLocalizationsDelegate
     'de': _GermanLocalizations.new,
     'uk': _UkLocalizations.new,
     'pl': _PlLocalizations.new,
+    'ru': _RuLocalizations.new,
   };
 
   @override
@@ -238,6 +239,34 @@ final class _UkLocalizations extends MaterialLocalizationUk with _AppOverrides {
 }
 
 final class _PlLocalizations extends MaterialLocalizationPl with _AppOverrides {
+  new(
+    _Formats formats, {
+    required this.regional,
+    required this.firstDayOfWeek,
+    required this.use24Hour,
+  }) : super(
+         fullYearFormat: formats.fullYear,
+         compactDateFormat: formats.compactDate,
+         shortDateFormat: formats.shortDate,
+         mediumDateFormat: formats.mediumDate,
+         longDateFormat: formats.longDate,
+         yearMonthFormat: formats.yearMonth,
+         shortMonthDayFormat: formats.shortMonthDay,
+         decimalFormat: formats.decimal,
+         twoDigitZeroPaddedFormat: formats.twoDigitZeroPadded,
+       );
+
+  @override
+  final MaterialLocalizations regional;
+
+  @override
+  final int? firstDayOfWeek;
+
+  @override
+  final bool? use24Hour;
+}
+
+final class _RuLocalizations extends MaterialLocalizationRu with _AppOverrides {
   new(
     _Formats formats, {
     required this.regional,
