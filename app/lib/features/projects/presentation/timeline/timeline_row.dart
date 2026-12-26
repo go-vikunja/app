@@ -71,7 +71,7 @@ class TimelineRow extends StatelessWidget {
   final TimelineDays days;
   final ScrollController horizontal;
 
-  /// The chart's width: what [horizontal] shows before its first layout.
+  /// The chart's width.
   final double viewportWidth;
   final TimelineRowMetrics metrics;
   final String semanticsLabel;
@@ -184,8 +184,14 @@ class TimelineRow extends StatelessWidget {
     Widget following(Widget Function(double viewLeft) build) =>
         ListenableBuilder(
           listenable: horizontal,
-          builder: (context, _) =>
-              build(visibleWindow(horizontal, fallbackWidth: viewportWidth).$1),
+          builder: (context, _) {
+            final (left, _) = visibleWindow(
+              horizontal,
+              days: days,
+              viewportWidth: viewportWidth,
+            );
+            return build(left);
+          },
         );
 
     // Null where the chevron stays left of the bar.
