@@ -145,6 +145,28 @@ void main() {
       )
       .position;
 
+  /// The header has a day at every point of the chart's width.
+  void expectDaysAcross(WidgetTester tester, {required String reason}) {
+    final chart = tester.getRect(find.byType(TimelineChart));
+    final days = find.descendant(
+      of: find.byType(TimelineHeader),
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Positioned && widget.key is ValueKey<int>,
+      ),
+    );
+    expect(days, findsWidgets, reason: reason);
+    expect(
+      tester.getRect(days.first).left,
+      lessThanOrEqualTo(chart.left),
+      reason: reason,
+    );
+    expect(
+      tester.getRect(days.last).right,
+      greaterThanOrEqualTo(chart.right),
+      reason: reason,
+    );
+  }
+
   /// Scrolls [finder] into view, sideways too, and taps it.
   Future<void> tapShown(WidgetTester tester, Finder finder) async {
     await tester.ensureVisible(finder);
@@ -1110,6 +1132,121 @@ void main() {
       await tapShown(tester, button);
     }
     expect(saved().dayWidth, TimelinePreferences.minDayWidth);
+  });
+
+  group('the days and titles stay in view', () {
+    const landscape = Size(844, 390);
+
+    /// At the end of the range, on a bar that began long before.
+    Future<ScrollPosition> pumpAtEnd(WidgetTester tester) async {
+      data.tasks.all = [
+        sampleTask(
+          id: 1,
+          title: 'All along',
+          start: DateTime(2026, 10, 1, 10),
+          end: DateTime(2027, 1, 31, 10),
+        ),
+      ];
+      await pumpTimeline(tester);
+      final position = horizontalOf(tester);
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      return position;
+    }
+
+    /// How far the bar's title is from the chart's edge.
+    double titleInset(WidgetTester tester) =>
+        tester.getRect(find.text('All along')).left -
+        tester.getRect(find.byType(TimelineChart)).left;
+
+    testWidgets('after the phone is turned and turned back', (tester) async {
+      await pumpTimeline(tester);
+      expectDaysAcross(tester, reason: 'upright');
+
+      usePhoneSurface(tester, logicalSize: landscape);
+      await tester.pumpAndSettle();
+      expectDaysAcross(tester, reason: 'in landscape');
+
+      usePhoneSurface(tester, logicalSize: const Size(400, 800));
+      await tester.pumpAndSettle();
+      expectDaysAcross(tester, reason: 'upright again');
+    });
+
+    testWidgets('after a turn at the end of the range, where a title stays '
+        "at the chart's edge", (tester) async {
+      final position = await pumpAtEnd(tester);
+      final inset = titleInset(tester);
+
+      usePhoneSurface(tester, logicalSize: landscape);
+      await tester.pumpAndSettle();
+
+      expect(horizontalOf(tester), same(position));
+      expect(position.extentAfter, 0);
+      expectDaysAcross(tester, reason: 'in landscape');
+      expect(titleInset(tester), inset);
+    });
+
+    testWidgets('while it is pulled past the end, where a title stays at the '
+        "chart's edge", (tester) async {
+      final position = await pumpAtEnd(tester);
+      final inset = titleInset(tester);
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(TimelineChart)),
+      );
+      for (var step = 0; step < 5; step++) {
+        await gesture.moveBy(const Offset(-40, 0));
+        await tester.pump();
+      }
+
+      expect(position.pixels, greaterThan(position.maxScrollExtent + 20));
+      expect(titleInset(tester), inset);
+      await gesture.up();
+      await tester.pumpAndSettle();
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets('after a turn while it is pulled past the start', (
+      tester,
+    ) async {
+      await pumpTimeline(tester);
+      final position = horizontalOf(tester)..jumpTo(0);
+      await tester.pumpAndSettle();
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(TimelineChart)),
+      );
+      for (var step = 0; step < 10; step++) {
+        await gesture.moveBy(const Offset(60, 0));
+        await tester.pump();
+      }
+      expect(position.pixels, lessThan(-150));
+
+      usePhoneSurface(tester, logicalSize: landscape);
+      await tester.pump();
+      expectDaysAcross(tester, reason: 'first frame');
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(position.pixels, 0);
+      expectDaysAcross(tester, reason: 'settled');
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets('while it zooms out at the end of the range', (tester) async {
+      final position = await pumpAtEnd(tester);
+      final zoomOut = find.byTooltip(en.projectTimelineZoomOut);
+      await tester.ensureVisible(zoomOut);
+      await tester.pumpAndSettle();
+      final before = position.maxScrollExtent;
+
+      await tester.tap(zoomOut);
+      for (var frame = 1; frame <= 5; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expectDaysAcross(tester, reason: 'frame $frame');
+      }
+      await tester.pumpAndSettle();
+      expectDaysAcross(tester, reason: 'settled');
+      expect(position.maxScrollExtent, lessThan(before));
+      expect(position.extentAfter, 0);
+    });
   });
 
   testWidgets('two fingers zoom the days; the width is saved when they lift', (

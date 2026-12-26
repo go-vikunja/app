@@ -24,7 +24,7 @@ class TimelineHeader extends StatelessWidget {
   final CalendarDate today;
   final ScrollController horizontal;
 
-  /// The chart's width: what [horizontal] shows before its first layout.
+  /// The chart's width.
   final double viewportWidth;
 
   /// Up to 150 % text, as the Upcoming day strip; screen readers get the
@@ -122,7 +122,8 @@ class TimelineHeader extends StatelessWidget {
             builder: (context, _) {
               final (left, right) = visibleWindow(
                 horizontal,
-                fallbackWidth: viewportWidth,
+                days: days,
+                viewportWidth: viewportWidth,
               );
               final (first, end) = days.visible(
                 left - _spareDays * width,
