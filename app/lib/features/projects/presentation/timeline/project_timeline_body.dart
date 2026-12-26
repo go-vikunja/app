@@ -224,21 +224,26 @@ class _ProjectTimelineBodyState extends ConsumerState<ProjectTimelineBody> {
               ),
               context,
             ),
-            child: Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: TimelineChart(
-                // A new range opens on today again.
-                key: ValueKey((view.id, range)),
-                viewId: view.id,
-                layout: layout,
-                dayWidth: timeline.dayWidth,
-                bottomPadding: widget.bottomPadding,
-                onOpen: (task) => openTaskDetail(context, task: task),
-                onToggleCollapsed: _toggle,
-                onDayWidthChanged: _saveDayWidth,
-                onPinchChanged: (pinching) {
-                  if (mounted) _pinching.value = pinching;
-                },
+            // The task titles stick to the chart's left edge.
+            child: SafeArea(
+              top: false,
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: TimelineChart(
+                  // A new range opens on today again.
+                  key: ValueKey((view.id, range)),
+                  viewId: view.id,
+                  layout: layout,
+                  dayWidth: timeline.dayWidth,
+                  bottomPadding: widget.bottomPadding,
+                  onOpen: (task) => openTaskDetail(context, task: task),
+                  onToggleCollapsed: _toggle,
+                  onDayWidthChanged: _saveDayWidth,
+                  onPinchChanged: (pinching) {
+                    if (mounted) _pinching.value = pinching;
+                  },
+                ),
               ),
             ),
           ),

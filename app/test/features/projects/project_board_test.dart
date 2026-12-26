@@ -12,6 +12,7 @@ import 'package:vikunja_mobile/app/router/app_router.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/sync/sync_status.dart';
 import 'package:vikunja_mobile/features/common/presentation/count_badge.dart';
+import 'package:vikunja_mobile/features/common/presentation/list_note.dart';
 import 'package:vikunja_mobile/features/projects/presentation/board/board_card.dart';
 import 'package:vikunja_mobile/features/projects/presentation/board/board_column.dart';
 import 'package:vikunja_mobile/features/projects/presentation/board/column_menu.dart';
@@ -638,6 +639,20 @@ void main() {
       board.position.jumpTo(board.position.maxScrollExtent);
       await tester.pumpAndSettle();
       expect(tester.getRect(find.byType(NewColumnTile)).right, 844 - 47 - 16);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets('in landscape a note above the columns stays clear of the '
+        'notch', (tester) async {
+      tester.view.padding = const FakeViewPadding(left: 47 * 3, right: 47 * 3);
+      addTearDown(tester.view.resetPadding);
+      data.projects.all = [work(archived: true)];
+      await pumpBoard(tester, size: const Size(844, 390));
+
+      final note = tester.getRect(
+        find.widgetWithText(ListNote, en.projectArchivedNote),
+      );
+      expect(note.left, 47 + 16);
+      expect(note.right, 844 - 47 - 16);
     }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
     testWidgets('a tap opens the task', (tester) async {

@@ -31,7 +31,13 @@ class CenteredScrollView extends StatelessWidget {
         final maxWidth? => [
           SliverReadableWidth.group(maxWidth: maxWidth, slivers: slivers),
         ],
-        null => slivers,
+        null => [
+          SliverSafeArea(
+            top: false,
+            bottom: false,
+            sliver: SliverMainAxisGroup(slivers: slivers),
+          ),
+        ],
       },
     );
   }

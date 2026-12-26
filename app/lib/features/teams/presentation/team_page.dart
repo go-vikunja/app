@@ -472,7 +472,7 @@ class _TeamView extends ConsumerWidget {
 
     return ReadableWidth.builder(
       maxWidth: ReadableWidth.form,
-      builder: (_, _, inset) => ListView(
+      builder: (context, _, inset) => ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding:
             MediaQuery.paddingOf(context) +

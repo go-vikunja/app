@@ -14,6 +14,10 @@ typedef ReadableWidthBuilder = Widget Function(
 /// stays in the tree, with no inset otherwise, so a resize keeps the
 /// child's state.
 ///
+/// On every window it keeps clear of a notch or navigation bar at the side,
+/// as on a phone in landscape, and takes that room out of the [MediaQuery],
+/// so that no `ListTile` in it adds it again.
+///
 /// Around a scroll view, use [ReadableWidth.builder] and put the inset into
 /// the scroll view's padding (or [SliverReadableWidth] into its slivers), so
 /// the margins scroll and the scrollbar stays at the edge.
@@ -65,21 +69,37 @@ class ReadableWidth extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final caps = WindowLayout.of(context).capsWidths;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final inset = insetFor(
-          available: constraints.maxWidth,
-          max: maxWidth,
-          caps: caps,
-        );
-        if (builder case final builder?) {
-          return builder(context, constraints.maxWidth - 2 * inset, inset);
-        }
-        return Padding(
-          padding: EdgeInsets.symmetric(horizontal: inset),
-          child: child,
-        );
-      },
+    final sides = MediaQuery.paddingOf(context);
+    // Part of the inset, so that a scroll view also scrolls beside a notch.
+    final both = math.min(sides.left, sides.right);
+    return Padding(
+      padding: EdgeInsets.only(
+        left: sides.left - both,
+        right: sides.right - both,
+      ),
+      child: MediaQuery.removePadding(
+        context: context,
+        removeLeft: true,
+        removeRight: true,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final inset =
+                both +
+                insetFor(
+                  available: constraints.maxWidth - 2 * both,
+                  max: maxWidth,
+                  caps: caps,
+                );
+            if (builder case final builder?) {
+              return builder(context, constraints.maxWidth - 2 * inset, inset);
+            }
+            return Padding(
+              padding: EdgeInsets.symmetric(horizontal: inset),
+              child: child,
+            );
+          },
+        ),
+      ),
     );
   }
 }
@@ -104,16 +124,20 @@ class SliverReadableWidth extends StatelessWidget {
   Widget build(BuildContext context) {
     final caps = WindowLayout.of(context).capsWidths;
     final content = sliver ?? SliverMainAxisGroup(slivers: slivers!);
-    return SliverLayoutBuilder(
-      builder: (context, constraints) => SliverPadding(
-        padding: EdgeInsets.symmetric(
-          horizontal: ReadableWidth.insetFor(
-            available: constraints.crossAxisExtent,
-            max: maxWidth,
-            caps: caps,
+    return SliverSafeArea(
+      top: false,
+      bottom: false,
+      sliver: SliverLayoutBuilder(
+        builder: (context, constraints) => SliverPadding(
+          padding: EdgeInsets.symmetric(
+            horizontal: ReadableWidth.insetFor(
+              available: constraints.crossAxisExtent,
+              max: maxWidth,
+              caps: caps,
+            ),
           ),
+          sliver: content,
         ),
-        sliver: content,
       ),
     );
   }

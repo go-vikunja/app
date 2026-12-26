@@ -197,6 +197,68 @@ void main() {
     }
   });
 
+  for (final (name, body) in [
+    ('box', const ReadableWidth(maxWidth: ReadableWidth.form, child: _Probe())),
+    (
+      'builder',
+      ReadableWidth.builder(
+        maxWidth: ReadableWidth.form,
+        builder: (context, width, inset) => _list(inset: inset),
+      ),
+    ),
+    (
+      'sliver',
+      const CustomScrollView(
+        slivers: [
+          SliverReadableWidth(
+            maxWidth: ReadableWidth.form,
+            sliver: SliverToBoxAdapter(child: _Probe()),
+          ),
+        ],
+      ),
+    ),
+    (
+      'centred state without a width',
+      const CenteredScrollView(header: _Probe(), child: SizedBox.shrink()),
+    ),
+  ]) {
+    testWidgets('the $name keeps clear of a notch at the side and leaves '
+        'nothing of it for its child to add', (tester) async {
+      useWindow(tester, iPhoneLandscape);
+      await _pump(tester, body);
+      final probe = find.byType(_Probe).first;
+      final margin = name.startsWith('centred') ? 16 : 0;
+      expectFillsBand(tester.getRect(probe), (
+        left: 47.0 + margin,
+        right: iPhoneLandscape.width - 47 - margin,
+      ));
+      final padding = MediaQuery.paddingOf(tester.element(probe));
+      expect((padding.left, padding.right), (0, 0));
+    });
+  }
+
+  testWidgets('a scroll view fills the room beside a notch, and ends at a '
+      'navigation bar at one side', (tester) async {
+    final body = ReadableWidth.builder(
+      maxWidth: ReadableWidth.form,
+      builder: (context, width, inset) => _list(inset: inset),
+    );
+    useWindow(tester, iPhoneLandscape);
+    await _pump(tester, body);
+    expect(tester.getRect(find.byType(Scrollable)).width, 844);
+
+    tester.view.padding = FakeViewPadding(
+      right: 48 * tester.view.devicePixelRatio,
+    );
+    await tester.pump();
+    final list = tester.getRect(find.byType(Scrollable));
+    expect((list.left, list.right), (0, 844 - 48));
+    expectFillsBand(tester.getRect(find.byKey(const ValueKey(0))), (
+      left: 0,
+      right: 844 - 48,
+    ));
+  });
+
   testWidgets("a centred state's notice and content share the screen's "
       'band; without a width they use the whole width', (tester) async {
     useWindow(tester, androidTabletLandscape);

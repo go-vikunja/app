@@ -576,13 +576,11 @@ class _ProjectSharePageState extends ConsumerState<ProjectSharePage>
         onRefresh: _load,
         child: ReadableWidth.builder(
           maxWidth: ReadableWidth.form,
-          builder: (_, _, inset) => ListView(
+          builder: (context, _, inset) => ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            // An explicit padding replaces the system bars' and cutouts'; the
-            // page's context still carries the status bar, which the app bar
-            // already takes.
+            // An explicit padding replaces the system bars'.
             padding:
-                MediaQuery.paddingOf(context).copyWith(top: 0) +
+                MediaQuery.paddingOf(context) +
                 EdgeInsets.fromLTRB(inset, 0, inset, 32),
             children: [
               if (failedAsOutage(failure) || (failure == null && offline))

@@ -43,10 +43,11 @@ class ReadableAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final caps = WindowLayout.of(context).capsWidths;
+    final sides = MediaQuery.paddingOf(context).horizontal;
     return LayoutBuilder(
       builder: (context, constraints) {
         final inset = ReadableWidth.insetFor(
-          available: constraints.maxWidth,
+          available: constraints.maxWidth - sides,
           max: maxWidth,
           caps: caps,
         );

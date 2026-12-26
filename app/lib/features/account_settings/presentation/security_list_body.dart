@@ -43,9 +43,9 @@ class SecurityListBody extends StatelessWidget {
       onRefresh: onRefresh,
       child: ReadableWidth.builder(
         maxWidth: ReadableWidth.form,
-        builder: (_, _, inset) => ListView(
+        builder: (context, _, inset) => ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          // An explicit padding replaces the system bars' and cutouts'.
+          // An explicit padding replaces the system bars'.
           padding:
               MediaQuery.paddingOf(context) +
               EdgeInsets.fromLTRB(
