@@ -22,68 +22,112 @@ typedef PageRequest = Future<Page<Task>> Function(
 
 Future<Page<Task>> _direct(Future<Page<Task>> Function() send) => send();
 
-/// The open tasks of the saved filter the Overview shows, when the user
-/// picked one the last project list named and the device cannot evaluate
-/// it (its definition is unknown here, or the engine refuses it), into its
-/// snapshot (`GET /projects/{pseudo}/tasks`, the web's Home request). The
-/// snapshot is rewritten only when its tasks or their order changed, so an
-/// unchanged filter leaves the lists on screen alone; the snapshots of
-/// other filters go, and so does this one's once the device evaluates the
-/// filter. Relative dates in the filter are rounded in the zone of the
-/// device's filters ([_filterZone]). Every request goes through [request].
-/// A failed download is logged, not thrown: the Overview keeps the previous
-/// one.
-Future<void> downloadOverviewFilter({
+/// The saved filters the account's home-screen widgets show, by pseudo
+/// project id.
+typedef WidgetFiltersSource = Future<Set<int>> Function();
+
+/// The open tasks of the saved filters that show while their own page is
+/// closed, the Overview's and those of [widgetFilters], each into its
+/// snapshot (`GET /projects/{pseudo}/tasks`, the web's Home request); only
+/// those the last project list named and the device cannot evaluate (its
+/// definition is unknown here, or the engine refuses it). A snapshot is
+/// rewritten only when its tasks or their order changed, so an unchanged
+/// filter leaves the lists on screen alone; the snapshots of other filters
+/// go. Relative dates in a filter are rounded in the zone of the device's
+/// filters ([_filterZone]). Every request goes through [request]. A failed
+/// download is logged, not thrown: the filter keeps the previous one, and
+/// the others are not tried without a connection or once the server asks to
+/// wait.
+Future<void> downloadShownFilters({
   required AppDatabase db,
   required VikunjaReadClient client,
   required int perPage,
   required String runId,
   required DateTime Function() now,
+  WidgetFiltersSource? widgetFilters,
   PageRequest request = _direct,
 }) async {
-  final filter = overviewFilterIn(await db.syncStateDao.readAll());
-  if (filter == null || evaluatesLocally(filter.definition)) {
-    await db.listSnapshotsDao.removeAll(overviewSnapshotPrefix);
-    return;
-  }
-  final key = overviewSnapshotKey(filter.projectId);
-  final zone = await _filterZone(db);
-  final Map<int, Task> tasks;
+  Set<int>? onWidgets;
   try {
-    tasks = await collectPages<Task>(
-      fetch: (page) => request(
-        () => client.tasks.listInProject(
-          filter.projectId,
-          TaskQuery(
-            filter: 'done = false',
-            sort: TaskQuery.dueDateSort,
-            page: page,
-            perPage: perPage,
-            filterTimezone: zone,
+    onWidgets = await widgetFilters?.call() ?? const {};
+  } on Object catch (error) {
+    _log.warning(
+      'Sync run $runId: the placed widgets were not read: '
+      '${error.runtimeType}',
+    );
+  }
+  final state = await db.syncStateDao.readAll();
+  // The Overview's first: a failure can end the downloads.
+  final shown = {?overviewFilterIn(state)?.projectId, ...?onWidgets};
+  final filterIds = [
+    for (final id in shown)
+      if (savedFilterIn(state, id) case final filter?
+          when !evaluatesLocally(filter.definition))
+        id,
+  ];
+  // Unread widgets may still show any of them.
+  if (onWidgets != null) {
+    await db.listSnapshotsDao.removeAll(
+      shownFilterSnapshotPrefix,
+      keep: {for (final id in filterIds) shownFilterSnapshotKey(id)},
+    );
+  }
+  if (filterIds.isEmpty) return;
+  final zone = await _filterZone(db);
+  for (final filterId in filterIds) {
+    final Map<int, Task> tasks;
+    try {
+      tasks = await collectPages<Task>(
+        fetch: (page) => request(
+          () => client.tasks.listInProject(
+            filterId,
+            TaskQuery(
+              filter: 'done = false',
+              sort: TaskQuery.dueDateSort,
+              page: page,
+              perPage: perPage,
+              filterTimezone: zone,
+            ),
           ),
         ),
-      ),
-      idOf: (task) => task.id,
-    );
-  } on VikunjaFailure catch (failure) {
-    _log.warning(
-      'Sync run $runId: the Overview filter was not downloaded: '
-      '${failure.runtimeType}',
-    );
-    return;
+        idOf: (task) => task.id,
+      );
+    } on VikunjaFailure catch (failure) {
+      _log.warning(
+        'Sync run $runId: the saved filter $filterId was not downloaded: '
+        '${failure.runtimeType}',
+      );
+      if (failure is NetworkFailure || failure is RateLimited) return;
+      continue;
+    }
+    final key = shownFilterSnapshotKey(filterId);
+    final positions = {
+      for (final (index, id) in tasks.keys.indexed) id: index.toDouble(),
+    };
+    final stored = await db.listSnapshotsDao.load(key);
+    if (stored.loadedAt == null || !_sameOrder(stored.positions, positions)) {
+      await db.listSnapshotsDao.replace(
+        key,
+        positions,
+        loadedAt: now().toUtc(),
+      );
+    }
+    _log.info('Sync run $runId: saved filter $filterId, ${tasks.length} tasks');
   }
-  final positions = {
-    for (final (index, id) in tasks.keys.indexed) id: index.toDouble(),
-  };
-  final stored = await db.listSnapshotsDao.load(key);
-  if (stored.loadedAt == null || !_sameOrder(stored.positions, positions)) {
-    await db.listSnapshotsDao.replace(key, positions, loadedAt: now().toUtc());
-  }
-  await db.listSnapshotsDao.removeAll(overviewSnapshotPrefix, keep: {key});
-  _log.info('Sync run $runId: Overview filter, ${tasks.length} tasks');
 }
 
-/// A saved filter's tasks into its snapshot: the Overview's request
+/// Whether the saved filter waits for its first [downloadShownFilters].
+Future<bool> awaitsDownload(AppDatabase db, int pseudoProjectId) async {
+  final filter = savedFilterIn(
+    await db.syncStateDao.readAll(),
+    pseudoProjectId,
+  );
+  if (filter == null || evaluatesLocally(filter.definition)) return false;
+  final key = shownFilterSnapshotKey(pseudoProjectId);
+  return (await db.listSnapshotsDao.load(key)).loadedAt == null;
+}
+
+/// A saved filter's tasks into its page's snapshot: the Overview's request
 /// without its `done = false`, so the done tasks come too unless the filter
 /// leaves them out itself, as in the web's list of it; relative dates in
 /// the filter rounded in the zone of the device's filters ([_filterZone]).

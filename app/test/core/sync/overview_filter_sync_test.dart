@@ -6,6 +6,7 @@ import 'package:vikunja_mobile/core/filters/filter_zone.dart';
 import 'package:vikunja_mobile/core/repositories/list_preferences.dart';
 import 'package:vikunja_mobile/core/repositories/local/local_list_preferences.dart';
 import 'package:vikunja_mobile/core/repositories/task_lists.dart';
+import 'package:vikunja_mobile/core/sync/list_downloads.dart';
 import 'package:vikunja_mobile/core/sync/saved_filters.dart';
 import 'package:vikunja_mobile/core/sync/sync_checkpoint.dart';
 import 'package:vikunja_mobile/core/sync/sync_engine_impl.dart';
@@ -39,7 +40,10 @@ void main() {
     updated: base,
   );
 
-  DefaultSyncEngine engine({bool headless = false}) {
+  DefaultSyncEngine engine({
+    bool headless = false,
+    WidgetFiltersSource? widgetFilters,
+  }) {
     final engine = DefaultSyncEngine(
       db: db,
       client: client,
@@ -47,6 +51,7 @@ void main() {
       currentUser: () async => (user: me, settings: settings),
       now: () => now,
       headless: headless,
+      widgetFilters: widgetFilters,
     );
     addTearDown(engine.dispose);
     return engine;
@@ -57,7 +62,7 @@ void main() {
   );
 
   Future<ListSnapshot> overviewSnapshot([int id = -14]) =>
-      db.listSnapshotsDao.load(overviewSnapshotKey(id));
+      db.listSnapshotsDao.load(shownFilterSnapshotKey(id));
 
   setUp(() {
     db = testDatabase();
@@ -413,6 +418,150 @@ void main() {
 
       expect((await overviewSnapshot(-3)).taskIds, [5]);
       expect((await overviewSnapshot()).loadedAt, isNull);
+    });
+  });
+
+  group('the saved filters on home-screen widgets', () {
+    const doing = Project(id: -9, title: 'Doing');
+    const inDoing = 'bucket_id in 8,14';
+    late Set<int> onWidgets;
+    late DefaultSyncEngine sync;
+
+    Iterable<String> filterRequests() =>
+        client.requests.where((r) => r.startsWith('project -'));
+
+    Future<void> syncAgain() async {
+      now = now.add(const Duration(hours: 1));
+      client.requests.clear();
+      await sync.refresh();
+    }
+
+    void define(int pseudoId, String filter) {
+      final id = SavedFilter.idOfPseudoProject(pseudoId)!;
+      client.savedFilterDefinitions[id] = SavedFilter(
+        id: id,
+        title: 'Filter $id',
+        filter: ViewFilter(filter: filter),
+      );
+    }
+
+    setUp(() {
+      onWidgets = {-9};
+      sync = engine(headless: true, widgetFilters: () async => onWidgets);
+      client
+        ..pseudoProjects = [favorites, myOpenTasks, doing]
+        ..savedFilterTasks[-9] = {2, 4};
+      define(-9, inDoing);
+      define(-14, 'done = false');
+    });
+
+    test('that only the server can evaluate are downloaded in full and '
+        'incremental runs, their open tasks alone', () async {
+      await sync.ensureInitialSync();
+
+      expect(filterRequests(), [startsWith('project -9 tasks done = false ')]);
+      expect((await overviewSnapshot(-9)).taskIds, [2]);
+
+      client.savedFilterTasks[-9] = {1, 3};
+      await syncAgain();
+
+      expect(filterRequests(), hasLength(1));
+      expect((await overviewSnapshot(-9)).taskIds, [3, 1]);
+    });
+
+    test('are downloaded once when the Overview shows them too', () async {
+      settings = const UserSettings(filterIdUsedOnOverview: -9);
+
+      await sync.ensureInitialSync();
+
+      expect(filterRequests(), hasLength(1));
+      expect((await overviewSnapshot(-9)).taskIds, [2]);
+    });
+
+    test('are not downloaded when the device evaluates them or the server '
+        'no longer names them', () async {
+      onWidgets = {-14, -99};
+
+      await sync.ensureInitialSync();
+
+      expect(filterRequests(), isEmpty);
+    });
+
+    test('lose their download once no widget shows them', () async {
+      await sync.ensureInitialSync();
+      expect((await overviewSnapshot(-9)).loadedAt, isNotNull);
+
+      onWidgets = {};
+      await syncAgain();
+
+      expect(filterRequests(), isEmpty);
+      expect((await overviewSnapshot(-9)).loadedAt, isNull);
+    });
+
+    test('keep their download when the placed widgets cannot be read, while '
+        "the Overview's comes", () async {
+      define(-14, inDoing);
+      await sync.ensureInitialSync();
+      settings = const UserSettings(filterIdUsedOnOverview: -14);
+      sync = engine(
+        headless: true,
+        widgetFilters: () async => throw StateError('no host'),
+      );
+
+      await syncAgain();
+
+      expect((await overviewSnapshot(-9)).taskIds, [2]);
+      expect((await overviewSnapshot()).taskIds, [3, 2, 1]);
+      expect(sync.currentStatus, SyncIdle(lastSyncedAt: now));
+    });
+
+    test("come after the Overview's, whose download none can keep "
+        'away', () async {
+      define(-14, inDoing);
+      onWidgets = {-14};
+      settings = const UserSettings(filterIdUsedOnOverview: -9);
+      client.beforeRequest = (request) async {
+        if (request.startsWith('project -14')) {
+          throw const NetworkFailure(NetworkProblem.timeout);
+        }
+      };
+
+      await sync.ensureInitialSync();
+
+      expect((await overviewSnapshot(-9)).taskIds, [2]);
+      expect((await overviewSnapshot()).loadedAt, isNull);
+    });
+
+    test('are tried one after the other when the server refuses one, but '
+        'not without a connection or when it asks to wait', () async {
+      client
+        ..pseudoProjects = [favorites, doing, urgentOnes]
+        ..savedFilterTasks[-3] = {5};
+      define(-3, inDoing);
+      onWidgets = {-9, -3};
+      await sync.ensureInitialSync();
+      client.savedFilterTasks
+        ..[-9] = {1}
+        ..[-3] = {1};
+      VikunjaFailure failure = const ServerFailure(500);
+      client.beforeRequest = (request) async {
+        if (request.startsWith('project -9')) throw failure;
+      };
+
+      await syncAgain();
+
+      expect((await overviewSnapshot(-9)).taskIds, [2]);
+      expect((await overviewSnapshot(-3)).taskIds, [1]);
+
+      for (failure in const <VikunjaFailure>[
+        NetworkFailure(NetworkProblem.unreachable),
+        RateLimited(retryAfter: Duration(minutes: 5)),
+      ]) {
+        await syncAgain();
+        expect(filterRequests(), hasLength(1));
+      }
+      expect((await overviewSnapshot(-9)).taskIds, [2]);
+      expect(sync.currentStatus, SyncIdle(lastSyncedAt: now));
     });
   });
 

@@ -12,9 +12,11 @@ import 'package:vikunja_mobile/core/auth/auth_providers.dart';
 import 'package:vikunja_mobile/core/links/widget_link_key.dart';
 import 'package:vikunja_mobile/core/network/client_identity.dart';
 import 'package:vikunja_mobile/core/notifications/local_notification_gateway_provider.dart';
+import 'package:vikunja_mobile/core/repositories/repository_helpers.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/security/privacy_providers.dart';
 import 'package:vikunja_mobile/core/settings/appearance_settings.dart';
+import 'package:vikunja_mobile/core/sync/list_downloads.dart';
 import 'package:vikunja_mobile/core/time/clock_provider.dart';
 import 'package:vikunja_mobile/core/time/clock_tick_provider.dart';
 import 'package:vikunja_mobile/core/widgets/no_widget_host.dart';
@@ -314,10 +316,13 @@ final class _ProviderWidgetRefresher implements WidgetRefresher {
   @override
   Future<void> publish(WidgetConfig config) async {
     try {
-      await _ref
-          .read(widgetPublisherProvider(config.accountId))
-          ?.publishNow(also: {config.kind});
+      final publisher = _ref.read(widgetPublisherProvider(config.accountId));
+      await publisher?.publishNow(also: {config.kind});
       await _ref.read(widgetHostProvider).update({config.key});
+      if (publisher == null) return;
+      if (config.kind case final SavedFilterKind kind) {
+        unawaited(_downloadFilter(config.accountId, kind));
+      }
     } on Object catch (error) {
       _log.warning(
         'Could not publish the widgets of account ${config.accountId}: '
@@ -325,6 +330,17 @@ final class _ProviderWidgetRefresher implements WidgetRefresher {
       );
     }
   }
+
+  Future<void> _downloadFilter(String accountId, SavedFilterKind kind) =>
+      refreshQuietly(
+        () async {
+          final db = _ref.read(appDatabaseProvider(accountId));
+          if (!await awaitsDownload(db, kind.pseudoProjectId)) return;
+          await _ref.read(syncEngineProvider(accountId)).refreshInNewRun();
+        },
+        _log,
+        'a widget set up',
+      );
 
   @override
   Future<WidgetSnapshot?> preview(WidgetConfig config) async => await _ref

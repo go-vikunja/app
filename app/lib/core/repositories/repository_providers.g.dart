@@ -1279,7 +1279,7 @@ final class SyncEngineProvider
   }
 }
 
-String _$syncEngineHash() => r'c972a6af63de80ebab921c204ca603753ca26904';
+String _$syncEngineHash() => r'5fbd3bbef3642870081851648fae8ee4f35fe34a';
 
 /// One account's sync engine; disposed with its database on sign-out.
 

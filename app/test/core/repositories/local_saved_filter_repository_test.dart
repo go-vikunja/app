@@ -180,7 +180,7 @@ void main() {
     await db.listSnapshotsDao.replace(savedFilterSnapshotKey(-14), {
       1: 0,
     }, loadedAt: now);
-    await db.listSnapshotsDao.replace(overviewSnapshotKey(-14), {
+    await db.listSnapshotsDao.replace(shownFilterSnapshotKey(-14), {
       1: 0,
     }, loadedAt: now);
     await db.listSnapshotsDao.replace(savedFilterSnapshotKey(-140), {
@@ -196,7 +196,7 @@ void main() {
       isNull,
     );
     expect(
-      (await db.listSnapshotsDao.load(overviewSnapshotKey(-14))).loadedAt,
+      (await db.listSnapshotsDao.load(shownFilterSnapshotKey(-14))).loadedAt,
       isNull,
     );
     expect(

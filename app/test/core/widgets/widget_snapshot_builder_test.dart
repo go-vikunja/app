@@ -768,6 +768,59 @@ void main() {
     });
   });
 
+  group('a saved filter only the server can evaluate', () {
+    Future<void> download(String key, Iterable<int> ids) =>
+        db.listSnapshotsDao.replace(key, {
+          for (final (index, id) in ids.indexed) id: index.toDouble(),
+        }, loadedAt: now);
+
+    setUp(
+      () => db.syncStateDao.write({
+        SyncStateKeys.savedFilters: encodeSavedFilters([
+          const SavedFilterRef(
+            projectId: -2,
+            title: 'Doing',
+            definition: SavedFilterDefinition(
+              filter: ViewFilter(filter: 'bucket_id in 8,14'),
+            ),
+          ),
+        ]),
+        SyncStateKeys.userSettings: encodeUserSettings(
+          const UserSettings(filterIdUsedOnOverview: -2),
+        ),
+      }),
+    );
+
+    test('says so before its first download, also as Today', () async {
+      final filter = await one(const SavedFilterKind(1));
+      final today = await one(const TodayKind());
+
+      expect(filter.rows, isEmpty);
+      expect(filter.empty?.title, "This filter hasn't downloaded yet");
+      expect(today.rows, isEmpty);
+      expect(today.empty?.title, "This filter hasn't downloaded yet");
+      expect(today.empty?.body, contains('“Doing”'));
+    });
+
+    test("shows its page's download until the sync has one, then the "
+        "sync's", () async {
+      await download(savedFilterSnapshotKey(-2), [1, 5, 7]);
+      expect(titles(await one(const SavedFilterKind(1))), [
+        'Yesterday',
+        'Weeding',
+      ]);
+
+      await download(shownFilterSnapshotKey(-2), [2]);
+      expect(titles(await one(const SavedFilterKind(1))), ['This afternoon']);
+      expect(titles(await one(const TodayKind())), ['This afternoon']);
+
+      await download(shownFilterSnapshotKey(-2), const []);
+      final none = await one(const SavedFilterKind(1));
+      expect(none.rows, isEmpty);
+      expect(none.empty?.title, 'No open tasks');
+    });
+  });
+
   test('rows stop at 30, the rest counted', () async {
     await db.tasksDao.upsertAll([
       for (var id = 100; id < 140; id++) sampleTask(id: id, title: 'Task $id'),

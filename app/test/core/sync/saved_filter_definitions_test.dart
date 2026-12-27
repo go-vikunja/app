@@ -292,7 +292,7 @@ void main() {
     test('with the definition known, the Overview filter is not downloaded '
         'and a download left from before goes', () async {
       settings = const UserSettings(filterIdUsedOnOverview: -14);
-      await db.listSnapshotsDao.replace(overviewSnapshotKey(-14), {
+      await db.listSnapshotsDao.replace(shownFilterSnapshotKey(-14), {
         1: 0,
       }, loadedAt: now);
 
@@ -300,7 +300,7 @@ void main() {
 
       expect(client.requests.where((r) => r.startsWith('project -')), isEmpty);
       expect(
-        (await db.listSnapshotsDao.load(overviewSnapshotKey(-14))).loadedAt,
+        (await db.listSnapshotsDao.load(shownFilterSnapshotKey(-14))).loadedAt,
         isNull,
       );
     });

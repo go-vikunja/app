@@ -14,7 +14,9 @@ abstract interface class WidgetRefresher {
 
   /// [refresh] that also writes the snapshot of [config], though no widget
   /// shows it yet (one about to be placed), and redraws the widgets showing
-  /// it even when it did not change (one just set up). Never throws.
+  /// it even when it did not change (one just set up). A saved
+  /// filter only the server can evaluate, not downloaded yet, follows with a
+  /// sync, which is not waited for. Never throws.
   Future<void> publish(WidgetConfig config);
 
   /// What a widget with [config] would show now; nothing is written. Null

@@ -20,9 +20,10 @@ abstract interface class SyncEngine {
   Future<SyncOutcome> refresh();
 
   /// [refresh] in a run that starts after this call, for a refresh the
-  /// user started (pull to refresh, Sync now): a run that has already
-  /// started may have read the server before a change the user expects to
-  /// see. Calls while such a run waits share it.
+  /// user started (pull to refresh, Sync now) or a widget set up: a run that
+  /// has already started may have read the server before a change the user
+  /// expects to see, or may not know the widget. Calls while such a run
+  /// waits share it.
   Future<void> refreshInNewRun();
 
   /// [refreshInNewRun] for a write the app has just made or a change the

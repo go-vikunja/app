@@ -43,7 +43,7 @@ abstract interface class WidgetHost {
 
   /// Every config a widget shows now: the placed ones', an unconfigured
   /// Android list widget's default, and on iOS what the extension recorded
-  /// for a list whose snapshot it did not find.
+  /// for its placed widgets.
   Future<Set<WidgetConfig>> displayedConfigs();
 
   /// Asks the OS to redraw the widgets that show one of [keys].
@@ -99,3 +99,12 @@ final class WidgetDoneTap {
   @override
   int get hashCode => Object.hash(id, accountId, taskId, createdAt, shown);
 }
+
+/// The saved filters the account's widgets show, by pseudo project id.
+Future<Set<int>> filtersOnWidgets(WidgetHost host, String accountId) async => {
+  for (final config in await host.displayedConfigs())
+    if (config
+        case WidgetConfig(accountId: final owner, :final SavedFilterKind kind)
+        when owner == accountId)
+      kind.pseudoProjectId,
+};

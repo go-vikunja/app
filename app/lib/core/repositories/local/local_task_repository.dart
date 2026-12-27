@@ -210,7 +210,7 @@ final class LocalTaskRepository
           );
         }
         return _db.tasksDao
-            .watchOpenTasksInList(overviewSnapshotKey(filter.projectId))
+            .watchOpenTasksInList(shownFilterSnapshotKey(filter.projectId))
             .map(
               (list) => OverviewTasks(
                 tasks: list.tasks,
@@ -391,9 +391,7 @@ final class LocalTaskRepository
   Stream<SavedFilterTasks> watchSavedFilterTasks(
     int pseudoProjectId,
   ) => switchLatest(
-    _savedFilterSelection(
-      (state) => _storedSavedFilter(state, pseudoProjectId),
-    ),
+    _savedFilterSelection((state) => savedFilterIn(state, pseudoProjectId)),
     (selection) {
       final includesDone = !listsOnlyOpenTasks(selection.filter?.definition);
       final local = switch (selection.filter) {
@@ -446,14 +444,6 @@ final class LocalTaskRepository
     ).map((matches) => matches.tasks),
   );
 
-  static SavedFilterRef? _storedSavedFilter(
-    Map<String, String> state,
-    int pseudoProjectId,
-  ) =>
-      decodeSavedFilters(state[SyncStateKeys.savedFilters])
-          .where((filter) => filter.projectId == pseudoProjectId)
-          .firstOrNull;
-
   /// The sync brings a changed definition; only a saved filter the device
   /// cannot evaluate is downloaded.
   @override
@@ -462,7 +452,7 @@ final class LocalTaskRepository
     bool inNewRun = false,
   }) async {
     await _syncNow(inNewRun: inNewRun);
-    final stored = _storedSavedFilter(
+    final stored = savedFilterIn(
       await _db.syncStateDao.readAll(),
       pseudoProjectId,
     );
