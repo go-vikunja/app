@@ -47,11 +47,12 @@ typedef _CurrentUser = ({
 /// id (`id > lastId`, sorted by id, one page per request), open ones first,
 /// every page is checkpointed in `sync_state` so a killed app resumes where
 /// it stopped, and tasks the run did not return are purged at the end, after
-/// the Overview's saved filter is downloaded (`downloadOverviewFilter`). A
-/// refresh is an [IncrementalRun] from the stored watermark, unless no full
-/// run completed within [fullResyncInterval]. Runs are serialized: a call
-/// joins the run in progress, except that a full run asked for during an
-/// incremental one follows it, and so does a refresh after a write.
+/// the saved filters of the Overview and the home-screen widgets are
+/// downloaded (`downloadShownFilters`). A refresh is an [IncrementalRun]
+/// from the stored watermark, unless no full run completed within
+/// [fullResyncInterval]. Runs are serialized: a call joins the run in
+/// progress, except that a full run asked for during an incremental one
+/// follows it, and so does a refresh after a write.
 ///
 /// Engines of the same account in other isolates (a background run, a
 /// notification action) share the database, so a run first takes the
@@ -85,6 +86,7 @@ final class DefaultSyncEngine implements SyncEngine {
     Future<void> Function(Duration duration)? delay,
     int? processId,
     ServerVersion? serverVersion,
+    this._widgetFilters,
   }) : _perPage = perPage,
        _pullsMovedProjectsWhole = moveRemovesLostAccess(serverVersion),
        _currentUser = _currentUserOf(currentUserWithProfile, currentUser),
@@ -101,6 +103,7 @@ final class DefaultSyncEngine implements SyncEngine {
   final bool _pullsMovedProjectsWhole;
   final Future<_CurrentUser> Function()? _currentUser;
   final CurrentUserStored? _onCurrentUserStored;
+  final WidgetFiltersSource? _widgetFilters;
   final DateTime Function() _now;
   final Future<void> Function(Duration duration) _delay;
   final int _process;
@@ -469,6 +472,7 @@ final class DefaultSyncEngine implements SyncEngine {
       ),
       newestUpdated: _newestUpdatedTracker(),
       pullsMovedProjectsWhole: _pullsMovedProjectsWhole,
+      widgetFilters: _widgetFilters,
     );
     _log.info('Starting incremental sync run $runId from ${_watermark!}');
     return await _guarded(runId, () => run.phase.name, () async {
@@ -774,12 +778,13 @@ final class DefaultSyncEngine implements SyncEngine {
         checkpoint.newestUpdatedAtStart,
         if (resumed && _completedSince(checkpoint.runId)) _watermark,
       ]);
-    await downloadOverviewFilter(
+    await downloadShownFilters(
       db: _db,
       client: _client,
       perPage: _perPage,
       runId: checkpoint.runId,
       now: _now,
+      widgetFilters: _widgetFilters,
       request: _renewingLease,
     );
     _checkDisposed();

@@ -277,15 +277,7 @@ final class _AccountBuild {
       null;
 
   Future<WidgetSnapshot> snapshot(WidgetKind kind) async => switch (kind) {
-    TodayKind() => _list(
-      kind,
-      title: l10n.sectionToday,
-      tasks: await _today(),
-      empty: WidgetText(
-        l10n.overviewEmptyTitle,
-        body: l10n.widgetTodayEmptyBody,
-      ),
-    ),
+    TodayKind() => await _today(kind),
     UpcomingKind(:final days) => _list(
       kind,
       title: l10n.widgetUpcomingTitle(days),
@@ -321,27 +313,38 @@ final class _AccountBuild {
     QuickAddKind() => _quickAdd(kind),
   };
 
-  /// The Overview's source (its saved filter, evaluated here or as last
-  /// downloaded, else every open task outside archived projects), then its
-  /// overdue and today sections.
-  Future<List<Task>> _today() async {
+  /// The Overview's source (its saved filter, else every open task outside
+  /// archived projects), then its overdue and today sections.
+  Future<WidgetSnapshot> _today(WidgetKind kind) async {
     final filter = overviewFilterIn(state);
-    final List<Task> tasks;
-    if (filter == null) {
-      tasks = await activeOpenTasks;
-    } else if (await _openTasksOfSavedFilter(filter) case final local?) {
-      tasks = local;
-    } else {
-      tasks = (await db.tasksDao.loadOpenTasksInList(
-        overviewSnapshotKey(filter.projectId),
-      )).tasks;
-    }
-    return [
-      for (final section in groupTasksByDueDate(tasks, now))
-        if (section.group == DueGroup.overdue ||
-            section.group == DueGroup.today)
-          ...section.tasks,
-    ];
+    final tasks = filter == null
+        ? await activeOpenTasks
+        : await _openTasksOfSavedFilter(filter);
+    return _list(
+      kind,
+      title: l10n.sectionToday,
+      tasks: [
+        for (final section in groupTasksByDueDate(tasks ?? const [], now))
+          if (section.group == DueGroup.overdue ||
+              section.group == DueGroup.today)
+            ...section.tasks,
+      ],
+      empty: filter != null && tasks == null
+          ? WidgetText(
+              l10n.overviewFilterNotDownloadedTitle,
+              body: l10n.overviewFilterNotLoadedBody(
+                projectDisplayTitle(
+                  l10n,
+                  filter.title,
+                  projectId: filter.projectId,
+                ),
+              ),
+            )
+          : WidgetText(
+              l10n.overviewEmptyTitle,
+              body: l10n.widgetTodayEmptyBody,
+            ),
+    );
   }
 
   Future<List<Task>> _upcoming(int days) async {
@@ -452,39 +455,45 @@ final class _AccountBuild {
     );
   }
 
-  /// Evaluated here when the device can, else the last download; a guest
-  /// has none.
+  /// A guest has none.
   Future<WidgetSnapshot> _savedFilter(SavedFilterKind kind) async {
     final filter = account.isGuest
         ? null
-        : decodeSavedFilters(state[SyncStateKeys.savedFilters])
-              .where((filter) => filter.projectId == kind.pseudoProjectId)
-              .firstOrNull;
+        : savedFilterIn(state, kind.pseudoProjectId);
     if (filter == null) return _gone(kind, l10n.smartListFilterGoneTitle);
     final title = projectDisplayTitle(
       l10n,
       filter.title,
       projectId: filter.projectId,
     );
-    final tasks =
-        await _openTasksOfSavedFilter(filter) ??
-        (await db.tasksDao.loadOpenTasksInList(
-          savedFilterSnapshotKey(filter.projectId),
-        )).tasks;
+    final tasks = await _openTasksOfSavedFilter(filter);
     return _list(
       kind,
       title: title,
-      tasks: tasks,
-      empty: WidgetText(
-        l10n.projectTasksEmptyTitle,
-        body: l10n.overviewFilterEmptyBody(title),
-      ),
+      tasks: tasks ?? const [],
+      empty: tasks == null
+          ? WidgetText(l10n.overviewFilterNotDownloadedTitle)
+          : WidgetText(
+              l10n.projectTasksEmptyTitle,
+              body: l10n.overviewFilterEmptyBody(title),
+            ),
     );
   }
 
+  /// Evaluated here when the device can, else what the sync downloaded or,
+  /// until it has, what the filter's page did; null before any download.
   Future<List<Task>?> _openTasksOfSavedFilter(SavedFilterRef filter) async {
     final definition = filter.definition;
-    if (definition == null || !evaluatesLocally(definition)) return null;
+    if (definition == null || !evaluatesLocally(definition)) {
+      for (final key in [
+        shownFilterSnapshotKey(filter.projectId),
+        savedFilterSnapshotKey(filter.projectId),
+      ]) {
+        final list = await db.tasksDao.loadOpenTasksInList(key);
+        if (list.loadedAt != null) return list.tasks;
+      }
+      return null;
+    }
     final ids = await filters.matchingForSavedFilter(
       definition,
       timezoneSetting: settings.timezone,

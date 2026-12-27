@@ -104,7 +104,7 @@ void main() {
     test("with the user's saved filter shows its download, open tasks by "
         'due date', () async {
       await pickForOverview(-14);
-      await db.listSnapshotsDao.replace(overviewSnapshotKey(-14), {
+      await db.listSnapshotsDao.replace(shownFilterSnapshotKey(-14), {
         4: 0,
         2: 1,
         1: 2,
@@ -131,7 +131,7 @@ void main() {
     test('a filter the project list no longer names falls back to the '
         'active open tasks', () async {
       await pickForOverview(-14, known: false);
-      await db.listSnapshotsDao.replace(overviewSnapshotKey(-14), {
+      await db.listSnapshotsDao.replace(shownFilterSnapshotKey(-14), {
         4: 0,
       }, loadedAt: now);
 
@@ -146,7 +146,7 @@ void main() {
       final subscription = repository.watchOverviewTasks().listen(seen.add);
       addTearDown(subscription.cancel);
       await pumpEventQueue();
-      await db.listSnapshotsDao.replace(overviewSnapshotKey(-14), {
+      await db.listSnapshotsDao.replace(shownFilterSnapshotKey(-14), {
         2: 0,
         1: 1,
         5: 2,
@@ -739,7 +739,7 @@ void main() {
 
     test('a refresh syncs, then downloads what the filter matches, done '
         'tasks included, from every page into its own snapshot', () async {
-      await db.listSnapshotsDao.replace(overviewSnapshotKey(-14), {
+      await db.listSnapshotsDao.replace(shownFilterSnapshotKey(-14), {
         1: 0,
       }, loadedAt: monday);
 
@@ -765,7 +765,7 @@ void main() {
         3,
       ]);
       expect(
-        (await db.listSnapshotsDao.load(overviewSnapshotKey(-14))).taskIds,
+        (await db.listSnapshotsDao.load(shownFilterSnapshotKey(-14))).taskIds,
         [1],
       );
     });

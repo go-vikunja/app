@@ -14,11 +14,13 @@ import 'package:vikunja_mobile/core/time/moments.dart';
 
 final _log = Logger('SyncEngine');
 
-/// The snapshot key of the Overview's saved filter.
-String overviewSnapshotKey(int pseudoProjectId) =>
-    '$overviewSnapshotPrefix$pseudoProjectId';
+/// The snapshot key of a saved filter the Overview or a home-screen widget
+/// shows (`downloadShownFilters`).
+String shownFilterSnapshotKey(int pseudoProjectId) =>
+    '$shownFilterSnapshotPrefix$pseudoProjectId';
 
-const overviewSnapshotPrefix = 'overview:';
+// Named when only the Overview's filter was synced; installs hold it.
+const shownFilterSnapshotPrefix = 'overview:';
 
 /// The snapshot key of a saved filter opened as a list of its own.
 String savedFilterSnapshotKey(int pseudoProjectId) =>
@@ -281,7 +283,7 @@ Future<void> forgetSavedFilter(AppDatabase db, int pseudoProjectId) =>
           if (filter.projectId != pseudoProjectId) filter,
       ], state);
       await db.listSnapshotsDao.remove(savedFilterSnapshotKey(pseudoProjectId));
-      await db.listSnapshotsDao.remove(overviewSnapshotKey(pseudoProjectId));
+      await db.listSnapshotsDao.remove(shownFilterSnapshotKey(pseudoProjectId));
     });
 
 /// By title, ignoring case and accents, as the web's sidebar lists them.
@@ -296,9 +298,11 @@ List<SavedFilterRef> sortedByTitle(Iterable<SavedFilterRef> filters) =>
 SavedFilterRef? overviewFilterIn(Map<String, String> state) {
   final id = decodeUserSettings(state[SyncStateKeys.userSettings])
       .filterIdUsedOnOverview;
-  if (id == null) return null;
-  for (final filter in decodeSavedFilters(state[SyncStateKeys.savedFilters])) {
-    if (filter.projectId == id) return filter;
-  }
-  return null;
+  return id == null ? null : savedFilterIn(state, id);
 }
+
+/// Null when the last project list did not name it.
+SavedFilterRef? savedFilterIn(Map<String, String> state, int pseudoProjectId) =>
+    decodeSavedFilters(state[SyncStateKeys.savedFilters])
+        .where((filter) => filter.projectId == pseudoProjectId)
+        .firstOrNull;

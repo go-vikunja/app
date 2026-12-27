@@ -39,6 +39,8 @@ import 'package:vikunja_mobile/core/sync/sync_engine_impl.dart';
 import 'package:vikunja_mobile/core/sync/sync_status.dart';
 import 'package:vikunja_mobile/core/time/clock_provider.dart';
 import 'package:vikunja_mobile/core/time/clock_tick_provider.dart';
+import 'package:vikunja_mobile/core/widgets/widget_host.dart';
+import 'package:vikunja_mobile/core/widgets/widget_providers.dart';
 
 part 'repository_providers.g.dart';
 
@@ -319,6 +321,7 @@ SyncEngine syncEngine(Ref ref, String accountId) {
   final sessions = ref.watch(sessionManagersProvider);
   final registry = ref.watch(accountRegistryProvider);
   final isGuest = _sharedProjectOf(ref, accountId) != null;
+  final widgets = ref.watch(widgetHostProvider);
   final engine = DefaultSyncEngine(
     db: ref.watch(appDatabaseProvider(accountId)),
     client: ref.watch(readClientProvider(accountId)),
@@ -358,6 +361,7 @@ SyncEngine syncEngine(Ref ref, String accountId) {
             }
             await registry.updateDisplayName(accountId, name);
           },
+    widgetFilters: () => filtersOnWidgets(widgets, accountId),
   );
   ref.onDispose(() => unawaited(engine.dispose()));
   return engine;

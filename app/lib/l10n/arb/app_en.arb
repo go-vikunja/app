@@ -3545,7 +3545,7 @@
   },
   "overviewFilterNotLoadedBody": "Your Overview shows the saved filter “{title}”, picked in your account settings. Its tasks download with the next sync.",
   "@overviewFilterNotLoadedBody": {
-    "description": "Below \"This filter loads once you're online\" on the Overview when it shows a saved filter whose tasks were never downloaded; title is the saved filter's title, for example My Open Tasks.",
+    "description": "Below \"This filter loads once you're online\" or \"This filter hasn't downloaded yet\" on the Overview, and in the Today home-screen widget, when the Overview shows a saved filter whose tasks were never downloaded; title is the saved filter's title, for example My Open Tasks.",
     "placeholders": {
       "title": {
         "type": "String",
@@ -3760,6 +3760,9 @@
     }
   },
   "overviewFilterNotDownloadedTitle": "This filter hasn't downloaded yet",
+  "@overviewFilterNotDownloadedTitle": {
+    "description": "Empty-state title when a saved filter's tasks were never downloaded: on the Overview while online, and in a home-screen widget, online or not."
+  },
   "projectViewDownloadingTitle": "Downloading this view…",
   "projectViewDownloadingBody": "The server applies this view's filter “{filter}”. Its tasks are on their way.",
   "@projectViewDownloadingBody": {

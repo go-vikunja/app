@@ -2,7 +2,9 @@ import 'package:drift/drift.dart';
 import 'package:vikunja_mobile/core/db/epoch_millis.dart';
 
 /// When a list was last downloaded, by list key (`view:<id>` for a project
-/// view, `overview:<pseudo project id>` for the Overview's saved filter).
+/// view, `overview:<pseudo project id>` for a saved filter the Overview or a
+/// home-screen widget shows, `filter:<pseudo project id>` for a saved
+/// filter's own page).
 @DataClassName('ListSnapshotRow')
 class ListSnapshots extends Table {
   TextColumn get listKey => text()();

@@ -64,8 +64,9 @@ typedef _ProjectDiff = ({
 /// within the second a sync last saw. A project's tasks are purged only
 /// once its ids are complete, so a failed run never deletes. Rows that
 /// equal the local ones are not written, so a run that finds nothing new
-/// leaves the database's watchers alone. Last comes the Overview's saved
-/// filter, see `downloadOverviewFilter`.
+/// leaves the database's watchers alone. Last come the saved filters
+/// the Overview and the home-screen widgets show, see
+/// `downloadShownFilters`.
 final class IncrementalRun {
   new({
     required this._db,
@@ -79,6 +80,7 @@ final class IncrementalRun {
     required this._report,
     required this.newestUpdated,
     required this._pullsMovedProjectsWhole,
+    this._widgetFilters,
   });
 
   final AppDatabase _db;
@@ -95,6 +97,7 @@ final class IncrementalRun {
 
   /// [moveRemovesLostAccess] for the server.
   final bool _pullsMovedProjectsWhole;
+  final WidgetFiltersSource? _widgetFilters;
 
   final String runId;
   int requests = 0;
@@ -166,12 +169,13 @@ final class IncrementalRun {
         });
       }
     }
-    await downloadOverviewFilter(
+    await downloadShownFilters(
       db: _db,
       client: _client,
       perPage: _perPage,
       runId: runId,
       now: _now,
+      widgetFilters: _widgetFilters,
       request: _request,
     );
     _log.fine('Sync run $runId: $requests requests');

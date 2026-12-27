@@ -20,6 +20,8 @@ import 'package:vikunja_mobile/core/platform/app_part.dart';
 import 'package:vikunja_mobile/core/repositories/repository_providers.dart';
 import 'package:vikunja_mobile/core/security/privacy_providers.dart';
 import 'package:vikunja_mobile/core/security/privacy_settings.dart';
+import 'package:vikunja_mobile/core/sync/saved_filters.dart';
+import 'package:vikunja_mobile/core/sync/sync_checkpoint.dart';
 import 'package:vikunja_mobile/core/sync/sync_status.dart';
 import 'package:vikunja_mobile/core/time/clock_provider.dart';
 import 'package:vikunja_mobile/core/time/clock_tick_provider.dart';
@@ -78,6 +80,7 @@ void main() {
     bool headless = true,
     Duration Function(DateTime utc)? utcOffsetAt,
     Duration? publishDebounce,
+    FakeSyncClient? realSyncFrom,
   }) {
     final files = FakeAccountDatabaseFiles();
     return ProviderContainer(
@@ -90,9 +93,12 @@ void main() {
             open: (_, _) => AppDatabase(NativeDatabase.memory()),
           ),
         ),
-        syncEngineProvider.overrideWith((ref, accountId) => engine),
+        if (realSyncFrom == null)
+          syncEngineProvider.overrideWith((ref, accountId) => engine),
         writeClientProvider.overrideWith((ref, accountId) => write),
-        readClientProvider.overrideWith((ref, accountId) => FakeSyncClient()),
+        readClientProvider.overrideWith(
+          (ref, accountId) => realSyncFrom ?? FakeSyncClient(),
+        ),
         trashPortProvider.overrideWith((ref, accountId) => FakeTrashPort()),
         clockProvider.overrideWithValue(() => now),
         notificationGatewayProvider.overrideWithValue(gateway),
@@ -430,6 +436,99 @@ void main() {
     final today = host.snapshot('$accountId.today')!;
     expect(today.state, WidgetSnapshotState.needsReauth);
     expect(today.message?.title, 'Signed out on this device');
+  });
+
+  group('a saved filter only the server can evaluate', () {
+    const doing = SavedFilter(
+      id: 1,
+      title: 'Doing',
+      filter: ViewFilter(filter: 'bucket_id in 8,14'),
+    );
+
+    test('reaches its widget with every sync, for the account that shows '
+        'it', () async {
+      final client = FakeSyncClient()
+        ..allProjects = [sampleProject(id: 7, title: 'Home')]
+        ..pseudoProjects = [const Project(id: -2, title: 'Doing')]
+        ..savedFilterDefinitions[1] = doing
+        ..allTasks = [water, repeating]
+        ..savedFilterTasks[-2] = {1};
+      final background = newContainer(realSyncFrom: client);
+      addTearDown(background.dispose);
+      final entry = await auth.seedAccount(
+        fullServer270(),
+        // The session managers run on the real clock.
+        tokens: issueTokens(issuedAt: DateTime.now(), userId: alice.id),
+      );
+      auth.accountGateway.onCurrentUser = (_) async => alice;
+      await background.read(accountsProvider.future);
+      final config = WidgetConfig(
+        accountId: entry.id,
+        kind: const SavedFilterKind(1),
+      );
+      Future<List<String>> syncedTitles() async {
+        await background.read(syncEngineProvider(entry.id)).refresh();
+        await background.read(widgetRefresherProvider).refresh(entry.id);
+        return [for (final row in host.snapshot(config.key)!.rows) row.title];
+      }
+
+      host.placed[1] = config;
+      expect(await syncedTitles(), ['Water the plants']);
+
+      client.savedFilterTasks[-2] = {2};
+      now = now.add(const Duration(minutes: 30));
+      expect(await syncedTitles(), ['Take out the bins']);
+
+      client.requests.clear();
+      host.placed[1] = const WidgetConfig(
+        accountId: 'fedcba9876543210fedcba9876543210',
+        kind: SavedFilterKind(1),
+      );
+      now = now.add(const Duration(minutes: 30));
+      await background.read(syncEngineProvider(entry.id)).refresh();
+      expect(client.requests, isNot(contains(startsWith('project -2'))));
+    });
+
+    test('syncs at once for a widget just set up, unless it has a download '
+        'or its account is gone', () async {
+      final (accountId, db) = await signedIn();
+      await db.syncStateDao.write({
+        SyncStateKeys.savedFilters: encodeSavedFilters([
+          savedFilterRefOf(doing),
+          savedFilterRefOf(
+            const SavedFilter(
+              id: 2,
+              title: 'Open',
+              filter: ViewFilter(filter: 'done = false'),
+            ),
+          ),
+        ]),
+      });
+      Future<void> setUpWidget(WidgetKind kind, {String? account}) async {
+        await container
+            .read(widgetRefresherProvider)
+            .publish(WidgetConfig(accountId: account ?? accountId, kind: kind));
+        await pumpEventQueue();
+      }
+
+      await setUpWidget(const TodayKind());
+      await setUpWidget(const ProjectTasksKind(7));
+      await setUpWidget(const SavedFilterKind(2));
+      expect(engine.refreshInNewRunCalls, 0);
+
+      await setUpWidget(const SavedFilterKind(1));
+      expect(engine.refreshInNewRunCalls, 1);
+
+      await db.listSnapshotsDao.replace(shownFilterSnapshotKey(-2), {
+        1: 0,
+      }, loadedAt: now);
+      await setUpWidget(const SavedFilterKind(1));
+      expect(engine.refreshInNewRunCalls, 1);
+
+      const gone = 'fedcba9876543210fedcba9876543210';
+      await setUpWidget(const SavedFilterKind(1), account: gone);
+      expect(container.exists(appDatabaseProvider(gone)), isFalse);
+    });
   });
 
   test('a headless container builds from the stored switch', () async {
