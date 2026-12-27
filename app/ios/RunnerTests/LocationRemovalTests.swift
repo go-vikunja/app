@@ -170,6 +170,344 @@ final class LocationRemovalTests: XCTestCase {
     XCTAssertEqual(try pixels(url), pixelsBefore)
   }
 
+  func testAJpegLosesTheLocationInAnExifSegmentImageIOShowsNoLocationOf() throws {
+    let url = try photo(.jpeg, withLocation: false)
+    let original = try Data(contentsOf: url)
+    let exif = Self.exif(gps: Self.coordinates)
+    let cleared = Self.segment(Data(count: exif.count))
+    let fill = Data(repeating: 0xFF, count: 5)
+    for place in try [behindFirstTable(original), scan(original)] {
+      for (located, expected) in [
+        (Self.segment(exif), cleared), (fill + Self.segment(exif), fill + cleared),
+        (Self.segment(exif) + Self.segment(exif), cleared + cleared),
+      ] {
+        try original.inserting(located, at: place).write(to: url)
+        XCTAssertFalse(try hasLocation(url))
+
+        XCTAssertNil(removeLocation(from: url))
+
+        XCTAssertEqual(try Data(contentsOf: url), original.inserting(expected, at: place))
+      }
+    }
+  }
+
+  func testAJpegWhoseOnlyExifIsBehindATableLosesItsLocationAndKeepsItsOrientation() throws {
+    let url = folder.appendingPathComponent("photo.jpg")
+    let original = withoutMetadata(try Data(contentsOf: photo(.jpeg, withLocation: false)))
+    let exif = Self.segment(Self.exif(orientation: 6, gps: Self.coordinates))
+    try original.inserting(exif, at: behindFirstTable(original)).write(to: url)
+    let pixelsBefore = try pixels(url)
+    XCTAssertTrue(try hasLocation(url))
+
+    XCTAssertNil(removeLocation(from: url))
+
+    XCTAssertFalse(try hasLocation(url))
+    XCTAssertNil(try Data(contentsOf: url).range(of: Self.coordinates))
+    XCTAssertEqual(try properties(url)[kCGImagePropertyOrientation] as? Int, 6)
+    XCTAssertEqual(try pixels(url), pixelsBefore)
+  }
+
+  func testAJpegLosesTheLocationInXmpBehindATable() throws {
+    let long = Self.droneXmp + String(repeating: " ", count: 70_000)
+    let split = Self.extendedXmp(Data(long.utf8), partSize: 60_000)
+    let named = try XCTUnwrap(Self.droneXmp.range(of: "GpsLat")?.upperBound)
+    let cutInName = Self.extendedXmp(
+      Data(Self.droneXmp.utf8), partSize: Self.droneXmp[..<named].utf8.count)
+    let samples: [[Data]] = [
+      [Self.segment(Self.xmpIdentifier + Self.packet(Self.droneXmp))], split, split.reversed(),
+      cutInName,
+    ]
+    for (index, segments) in samples.enumerated() {
+      let url = try photo(.jpeg, withLocation: false)
+      let pixelsBefore = try pixels(url)
+      let original = try Data(contentsOf: url)
+      try original.inserting(Data(segments.joined()), at: behindFirstTable(original))
+        .write(to: url)
+
+      XCTAssertNil(removeLocation(from: url), "\(index)")
+
+      try assertNoPosition(in: xmp(url))
+      assertNoPosition(in: String(decoding: try Data(contentsOf: url), as: UTF8.self))
+      XCTAssertEqual(try properties(url)[kCGImagePropertyOrientation] as? Int, 6, "\(index)")
+      XCTAssertEqual(try pixels(url), pixelsBefore, "\(index)")
+    }
+  }
+
+  func testAJpegWithMetadataButNoLocationBehindATableIsNotWrittenTo() throws {
+    let url = try photo(.jpeg, withLocation: false)
+    let original = try Data(contentsOf: url)
+    let xmp = Data(Self.placelessXmp.utf8)
+    let samples: [Data] = [
+      Self.segment(Self.exif(orientation: 3)),
+      Self.segment(Self.exif(gps: Data(count: 48))),
+      Self.segment(Self.exif(nextDirectory: 0x7FFF_FFFF)),
+      Self.segment(Data("Exif\0\0".utf8)),
+      Self.segment(Self.xmpIdentifier + xmp),
+      Data(Self.extendedXmp(xmp, partSize: 100).joined()),
+      Self.segment(Data("Other\0GPSLatitude".utf8)),
+      Data([0xFF, 0xFE, 0, 2]),
+    ]
+    for (index, segments) in samples.enumerated() {
+      let photo = original.inserting(segments, at: try behindFirstTable(original))
+      try photo.write(to: url)
+      let modified = Date(timeIntervalSince1970: 1_700_000_000)
+      try FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: url.path)
+
+      XCTAssertNil(removeLocation(from: url), "\(index)")
+
+      XCTAssertEqual(try Data(contentsOf: url), photo, "\(index)")
+      XCTAssertEqual(try modificationDate(url), modified, "\(index)")
+    }
+  }
+
+  func testAJpegWhoseSegmentsCannotAllBeReadIsReportedAndStaysAsItWas() throws {
+    let url = try photo(.jpeg, withLocation: false)
+    let original = try Data(contentsOf: url)
+    let exif = Self.exif(gps: Self.coordinates)
+    let samples: [Data] = [
+      Data([0xFF, 0xE1, 0, 0]) + exif,
+      Data([0xFF, 0xE1, 0, 1]) + exif,
+      Data([0xFF, 0xE1, 0, 9]) + exif,
+      Data([0xFF, 0xE1, 0xFF, 0xFF]) + exif,
+      Data("stray".utf8) + Self.segment(exif),
+      Self.segment(exif.prefix(60)),
+      Self.segment(Data("Exif\0\0".utf8) + exif.dropFirst(8)),
+    ]
+    for (index, segments) in samples.enumerated() {
+      let photo = original.inserting(segments, at: try behindFirstTable(original))
+      try photo.write(to: url)
+
+      assertLocationKept(removeLocation(from: url), "\(index)")
+
+      XCTAssertEqual(try Data(contentsOf: url), photo, "\(index)")
+    }
+  }
+
+  func testAJpegLosesWhatIsLeftOfAnExtendedXmpWithoutAQuestion() throws {
+    let url = try photo(.jpeg, withLocation: false)
+    let original = try Data(contentsOf: url)
+    let place = try behindFirstTable(original)
+    let parts = Self.extendedXmp(Data(Self.placelessXmp.utf8), partSize: 100)
+    for (index, left) in [
+      Data(parts.dropFirst().joined()), Data(parts.dropLast().joined()), parts[1],
+      parts[0] + parts[0],
+      Self.segment(Data("http://ns.adobe.com/xmp/extension/\0GPS".utf8)),
+    ].enumerated() {
+      try original.inserting(left, at: place).write(to: url)
+
+      XCTAssertNil(removeLocation(from: url), "\(index)")
+
+      let result = try Data(contentsOf: url)
+      XCTAssertEqual(result.count, original.count + left.count, "\(index)")
+      XCTAssertNil(result.range(of: Data("http://ns.adobe.com/xmp/extension/".utf8)), "\(index)")
+      XCTAssertEqual(try properties(url)[kCGImagePropertyOrientation] as? Int, 6, "\(index)")
+    }
+  }
+
+  func testXmpWithADocumentTypeCountsAsALocation() throws {
+    // +ADw- is "<" in UTF-7.
+    let utf7 = "<?xml version=\"1.0\" encoding=\"UTF-7\"?>+ADw-!DOCTYPE x>"
+    for declaration in ["<!DOCTYPE x>", "<!DOCTYPE x [<!ENTITY a \"b\">]>", utf7] {
+      let xmp = Data("\(declaration)\(Self.placelessXmp)".utf8)
+      for (type, hidden) in [
+        (UTType.jpeg, Self.segment(Self.xmpIdentifier + xmp)),
+        (.png, try Self.textChunk("zTXt", "XML:com.adobe.xmp", xmp)),
+      ] {
+        let url = try photo(type, withLocation: false)
+        let original = try Data(contentsOf: url)
+        let place = type == .jpeg ? try behindFirstTable(original) : original.count - 12
+        try original.inserting(hidden, at: place).write(to: url)
+
+        XCTAssertNil(removeLocation(from: url), declaration)
+
+        let cleared = type == .jpeg ? Self.segment(Data(count: hidden.count - 4)) : Data()
+        XCTAssertEqual(
+          try Data(contentsOf: url), original.inserting(cleared, at: place), declaration)
+      }
+
+      let url = folder.appendingPathComponent("video.mp4")
+      try Self.box("moov", Self.box("udta", Self.box("XMP_", xmp))).write(to: url)
+      XCTAssertNil(removeLocation(from: url), declaration)
+      XCTAssertNil(try Data(contentsOf: url).range(of: xmp), declaration)
+    }
+  }
+
+  func testXmpWithALongEnumerationDoesNotCrashABackgroundThread() async throws {
+    let names = (0..<30_000).map { "a\($0)" }.joined(separator: "|")
+    let xmp = Data("<!DOCTYPE x [<!ATTLIST e a (\(names)) #IMPLIED>]><x/>".utf8)
+    let url = try photo(.png, withLocation: false)
+    let original = try Data(contentsOf: url)
+    let hidden = try Self.textChunk("zTXt", "XML:com.adobe.xmp", xmp)
+    try original.inserting(hidden, at: original.count - 12).write(to: url)
+
+    let failure = await withCheckedContinuation { continuation in
+      DispatchQueue.global(qos: .userInitiated).async {
+        continuation.resume(returning: self.removeLocation(from: url))
+      }
+    }
+
+    XCTAssertNil(failure)
+    XCTAssertEqual(try Data(contentsOf: url), original)
+  }
+
+  func testAJpegWhosePropertiesImageIODoesNotShowIsReported() throws {
+    let url = try photo(.jpeg, withLocation: false)
+    let original = try Data(contentsOf: url)
+    let place = try behindFirstTable(original)
+    let exif = Self.segment(Self.exif(gps: Self.coordinates))
+    let photo = original.prefix(place) + exif
+    try photo.write(to: url)
+    XCTAssertTrue(try properties(url).isEmpty)
+
+    XCTAssertNotNil(removeLocation(from: url))
+
+    XCTAssertEqual(try Data(contentsOf: url), photo)
+  }
+
+  func testAJpegCutShortAnywhereIsReadSafely() throws {
+    let url = try photo(.jpeg, withLocation: false)
+    let original = try Data(contentsOf: url)
+    let place = try behindFirstTable(original)
+    let exif = Self.segment(Self.exif(gps: Self.coordinates))
+    let photo = original.inserting(exif, at: place)
+    for count in 0..<photo.count where count < 40 || place..<place + exif.count + 8 ~= count {
+      try photo.prefix(count).write(to: url)
+
+      if removeLocation(from: url) == nil {
+        XCTAssertNil(try Data(contentsOf: url).range(of: Self.coordinates), "\(count)")
+      }
+    }
+  }
+
+  func testAJpegThatWouldLoseItsOrientationWithItsLocationIsReported() throws {
+    let url = folder.appendingPathComponent("photo.jpg")
+    let original = withoutMetadata(try Data(contentsOf: photo(.jpeg, withLocation: false)))
+    let exif = Self.exif(orientation: 6, gps: Self.coordinates, gpsInSecondDirectory: true)
+    let photo = original.inserting(Self.segment(exif), at: 2)
+    try photo.write(to: url)
+    XCTAssertFalse(try hasLocation(url))
+    XCTAssertEqual(try properties(url)[kCGImagePropertyOrientation] as? Int, 6)
+
+    assertLocationKept(removeLocation(from: url))
+
+    XCTAssertEqual(try Data(contentsOf: url), photo)
+  }
+
+  func testAPngLosesTheChunksWithALocationImageIOShowsNoneOfAndNothingElse() throws {
+    let url = try photo(.png, withLocation: false)
+    let original = try Data(contentsOf: url)
+    let exif = Self.exif(gps: Self.coordinates)
+    let xmp = Self.packet(Self.droneXmp)
+    let hidden: [Data] = try [
+      Self.textChunk("tEXt", "XML:com.adobe.xmp", xmp),
+      Self.textChunk("zTXt", "XML:com.adobe.xmp", xmp),
+      Self.chunk("eXIf", exif),
+      Self.textChunk("zTXt", "Raw profile type APP1", Self.rawProfile(exif)),
+      Self.textChunk(
+        "tEXt", "Raw profile type APP1", Self.rawProfile(Self.xmpIdentifier + xmp)),
+    ]
+    let hiddenBehindTheImage: [Data] = try [
+      Self.chunk("eXIf", exif.dropFirst(6)),
+      Self.textChunk("iTXt", "XML:com.adobe.xmp", xmp),
+      Self.chunk(
+        "iTXt", Data("XML:com.adobe.xmp\0\u{1}\0en\0XMP\0".utf8) + Self.zlib(xmp)),
+      Self.textChunk("tEXt", "Raw profile type exif", Self.rawProfile(exif)),
+      Self.textChunk("zTXt", "Raw profile type exif", Self.rawProfile(exif)),
+      Self.textChunk("zTXt", "Raw profile type exif", Self.rawProfile(exif.dropFirst(6))),
+      Self.textChunk("zTXt", "Raw profile type xmp", Self.rawProfile(xmp)),
+    ]
+    let safe = Self.chunk("tEXt", Data("Comment\0A park".utf8))
+    let end = original.count - 12
+    var cases: [(Data, Int)] = hidden.map { ($0, 33) }
+    cases += (hidden + hiddenBehindTheImage).map { ($0, end) }
+    cases.append((Data((hidden + hiddenBehindTheImage).joined()), end))
+    for (index, (chunk, place)) in cases.enumerated() {
+      try original.inserting(safe + chunk + safe, at: place).write(to: url)
+      XCTAssertFalse(try hasLocation(url), "\(index)")
+
+      XCTAssertNil(removeLocation(from: url), "\(index)")
+
+      XCTAssertEqual(
+        try Data(contentsOf: url), original.inserting(safe + safe, at: place), "\(index)")
+    }
+  }
+
+  func testAPngWithMetadataButNoLocationBehindTheImageIsNotWrittenTo() throws {
+    let url = try photo(.png, withLocation: false)
+    let original = try Data(contentsOf: url)
+    let exif = Self.exif(orientation: 3)
+    let xmp = Self.packet(Self.placelessXmp)
+    let chunks: [Data] = try [
+      Self.chunk("eXIf", exif),
+      Self.chunk("eXIf", exif.dropFirst(6)),
+      Self.chunk("eXIf", Data()),
+      Self.textChunk("iTXt", "XML:com.adobe.xmp", xmp),
+      Self.textChunk("tEXt", "XML:com.adobe.xmp", xmp),
+      Self.textChunk("zTXt", "XML:com.adobe.xmp", xmp),
+      Self.textChunk("zTXt", "Raw profile type exif", Self.rawProfile(exif)),
+      Self.textChunk("tEXt", "Raw profile type xmp", Self.rawProfile(xmp)),
+      Self.chunk("zTXt", Data("Raw profile type iptc\0not deflated".utf8)),
+    ]
+    let picture = original.inserting(Data(chunks.joined()), at: original.count - 12)
+    try picture.write(to: url)
+    let modified = Date(timeIntervalSince1970: 1_700_000_000)
+    try FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: url.path)
+
+    XCTAssertNil(removeLocation(from: url))
+
+    XCTAssertEqual(try Data(contentsOf: url), picture)
+    XCTAssertEqual(try modificationDate(url), modified)
+  }
+
+  func testAPngWithALocationThatIsCutShortIsReportedAndStaysAsItWas() throws {
+    let url = try photo(.png, withLocation: true)
+    let original = try Data(contentsOf: url)
+    for count in [original.count - 1, original.count - 12, original.count - 40] {
+      let picture = original.prefix(count)
+      try picture.write(to: url)
+      XCTAssertTrue(try hasLocation(url), "\(count)")
+
+      let failure = removeLocation(from: url)
+
+      guard case .unreadable = failure as? LocationRemoval.Failure else {
+        XCTFail("Expected unreadable for \(count), got \(String(describing: failure))")
+        continue
+      }
+      XCTAssertEqual(try Data(contentsOf: url), picture, "\(count)")
+    }
+  }
+
+  func testAPngWhoseMetadataCannotBeReadIsReportedAndStaysAsItWas() throws {
+    let url = try photo(.png, withLocation: false)
+    let original = try Data(contentsOf: url)
+    let xmp = Self.packet(Self.placelessXmp)
+    let deflated = try Self.zlib(xmp)
+    let keyword = Data("XML:com.adobe.xmp\0".utf8)
+    let spaces = Data(repeating: 0x20, count: 3 << 20)
+    let attributes = (0...5_000).map { "a\($0)=\"\"" }.joined(separator: " ")
+    let samples: [Data] = try [
+      Self.chunk("eXIf", Data("not Exif".utf8)),
+      Self.chunk("eXIf", Self.exif(gps: Self.coordinates).prefix(60)),
+      Self.chunk("zTXt", keyword + [0] + deflated.prefix(deflated.count / 2)),
+      Self.chunk("zTXt", keyword),
+      Self.chunk("zTXt", keyword + [1] + deflated),
+      Self.chunk("iTXt", keyword + [0, 0] + Data("en".utf8)),
+      Self.textChunk("zTXt", "XML:com.adobe.xmp", spaces + spaces + spaces),
+      Data(repeatElement(Self.textChunk("zTXt", "XML:com.adobe.xmp", spaces), count: 3).joined()),
+      Self.textChunk("tEXt", "XML:com.adobe.xmp", Data("<a \(attributes)/>".utf8)),
+      Self.textChunk("tEXt", "Raw profile type exif", Data("\nexif\n 4\nMM?!\n".utf8)),
+      Self.textChunk("tEXt", "Raw profile type exif", Data("MM".utf8)),
+    ]
+    for (index, chunks) in samples.enumerated() {
+      let picture = original.inserting(chunks, at: original.count - 12)
+      try picture.write(to: url)
+
+      assertLocationKept(removeLocation(from: url), "\(index)")
+
+      XCTAssertEqual(try Data(contentsOf: url), picture, "\(index)")
+    }
+  }
+
   func testAPhotoWithoutLocationIsNotWrittenTo() throws {
     let url = try photo(.jpeg, withLocation: false)
     let before = try Data(contentsOf: url)
@@ -529,6 +867,116 @@ final class LocationRemovalTests: XCTestCase {
     }
   }
 
+  private func assertLocationKept(_ failure: Error?, _ message: String = "", line: UInt = #line) {
+    guard case .locationKept = failure as? LocationRemoval.Failure else {
+      return XCTFail(
+        "Expected locationKept, got \(String(describing: failure)) \(message)", line: line)
+    }
+  }
+
+  /// 52.5200123 and 13.4050456 as degrees, minutes and seconds.
+  private static let coordinates = Data(
+    [UInt32(525_200_123), 10_000_000, 0, 1, 0, 1, 134_050_456, 10_000_000, 0, 1, 0, 1]
+      .map { bytes($0) }.joined())
+
+  /// A JPEG segment's Exif: a directory with the camera's make, the GPS directory in it or in the
+  /// one after it.
+  private static func exif(
+    orientation: UInt16? = nil, gps: Data? = nil, gpsInSecondDirectory: Bool = false,
+    nextDirectory: UInt32 = 0
+  ) -> Data {
+    var entries = [exifEntry(0x10F, 2, 4, Data("Cam\0".utf8))]
+    if let orientation { entries.append(exifEntry(0x112, 3, 1, bytes(orientation))) }
+    let start = Data("Exif\0\0MM\0*".utf8) + bytes(UInt32(8))
+    guard let gps else { return start + exifDirectory(entries, next: nextDirectory) }
+    let firstSize = 2 + 12 * (entries.count + (gpsInSecondDirectory ? 0 : 1)) + 4
+    let gpsStart = 8 + firstSize + (gpsInSecondDirectory ? 2 + 12 + 4 : 0)
+    let pointer = exifEntry(0x8825, 4, 1, bytes(UInt32(gpsStart)))
+    let valuesStart = gpsStart + 2 + 12 * 3 + 4
+    let gpsDirectory = exifDirectory([
+      exifEntry(0, 1, 4, Data([2, 3, 0, 0])),
+      exifEntry(2, 5, 3, bytes(UInt32(valuesStart))),
+      exifEntry(4, 5, 3, bytes(UInt32(valuesStart + 24))),
+    ])
+    let directories =
+      gpsInSecondDirectory
+      ? exifDirectory(entries, next: UInt32(8 + firstSize)) + exifDirectory([pointer])
+      : exifDirectory(entries + [pointer], next: nextDirectory)
+    return start + directories + gpsDirectory + gps
+  }
+
+  private static func exifDirectory(_ entries: [Data], next: UInt32 = 0) -> Data {
+    bytes(UInt16(entries.count)) + Data(entries.joined()) + bytes(next)
+  }
+
+  private static func exifEntry(_ tag: UInt16, _ type: UInt16, _ count: UInt32, _ value: Data)
+    -> Data
+  {
+    bytes(tag) + bytes(type) + bytes(count) + value + Data(count: 4 - value.count)
+  }
+
+  private static let xmpIdentifier = Data("http://ns.adobe.com/xap/1.0/\0".utf8)
+
+  private static func segment(_ payload: Data) -> Data {
+    Data([0xFF, 0xE1]) + bytes(UInt16(payload.count + 2)) + payload
+  }
+
+  private static func extendedXmp(_ packet: Data, partSize: Int) -> [Data] {
+    stride(from: 0, to: packet.count, by: partSize).map { offset in
+      segment(
+        Data("http://ns.adobe.com/xmp/extension/\0".utf8) + Data(repeating: 0x41, count: 32)
+          + bytes(UInt32(packet.count)) + bytes(UInt32(offset))
+          + packet.dropFirst(offset).prefix(partSize))
+    }
+  }
+
+  private func behindFirstTable(_ jpeg: Data) throws -> Int {
+    let table = try XCTUnwrap(jpeg.range(of: Data([0xFF, 0xDB]))).upperBound
+    return table + Int(jpeg[table]) << 8 + Int(jpeg[table + 1])
+  }
+
+  private func scan(_ jpeg: Data) throws -> Int {
+    try XCTUnwrap(jpeg.range(of: Data([0xFF, 0xDA]))).lowerBound
+  }
+
+  private func withoutMetadata(_ jpeg: Data) -> Data {
+    var rest = jpeg.dropFirst(2)
+    while case 0xE0...0xEF = rest[rest.startIndex + 1] {
+      rest = rest.dropFirst(2 + rest.dropFirst(2).prefix(2).reduce(0) { $0 << 8 + Int($1) })
+    }
+    return jpeg.prefix(2) + rest
+  }
+
+  private static func chunk(_ type: String, _ data: Data) -> Data {
+    Data(pngChunk(type, Array(data)))
+  }
+
+  private static func textChunk(_ type: String, _ keyword: String, _ text: Data) throws -> Data {
+    let start = Data("\(keyword)\0".utf8)
+    switch type {
+    case "zTXt": return chunk(type, start + [0] + (try zlib(text)))
+    case "iTXt": return chunk(type, start + Data(count: 4) + text)
+    default: return chunk(type, start + text)
+    }
+  }
+
+  private static func zlib(_ data: Data) throws -> Data {
+    let sums = data.reduce(into: (UInt32(1), UInt32(0))) { sums, byte in
+      sums.0 = (sums.0 + UInt32(byte)) % 65_521
+      sums.1 = (sums.1 + sums.0) % 65_521
+    }
+    let deflated = try (data as NSData).compressed(using: .zlib) as Data
+    return Data([0x78, 0x9C]) + deflated + bytes(sums.1 << 16 | sums.0)
+  }
+
+  /// As ImageMagick writes it.
+  private static func rawProfile(_ profile: Data) -> Data {
+    let digits = profile.enumerated().map { index, byte in
+      String(format: index % 36 == 35 ? "%02x\n" : "%02x", byte)
+    }
+    return Data("\nprofile\n\(String(format: "%8d", profile.count))\n\(digits.joined())\n".utf8)
+  }
+
   private static let xmpID = Data([
     0xBE, 0x7A, 0xCF, 0xCB, 0x97, 0xA9, 0x42, 0xE8, 0x9C, 0x71, 0x99, 0x94, 0x91, 0xE3, 0xAF, 0xAC,
   ])
@@ -748,6 +1196,16 @@ final class LocationRemovalTests: XCTestCase {
     </x:xmpmeta>
     """
 
+  private static let placelessXmp = """
+    <x:xmpmeta xmlns:x="adobe:ns:meta/">
+     <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+      <rdf:Description rdf:about="" xmlns:exif="http://ns.adobe.com/exif/1.0/"
+        xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/" exif:GPSVersionID="2.2.0.0"
+        photoshop:Headline="High altitude ride, latitude 52, GPS on"/>
+     </rdf:RDF>
+    </x:xmpmeta>
+    """
+
   private func photo(_ type: UTType, xmp: String) throws -> URL {
     let url = folder.appendingPathComponent("drone").appendingPathExtension(
       try XCTUnwrap(type.preferredFilenameExtension))
@@ -831,5 +1289,11 @@ final class LocationRemovalTests: XCTestCase {
 
   private func modificationDate(_ url: URL) throws -> Date? {
     try FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date
+  }
+}
+
+extension Data {
+  fileprivate func inserting(_ data: Data, at offset: Int) -> Data {
+    prefix(offset) + data + dropFirst(offset)
   }
 }
