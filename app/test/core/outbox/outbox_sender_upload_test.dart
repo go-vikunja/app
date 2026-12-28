@@ -1301,10 +1301,17 @@ void main() {
       await queueUpload(1);
       write.beforeRequest = (_) async =>
           throw const DomainError(412, code: 1020);
+      final checking = Completer<void>();
       final check = Completer<VikunjaFailure?>();
-      final first = sender(processId: 1, ownAccountFailure: () => check.future);
+      final first = sender(
+        processId: 1,
+        ownAccountFailure: () {
+          checking.complete();
+          return check.future;
+        },
+      );
       final drained = first.drain();
-      await pumpEventQueue();
+      await checking.future;
       final refused = (await db.outboxDao.all()).single;
       expect(refused.state, OutboxState.sending.name);
 
