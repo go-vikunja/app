@@ -320,6 +320,30 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets('beside a notch the held copy lies over its row', (
+      tester,
+    ) async {
+      await pumpProjects(tester);
+      usePhoneSurface(tester, logicalSize: const Size(844, 390));
+      tester.view.padding = const FakeViewPadding(left: 47 * 3, right: 47 * 3);
+      addTearDown(tester.view.resetPadding);
+      await tester.pumpAndSettle();
+      final title = tester.getRect(find.text('Home'));
+      final gesture = await tester.startGesture(title.center);
+      await tester.pump(const Duration(milliseconds: 600));
+
+      final held = tester.getRect(
+        find.descendant(
+          of: find.byType(LiftedRows),
+          matching: find.text('Home'),
+        ),
+      );
+      expect((held.left, held.right), (title.left, title.right));
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('a long press on the expand button lifts the project too', (
       tester,
     ) async {

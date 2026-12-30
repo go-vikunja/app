@@ -160,12 +160,10 @@ class _TeamsPageState extends ConsumerState<TeamsPage>
           ),
           final teams => ReadableWidth.builder(
             maxWidth: ReadableWidth.form,
-            builder: (_, _, inset) => ListView(
+            builder: (context, _, inset) => ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              // The page's context still carries the status bar, which the
-              // app bar already takes.
               padding:
-                  MediaQuery.paddingOf(context).copyWith(top: 0) +
+                  MediaQuery.paddingOf(context) +
                   EdgeInsets.fromLTRB(inset, 8, inset, 96),
               children: [
                 if (notice != null)

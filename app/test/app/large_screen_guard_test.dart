@@ -21,7 +21,8 @@ import '../a11y/sweep_data.dart';
 /// a subtitle line with the colour scheme. The overview's first card sits
 /// 12 dp higher since the Overdue heading's Reschedule takes less room. The
 /// Account settings tile sits in a 12 dp card like the pages it opens: 16 dp
-/// in from each side of its column, a line taller on phones.
+/// in from each side of its column, a line taller on phones. The task edit
+/// field keeps clear of the notch in landscape.
 const Map<TargetPlatform, List<Size>> _sizes = {
   TargetPlatform.android: [
     Size(360, 740),
@@ -71,7 +72,7 @@ const _expected = <String, Rect>{
   'iOS 844×390 overview row': Rect.fromLTRB(63, 264, 781, 334),
   'iOS 844×390 task sheet': Rect.fromLTRB(0, 31.2, 844, 390),
   'iOS 844×390 account tile': Rect.fromLTRB(63, 148, 781, 228),
-  'iOS 844×390 task edit field': Rect.fromLTRB(16, 64, 828, 120),
+  'iOS 844×390 task edit field': Rect.fromLTRB(63, 64, 781, 120),
   'iOS 800×600 overview card': Rect.fromLTRB(16, 264, 784, 334),
   'iOS 800×600 overview row': Rect.fromLTRB(16, 264, 784, 334),
   'iOS 800×600 task sheet': Rect.fromLTRB(0, 48, 800, 600),

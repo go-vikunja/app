@@ -252,7 +252,14 @@ class LiftedRows extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           color: Theme.of(context).colorScheme.surfaceContainerHigh,
           clipBehavior: Clip.antiAlias,
-          child: child,
+          // The overlay still holds the insets the list keeps clear of,
+          // which a `ListTile` would add.
+          child: MediaQuery.removePadding(
+            context: context,
+            removeLeft: true,
+            removeRight: true,
+            child: child,
+          ),
         ),
       ),
     ),

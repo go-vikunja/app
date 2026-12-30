@@ -72,6 +72,46 @@ void main() {
     expect(tester.getRect(find.byKey(const ValueKey('bottom'))).width, 1280);
   });
 
+  testWidgets('beside a cutout at one side they sit where the content below '
+      'has its edges', (tester) async {
+    useWindow(tester, androidTabletLandscape);
+    tester.view.padding = FakeViewPadding(
+      left: 40 * tester.view.devicePixelRatio,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          appBar: ReadableAppBar(
+            maxWidth: ReadableWidth.list,
+            leading: const CloseButton(),
+            actions: [
+              IconButton(
+                onPressed: () {},
+                tooltip: 'Search',
+                icon: const Icon(Icons.search),
+              ),
+            ],
+          ),
+          body: const ReadableWidth(
+            maxWidth: ReadableWidth.list,
+            child: SizedBox(key: ValueKey('content'), width: double.infinity),
+          ),
+        ),
+      ),
+    );
+
+    final content = tester.getRect(find.byKey(const ValueKey('content')));
+    expect((content.left, content.right), (240, 1080));
+    expect(
+      tester.getCenter(find.byType(CloseButton)).dx,
+      content.left + kToolbarHeight / 2,
+    );
+    expect(
+      tester.getRect(find.byTooltip('Search')).right,
+      moreOrLessEquals(content.right, epsilon: 8),
+    );
+  });
+
   testWidgets("a leading button takes the back button's place, and the "
       'colours reach the bar, its title and its buttons, on a phone and on a '
       'tablet', (tester) async {

@@ -427,6 +427,29 @@ void main() {
       );
     });
 
+    testWidgets("a tab's snackbar leaves the inset the rail takes only once", (
+      tester,
+    ) async {
+      usePhoneSurface(tester, logicalSize: landscapePhone);
+      data.tasks.all = [sampleTask(id: 1, title: 'Call mom')];
+      await pumpSignedInApp(tester, sync: data, now: now);
+      await tester.tap(find.byTooltip(en.taskMarkDone));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      double room() =>
+          tester.getRect(find.text(en.taskMarkedDone)).left -
+          tester.getRect(find.byType(NavigationRail)).right;
+      final withoutInset = room();
+
+      tester.view.padding = FakeViewPadding(
+        left: 48 * tester.view.devicePixelRatio,
+      );
+      await tester.pump();
+
+      expect(tester.getRect(find.byType(NavigationRail)).left, 0);
+      expect(room(), withoutInset);
+    });
+
     testWidgets('the rail labels are in German', (tester) async {
       useLocale(tester, const Locale('de'));
       usePhoneSurface(tester, logicalSize: wide);

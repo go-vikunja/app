@@ -564,7 +564,7 @@ class _TrashTab extends StatelessWidget {
       onRefresh: onRefresh,
       child: ReadableWidth.builder(
         maxWidth: ReadableWidth.list,
-        builder: (_, _, inset) => CustomScrollView(
+        builder: (context, _, inset) => CustomScrollView(
           key: storageKey,
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [

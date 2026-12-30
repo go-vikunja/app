@@ -623,8 +623,8 @@ class _Settings extends ConsumerWidget {
 
     return ReadableWidth.builder(
       maxWidth: ReadableWidth.form,
-      builder: (_, _, inset) => ListView(
-        // An explicit padding replaces the system bars' and cutouts'.
+      builder: (context, _, inset) => ListView(
+        // An explicit padding replaces the system bars'.
         padding:
             MediaQuery.paddingOf(context) +
             EdgeInsets.fromLTRB(inset, 8, inset, 32),

@@ -662,17 +662,13 @@ class _HomeShellState extends ConsumerState<HomeShell>
     final content = Builder(
       // Below the scaffold, whose bar takes the bottom inset.
       builder: (context) {
-        // The rail takes the inset on its side, the strip the one below.
-        final ltr = Directionality.of(context) == TextDirection.ltr;
-        final padding = MediaQuery.of(context)
-            .removePadding(removeLeft: rail && ltr, removeRight: rail && !ltr);
         return Column(
           children: [
             Expanded(
-              child: MediaQuery(
-                data: padding.removePadding(
-                  removeBottom: offline || sessionEnded,
-                ),
+              // The strip takes the inset below.
+              child: MediaQuery.removePadding(
+                context: context,
+                removeBottom: offline || sessionEnded,
                 child: OfflineBannerArea(
                   // Always this row, so opening or closing a pane or the
                   // tree's column keeps the tabs' state.
@@ -689,22 +685,18 @@ class _HomeShellState extends ConsumerState<HomeShell>
             ),
             // Also on the Account tab, so screen readers hear the session
             // strip once, not at each switch to or from it.
-            MediaQuery(
-              data: padding,
-              child: sessionEnded
-                  ? SessionEndedStrip(
-                      guest: guest,
-                      onTap: () {
-                        if (_currentTab == _accountTab) {
-                          ref
-                              .read(reauthBannerRequestsProvider.notifier)
-                              .request();
-                        }
-                        _selectTab(_accountTab);
-                      },
-                    )
-                  : const OfflineBanner(),
-            ),
+            if (sessionEnded)
+              SessionEndedStrip(
+                guest: guest,
+                onTap: () {
+                  if (_currentTab == _accountTab) {
+                    ref.read(reauthBannerRequestsProvider.notifier).request();
+                  }
+                  _selectTab(_accountTab);
+                },
+              )
+            else
+              const OfflineBanner(),
           ],
         );
       },
@@ -716,6 +708,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
     // expects; a tab's own stack is popped before a pop reaches the shell,
     // and an open pane before both. On Android a list that selects holds
     // this route too ([SelectionBackScope]).
+    final ltr = Directionality.of(context) == TextDirection.ltr;
     return PopScope(
       canPop: !signingIn && !signingOut && onFirstTab && !paneShown,
       onPopInvokedWithResult: (didPop, _) {
@@ -739,16 +732,22 @@ class _HomeShellState extends ConsumerState<HomeShell>
                 leading: RailMainActionButton(actions: _railActions),
               ),
             Expanded(
-              child: ReadableSnackBars(
-                child: Scaffold(
-                  body: content,
-                  bottomNavigationBar: rail
-                      ? null
-                      : AdaptiveNavigationBar(
-                          selectedIndex: widget.navigationShell.currentIndex,
-                          onDestinationSelected: _selectTab,
-                          destinations: destinations,
-                        ),
+              // The rail takes the inset on its side, for snackbars too.
+              child: MediaQuery.removePadding(
+                context: context,
+                removeLeft: rail && ltr,
+                removeRight: rail && !ltr,
+                child: ReadableSnackBars(
+                  child: Scaffold(
+                    body: content,
+                    bottomNavigationBar: rail
+                        ? null
+                        : AdaptiveNavigationBar(
+                            selectedIndex: widget.navigationShell.currentIndex,
+                            onDestinationSelected: _selectTab,
+                            destinations: destinations,
+                          ),
+                  ),
                 ),
               ),
             ),

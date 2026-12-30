@@ -427,10 +427,15 @@ class _Form extends ConsumerWidget {
       // One box in a sliver viewport: every field is built, so the page
       // can open at one, and a field the viewport cuts keeps its whole
       // size for screen readers.
-      builder: (_, _, inset) => CustomScrollView(
+      builder: (context, _, inset) => CustomScrollView(
         slivers: [
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(inset, 8, inset, 32),
+            padding: EdgeInsets.fromLTRB(
+              inset,
+              8,
+              inset,
+              32 + MediaQuery.paddingOf(context).bottom,
+            ),
             sliver: SliverToBoxAdapter(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

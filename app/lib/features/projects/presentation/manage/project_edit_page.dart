@@ -321,8 +321,13 @@ class _Form extends StatelessWidget {
     final hasTitle = titleController.text.trim().isNotEmpty;
     return ReadableWidth.builder(
       maxWidth: ReadableWidth.form,
-      builder: (_, _, inset) => ListView(
-        padding: EdgeInsets.fromLTRB(inset, 8, inset, 32),
+      builder: (context, _, inset) => ListView(
+        padding: EdgeInsets.fromLTRB(
+          inset,
+          8,
+          inset,
+          32 + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),

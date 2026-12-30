@@ -153,12 +153,9 @@ class QuickAddHelpSheet extends StatelessWidget {
       controller: scrollController,
       // The Cupertino sheet's drag handle is drawn in the top inset; the
       // Material sheet has used it up.
-      padding: EdgeInsets.fromLTRB(
-        16,
-        MediaQuery.paddingOf(context).top,
-        16,
-        24,
-      ),
+      padding:
+          MediaQuery.paddingOf(context) +
+          const EdgeInsets.fromLTRB(16, 0, 16, 24),
       children: [
         SheetTitle(l10n.quickAddHelpTitle),
         const SizedBox(height: 8),

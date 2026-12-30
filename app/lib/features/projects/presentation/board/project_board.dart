@@ -966,19 +966,23 @@ class _ProjectBoardState extends ConsumerState<ProjectBoard> {
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             if (widget.header case final header?)
-              NoticeSliver(
-                notice: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: math.max(
-                      constraints.maxHeight - boardHeight - _noticeTop,
-                      0,
+              SliverSafeArea(
+                top: false,
+                bottom: false,
+                sliver: NoticeSliver(
+                  notice: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: math.max(
+                        constraints.maxHeight - boardHeight - _noticeTop,
+                        0,
+                      ),
                     ),
-                  ),
-                  child: ListView(
-                    primary: false,
-                    shrinkWrap: true,
-                    padding: EdgeInsets.zero,
-                    children: [header],
+                    child: ListView(
+                      primary: false,
+                      shrinkWrap: true,
+                      padding: EdgeInsets.zero,
+                      children: [header],
+                    ),
                   ),
                 ),
               ),
