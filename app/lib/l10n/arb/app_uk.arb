@@ -3485,7 +3485,7 @@
   },
   "overviewFilterNotLoadedBody": "Ваш огляд показує вибірку “{title}”, вибрану в налаштуваннях облікового запису. Її завдання завантажаться під час наступної синхронізації.",
   "@overviewFilterNotLoadedBody": {
-    "description": "Below \"This filter loads once you're online\" on the Overview when it shows a saved filter whose tasks were never downloaded; title is the saved filter's title, for example My Open Tasks.",
+    "description": "Below \"This filter loads once you're online\" or \"This filter hasn't downloaded yet\" on the Overview, and in the Today home-screen widget, when the Overview shows a saved filter whose tasks were never downloaded; title is the saved filter's title, for example My Open Tasks.",
     "placeholders": {
       "title": {
         "type": "String",
@@ -3700,6 +3700,9 @@
     }
   },
   "overviewFilterNotDownloadedTitle": "Ця вибірка ще не завантажена",
+  "@overviewFilterNotDownloadedTitle": {
+    "description": "Empty-state title when a saved filter's tasks were never downloaded: on the Overview while online, and in a home-screen widget, online or not."
+  },
   "projectViewDownloadingTitle": "Завантаження цього подання…",
   "projectViewDownloadingBody": "Сервер застосовує фільтр цього подання “{filter}”. Його завдання вже в дорозі.",
   "@projectViewDownloadingBody": {

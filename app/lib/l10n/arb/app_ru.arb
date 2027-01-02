@@ -3545,7 +3545,7 @@
   },
   "overviewFilterNotLoadedBody": "На экране «Обзор» показывается сохранённый фильтр «{title}», выбранный в настройках аккаунта. Его задачи загрузятся при следующей синхронизации.",
   "@overviewFilterNotLoadedBody": {
-    "description": "Below \"This filter loads once you're online\" on the Overview when it shows a saved filter whose tasks were never downloaded; title is the saved filter's title, for example My Open Tasks.",
+    "description": "Below \"This filter loads once you're online\" or \"This filter hasn't downloaded yet\" on the Overview, and in the Today home-screen widget, when the Overview shows a saved filter whose tasks were never downloaded; title is the saved filter's title, for example My Open Tasks.",
     "placeholders": {
       "title": {
         "type": "String",
@@ -3760,6 +3760,9 @@
     }
   },
   "overviewFilterNotDownloadedTitle": "Этот фильтр ещё не загружен",
+  "@overviewFilterNotDownloadedTitle": {
+    "description": "Empty-state title when a saved filter's tasks were never downloaded: on the Overview while online, and in a home-screen widget, online or not."
+  },
   "projectViewDownloadingTitle": "Загрузка этого представления…",
   "projectViewDownloadingBody": "Сервер применяет фильтр этого представления «{filter}». Его задачи уже загружаются.",
   "@projectViewDownloadingBody": {
