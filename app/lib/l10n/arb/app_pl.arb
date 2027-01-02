@@ -3545,7 +3545,7 @@
   },
   "overviewFilterNotLoadedBody": "Na karcie Przegląd widzisz zapisany filtr „{title}” wybrany w ustawieniach konta. Aplikacja pobierze zadania podczas następnej synchronizacji.",
   "@overviewFilterNotLoadedBody": {
-    "description": "Below \"This filter loads once you're online\" on the Overview when it shows a saved filter whose tasks were never downloaded; title is the saved filter's title, for example My Open Tasks.",
+    "description": "Below \"This filter loads once you're online\" or \"This filter hasn't downloaded yet\" on the Overview, and in the Today home-screen widget, when the Overview shows a saved filter whose tasks were never downloaded; title is the saved filter's title, for example My Open Tasks.",
     "placeholders": {
       "title": {
         "type": "String",
@@ -3760,6 +3760,9 @@
     }
   },
   "overviewFilterNotDownloadedTitle": "Ten filtr nie został jeszcze pobrany",
+  "@overviewFilterNotDownloadedTitle": {
+    "description": "Empty-state title when a saved filter's tasks were never downloaded: on the Overview while online, and in a home-screen widget, online or not."
+  },
   "projectViewDownloadingTitle": "Pobieranie widoku…",
   "projectViewDownloadingBody": "Serwer stosuje filtr „{filter}” dla tego widoku. Trwa pobieranie zadań.",
   "@projectViewDownloadingBody": {
@@ -6306,7 +6309,7 @@
       }
     }
   },
-  "overviewTasksLeftToday": "{count, plural, =0{Na dziś wszystko gotowe} one{Na dziś pozostało {count} zadanie} few{Na dziś pozostały {count} zadania} many{Na dziś pozostało {count} zadań} other{Na dziś pozostało {count} zadań}}",
+  "overviewTasksLeftToday": "{count, plural, =0{Na dziś wszystko zrobione} one{Na dziś pozostało {count} zadanie} few{Na dziś pozostały {count} zadania} many{Na dziś pozostało {count} zadań} other{Na dziś pozostało {count} zadań}}",
   "@overviewTasksLeftToday": {
     "description": "Under the Overview's greeting: the open tasks it shows that are due today or overdue.",
     "placeholders": {
@@ -8925,5 +8928,43 @@
   "privacyNotificationContentHiddenSubtitleAndroid": "Powiadomienia zobaczysz dopiero po odblokowaniu urządzenia",
   "@privacyNotificationContentHiddenSubtitleAndroid": {
     "description": "Android only, under the Hide on the lock screen choice: Android leaves such notifications off the secure lock screen entirely, without a placeholder."
+  },
+  "connectionClientCertificateFailureTitle": "Certyfikat klienta nie został zaakceptowany",
+  "@connectionClientCertificateFailureTitle": {
+    "description": "Title of a failure: the server refused this device's client certificate, or wanted one and got none."
+  },
+  "connectionClientCertificateFailureExplanation": "{host} nie zaakceptował certyfikatu klienta z tego urządzenia.",
+  "@connectionClientCertificateFailureExplanation": {
+    "description": "Explanation of a client-certificate failure where the app does not know whether one is stored.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "vikunja.example.com"
+      }
+    }
+  },
+  "connectionClientCertificateNeededExplanation": "Serwer {host} wymaga certyfikatu klienta.",
+  "@connectionClientCertificateNeededExplanation": {
+    "description": "Explanation of a client-certificate failure when no client certificate is stored for the server.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "vikunja.example.com"
+      }
+    }
+  },
+  "connectionClientCertificateRefusedExplanation": "{host} odrzucił zapisany certyfikat klienta.",
+  "@connectionClientCertificateRefusedExplanation": {
+    "description": "Explanation of a client-certificate failure when one is stored for the server.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "vikunja.example.com"
+      }
+    }
+  },
+  "connectionClientCertificateFailureSuggestion": "Dodaj certyfikat klienta (plik .p12 lub .pfx) w ustawieniach połączenia tego serwera.",
+  "@connectionClientCertificateFailureSuggestion": {
+    "description": "Suggestion for a client-certificate failure."
   }
 }

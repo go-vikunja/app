@@ -1,0 +1,614 @@
+{
+  "appTitle": "Vikunja",
+  "@appTitle": {
+    "description": "Name of the app, shown in the task switcher and on the connect screen. A brand name: do not translate."
+  },
+  "connectTagline": "Οι εργασίες σας από τον δικό σας διακομιστή Vikunja, ακριβώς στο τηλέφωνό σας.",
+  "connectAddressLabel": "Διεύθυνση διακομιστή",
+  "connectAddressHint": "vikunja.example.com",
+  "connectAddressHelper": "Η διεύθυνση με την οποία ανοίγετε το Vikunja στο πρόγραμμα πλοήγησής σας, για παράδειγμα https://vikunja.example.com",
+  "connectAddressEmpty": "Εισαγάγετε τη διεύθυνση του διακομιστή σας Vikunja.",
+  "connectClearAddress": "Καθαρισμός διεύθυνσης",
+  "connectContinue": "Συνέχεια",
+  "connectCancel": "Άκυρο",
+  "connectConnecting": "Σύνδεση…",
+  "connectConnectingTo": "Αναζήτηση του Vikunja στο {address}…",
+  "@connectConnectingTo": {
+    "description": "Progress text on the connect screen while the app checks the typed server address; address is the address as typed.",
+    "placeholders": {
+      "address": {
+        "type": "String",
+        "example": "vikunja.example.com"
+      }
+    }
+  },
+  "connectTryDemo": "Δοκιμάστε τη δημόσια επίδειξη (demo)",
+  "failureInvalidAddressTitle": "Αυτό δε μοιάζει με διεύθυνση διακομιστή",
+  "@failureInvalidAddressTitle": {
+    "description": "Title of the connect failure when the typed text is not a web address the app can open."
+  },
+  "failureInvalidAddressExplanation": "Το “{input}” δεν είναι μια διεύθυνση ιστού που μπορεί να ανοίξει η εφαρμογή.",
+  "@failureInvalidAddressExplanation": {
+    "description": "Explanation of the connect failure when the typed text is not a web address the app can open; input is the text as typed, for example ftp://example.",
+    "placeholders": {
+      "input": {
+        "type": "String",
+        "example": "ftp://example"
+      }
+    }
+  },
+  "failureInvalidAddressSuggestion": "Εισαγάγετε τη διεύθυνση με την οποία ανοίγετε το Vikunja στο πρόγραμμα πλοήγησής σας, για παράδειγμα vikunja.example.com.",
+  "failureUnreachableTitle": "Ο διακομιστής δεν είναι προσβάσιμος",
+  "failureUnreachableExplanation": "Το {host} δεν ήταν προσβάσιμο. Η διεύθυνση ενδέχεται να έχει γραφτεί λάθος, ο διακομιστής να είναι εκτός λειτουργίας ή η συσκευή σας να μην έχει σύνδεση με το διαδίκτυο.",
+  "@failureUnreachableExplanation": {
+    "description": "Explanation of the failure when the server could not be reached, on the connect screen, at sign-in and when loading data; host is the server's address, for example vikunja.example.com.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "vikunja.example.com"
+      }
+    }
+  },
+  "failureUnreachableSuggestion": "Ελέγξτε τη διεύθυνση και τη σύνδεσή σας και δοκιμάστε ξανά. Αν ο διακομιστής τρέχει σε σπίτι, συνδεθείτε πρώτα με το ίδιο Wi-Fi ή VPN.",
+  "failureTimeoutTitle": "Ο διακομιστής πήρε πολύ χρόνο για να απαντήσει",
+  "failureTimeoutExplanation": "Το {host} δεν ανταποκρίθηκε εγκαίρως.",
+  "@failureTimeoutExplanation": {
+    "description": "Explanation of the failure when the server did not answer in time, on the connect screen, at sign-in and when loading data; host is the server's address, for example vikunja.example.com.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "vikunja.example.com"
+      }
+    }
+  },
+  "failureTimeoutSuggestion": "Προσπαθήστε ξανά σε λίγο. Αν συνεχίσει αυτό να συμβαίνει, ο διακομιστής μπορεί να είναι υπερφορτωμένος ή ένα τείχος προστασίας μπορεί να τον μπλοκάρει.",
+  "failureSignInUnreadableExplanation": "Ο ασφαλής αποθηκευτικός χώρος αυτής της συσκευής δεν μπόρεσε να διαβάσει την είσοδο στο {host}. Η είσοδος διατηρείται και θα δοκιμαστεί εκ νέου.",
+  "@failureSignInUnreadableExplanation": {
+    "description": "Explanation of a failed sync or load when the device's secure storage (Keychain or Keystore) refused to read the stored sign-in, so no request was sent; this is not a network outage. host is the server's address, for example vikunja.example.com.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "vikunja.example.com"
+      }
+    }
+  },
+  "failureSignInUnreadableSuggestion": "Εάν αυτό συνεχίσει να συμβαίνει, επανεκκινήστε τη συσκευή.",
+  "@failureSignInUnreadableSuggestion": {
+    "description": "Suggestion after failureSignInUnreadableExplanation."
+  },
+  "failureRenewalDeferredExplanation": "Ένα άλλο μέρος της εφαρμογής ανανέωνε την είσοδο στο {host} την ίδια χρονική στιγμή.",
+  "@failureRenewalDeferredExplanation": {
+    "description": "Explanation of a failed sync or load when the app's renewal of the sign-in had to wait for another part of the app (a background sync) that was renewing it at the same time, so no request was sent; host is the server's address, for example vikunja.example.com.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "vikunja.example.com"
+      }
+    }
+  },
+  "failureRenewalDeferredSuggestion": "Δοκιμάστε ξανά σε λίγο.",
+  "@failureRenewalDeferredSuggestion": {
+    "description": "Suggestion after failureRenewalDeferredExplanation."
+  },
+  "failureTlsTitle": "Αποτυχία ασφαλούς σύνδεσης",
+  "failureTlsExplanation": "Αυτή η συσκευή δεν εμπιστεύεται το πιστοποιητικό του {host}. Μπορεί να είναι υπογεγραμμένο από τον εαυτό του, να έχει εκδοθεί για διαφορετική διεύθυνση ή να έχει λήξει.",
+  "@failureTlsExplanation": {
+    "description": "Explanation of the failure when the device does not trust the server's certificate, on the connect screen, at sign-in and when loading data; host is the server's address, for example vikunja.example.com.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "vikunja.example.com"
+      }
+    }
+  },
+  "failureTlsHandshakeExplanation": "Το {host} δεν ολοκλήρωσε μια ασφαλή σύνδεση (HTTPS). Η διεύθυνση μπορεί να ακούει μόνο σε απλό http, ή η παραμετροποίηση HTTPS του διακομιστή να είναι ελλιπής.",
+  "@failureTlsHandshakeExplanation": {
+    "description": "Explanation of the connect failure when the server did not complete a secure HTTPS connection; host is the server's address. Plain http means an unencrypted address starting with http://.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "vikunja.example.com"
+      }
+    }
+  },
+  "failureTlsHandshakeSuggestion": "Ελέγξτε τη θύρα και αν η διεύθυνση πρέπει να ξεκινήσει με http:// αντί για https://. Εάν το HTTPS λειτουργεί, ελέγξτε τις ρυθμίσεις TLS του αντίστροφου διαμεσολαβητή.",
+  "@failureTlsHandshakeSuggestion": {
+    "description": "Suggestion of the connect failure explained by failureTlsHandshakeExplanation. Keep http:// and https:// as they are; the reverse proxy is the web server in front of Vikunja."
+  },
+  "failureNotVikunjaTitle": "Δε βρέθηκε διακομιστής Vikunja",
+  "failureNotVikunjaExplanation": "Το {host} αποκρίθηκε, αλλά όχι ως Vikunja διακομιστής.",
+  "@failureNotVikunjaExplanation": {
+    "description": "Explanation of the connect failure when the address answers but is not a Vikunja server; host is the address, for example example.com.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "example.com"
+      }
+    }
+  },
+  "failureNotVikunjaSuggestion": "Ελέγξτε τη διεύθυνση. Αν το Vikunja εκτελείται μέσα σε υποφάκελο, συμπεριλάβετε το, όπως για παράδειγμα το example.com/vikunja.",
+  "failureUnavailableTitle": "Διακομιστής προσωρινά μη διαθέσιμος",
+  "failureUnavailableExplanation": "Το {host} αποκρίθηκε με σφάλμα αντί για Vikunja. Το Vikunja μπορεί να σταματά, να κάνει επανεκκίνηση ή να έχει υπερφορτωθεί.",
+  "@failureUnavailableExplanation": {
+    "description": "Explanation of the failure when the server answered with an error instead of Vikunja, on the connect screen and when loading data; host is the server's address, for example vikunja.example.com.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "vikunja.example.com"
+      }
+    }
+  },
+  "failureUnavailableSuggestion": "Δοκιμάστε ξανά σε λίγα λεπτά. Αν συνεχίσει να συμβαίνει, ζητήστε από όποιον διαχειρίζεται το διακομιστή να το ελέγξει.",
+  "failureLoginProxyTitle": "Ο διακομιστής βρίσκεται πίσω από μια σελίδα εισόδου",
+  "@failureLoginProxyTitle": {
+    "description": "Title of the connect failure when a proxy in front of the server, such as Cloudflare Access, shows its own sign-in page instead of Vikunja."
+  },
+  "failureLoginProxyExplanation": "Ένας διαμεσολαβητής μπροστά από το {host} ζητάει τη δική του είσοδο προτού φτάσει κανείς στο Vikunja.",
+  "@failureLoginProxyExplanation": {
+    "description": "Explanation of the connect failure when a proxy in front of the server shows its own sign-in page; host is the server's address, for example vikunja.example.com.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "vikunja.example.com"
+      }
+    }
+  },
+  "failureUnexpectedTitle": "Κάτι πήγε στραβά",
+  "failureUnexpectedExplanation": "Ένα απρόσμενο σφάλμα εμφανίστηκε κατά τη σύνδεση.",
+  "failureUnexpectedSuggestion": "Δοκιμάστε ξανά σε λίγο.",
+  "insecureDialogTitle": "Σύνδεση χωρίς κρυπτογράφηση;",
+  "@insecureDialogTitle": {
+    "description": "Title of the question before connecting to a server over plain http, whose confirm button is insecureDialogContinue."
+  },
+  "insecureDialogBody": "Το {host} χρησιμοποιεί http:// αντί για https://. Ο κωδικός πρόσβασης και οι εργασίες σας μεταφέρονται χωρίς κρυπτογράφηση και οποιοσδήποτε στο ίδιο δίκτυο θα μπορούσε να τις διαβάσει ή να τις αλλάξει.\n\nΣυνεχίστε μόνο σε ένα δίκτυο που εμπιστεύεστε, όπως το οικιακό σας δίκτυο ή ένα VPN.",
+  "@insecureDialogBody": {
+    "description": "Body of the warning before connecting to a server over plain http; host is the server's address, for example 192.168.1.20:3456.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "192.168.1.20:3456"
+      }
+    }
+  },
+  "insecureDialogCancel": "Άκυρο",
+  "insecureDialogContinue": "Σύνδεση",
+  "@insecureDialogContinue": {
+    "description": "Confirm button of the question insecureDialogTitle; allows unencrypted connections to this server address."
+  },
+  "insecureFallbackDialogContinue": "Χρήση http://",
+  "@insecureFallbackDialogContinue": {
+    "description": "Confirm button of the question insecureFallbackDialogTitle; connects over plain http this time. Keep http:// as it is."
+  },
+  "insecureFallbackDialogTitle": "Χρήση μη κρυπτογραφημένου http:// αντ 'αυτού;",
+  "@insecureFallbackDialogTitle": {
+    "description": "Title of the question when an address typed without http:// or https:// could not be reached over https and the server answered over plain http instead, whose confirm button is insecureFallbackDialogContinue. Keep http:// as it is."
+  },
+  "insecureFallbackDialogBody": "Το {host} δεν απάντησε μέσω https://, μόνο μέσω καναλιού χωρίς κρυπτογράφηση http://. Αν κανονικά χρησιμοποιεί https://, κάποιος σε αυτό το δίκτυο ενδέχεται να το μπλοκάρει.\n\nΣυνεχίστε μόνο αν γνωρίζετε ότι ο διακομιστής χρησιμοποιεί http:// και εμπιστεύεστε αυτό το δίκτυο: ο κωδικός πρόσβασης και οι εργασίες σας θα μεταφερθούν χωρίς κρυπτογράφηση.",
+  "@insecureFallbackDialogBody": {
+    "description": "Body of the warning when https could not be reached and the server answered over plain http instead, which is also what blocking https on the network looks like; host is the server's address, for example 192.168.1.20:3456.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "192.168.1.20:3456"
+      }
+    }
+  },
+  "overviewTitle": "Ο διακομιστής βρέθηκε",
+  "overviewVikunjaVersion": "Vikunja {version}",
+  "@overviewVikunjaVersion": {
+    "description": "The server's Vikunja version, on the server overview screen and the Account tab; version is the version number, for example 2.7.0.",
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "example": "2.7.0"
+      }
+    }
+  },
+  "overviewVikunjaVersionUnknown": "Vikunja, άγνωστη έκδοση",
+  "overviewApiBadge": "API {version}",
+  "@overviewApiBadge": {
+    "description": "Badge on the server overview screen for an API version the server offers; version is its name, for example v2.",
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "example": "v2"
+      }
+    }
+  },
+  "overviewDemoBadge": "Διακομιστής επίδειξης",
+  "overviewInsecureBadge": "Χωρίς κρυπτογράφηση",
+  "tierFullTitle": "Πλήρως υποστηριζόμενο",
+  "tierFullBody": "Ο διακομιστής παρέχει το σύγχρονο API, έτσι ώστε όλα τα χαρακτηριστικά της εφαρμογής να λειτουργούν με αυτό.",
+  "tierOauthTitle": "Υποστηριζόμενο",
+  "tierOauthBody": "Η εφαρμογή λειτουργεί με αυτόν τον διακομιστή. Κάποια νεότερα χαρακτηριστικά απαιτούν Vikunja 2.4 ή νεότερο.",
+  "tierOauthV2UnreachableBody": "Η εφαρμογή λειτουργεί με αυτόν τον διακομιστή, αλλά δεν υπήρξε επικοινωνία με το νεότερο API του (/api/v2), οπότε κάποια χαρακτηριστικά δεν είναι διαθέσιμα. Ένας αντίστροφος διαμεσολαβητής ενδέχεται να το μπλοκάρει.",
+  "unsupportedTitle": "Ο διακομιστής είναι πολύ παλιός",
+  "unsupportedBody": "Η εφαρμογή χρειάζεται Vikunja {minimum} ή νεότερο. Αυτός ο διακομιστής εκτελεί {found}.",
+  "@unsupportedBody": {
+    "description": "Body of the card on the server overview screen, and of the failure shown for a shared link, when the server's Vikunja is too old for the app; minimum is the oldest version the app supports, for example 2.3.0, and found is the server's version, for example 1.0.0.",
+    "placeholders": {
+      "minimum": {
+        "type": "String",
+        "example": "2.3.0"
+      },
+      "found": {
+        "type": "String",
+        "example": "1.0.0"
+      }
+    }
+  },
+  "unsupportedSuggestion": "Ζητήστε από όποιον διαχειρίζεται το διακομιστή να αναβαθμίσει το Vikunja.",
+  "unsupportedUnknownVersionTitle": "Η έκδοση του διακομιστή δεν αναγνωρίστηκε",
+  "@unsupportedUnknownVersionTitle": {
+    "description": "Title of the card on the server overview screen, and of the failure shown for a shared link, when the server reports a version the app cannot read."
+  },
+  "unsupportedUnknownVersionBody": "Αυτή η εφαρμογή απαιτεί Vikunja {minimum} ή νεότερο. Αυτός ο διακομιστής αναφέρει μια έκδοση που η εφαρμογή δεν αναγνωρίζει.",
+  "@unsupportedUnknownVersionBody": {
+    "description": "Body of the card on the server overview screen, and of the failure shown for a shared link, when the server reports a version the app cannot read; minimum is the oldest Vikunja version the app supports.",
+    "placeholders": {
+      "minimum": {
+        "type": "String",
+        "example": "2.3.0"
+      }
+    }
+  },
+  "unsupportedUnknownVersionSuggestion": "Ζητήστε από όποιον διαχειρίζεται το διακομιστή να αναφέρει την έκδοση του Vikunja που εκτελεί.",
+  "signInMethodsHeading": "Μέθοδοι εισόδου",
+  "signInBrowserTitle": "Σύνδεση με πρόγραμμα περιήγησης",
+  "signInBrowserSubtitle": "Χρησιμοποιεί τη σελίδα σύνδεσης του Vikunja, συμπεριλαμβανομένης της μοναδικής εισόδου.",
+  "@signInBrowserSubtitle": {
+    "description": "Subtitle of the browser sign-in option on the server overview screen when the server names no single sign-on providers."
+  },
+  "signInBrowserProvidersSubtitle": "Χρησιμοποιεί τη σελίδα σύνδεσης του Vikunja, συμπεριλαμβανομένων των {providers}.",
+  "@signInBrowserProvidersSubtitle": {
+    "description": "Subtitle of the browser sign-in option on the server overview screen; providers is a comma-separated list of the server's single sign-on providers, by their names on the server.",
+    "placeholders": {
+      "providers": {
+        "type": "String",
+        "example": "Keycloak, Authentik"
+      }
+    }
+  },
+  "featuresHeading": "Χαρακτηριστικά διακομιστή",
+  "featuresNone": "Αυτός ο διακομιστής δεν έχει ενεργοποιημένα προαιρετικά χαρακτηριστικά.",
+  "featureAttachments": "Συνημμένα",
+  "featureAttachmentsWithLimit": "Συνημμένα με μέγεθος μέχρι {size}",
+  "@featureAttachmentsWithLimit": {
+    "description": "A row of the server overview screen's feature list: the server takes attachments up to a size; size is that size, for example 20 MB.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "20 MB"
+      }
+    }
+  },
+  "featureComments": "Σχόλια",
+  "featureLinkSharing": "Σύνδεσμος διαμοιρασμού",
+  "featureTotp": "Ταυτοποίηση δύο παραγόντων (TOTP)",
+  "featureCaldav": "Συγχρονισμός CalDAV",
+  "featureEmailReminders": "Υπενθυμίσεις ηλεκτρονικού ταχυδρομείου",
+  "featureRegistration": "Άνοιγμα εγγραφής",
+  "featurePublicTeams": "Δημόσιες ομάδες",
+  "featureUserDeletion": "Διαγραφή λογαριασμού",
+  "@featureUserDeletion": {
+    "description": "Server capability shown in the feature list (noun), not an action."
+  },
+  "motdHeading": "Μήνυμα από το διακομιστή",
+  "legalImprint": "Νομικές πληροφορίες",
+  "@legalImprint": {
+    "description": "A server's legal link that the server names exactly \"Imprint\" (its legal notice), on the server overview and in the Account tab's Server section; the server's other legal links show with the text its admin wrote, untranslated. The app's own legal notice is aboutLegalNotice."
+  },
+  "legalPrivacy": "Πολιτική ιδιωτικότητας",
+  "@legalPrivacy": {
+    "description": "A server's legal link that the server names exactly \"Privacy Policy\", beside legalImprint. The app's own is aboutPrivacyPolicy."
+  },
+  "legalOpenFailed": "Δεν ήταν δυνατό το άνοιγμα του συνδέσμου.",
+  "continueToSignIn": "Συνέχεια στην είσοδο",
+  "useDifferentServer": "Χρήση διαφορετικού διακομιστή",
+  "signInWaiting": "Αναμονή για είσοδο…",
+  "@signInWaiting": {
+    "description": "Text of the disabled sign-in button, next to a spinner, while the server's sign-in page is open in the browser."
+  },
+  "signInRateLimitedTitle": "Πάρα πολλές προσπάθειες εισόδου",
+  "signInRateLimitedExplanation": "Το {host} περιορίζει τις εισόδους από το δίκτυό σας προς το παρόν.",
+  "@signInRateLimitedExplanation": {
+    "description": "Explanation of the sign-in failure when the server refuses more sign-in attempts for a while; host is the server's address, for example vikunja.example.com.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "vikunja.example.com"
+      }
+    }
+  },
+  "signInRateLimitedSuggestion": "Περιμένετε ένα λεπτό και δοκιμάστε ξανά.",
+  "signInRateLimitedSuggestionSeconds": "Περιμένετε {{seconds, plural, one{{{seconds} δευτερόλεπτο} other{{seconds} δευτερόλεπτα}} και μετά προσπαθήστε ξανά.",
+  "@signInRateLimitedSuggestionSeconds": {
+    "description": "Suggestion under the too-many-sign-in-attempts failure when the server says how long to wait; seconds is the number of seconds, for example 30.",
+    "placeholders": {
+      "seconds": {
+        "type": "int",
+        "example": "30"
+      }
+    }
+  },
+  "signInRateLimitedSuggestionMinutes": "Περιμένετε {minutes, plural, one{{minutes} λεπτό} other{{minutes} λεπτά}} και μετά προσπαθήστε ξανά.",
+  "@signInRateLimitedSuggestionMinutes": {
+    "description": "Suggestion under the too-many-sign-in-attempts failure when the server says how long to wait; minutes is the number of minutes, for example 5.",
+    "placeholders": {
+      "minutes": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "signInServerErrorExplanation": "Το {host} αποκρίθηκε στη σύνδεση με σφάλμα (HTTP {status}).",
+  "@signInServerErrorExplanation": {
+    "description": "Explanation of the sign-in failure when the server answered with an error; host is the server's address, for example vikunja.example.com, and status is the HTTP status code, for example 502.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "vikunja.example.com"
+      },
+      "status": {
+        "type": "String",
+        "example": "502"
+      }
+    }
+  },
+  "signInExpiredTitle": "Η σύνδεση έληξε",
+  "signInExpiredExplanation": "Η είσοδος πήρε πάρα πολύ χρόνο ή χρησιμοποιήθηκε ήδη μία φορά.",
+  "signInRetrySuggestion": "Παρακαλώ συνδεθείτε ξανά.",
+  "signInRejectedTitle": "Η είσοδος απορρίφθηκε",
+  "signInRejectedExplanation": "Το {host} δεν δέχτηκε την είσοδο από αυτήν την εφαρμογή (σφάλμα {code}).",
+  "@signInRejectedExplanation": {
+    "description": "Explanation of the sign-in failure when the server rejected the app's sign-in; host is the server's address, for example vikunja.example.com, and code is the server's error code, for example 17006, or ? when it sent none.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "vikunja.example.com"
+      },
+      "code": {
+        "type": "String",
+        "example": "17006"
+      }
+    }
+  },
+  "signInRejectedSuggestion": "Δοκιμάστε ξανά. Αν αυτό συνεχίζει να συμβαίνει, ζητήστε από όποιον διαχειρίζεται το διακομιστή να το ελέγξει.",
+  "signInDiscardedTitle": "Η σύνδεση απορρίφθηκε",
+  "signInDiscardedExplanation": "Το πρόγραμμα πλοήγησης επέστρεψε μια είσοδο που δεν ανήκει σε αυτήν την προσπάθεια, οπότε η εφαρμογή την απέρριψε για να προστατεύσει τον λογαριασμό σας.",
+  "@signInDiscardedExplanation": {
+    "description": "Explanation of the sign-in failure when the browser returned a sign-in that does not match the attempt the app started, which the app rejects as a security check."
+  },
+  "signInIncompleteTitle": "Η είσοδος δεν ολοκληρώθηκε",
+  "signInIncompleteExplanation": "Το πρόγραμμα πλοήγησης επέστρεψε στην εφαρμογή χωρίς να έχει ολοκληρωθεί η σύνδεση.",
+  "signInIncompleteSuggestion": "Δοκιμάστε ξανά και ολοκληρώστε τη σύνδεση στη σελίδα του διακομιστή.",
+  "@signInIncompleteSuggestion": {
+    "description": "Suggestion of the sign-in failure when the server's sign-in page returned to the app without a completed sign-in."
+  },
+  "signInNoBrowserTitle": "Μη διαθέσιμο πρόγραμμα πλοήγησης",
+  "signInNoBrowserExplanation": "Η σύνδεση χρειάζεται ένα πρόγραμμα πλοήγησης, αλλά δεν υπάρχει διαθέσιμο σε αυτήν τη συσκευή.",
+  "signInNoBrowserSuggestion": "Εγκαταστήστε ή ενεργοποιήστε ένα πρόγραμμα πλοήγησης και προσπαθήστε ξανά.",
+  "signInBrowserFailedTitle": "Δεν ήταν δυνατό το άνοιγμα της σελίδας εισόδου",
+  "@signInBrowserFailedTitle": {
+    "description": "Title of the sign-in failure when the device could not show the server's sign-in page."
+  },
+  "signInBrowserFailedExplanation": "Η εφαρμογή δεν μπόρεσε να εμφανίσει τη σελίδα εισόδου του διακομιστή.",
+  "signInBrowserFailedSuggestion": "Δοκιμάστε ξανά. Αν συνεχίσει να συμβαίνει, επανεκκινήστε την εφαρμογή.",
+  "signInAccountDisabledTitle": "Λογαριασμός απενεργοποιημένος",
+  "signInAccountDisabledExplanation": "Ο λογαριασμός σας στο {host} είναι απενεργοποιημένος.",
+  "@signInAccountDisabledExplanation": {
+    "description": "Explanation of the sign-in failure when the user's account on the server is disabled; host is the server's address, for example vikunja.example.com.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "vikunja.example.com"
+      }
+    }
+  },
+  "signInAccountLockedTitle": "Λογαριασμός κλειδωμένος",
+  "signInAccountLockedExplanation": "Ο λογαριασμός σας στο {host} είναι κλειδωμένος.",
+  "@signInAccountLockedExplanation": {
+    "description": "Explanation of the sign-in failure when the user's account on the server is locked; host is the server's address, for example vikunja.example.com.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "vikunja.example.com"
+      }
+    }
+  },
+  "signInAccountBlockedSuggestion": "Ελέγξτε το email σας για οδηγίες, ή ρωτήστε οποιονδήποτε διαχειρίζεται το διακομιστή.",
+  "signInSessionEndedExplanation": "Το {host} τερμάτισε αμέσως τη νέα συνεδρία.",
+  "@signInSessionEndedExplanation": {
+    "description": "Explanation of the sign-in failure when the server ended the new session right after the sign-in; host is the server's address, for example vikunja.example.com.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "vikunja.example.com"
+      }
+    }
+  },
+  "signInEndpointMissingTitle": "Σύνδεση μη διαθέσιμη",
+  "signInEndpointMissingExplanation": "Το {host} δεν απαντά στη διεύθυνση σύνδεσης που χρειάζεται η εφαρμογή. Ένας διακομιστής αντίστροφης μεσολάβησης ενδέχεται να την αποκλείει.",
+  "@signInEndpointMissingExplanation": {
+    "description": "Explanation of the sign-in failure when the server does not answer at the address the app signs in with; host is the server's address, for example vikunja.example.com.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "vikunja.example.com"
+      }
+    }
+  },
+  "signInEndpointMissingSuggestion": "Ζητήστε από όποιον διαχειρίζεται το διακομιστή να κάνει προσβάσιμο όλο το Vikunja API.",
+  "signInUnexpectedExplanation": "Παρουσιάστηκε μη αναμενόμενο σφάλμα κατά την σύνδεση.",
+  "signInDifferentUserTitle": "Συνδεθήκατε ως διαφορετικός χρήστης",
+  "signInDifferentUserExplanation": "Η σελίδα εισόδου σας συνέδεσε ως @{signedIn}, αλλά αυτός ο λογαριασμός είναι @{expected}. Δεν υπήρξε αλλαγή.",
+  "@signInDifferentUserExplanation": {
+    "description": "Explanation of the sign-in failure when the browser signed in another user than the account being signed in again; signedIn is the username that signed in, for example bob, and expected is the account's username, for example alice; both follow an @.",
+    "placeholders": {
+      "signedIn": {
+        "type": "String",
+        "example": "bob"
+      },
+      "expected": {
+        "type": "String",
+        "example": "alice"
+      }
+    }
+  },
+  "signInDifferentUserSuggestion": "Συνδεθείτε ξανά ως @{expected}. Αν ο πρόγραμμα πλοήγησης σας συνδέει από μόνο του, αποσυνδεθείτε πρώτα από το {host} στο πρόγραμμα πλοήγησης.",
+  "@signInDifferentUserSuggestion": {
+    "description": "Suggestion under the signed-in-as-a-different-user failure; expected is the account's username after an @, for example alice, and host is the server's address, for example vikunja.example.com.",
+    "placeholders": {
+      "expected": {
+        "type": "String",
+        "example": "alice"
+      },
+      "host": {
+        "type": "String",
+        "example": "vikunja.example.com"
+      }
+    }
+  },
+  "homeSignOut": "Αποσύνδεση",
+  "homeSignOutOfThisAccount": "Αποσύνδεση από τον λογαριασμό",
+  "homeSigningOut": "Αποσύνδεση…",
+  "signOutDialogTitle": "Αποσύνδεση;",
+  "signOutDialogBody": "Η εφαρμογή θα αποσυνδέσει το {account} από το {host} και θα διαγράψει τις εργασίες αυτού του λογαριασμού που είναι αποθηκευμένες στη συσκευή. Μπορείτε να συνδεθείτε ξανά ανά πάσα στιγμή.",
+  "@signOutDialogBody": {
+    "description": "Body of the sign-out confirmation for an account; account is its username, or its name with the username as in signOutDialogAccount, and host is the server's address.",
+    "placeholders": {
+      "account": {
+        "type": "String",
+        "example": "Alice Example (@alice)"
+      },
+      "host": {
+        "type": "String",
+        "example": "vikunja.example.com"
+      }
+    }
+  },
+  "signOutDialogAccount": "{name} (@{username})",
+  "@signOutDialogAccount": {
+    "description": "How the sign-out dialog names an account whose display name differs from its username.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Alice Example"
+      },
+      "username": {
+        "type": "String",
+        "example": "alice"
+      }
+    }
+  },
+  "signOutDialogSwitchesTo": "Στη συνέχεια, η εφαρμογή αλλάζει στο {name}.",
+  "@signOutDialogSwitchesTo": {
+    "description": "In the sign-out dialog when the app then switches to another signed-in account; name is that account's name, for example Bob.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Bob"
+      }
+    }
+  },
+  "signOutDialogCancel": "Άκυρο",
+  "signOutDialogConfirm": "Αποσύνδεση",
+  "removeAccountDialogTitle": "Κατάργηση λογαριασμού;",
+  "removeAccountDialogConfirm": "Κατάργηση",
+  "reauthTitle": "Αποσυνδέθηκε από τον διακομιστή",
+  "reauthBody": "Το {host} τερμάτισε τη συνεδρία σας. Συνδεθείτε ξανά για να διατηρήσετε τις εργασίες σας συγχρονισμένες. Δεν χάνεται κάτι στη συσκευή.",
+  "@reauthBody": {
+    "description": "Body of the Account tab's banner when the server ended the account's session; host is the server's address, for example vikunja.example.com.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "vikunja.example.com"
+      }
+    }
+  },
+  "reauthTitleOnDevice": "Αποσύνδεση από αυτή τη συσκευή",
+  "@reauthTitleOnDevice": {
+    "description": "Title of the Account tab's banner when the account's session ended on this device, not on the server: its secure storage no longer held a sign-in or could not read it for a day (the reason follows in the banner)."
+  },
+  "reauthBodyOnDevice": "Η είσοδος στο {host} σε αυτή τη συσκευή τερματίστηκε. Συνδεθείτε ξανά για να διατηρήσετε τις εργασίες σας συγχρονισμένες. Δεν χάθηκε κάτι σε αυτή τη συσκευή.",
+  "@reauthBodyOnDevice": {
+    "description": "Body of the banner with reauthTitleOnDevice; host is the server's address, for example vikunja.example.com.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "vikunja.example.com"
+      }
+    }
+  },
+  "reauthAction": "Συνδεθείτε ξανά",
+  "tabOverview": "Επισκόπηση",
+  "tabProjects": "Έργα",
+  "tabAccount": "Λογαριασμός",
+  "accountsHeading": "Λογαριασμοί",
+  "accountSwitcherButton": "Λογαριασμοί, συνδεδεμένος ως {name} στο {host}",
+  "@accountSwitcherButton": {
+    "description": "Screen reader label of the avatar button that opens the account switcher.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Alice Example"
+      },
+      "host": {
+        "type": "String",
+        "example": "vikunja.example.com"
+      }
+    }
+  },
+  "accountCurrent": "Τρέχων",
+  "accountSubtitle": "@{username} · {host}",
+  "@accountSubtitle": {
+    "description": "Second line of an account in the account list, the switcher and the Account tab's header, and the subtitle of its notifications when several accounts are signed in; username is the account's username after an @, for example alice, and host is the server's address, for example vikunja.example.com.",
+    "placeholders": {
+      "username": {
+        "type": "String",
+        "example": "alice"
+      },
+      "host": {
+        "type": "String",
+        "example": "vikunja.example.com"
+      }
+    }
+  },
+  "accountBadgeSignInAgain": "Συνδεθείτε ξανά",
+  "@accountBadgeSignInAgain": {
+    "description": "Badge on an account the server signed out, wherever accounts are listed; screen readers also hear it after the Account tab's name, for the dot the tab then carries."
+  },
+  "accountAdd": "Προσθήκη λογαριασμού",
+  "accountManage": "Διαχείριση λογαριασμών",
+  "accountMoreActions": "Περισσότερα για το {name}",
+  "@accountMoreActions": {
+    "description": "Tooltip of the more button on an account in the account list; name is the account's name, for example Bob.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Bob"
+      }
+    }
+  },
+  "accountRemove": "Αφαίρεση…",
+  "accountSwitchedTo": "Έγινε αλλαγή στο {name}",
+  "@accountSwitchedTo": {
+    "description": "Snackbar after switching to another account; name is that account's name, for example Bob.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Bob"
+      }
+    }
+  },
+  "accountSignedOutOf": "Αποσύνδεση από το {name}",
+  "@accountSignedOutOf": {
+    "description": "Snackbar after signing out of an account; name is the account's name, for example Bob.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Bob"
+      }
+    }
+  }
+}
